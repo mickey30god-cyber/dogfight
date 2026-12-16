@@ -1,4 +1,4 @@
-/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.3 — 跨裝置全螢幕自適應＋敵軍反制情報介面 */
+/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.3.5 — 國風水墨美術升級＋武將立繪頭像樣式 */
 :root {
   --ink-bg: #121715;
   --ink-deep: #0b0e0d;
@@ -77,8 +77,9 @@ html, body {
   justify-content: space-between;
   gap: 8px;
   padding: calc(7px + var(--safe-t)) calc(10px + var(--safe-r)) 7px calc(10px + var(--safe-l));
-  background: linear-gradient(180deg, #1b2420 0%, #111715 100%);
-  border-bottom: 1.5px solid rgba(212, 166, 74, 0.45);
+  background: linear-gradient(180deg, #1b2621 0%, #101614 100%);
+  border-bottom: 1.5px solid rgba(212, 166, 74, 0.5);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
   z-index: 20;
 }
 
@@ -96,7 +97,7 @@ html, body {
   gap: 4px;
   padding: 5px 10px;
   border-radius: 999px;
-  background: rgba(12, 17, 15, 0.88);
+  background: rgba(12, 17, 15, 0.9);
   border: 1px solid rgba(212, 166, 74, 0.45);
   font-size: clamp(12px, 3vw, 13.5px);
   font-weight: 800;
@@ -147,7 +148,7 @@ html, body {
   min-width: 0;
   min-height: 200px;
   overflow: hidden;
-  background: #141c19;
+  background: #101714;
   touch-action: none;
 }
 
@@ -158,7 +159,7 @@ html, body {
   touch-action: none;
 }
 
-/* 戰場上方浮動：羈絆＋特種敵軍預警 */
+/* 戰場上方浮動 */
 #stageHudTop {
   position: absolute;
   top: 8px;
@@ -189,7 +190,7 @@ html, body {
   pointer-events: auto;
   padding: 3px 8px;
   border-radius: 8px;
-  background: rgba(16, 46, 36, 0.9);
+  background: rgba(16, 46, 36, 0.92);
   border: 1px solid var(--gold);
   color: var(--gold-bright);
   font-size: 11px;
@@ -201,7 +202,7 @@ html, body {
   pointer-events: auto;
   padding: 3px 8px;
   border-radius: 8px;
-  background: rgba(45, 22, 34, 0.9);
+  background: rgba(45, 22, 34, 0.92);
   border: 1px solid rgba(244, 114, 182, 0.65);
   color: #fce7f3;
   font-size: 11px;
@@ -259,7 +260,7 @@ html, body {
 .lord-btn:active, .wave-btn:active { transform: scale(0.95); }
 
 .lord-btn {
-  background: linear-gradient(180deg, #8f3a1f, #5c2010);
+  background: linear-gradient(180deg, #983e22, #5c2010);
   border: 1.5px solid var(--gold-bright);
   color: #fff4da;
   font-size: clamp(12px, 3.2vw, 13.5px);
@@ -363,7 +364,7 @@ html, body {
   left: var(--safe-l);
   right: var(--safe-r);
   bottom: 0;
-  max-height: min(64%, 520px);
+  max-height: min(66%, 540px);
   background: linear-gradient(180deg, var(--parchment) 0%, var(--parchment-2) 100%);
   border-top: 2.5px solid var(--gold);
   border-radius: 18px 18px 0 0;
@@ -407,12 +408,7 @@ html, body {
   color: #f8eed7;
   gap: 8px;
 }
-.panel-title-wrap {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
+.panel-title-wrap { display: flex; align-items: center; gap: 7px; min-width: 0; }
 .panel-tag {
   padding: 2px 7px;
   border-radius: 6px;
@@ -452,6 +448,51 @@ html, body {
   padding: 10px 12px 14px;
 }
 
+/* =========================================================
+   武將立繪與角色頭像框樣式 (v1.3.5)
+   ========================================================= */
+.dog-avatar-sm {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  border: 1.8px solid var(--gold);
+  background: #14221d;
+  flex-shrink: 0;
+  object-fit: contain;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+}
+
+.dog-avatar-lg {
+  width: 58px;
+  height: 58px;
+  border-radius: 14px;
+  border: 2px solid var(--gold);
+  background: #12211c;
+  flex-shrink: 0;
+  object-fit: contain;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.32);
+}
+
+.dog-avatar-xs {
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1.5px solid var(--gold);
+  background: #13201b;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
+.enemy-avatar {
+  width: 46px;
+  height: 46px;
+  border-radius: 12px;
+  border: 1.8px solid #bfa574;
+  background: #1b2220;
+  flex-shrink: 0;
+  object-fit: contain;
+}
+
 /* 面板內元件 */
 .hint-box {
   background: rgba(255,255,255,0.58);
@@ -464,6 +505,14 @@ html, body {
   text-align: center;
 }
 
+.roster-strip {
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+}
+
 .deploy-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -473,24 +522,42 @@ html, body {
 
 .dog-card {
   border: 1.5px solid var(--parchment-border);
-  border-radius: 11px;
-  background: rgba(255, 252, 245, 0.88);
-  padding: 7px 8px;
+  border-radius: 12px;
+  background: linear-gradient(180deg, rgba(255, 253, 247, 0.94), rgba(246, 238, 220, 0.9));
+  padding: 6px 7px;
   cursor: pointer;
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  gap: 4px;
   text-align: left;
-  min-height: 54px;
-  transition: border-color 0.15s, background 0.15s;
+  transition: border-color 0.15s, background 0.15s, transform 0.1s;
 }
+.dog-card:active { transform: scale(0.97); }
 .dog-card.selected {
   border-color: var(--jade);
-  background: #e2f5ec;
+  background: linear-gradient(180deg, #eafaf2, #d9f2e6);
   box-shadow: 0 0 0 2px rgba(31, 122, 92, 0.25);
 }
-.dog-card.cant-afford { opacity: 0.6; }
-.dog-card-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+.dog-card.selected .dog-avatar-sm {
+  border-color: #1f7a5c;
+  box-shadow: 0 0 8px rgba(52, 211, 153, 0.55);
+}
+.dog-card.cant-afford { opacity: 0.58; }
+
+.dog-card-head {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.dog-card-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  min-width: 0;
+  flex: 1;
+}
 .dog-name {
   font-size: 12.5px;
   font-weight: 900;
@@ -498,17 +565,22 @@ html, body {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+  max-width: 100%;
 }
 .dog-cost {
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 800;
   color: #8a5a00;
   background: #fbe8b8;
+  border: 1px solid rgba(212, 166, 74, 0.5);
   padding: 1px 6px;
   border-radius: 999px;
-  flex-shrink: 0;
 }
-.dog-role { font-size: 11px; color: var(--muted-text); line-height: 1.3; }
+.dog-role {
+  font-size: 10.5px;
+  color: var(--muted-text);
+  line-height: 1.3;
+}
 
 .preview-box {
   background: #fffaf0;
@@ -517,10 +589,23 @@ html, body {
   padding: 9px 10px;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 8px;
+  box-shadow: 0 3px 10px rgba(42, 33, 24, 0.08);
 }
-.preview-stats { display: flex; flex-wrap: wrap; gap: 5px; font-size: 12px; font-weight: 700; }
-.stat-chip { background: var(--parchment-2); padding: 3px 7px; border-radius: 6px; }
+.preview-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.preview-meta {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.preview-stats { display: flex; flex-wrap: wrap; gap: 4px; font-size: 11.5px; font-weight: 700; }
+.stat-chip { background: var(--parchment-2); padding: 2px 6px; border-radius: 6px; }
 .stat-chip.sight { background: #dbeafe; color: #1d4ed8; }
 
 .act-btn {
@@ -563,32 +648,31 @@ html, body {
   background: #fffaf0;
   border: 1.5px solid var(--parchment-border);
   border-radius: 12px;
-  padding: 9px 10px;
+  padding: 8px 9px;
   gap: 8px;
 }
-.tower-meta { font-size: 11.5px; color: var(--muted-text); margin-top: 3px; }
+.tower-hero-left {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  flex: 1;
+}
+.tower-hero-txt { min-width: 0; }
+.tower-meta { font-size: 11px; color: var(--muted-text); margin-top: 3px; line-height: 1.35; }
 .sight-badge {
   display: inline-block;
-  margin-left: 4px;
-  padding: 1px 6px;
+  margin-left: 3px;
+  padding: 1px 5px;
   border-radius: 999px;
   background: #dbeafe;
   color: #1e40af;
-  font-size: 10.5px;
+  font-size: 10px;
   font-weight: 800;
 }
 
-/* 4 種索敵策略 2x2 佈局，超窄螢幕也不會擠爆 */
-.target-row {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 6px;
-}
-.train-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 6px;
-}
+.target-row { display: grid; grid-template-columns: repeat(2, 1fr); gap: 6px; }
+.train-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
 .train-btn {
   min-height: 54px;
   padding: 6px 4px;
@@ -639,6 +723,7 @@ html, body {
 }
 .dps-row:active { background: #e8f5ee; }
 .dps-top { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: 800; gap: 6px; }
+.dps-who { display: inline-flex; align-items: center; gap: 6px; min-width: 0; }
 .dps-badges { display: inline-flex; gap: 4px; align-items: center; flex-shrink: 0; }
 .badge-mvp { background: #f59e0b; color: #fff; font-size: 10px; padding: 1px 6px; border-radius: 999px; }
 .badge-slack { background: #64748b; color: #fff; font-size: 10px; padding: 1px 6px; border-radius: 999px; }
@@ -646,7 +731,7 @@ html, body {
 .dps-bar-fill { height: 100%; background: linear-gradient(90deg, #1f7a5c, #d4a64a); border-radius: 999px; }
 .dps-sub { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted-text); font-weight: 700; }
 
-/* 敵軍反制情報卡 (v1.3) */
+/* 敵軍反制情報卡 */
 .intel-card {
   background: #fffaf0;
   border: 1.5px solid var(--parchment-border);
@@ -655,20 +740,23 @@ html, body {
   margin-bottom: 8px;
 }
 .intel-card.highlight { border-color: var(--jade); background: #edf8f2; }
+.intel-top {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin-bottom: 5px;
+}
 .intel-head {
+  flex: 1;
+  min-width: 0;
   display: flex;
   justify-content: space-between;
   align-items: center;
   font-size: 13px;
   font-weight: 900;
-  margin-bottom: 4px;
+  gap: 6px;
 }
-.intel-tag {
-  font-size: 10.5px;
-  padding: 2px 7px;
-  border-radius: 999px;
-  font-weight: 800;
-}
+.intel-tag { font-size: 10.5px; padding: 2px 7px; border-radius: 999px; font-weight: 800; white-space: nowrap; }
 .intel-tag.shield { background: #e0f2fe; color: #0369a1; }
 .intel-tag.stealth { background: #f3e8ff; color: #7e22ce; }
 .intel-tag.medic { background: #dcfce7; color: #15803d; }
@@ -684,9 +772,7 @@ html, body {
   line-height: 1.45;
 }
 
-/* =========================================================
-   跨裝置斷點 1：超窄直立螢幕（Z Fold 封面螢幕、iPhone SE / mini、小螢幕 Android）
-   ========================================================= */
+/* 跨裝置斷點 1：超窄直立螢幕 */
 @media (max-width: 430px) and (orientation: portrait) {
   #topBar {
     flex-direction: column;
@@ -700,25 +786,25 @@ html, body {
   .icon-btn.text-pill { font-size: 11px; }
   .lord-btn, .wave-btn { min-height: 42px; padding: 7px 10px; }
   .lord-txt { font-size: 12px; }
-  .cmd-panel { max-height: 67%; }
+  .cmd-panel { max-height: 68%; }
+  .dog-avatar-sm { width: 40px; height: 40px; }
 }
 
 @media (max-width: 355px) and (orientation: portrait) {
   .lord-btn { padding: 7px 8px; }
   .wave-btn { padding: 7px 9px; font-size: 12px; }
-  .dog-name { font-size: 12px; }
+  .dog-name { font-size: 11.5px; }
+  .dog-avatar-sm { width: 36px; height: 36px; }
 }
 
-/* =========================================================
-   跨裝置斷點 2：三星 Galaxy Z Fold 展開態／平板／桌機雙欄
-   ========================================================= */
+/* 跨裝置斷點 2：Z Fold 展開態／平板／桌機雙欄 */
 @media (min-width: 660px) and (min-height: 480px) {
   .cmd-panel {
     position: relative;
     left: auto;
     right: auto;
     bottom: auto;
-    flex: 0 0 clamp(290px, 36vw, 365px);
+    flex: 0 0 clamp(300px, 37vw, 375px);
     max-height: none;
     height: 100%;
     border-top: none;
@@ -737,9 +823,7 @@ html, body {
   #stageHudBottom { right: 10px; }
 }
 
-/* =========================================================
-   跨裝置斷點 3：手機橫向模式（iPhone / Android 橫擺）
-   ========================================================= */
+/* 跨裝置斷點 3：手機橫向模式 */
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 540px) {
   #topBar { padding: 4px calc(10px + var(--safe-r)) 4px calc(10px + var(--safe-l)); }
   .res-pill { padding: 3px 8px; font-size: 12px; }
@@ -749,7 +833,7 @@ html, body {
     left: auto;
     right: auto;
     bottom: auto;
-    flex: 0 0 clamp(270px, 40vw, 325px);
+    flex: 0 0 clamp(280px, 41vw, 340px);
     max-height: none;
     height: 100%;
     border-top: none;

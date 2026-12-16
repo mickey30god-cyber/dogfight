@@ -1,8 +1,7 @@
-/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.3 — 敵軍反制生態（護盾／隱形／醫療）、跨裝置視口與 DPS 戰報 */
+/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.3.5 — 美術建模串接、武將立繪介面、敵軍反制與跨裝置視口引擎 */
 (function(DG) {
   'use strict';
 
-  // 舊版 iOS Safari (<15.4) Canvas roundRect 相容補丁
   if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
     CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
       const rr = Math.min(typeof r === 'number' ? r : (r && r[0]) || 0, Math.abs(w) / 2, Math.abs(h) / 2);
@@ -140,11 +139,7 @@
 
   function dist(ax, ay, bx, by) { return Math.hypot(ax - bx, ay - by); }
   function getTowerAtPad(padId) { return state.towers.find(t => t.padId === padId) || null; }
-
-  // 判斷犬將是否擁有「反隱真視」（諸葛亮天生具備，或任何犬將鷹眼鍛煉 >= +2）
-  function towerHasTrueSight(t) {
-    return !!DG.DOGS[t.type].trueSight || t.trainRng >= 2;
-  }
+  function towerHasTrueSight(t) { return !!DG.DOGS[t.type].trueSight || t.trainRng >= 2; }
 
   function getActiveBonds(extraType = null) {
     const present = new Set(state.towers.map(t => t.type));
@@ -263,7 +258,6 @@
     return { x: (sx - state.offsetX) / s, y: (sy - state.offsetY) / s };
   }
 
-  // 更新頂部 HUD、羈絆與「本波／下波特種敵軍預警」
   function syncHud() {
     uiGold.textContent = Math.floor(state.gold);
     uiLives.textContent = state.lives;
@@ -272,7 +266,6 @@
     const bonds = getActiveBonds();
     bondBar.innerHTML = bonds.map(b => `<span class="bond-chip" title="${b.desc}">✨ ${b.name}</span>`).join('');
 
-    // 特種敵軍預警（激戰中顯示本波，整備中顯示下一波）
     const targetWave = state.waveActive ? state.wave : state.wave + 1;
     const wCfg = DG.getWaveConfig(targetWave);
     const prefix = state.waveActive ? `第${targetWave}波` : `下波預警`;
@@ -331,28 +324,33 @@
     renderIntelPanel(highlightKey);
   }
 
+  // 敵軍反制情報圖鑑（附高細節敵軍頭像）
   function renderIntelPanel(highlightKey = null) {
     panelTag.textContent = '敵情圖鑑';
-    panelTitle.textContent = 'v1.3 特種敵軍與反制生態';
+    panelTitle.textContent = '特種敵軍與反制生態';
 
     const keyMap = { shield: 'bubble_shield', stealth: 'flea_assassin', medic: 'medic_syringe' };
     const hiId = keyMap[highlightKey] || null;
 
     panelBody.innerHTML = DG.ENEMY_INTEL.map(item => `
       <div class="intel-card ${hiId === item.id ? 'highlight' : ''}">
-        <div class="intel-head">
-          <span>${item.name}</span>
-          <span class="intel-tag ${item.tagCls}">${item.tag}</span>
+        <div class="intel-top">
+          <img class="enemy-avatar" src="${DG.getEnemyPortrait(item.id)}" alt="${item.name}" />
+          <div class="intel-head">
+            <span>${item.name}</span>
+            <span class="intel-tag ${item.tagCls}">${item.tag}</span>
+          </div>
         </div>
         <div class="intel-body">${item.mech}</div>
         <div class="intel-counter">💡 ${item.counter}</div>
       </div>
     `).join('') + `
       <div class="hint-box">
-        <strong>戰術小抄：</strong>善用犬將面板的 <strong>【專切特種】</strong> 索敵模式，讓呂布或趙雲優先點殺後排醫療針筒兵；鷹眼鍛煉 <strong>+2</strong> 就能讓任意犬將具備 👁️ 反隱能力！
+        <strong>戰術小抄：</strong>善用犬將面板的 <strong>【專切特種】</strong> 索敵模式點殺後排醫療針筒兵；鷹眼鍛煉 <strong>+2</strong> 就能讓任意犬將具備 👁️ 反隱能力！
       </div>`;
   }
 
+  // 右側／底部軍帳面板（全面掛載六大犬將高解析立繪頭像）
   function renderPanel() {
     if (state.panelMode === 'dps') { renderDpsPanel(); return; }
     if (state.panelMode === 'intel') { renderIntelPanel(); return; }
@@ -360,13 +358,15 @@
     if (state.selectedPadId === null) {
       panelTag.textContent = '軍帳';
       panelTitle.textContent = '點選翡翠石座佈陣';
+      const rosterIcons = DG.DOG_ORDER.map(id =>
+        `<img class="dog-avatar-sm" src="${DG.getDogPortrait(id, 1)}" title="${DG.DOGS[id].name}" alt="${DG.DOGS[id].name}" />`
+      ).join('');
       panelBody.innerHTML = `
         <div class="hint-box">
-          <strong>【v1.3 敵軍反制戰術】</strong><br/>
-          點擊戰場上任一顆 <strong>翡翠石座 (+)</strong> 預覽射程與羈絆並部署犬將。<br/><br/>
-          🛡️ <strong>護盾泡澡球</strong>：靠高頻攻速、暴擊或破甲擊破<br/>
-          👻 <strong>隱形刺客</strong>：諸葛亮天生破隱，或鷹眼鍛煉 <strong>+2</strong> 反隱<br/>
-          💉 <strong>醫療針筒兵</strong>：切換【專切特種】優先點殺後排！
+          <div class="roster-strip">${rosterIcons}</div>
+          <strong>【六大三國犬將待命中】</strong><br/>
+          點擊戰場上任一顆 <strong>翡翠石座 (+)</strong>，即可查看犬將立繪、預覽射程與羈絆連線並部署！<br/><br/>
+          🛡️ <strong>護盾球</strong>：高頻／暴擊破盾 · 👻 <strong>刺客</strong>：諸葛亮或鷹眼 +2 反隱 · 💉 <strong>針筒兵</strong>：切【專切特種】點殺
         </div>`;
       return;
     }
@@ -375,8 +375,9 @@
     const tower = getTowerAtPad(pad.id);
 
     if (!tower) {
+      // 空石座：帶武將頭像圖案的 6 犬選擇卡＋放大預覽立繪
       panelTag.textContent = `石座 #${pad.id + 1}`;
-      panelTitle.textContent = '預覽並部署三國犬將';
+      panelTitle.textContent = '選擇並部署三國犬將';
       const selDef = DG.DOGS[state.previewDogType];
       const canBuy = state.gold >= selDef.cost;
       const cardsHtml = DG.DOG_ORDER.map(id => {
@@ -385,9 +386,12 @@
         const dis = state.gold < d.cost ? 'cant-afford' : '';
         return `
           <button class="dog-card ${sel} ${dis}" data-preview="${id}">
-            <div class="dog-card-top">
-              <span class="dog-name">${d.name}</span>
-              <span class="dog-cost">🍖${d.cost}</span>
+            <div class="dog-card-head">
+              <img class="dog-avatar-sm" src="${DG.getDogPortrait(id, 1)}" alt="${d.name}" />
+              <div class="dog-card-info">
+                <span class="dog-name">${d.name}</span>
+                <span class="dog-cost">🍖${d.cost}</span>
+              </div>
             </div>
             <div class="dog-role">${d.role}</div>
           </button>`;
@@ -396,13 +400,18 @@
       panelBody.innerHTML = `
         <div class="deploy-grid">${cardsHtml}</div>
         <div class="preview-box">
-          <div><strong>${selDef.name}</strong> · <small>${selDef.title}（${selDef.breed}）</small></div>
-          <div class="preview-stats">
-            <span class="stat-chip">⚔️ 攻 ${selDef.atk}</span>
-            <span class="stat-chip">⚡ 速 ${selDef.aspd}/s</span>
-            <span class="stat-chip">🎯 程 ${selDef.range}</span>
-            <span class="stat-chip">💥 暴 ${Math.round(selDef.crit * 100)}%</span>
-            ${selDef.trueSight ? '<span class="stat-chip sight">👁️ 天生破隱</span>' : ''}
+          <div class="preview-head">
+            <img class="dog-avatar-lg" src="${DG.getDogPortrait(selDef.id, 1)}" alt="${selDef.name}" />
+            <div class="preview-meta">
+              <div><strong>${selDef.name}</strong> · <small>${selDef.title}（${selDef.breed}）</small></div>
+              <div class="preview-stats">
+                <span class="stat-chip">⚔️ ${selDef.atk}</span>
+                <span class="stat-chip">⚡ ${selDef.aspd}/s</span>
+                <span class="stat-chip">🎯 ${selDef.range}</span>
+                <span class="stat-chip">💥 ${Math.round(selDef.crit * 100)}%</span>
+                ${selDef.trueSight ? '<span class="stat-chip sight">👁️ 破隱</span>' : ''}
+              </div>
+            </div>
           </div>
           <button id="btnConfirmDeploy" class="act-btn jade full" ${canBuy ? '' : 'disabled'}>
             ${canBuy ? `✅ 確認部署 ${selDef.name}（🍖${selDef.cost}）` : `肉乾不足（需 🍖${selDef.cost}）`}
@@ -417,6 +426,7 @@
       return;
     }
 
+    // 已部署犬將：動態等級立繪頭像＋升級＋索敵＋鍛煉＋專精
     const def = DG.DOGS[tower.type];
     const st = computeTowerStats(tower);
     const upCost = tower.lv < 5 ? Math.round(def.cost * (0.75 + tower.lv * 0.55)) : 0;
@@ -449,13 +459,15 @@
 
     panelBody.innerHTML = `
       <div class="tower-hero">
-        <div>
-          <strong>${def.name}</strong> <small>Lv.${tower.lv} / 5</small>
-          ${st.trueSight ? '<span class="sight-badge">👁️ 反隱啟用</span>' : ''}
-          <div class="tower-meta">⚔️${st.atk} · ⚡${st.aspd}/s · 🎯${st.range} · 💥${Math.round(st.crit * 100)}%</div>
+        <div class="tower-hero-left">
+          <img class="dog-avatar-lg" src="${DG.getDogPortrait(tower.type, tower.lv)}" alt="${def.name}" />
+          <div class="tower-hero-txt">
+            <div><strong>${def.name}</strong> <small>Lv.${tower.lv}/5</small>${st.trueSight ? '<span class="sight-badge">👁️反隱</span>' : ''}</div>
+            <div class="tower-meta">⚔️${st.atk} · ⚡${st.aspd}/s<br/>🎯${st.range} · 💥${Math.round(st.crit * 100)}%</div>
+          </div>
         </div>
         <button id="btnUpgradeLv" class="act-btn gold" ${tower.lv >= 5 || state.gold < upCost ? 'disabled' : ''}>
-          ${tower.lv >= 5 ? '✨ 滿級' : `⬆️ 升等 🍖${upCost}`}
+          ${tower.lv >= 5 ? '✨ 滿級' : `⬆️ 升等<br/>🍖${upCost}`}
         </button>
       </div>
 
@@ -504,7 +516,7 @@
       tower.invested += upCost;
       tower.lv++;
       AudioSys.build();
-      spawnBurst(tower.x, tower.y, '#facc15', 14);
+      spawnBurst(tower.x, tower.y, '#facc15', 16);
       syncHud();
       renderPanel();
     };
@@ -561,6 +573,7 @@
     };
   }
 
+  // 即時戰報 (DPS)（每隻狗旁顯示專屬立繪頭像）
   function renderDpsPanel() {
     panelTag.textContent = '即時戰報';
     panelTitle.textContent = '全軍輸出與划水監控';
@@ -587,7 +600,10 @@
       return `
         <div class="dps-row" data-focus-pad="${item.t.padId}">
           <div class="dps-top">
-            <span>#${item.t.padId + 1} ${def.name} Lv.${item.t.lv}</span>
+            <span class="dps-who">
+              <img class="dog-avatar-xs" src="${DG.getDogPortrait(item.t.type, item.t.lv)}" alt="${def.name}" />
+              <span>#${item.t.padId + 1} ${def.name} Lv.${item.t.lv}</span>
+            </span>
             <span class="dps-badges">
               ${isMvp ? '<span class="badge-mvp">👑 MVP</span>' : ''}
               ${isSlack ? '<span class="badge-slack">🐟 划水中</span>' : ''}
@@ -642,6 +658,7 @@
       cd: 0,
       atkCount: 0,
       rampStacks: 0,
+      aimAngle: 0,
       animRecoil: 0,
       waveDmg: 0,
       totalDmg: 0,
@@ -649,7 +666,7 @@
       recentHits: []
     });
     AudioSys.build();
-    spawnBurst(pad.x, pad.y, def.color, 14);
+    spawnBurst(pad.x, pad.y, def.color, 16);
     syncHud();
     renderPanel();
   }
@@ -762,12 +779,9 @@
     if (!enemy || !enemy.stealth) return;
     const wasHidden = enemy.revealedTimer <= 0;
     enemy.revealedTimer = Math.max(enemy.revealedTimer, dur);
-    if (wasHidden && showText) {
-      spawnFloat(enemy.x, enemy.y - 12, '👁️ 破隱!', '#60a5fa', 14);
-    }
+    if (wasHidden && showText) spawnFloat(enemy.x, enemy.y - 12, '👁️ 破隱!', '#60a5fa', 14);
   }
 
-  // 核心傷害結算（v1.3 加入護盾吸收、高頻保底削盾、破甲/暴擊/真傷碎盾倍率）
   function dealDamage(tower, enemy, rawDmg, opts = {}) {
     if (!enemy || enemy.hp <= 0) return;
     const isTrue = !!opts.isTrue;
@@ -791,7 +805,6 @@
     dmg = Math.round(dmg);
     enemy.hitFlash = 0.075;
 
-    // 護盾吸收與反制倍率計算
     let dealtTotal = dmg;
     if (enemy.shield > 0) {
       let shieldMult = opts.shieldMult || 0.52;
@@ -800,7 +813,6 @@
       else if (enemy.armorBreak > 0) shieldMult = Math.max(shieldMult, 1.75);
       if (tower && getActiveBonds().some(b => b.id === 'five_tigers')) shieldMult += 0.35;
 
-      // 高頻攻擊保底削盾（每次命中至少剝掉 6% 最大護盾，獎勵趙雲與疾風鍛煉）
       const minChip = isDot ? 0 : Math.ceil(enemy.maxShield * 0.06);
       const shieldDmg = Math.max(minChip, Math.round(dmg * shieldMult));
       const absorbed = Math.min(enemy.shield, shieldDmg);
@@ -814,7 +826,6 @@
       }
 
       if (enemy.shield <= 0) {
-        // 破盾爆炸＋短暫暈眩
         enemy.shield = 0;
         if (!enemy.isBoss) enemy.stunTimer = Math.max(enemy.stunTimer, 0.65);
         state.effects.push({ kind: 'ring', x: enemy.x, y: enemy.y, r: enemy.radius + 26, color: '#38bdf8', life: 0.32, maxLife: 0.32 });
@@ -829,7 +840,6 @@
       return;
     }
 
-    // 正常扣血
     enemy.hp -= dmg;
     if (tower) {
       tower.waveDmg += dealtTotal;
@@ -856,7 +866,6 @@
     }
   }
 
-  // 索敵邏輯（忽略未顯形的隱形刺客；新增「專切特種」模式優先狙殺醫療兵）
   function findTarget(tower, range) {
     const inRange = state.enemies.filter(e => {
       if (e.hp <= 0) return false;
@@ -883,6 +892,7 @@
     const st = computeTowerStats(t);
     t.atkCount++;
     t.animRecoil = 1;
+    t.aimAngle = Math.atan2(target.y - t.y, target.x - t.x);
 
     if (t.type === 'liubei') {
       state.gold += def.goldPerHit + (t.branch3 === 'jerky_trade' ? 3 : 0);
@@ -927,7 +937,7 @@
     }
 
     if (t.type === 'guanyu' && t.branch3 === 'side_eye') {
-      const ang = Math.atan2(target.y - t.y, target.x - t.x);
+      const ang = t.aimAngle;
       const ex = t.x + Math.cos(ang) * st.range;
       const ey = t.y + Math.sin(ang) * st.range;
       state.effects.push({ kind: 'beam', x1: t.x, y1: t.y - 8, x2: ex, y2: ey, color: '#34d399', w: 5, life: 0.18, maxLife: 0.18 });
@@ -944,7 +954,7 @@
       return;
     }
 
-    const baseAngle = Math.atan2(target.y - t.y, target.x - t.x);
+    const baseAngle = t.aimAngle;
     const shots = (t.type === 'zhaoyun' && t.branch5 === 'dragon_flurry' && t.atkCount % 4 === 0)
       ? [-0.22, 0, 0.22] : [0];
 
@@ -1005,7 +1015,6 @@
     return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
   }
 
-  // 主更新迴圈
   function update(dt) {
     if (state.gameOver) return;
     state.time += dt;
@@ -1028,7 +1037,6 @@
       }
     }
 
-    // 真視反隱光環偵測（諸葛亮與鷹眼 >= +2 犬將）
     const sightTowers = state.towers.filter(towerHasTrueSight).map(t => ({ t, r: computeTowerStats(t).range }));
     if (sightTowers.length) {
       state.enemies.forEach(e => {
@@ -1042,7 +1050,6 @@
       });
     }
 
-    // 更新敵軍移動、異常狀態與醫療兵治療 AI
     for (let i = state.enemies.length - 1; i >= 0; i--) {
       const e = state.enemies[i];
       if (e.hp <= 0) { state.enemies.splice(i, 1); continue; }
@@ -1064,12 +1071,8 @@
         }
       }
 
-      if (e.stunTimer > 0) {
-        e.stunTimer -= dt;
-        continue;
-      }
+      if (e.stunTimer > 0) { e.stunTimer -= dt; continue; }
 
-      // 醫療針筒兵（或白袍獸醫）週期替受傷前排補血
       if (e.healer) {
         const def = DG.ENEMIES[e.type];
         e.healCd -= dt;
@@ -1078,8 +1081,7 @@
             .filter(a => a.hp > 0 && a.hp < a.maxHp && dist(e.x, e.y, a.x, a.y) <= def.healRange)
             .sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp));
           if (candidates.length > 0) {
-            const targets = candidates.slice(0, 2);
-            targets.forEach(ally => {
+            candidates.slice(0, 2).forEach(ally => {
               const pct = ally.isBoss ? Math.min(0.06, def.healPct) : def.healPct;
               const antiMult = ally.antiHealTimer > 0 ? 0.5 : 1;
               const healAmt = Math.max(12, Math.round(ally.maxHp * pct * antiMult));
@@ -1103,14 +1105,11 @@
         const d = dist(e.x, e.y, tgt.x, tgt.y);
         if (d <= move) {
           e.x = tgt.x; e.y = tgt.y;
-          e.seg++;
-          e.prog += d;
-          move -= d;
+          e.seg++; e.prog += d; move -= d;
         } else {
           e.x += ((tgt.x - e.x) / d) * move;
           e.y += ((tgt.y - e.y) / d) * move;
-          e.prog += move;
-          move = 0;
+          e.prog += move; move = 0;
         }
       }
 
@@ -1125,7 +1124,6 @@
       }
     }
 
-    // 更新犬將冷卻與索敵
     state.towers.forEach(t => {
       if (t.animRecoil > 0) t.animRecoil = Math.max(0, t.animRecoil - dt * 5);
       if (t.cd > 0) t.cd -= dt;
@@ -1139,7 +1137,6 @@
       }
     });
 
-    // 更新彈道
     for (let i = state.projs.length - 1; i >= 0; i--) {
       const p = state.projs[i];
       p.life -= dt;
@@ -1170,7 +1167,6 @@
       }
     }
 
-    // 更新特效與跳字
     for (let i = state.effects.length - 1; i >= 0; i--) {
       const ef = state.effects[i];
       ef.life -= dt;
@@ -1276,7 +1272,6 @@
 
     DG.drawEnvironment(ctx, state.time);
 
-    // 選中石座／塔座預覽射程圈與羈絆連線
     if (state.selectedPadId !== null) {
       const pad = DG.PADS[state.selectedPadId];
       const existing = getTowerAtPad(pad.id);
@@ -1321,7 +1316,6 @@
 
     state.projs.forEach(p => DG.drawProjectile(ctx, p));
 
-    // 特效（雷射、治療光束、破盾環、粒子）
     state.effects.forEach(ef => {
       const alpha = Math.max(0, ef.life / ef.maxLife);
       ctx.save();
@@ -1412,11 +1406,9 @@
     renderPanel();
   }
 
-  // 防 iOS Safari 原生手勢縮放
   document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
   document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
 
-  // 觸控／滑鼠互動
   const pointers = new Map();
   let dragStart = null;
   let moved = false;
@@ -1493,7 +1485,6 @@
     clampPan(rect.width, rect.height);
   }, { passive: false });
 
-  // 按鈕綁定
   btnNextWave.onclick = startNextWave;
 
   btnLordSkill.onclick = () => {
@@ -1504,7 +1495,6 @@
     state.lordCd = hasFeast ? 21 : 30;
     AudioSys.skill();
     triggerShake(6);
-    // v1.3：主公灑肉乾順便震出全場隱形刺客 4 秒！
     state.enemies.forEach(e => {
       if (e.hp > 0 && e.stealth) revealEnemy(e, 4.0, true);
     });
@@ -1515,11 +1505,8 @@
   };
 
   btnIntel.onclick = () => {
-    if (state.panelMode === 'intel' && !cmdPanel.classList.contains('closed')) {
-      closePanel();
-    } else {
-      openIntelPanel();
-    }
+    if (state.panelMode === 'intel' && !cmdPanel.classList.contains('closed')) closePanel();
+    else openIntelPanel();
   };
 
   btnDps.onclick = () => {
