@@ -1,4 +1,4 @@
-/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.4-hd2d — Three.js HD-2D 立體水墨庭院＋高清精靈引擎 */
+/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.5.5 — Three.js HD-2D 立體水墨庭院＋高清精靈引擎 */
 window.DG = window.DG || {};
 
 (function(DG) {
@@ -442,9 +442,9 @@ window.DG = window.DG || {};
     const rand = mulberry32(20261216);
 
     const g = ctx.createLinearGradient(0, 0, 0, DG.WORLD_H);
-    g.addColorStop(0, '#2b3630');
-    g.addColorStop(0.5, '#334039');
-    g.addColorStop(1, '#252f2a');
+    g.addColorStop(0, '#5a685c');
+    g.addColorStop(0.5, '#687769');
+    g.addColorStop(1, '#526054');
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, DG.WORLD_W, DG.WORLD_H);
 
@@ -455,13 +455,13 @@ window.DG = window.DG || {};
       const offset = (row % 2) * (bw / 2);
       for (let x = -offset; x < DG.WORLD_W; x += bw) {
         const shade = (rand() - 0.5) * 18;
-        const r = Math.round(58 + shade), gr = Math.round(69 + shade), b = Math.round(62 + shade);
+        const r = Math.round(118 + shade), gr = Math.round(130 + shade), b = Math.round(116 + shade);
         ctx.fillStyle = `rgb(${r},${gr},${b})`;
         ctx.fillRect(x + 1.8, y + 1.8, bw - 3.6, bh - 3.6);
-        ctx.fillStyle = 'rgba(255, 245, 220, 0.06)';
+        ctx.fillStyle = 'rgba(255, 250, 232, 0.14)';
         ctx.fillRect(x + 2, y + 2, bw - 4, 2.2);
         if (rand() < 0.25) {
-          ctx.strokeStyle = 'rgba(12, 16, 14, 0.42)'; ctx.lineWidth = 1.1;
+          ctx.strokeStyle = 'rgba(42, 50, 44, 0.35)'; ctx.lineWidth = 1.1;
           ctx.beginPath();
           const cx = x + 12 + rand() * 38, cy = y + 10 + rand() * 24;
           ctx.moveTo(cx, cy); ctx.lineTo(cx + (rand() - 0.5) * 20, cy + (rand() - 0.5) * 15);
@@ -473,8 +473,8 @@ window.DG = window.DG || {};
     // 青苔暈染
     [[58,130,68],[735,165,72],[95,815,82],[715,790,68],[395,255,48],[412,620,62],[640,220,52],[150,460,56]].forEach(([mx,my,mr]) => {
       const mg = ctx.createRadialGradient(mx, my, 4, mx, my, mr);
-      mg.addColorStop(0, 'rgba(62, 134, 88, 0.45)');
-      mg.addColorStop(0.65, 'rgba(38, 92, 60, 0.18)');
+      mg.addColorStop(0, 'rgba(76, 162, 102, 0.52)');
+      mg.addColorStop(0.65, 'rgba(54, 126, 78, 0.22)');
       mg.addColorStop(1, 'rgba(38, 92, 60, 0)');
       ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill();
     });
@@ -487,11 +487,11 @@ window.DG = window.DG || {};
       ctx.moveTo(DG.PATH[0].x, DG.PATH[0].y);
       for (let i = 1; i < DG.PATH.length; i++) ctx.lineTo(DG.PATH[i].x, DG.PATH[i].y);
     };
-    ctx.strokeStyle = '#141c18'; ctx.lineWidth = 74; trace(); ctx.stroke();
-    ctx.strokeStyle = '#535e56'; ctx.lineWidth = 62; trace(); ctx.stroke();
-    ctx.strokeStyle = '#737d72'; ctx.lineWidth = 48; trace(); ctx.stroke();
-    ctx.strokeStyle = '#858e81'; ctx.lineWidth = 34; trace(); ctx.stroke();
-    ctx.strokeStyle = 'rgba(245, 208, 120, 0.48)'; ctx.lineWidth = 2.6;
+    ctx.strokeStyle = '#2d3730'; ctx.lineWidth = 74; trace(); ctx.stroke();
+    ctx.strokeStyle = '#8e9280'; ctx.lineWidth = 62; trace(); ctx.stroke();
+    ctx.strokeStyle = '#b4b29c'; ctx.lineWidth = 48; trace(); ctx.stroke();
+    ctx.strokeStyle = '#c8c4ad'; ctx.lineWidth = 34; trace(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(255, 224, 130, 0.62)'; ctx.lineWidth = 2.6;
     ctx.setLineDash([12, 16]); trace(); ctx.stroke(); ctx.setLineDash([]);
     ctx.restore();
 
@@ -657,8 +657,8 @@ window.DG = window.DG || {};
 
       // Scene ＋ 遠景水墨霧
       this.scene = new THREE.Scene();
-      this.scene.background = new THREE.Color(0x111a17);
-      this.scene.fog = new THREE.FogExp2(0x111a17, 0.0042);
+      this.scene.background = new THREE.Color(0x273a34);
+      this.scene.fog = new THREE.FogExp2(0x273a34, 0.0022);
 
       // PerspectiveCamera
       this.camera = new THREE.PerspectiveCamera(40, 1, 1, 420);
@@ -747,11 +747,11 @@ window.DG = window.DG || {};
 
     buildLights() {
       // 天地環境光（偏水墨青藍＋暖地反光）
-      const hemi = new THREE.HemisphereLight(0xcbe8df, 0x2a332e, 0.85);
+      const hemi = new THREE.HemisphereLight(0xf2fff8, 0x6c7a6b, 1.25);
       this.scene.add(hemi);
 
       // 主月光方向光（投射真實柔陰影）
-      const dir = new THREE.DirectionalLight(0xfff1d6, 0.95);
+      const dir = new THREE.DirectionalLight(0xfff8e6, 1.25);
       dir.position.set(36, 78, 32);
       dir.castShadow = true;
       dir.shadow.mapSize.width = 1024;
@@ -771,7 +771,7 @@ window.DG = window.DG || {};
       // 1. 庭院立體石台
       const groundTex = buildGroundTexture();
       const topMat = new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.88, metalness: 0.05 });
-      const sideMat = new THREE.MeshStandardMaterial({ color: 0x1e2824, roughness: 0.92 });
+      const sideMat = new THREE.MeshStandardMaterial({ color: 0x3b4941, roughness: 0.88 });
       const baseGeo = new THREE.BoxGeometry(80, 6, 100);
       const baseMesh = new THREE.Mesh(baseGeo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
       baseMesh.position.set(0, -3, 0);
@@ -780,7 +780,7 @@ window.DG = window.DG || {};
 
       // 外圍寬闊深色石坪襯底
       const outerGeo = new THREE.PlaneGeometry(320, 320);
-      const outerMat = new THREE.MeshStandardMaterial({ color: 0x101815, roughness: 0.98 });
+      const outerMat = new THREE.MeshStandardMaterial({ color: 0x22332c, roughness: 0.95 });
       const outer = new THREE.Mesh(outerGeo, outerMat);
       outer.rotation.x = -Math.PI / 2;
       outer.position.y = -6.02;
@@ -794,8 +794,8 @@ window.DG = window.DG || {};
       const waterGeo = new THREE.CircleGeometry(16.8, 36);
       waterGeo.scale(1, 0.34, 1);
       const waterMat = new THREE.MeshStandardMaterial({
-        color: 0x165e54,
-        emissive: 0x072622,
+        color: 0x1e8a7a,
+        emissive: 0x0c423a,
         roughness: 0.18,
         metalness: 0.35
       });
@@ -922,8 +922,8 @@ window.DG = window.DG || {};
     buildBridge3D(cx, cz) {
       const g = new THREE.Group();
       g.position.set(cx, 0, cz);
-      const woodMat = new THREE.MeshStandardMaterial({ color: 0x7c2d23, roughness: 0.78 });
-      const railMat = new THREE.MeshStandardMaterial({ color: 0xb03c2e, roughness: 0.65 });
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x9c3b2c, roughness: 0.72 });
+      const railMat = new THREE.MeshStandardMaterial({ color: 0xd44d3b, roughness: 0.58 });
       const goldMat = new THREE.MeshStandardMaterial({ color: 0xf5d078, roughness: 0.35, metalness: 0.65 });
 
       const steps = 11;
@@ -1123,8 +1123,8 @@ window.DG = window.DG || {};
     buildBamboo3D(x, z, seed) {
       const g = new THREE.Group();
       g.position.set(x, 0, z);
-      const stalkMat = new THREE.MeshStandardMaterial({ color: 0x1d523d, roughness: 0.72 });
-      const leafMat = new THREE.MeshStandardMaterial({ color: 0x236c4d, roughness: 0.65, side: THREE.DoubleSide });
+      const stalkMat = new THREE.MeshStandardMaterial({ color: 0x2c7858, roughness: 0.68 });
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x3ba072, roughness: 0.6, side: THREE.DoubleSide });
 
       for (let i = 0; i < 3; i++) {
         const h = 12 + ((seed + i) % 4) * 3.2;
@@ -1150,7 +1150,7 @@ window.DG = window.DG || {};
     },
 
     buildPads() {
-      const jadeMat = new THREE.MeshStandardMaterial({ color: 0x22634c, roughness: 0.42, metalness: 0.15 });
+      const jadeMat = new THREE.MeshStandardMaterial({ color: 0x2b8565, roughness: 0.38, metalness: 0.12 });
       const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4a64a, roughness: 0.32, metalness: 0.7 });
       const pickMat = new THREE.MeshBasicMaterial({ visible: false });
 
@@ -1239,9 +1239,9 @@ window.DG = window.DG || {};
       this.camera.updateProjectionMatrix();
 
       // 依直立／展開／橫向自動算出完美包覆 10 座石座的最佳鏡頭距離
-      const fitDist = aspect < 0.78 ? (116 / Math.max(0.55, aspect * 1.18))
-                    : aspect < 1.15 ? 132
-                    : 120;
+      const fitDist = aspect < 0.78 ? (98 / Math.max(0.58, aspect * 1.24))
+                    : aspect < 1.15 ? 104
+                    : 96;
       const ratio = this.baseDist > 0 ? (this.targetDist / this.baseDist) : 1;
       this.baseDist = fitDist;
       this.targetDist = Math.max(52, Math.min(205, fitDist * ratio));
@@ -1531,7 +1531,7 @@ window.DG = window.DG || {};
           // 反隱眼徽章
           const eyeSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.shared.eyeTex, transparent: true }));
           eyeSpr.scale.set(2.0, 2.0, 1);
-          eyeSpr.position.set(2.6, 7.8, 0);
+          eyeSpr.position.set(3.2, 10.2, 0);
           eyeSpr.visible = false;
           grp.add(eyeSpr);
 
@@ -1542,7 +1542,7 @@ window.DG = window.DG || {};
           for (let i = 0; i < bCount; i++) {
             const b = new THREE.Mesh(this.shared.bladeGeo, bMat);
             const a = (i / bCount) * Math.PI * 2;
-            b.position.set(Math.cos(a) * 4.0, 4.2, Math.sin(a) * 4.0);
+            b.position.set(Math.cos(a) * 4.9, 5.2, Math.sin(a) * 4.9);
             b.rotation.y = -a;
             bladeGrp.add(b);
           }
@@ -1558,7 +1558,7 @@ window.DG = window.DG || {};
         const seed = t.padId * 1.7;
         const recoil = t.animRecoil || 0;
         const bob = Math.sin(time * 3.5 + seed) * 0.24;
-        const baseSz = t.lv >= 5 ? 9.4 : t.lv >= 3 ? 8.7 : 8.1;
+        const baseSz = t.lv >= 5 ? 12.8 : t.lv >= 3 ? 11.8 : 10.8;
 
         const facingRight = Math.cos(t.aimAngle || 0) > 0.18;
         const flipX = (t.type === 'guanyu' || t.type === 'zhaoyun' || t.type === 'lubu' || t.type === 'zhuge')
@@ -1683,7 +1683,7 @@ window.DG = window.DG || {};
               depthWrite: false
             });
             shieldMesh = new THREE.Mesh(this.shared.shieldGeo, sMat);
-            const sr = e.isBoss ? 5.6 : 3.2;
+            const sr = e.isBoss ? 6.8 : 3.9;
             shieldMesh.scale.setScalar(sr);
             shieldMesh.position.y = sr * 0.92;
             grp.add(shieldMesh);
@@ -1696,7 +1696,7 @@ window.DG = window.DG || {};
           const hpSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: hpTex, transparent: true }));
           const hpW = e.isBoss ? 8.2 : 4.6;
           hpSpr.scale.set(hpW, hpW * 0.25, 1);
-          hpSpr.position.y = e.isBoss ? 12.8 : 6.4;
+          hpSpr.position.y = e.isBoss ? 15.6 : 8.2;
           grp.add(hpSpr);
 
           // 顯形破隱標記 👁️
@@ -1704,7 +1704,7 @@ window.DG = window.DG || {};
           if (e.stealth) {
             eyeSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.shared.eyeTex, transparent: true }));
             eyeSpr.scale.set(2.0, 2.0, 1);
-            eyeSpr.position.y = 7.8;
+            eyeSpr.position.y = 9.8;
             eyeSpr.visible = false;
             grp.add(eyeSpr);
           }
@@ -1719,7 +1719,7 @@ window.DG = window.DG || {};
         const hop = e.stunTimer > 0 ? 0 : Math.abs(Math.sin(time * 7.5 + e.prog * 0.08)) * 0.45;
         entry.group.position.set(w2x(e.x), by, w2z(e.y));
 
-        const baseSz = e.type === 'boss_vet' ? 12.2 : e.isBoss ? 9.8 : (e.radius * 0.25);
+        const baseSz = e.type === 'boss_vet' ? 15.6 : e.isBoss ? 12.6 : (e.radius * 0.34);
         const hitSq = e.hitFlash > 0 ? 1.16 : 1;
         entry.sprite.position.y = 0.1 + hop;
         entry.sprite.scale.set(baseSz * hitSq, baseSz * (2 - hitSq), 1);
@@ -1737,7 +1737,7 @@ window.DG = window.DG || {};
           if (e.shield > 0) {
             entry.shieldMesh.rotation.y = time * 1.4;
             const pulse = 1 + Math.sin(time * 6) * 0.04;
-            const sr = (e.isBoss ? 5.6 : 3.2) * pulse;
+            const sr = (e.isBoss ? 6.8 : 3.9) * pulse;
             entry.shieldMesh.scale.setScalar(sr);
           }
         }

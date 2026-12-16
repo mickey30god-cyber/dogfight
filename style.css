@@ -1,4 +1,4 @@
-/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.5 — 國風水墨美術升級＋武將立繪頭像樣式 */
+/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.5.5 — 國風水墨美術升級＋武將立繪頭像樣式 */
 :root {
   --ink-bg: #121715;
   --ink-deep: #0b0e0d;
@@ -449,7 +449,7 @@ html, body {
 }
 
 /* =========================================================
-   武將立繪與角色頭像框樣式 (v1.5)
+   武將立繪與角色頭像框樣式 (v1.5.5)
    ========================================================= */
 .dog-avatar-sm {
   width: 44px;
@@ -804,7 +804,7 @@ html, body {
     left: auto;
     right: auto;
     bottom: auto;
-    flex: 0 0 clamp(300px, 37vw, 375px);
+    flex: 0 0 clamp(255px, 31vw, 320px);
     max-height: none;
     height: 100%;
     border-top: none;
@@ -881,7 +881,7 @@ html, body {
 }
 .cam-hint.fade { opacity: 0; }
 /* =========================================================
-   v1.5 經濟利息膠囊、提前開波發光按鈕、戰報 Toast 與跨端存檔面板
+   v1.5.5 經濟利息膠囊、提前開波發光按鈕、戰報 Toast 與跨端存檔面板
    ========================================================= */
 .eco-bar {
   display: flex;
@@ -982,3 +982,29 @@ html, body {
 .save-status.err { color: #b91c1c; }
 
 .end-actions { flex-wrap: wrap; }
+/* =========================================================
+   v1.5.5 三星 Z Fold 摺疊／展開雙態最佳化與一鍵滿版戰場
+   ========================================================= */
+.side-toggle-btn { display: none; }
+
+@media (min-width: 660px) and (min-height: 480px) {
+  .side-toggle-btn { display: inline-flex; align-items: center; justify-content: center; }
+  #mainArea.side-collapsed .cmd-panel {
+    display: none !important;
+  }
+}
+
+/* Z Fold 摺疊封面螢幕（超窄長直立 <= 400px）極致省高配置 */
+@media (max-width: 400px) and (orientation: portrait) {
+  #topBar {
+    padding: calc(4px + var(--safe-t)) calc(6px + var(--safe-r)) 4px calc(6px + var(--safe-l));
+    gap: 4px;
+  }
+  .res-pill { padding: 3px 5px; font-size: 11.5px; }
+  .icon-btn { min-height: 31px; font-size: 13px; border-radius: 8px; }
+  .icon-btn.text-pill { font-size: 10.5px; }
+  .lord-btn, .wave-btn { min-height: 40px; padding: 6px 9px; border-radius: 12px; }
+  .cmd-panel { max-height: 60%; }
+  .deploy-grid { gap: 5px; }
+  .dog-card { padding: 5px 6px; }
+}

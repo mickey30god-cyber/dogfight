@@ -1,4 +1,4 @@
-/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.5 — HD-2D 3D 庭院 × 經濟利息 × 提前開波 × 單波重打與跨端存檔 */
+/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.5.5 — HD-2D 3D 庭院 × 經濟利息 × 提前開波 × 單波重打與跨端存檔 */
 (function(DG) {
   'use strict';
 
@@ -44,7 +44,9 @@
   const btnFps = document.getElementById('btnFps');
   const btnShake = document.getElementById('btnShake');
   const btnMute = document.getElementById('btnMute');
+  const mainArea = document.getElementById('mainArea');
   const btnCamPreset = document.getElementById('btnCamPreset');
+  const btnToggleSide = document.getElementById('btnToggleSide');
   const btnResetZoom = document.getElementById('btnResetZoom');
   const camHint = document.getElementById('camHint');
   const btnLordSkill = document.getElementById('btnLordSkill');
@@ -547,7 +549,14 @@
     if (btnSave) btnSave.classList.remove('active');
   }
 
-  function openPanel() { cmdPanel.classList.remove('closed'); }
+  function openPanel() {
+    cmdPanel.classList.remove('closed');
+    if (mainArea && mainArea.classList.contains('side-collapsed')) {
+      mainArea.classList.remove('side-collapsed');
+      if (btnToggleSide) btnToggleSide.textContent = '◧ 滿版';
+      setTimeout(() => { if (DG.Scene3D && DG.Scene3D.ready) DG.Scene3D.resize(state.fpsCap); }, 60);
+    }
+  }
   function closePanel() {
     cmdPanel.classList.add('closed');
     state.selectedPadId = null;
@@ -1813,6 +1822,14 @@
       const next = DG.Scene3D.setPreset((DG.Scene3D.camPreset + 1) % 3);
       btnCamPreset.textContent = PRESET_LABELS[next];
       syncHud();
+    };
+  }
+
+  if (btnToggleSide && mainArea) {
+    btnToggleSide.onclick = () => {
+      const collapsed = mainArea.classList.toggle('side-collapsed');
+      btnToggleSide.textContent = collapsed ? '◨ 軍帳' : '◧ 滿版';
+      setTimeout(() => { if (DG.Scene3D && DG.Scene3D.ready) DG.Scene3D.resize(state.fpsCap); }, 60);
     };
   }
 
