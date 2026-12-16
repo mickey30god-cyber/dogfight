@@ -1,4 +1,4 @@
-/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.3.5 — 國風水墨美術升級＋武將立繪頭像樣式 */
+/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.4-hd2d — 國風水墨美術升級＋武將立繪頭像樣式 */
 :root {
   --ink-bg: #121715;
   --ink-deep: #0b0e0d;
@@ -449,7 +449,7 @@ html, body {
 }
 
 /* =========================================================
-   武將立繪與角色頭像框樣式 (v1.3.5)
+   武將立繪與角色頭像框樣式 (v1.4-hd2d)
    ========================================================= */
 .dog-avatar-sm {
   width: 44px;
@@ -853,3 +853,30 @@ html, body {
   #stageHudBottom { bottom: calc(6px + var(--safe-b)); right: 10px; }
   #stageHudTop { top: 6px; right: 10px; }
 }
+/* 3D HD-2D 右上視角控制列與操控微提示 */
+.hud-top-right {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.cam-hint {
+  position: absolute;
+  bottom: calc(66px + var(--safe-b));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(12, 20, 17, 0.78);
+  border: 1px solid rgba(212, 166, 74, 0.45);
+  color: #f4e4bc;
+  font-size: 11px;
+  font-weight: 700;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 9;
+  transition: opacity 0.6s ease;
+}
+.cam-hint.fade { opacity: 0; }

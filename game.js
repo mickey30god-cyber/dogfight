@@ -1,4 +1,4 @@
-/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.3.6 — 美術建模串接、武將立繪介面、敵軍反制與跨裝置視口引擎 */
+/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.4-hd2d — HD-2D 立體庭院核心引擎、3D 運鏡、反制生態與 DPS 戰報 */
 (function(DG) {
   'use strict';
 
@@ -16,20 +16,17 @@
     };
   }
 
-  window.onerror = function(msg, src, line) {
+  function showErr(msg) {
     const b = document.getElementById('errBanner');
-    if (b) {
-      b.textContent = `系統提醒：${msg} (行 ${line})`;
-      b.classList.remove('hidden');
-    }
+    if (b) { b.textContent = msg; b.classList.remove('hidden'); }
+  }
+  window.onerror = function(msg, src, line) {
+    showErr(`系統提醒：${msg} (行 ${line})`);
   };
 
   // DOM 參照
   const canvas = document.getElementById('gameCanvas');
-  const ctx = canvas.getContext('2d');
   const stageWrap = document.getElementById('stageWrap');
-  const stageHudTop = document.getElementById('stageHudTop');
-  const stageHudBottom = document.getElementById('stageHudBottom');
   const uiGold = document.getElementById('uiGold');
   const uiLives = document.getElementById('uiLives');
   const uiWave = document.getElementById('uiWave');
@@ -41,7 +38,9 @@
   const btnFps = document.getElementById('btnFps');
   const btnShake = document.getElementById('btnShake');
   const btnMute = document.getElementById('btnMute');
+  const btnCamPreset = document.getElementById('btnCamPreset');
   const btnResetZoom = document.getElementById('btnResetZoom');
+  const camHint = document.getElementById('camHint');
   const btnLordSkill = document.getElementById('btnLordSkill');
   const lordCdEl = document.getElementById('lordCd');
   const btnNextWave = document.getElementById('btnNextWave');
@@ -114,7 +113,7 @@
     floats: [],
     selectedPadId: null,
     previewDogType: 'guanyu',
-    panelMode: 'idle', // 'idle' | 'pad' | 'dps' | 'intel'
+    panelMode: 'idle',
     dpsTab: 'wave',
     speed: 1,
     fpsCap: 60,
@@ -126,15 +125,7 @@
     totalKills: 0,
     bossBannerTimer: 0,
     gameOver: false,
-    victoryShown: false,
-    viewScale: 1,
-    baseScale: 1,
-    offsetX: 0,
-    offsetY: 0,
-    panX: 0,
-    panY: 0,
-    safeTopPad: 42,
-    safeBotPad: 64
+    victoryShown: false
   };
 
   function dist(ax, ay, bx, by) { return Math.hypot(ax - bx, ay - by); }
@@ -198,64 +189,17 @@
     };
   }
 
+  const sceneHelpers = {
+    getTowerAtPad,
+    computeTowerStats,
+    towerHasTrueSight
+  };
+
   // 跨裝置視口同步
   function syncViewportHeight() {
     const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || document.documentElement.clientHeight;
     if (vh > 180) document.documentElement.style.setProperty('--app-h', `${Math.round(vh)}px`);
-    resizeCanvas();
-  }
-
-  function resizeCanvas() {
-    const rect = stageWrap.getBoundingClientRect();
-    const w = Math.max(240, rect.width || window.innerWidth || 360);
-    const h = Math.max(220, rect.height || window.innerHeight * 0.72 || 480);
-
-    const maxDpr = state.fpsCap === 30 ? 1.5 : 2;
-    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
-    canvas.width = Math.round(w * dpr);
-    canvas.height = Math.round(h * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-
-    const topH = stageHudTop ? Math.max(22, Math.min(68, stageHudTop.offsetHeight + 10)) : 32;
-    const botH = stageHudBottom ? Math.max(54, Math.min(92, stageHudBottom.offsetHeight + 18)) : 66;
-    state.safeTopPad = topH;
-    state.safeBotPad = botH;
-
-    const availW = Math.max(180, w - 8);
-    const availH = Math.max(180, h - topH - botH);
-    state.baseScale = Math.min(availW / DG.WORLD_W, availH / DG.WORLD_H);
-
-    clampPan(w, h);
-    render();
-  }
-
-  function clampPan(w, h) {
-    const s = state.baseScale * state.viewScale;
-    const drawW = DG.WORLD_W * s;
-    const drawH = DG.WORLD_H * s;
-    const availH = Math.max(180, h - state.safeTopPad - state.safeBotPad);
-
-    const baseOffX = (w - drawW) / 2;
-    const baseOffY = state.viewScale <= 1.02
-      ? state.safeTopPad + (availH - drawH) / 2
-      : (h - drawH) / 2;
-
-    const maxPanX = Math.max(0, (drawW - w) / 2 + 12);
-    const maxPanY = Math.max(0, (drawH - availH) / 2 + 24);
-    state.panX = Math.max(-maxPanX, Math.min(maxPanX, state.panX));
-    state.panY = Math.max(-maxPanY, Math.min(maxPanY, state.panY));
-
-    state.offsetX = baseOffX + state.panX;
-    state.offsetY = baseOffY + state.panY;
-    btnResetZoom.classList.toggle('hidden', state.viewScale <= 1.02);
-  }
-
-  function screenToWorld(clientX, clientY) {
-    const rect = canvas.getBoundingClientRect();
-    const sx = clientX - rect.left;
-    const sy = clientY - rect.top;
-    const s = state.baseScale * state.viewScale;
-    return { x: (sx - state.offsetX) / s, y: (sy - state.offsetY) / s };
+    if (DG.Scene3D && DG.Scene3D.ready) DG.Scene3D.resize(state.fpsCap);
   }
 
   function syncHud() {
@@ -284,6 +228,10 @@
       });
     } else {
       threatBar.innerHTML = '';
+    }
+
+    if (DG.Scene3D && DG.Scene3D.ready) {
+      btnResetZoom.classList.toggle('hidden', !DG.Scene3D.isCameraModified());
     }
 
     if (state.lordFrenzy > 0) {
@@ -324,7 +272,6 @@
     renderIntelPanel(highlightKey);
   }
 
-  // 敵軍反制情報圖鑑（附高細節敵軍頭像）
   function renderIntelPanel(highlightKey = null) {
     panelTag.textContent = '敵情圖鑑';
     panelTitle.textContent = '特種敵軍與反制生態';
@@ -350,23 +297,21 @@
       </div>`;
   }
 
-  // 右側／底部軍帳面板（全面掛載六大犬將高解析立繪頭像）
   function renderPanel() {
     if (state.panelMode === 'dps') { renderDpsPanel(); return; }
     if (state.panelMode === 'intel') { renderIntelPanel(); return; }
 
     if (state.selectedPadId === null) {
-      panelTag.textContent = '軍帳';
-      panelTitle.textContent = '點選翡翠石座佈陣';
+      panelTag.textContent = '3D 軍帳';
+      panelTitle.textContent = '點選立體翡翠石座佈陣';
       const rosterIcons = DG.DOG_ORDER.map(id =>
         `<img class="dog-avatar-sm" src="${DG.getDogPortrait(id, 1)}" title="${DG.DOGS[id].name}" alt="${DG.DOGS[id].name}" />`
       ).join('');
       panelBody.innerHTML = `
         <div class="hint-box">
           <div class="roster-strip">${rosterIcons}</div>
-          <strong>【六大三國犬將待命中】</strong><br/>
-          點擊戰場上任一顆 <strong>翡翠石座 (+)</strong>，即可查看犬將立繪、預覽射程與羈絆連線並部署！<br/><br/>
-          🛡️ <strong>護盾球</strong>：高頻／暴擊破盾 · 👻 <strong>刺客</strong>：諸葛亮或鷹眼 +2 反隱 · 💉 <strong>針筒兵</strong>：切【專切特種】點殺
+          <strong>【HD-2D 立體水墨庭院】</strong><br/>
+          單指拖曳可 360° 旋轉傾斜庭院、雙指捏合拉近欣賞高清武將，點選 <strong>八角翡翠石座</strong> 立即預覽 3D 射程圈與羈絆光弧！
         </div>`;
       return;
     }
@@ -375,7 +320,6 @@
     const tower = getTowerAtPad(pad.id);
 
     if (!tower) {
-      // 空石座：帶武將頭像圖案的 6 犬選擇卡＋放大預覽立繪
       panelTag.textContent = `石座 #${pad.id + 1}`;
       panelTitle.textContent = '選擇並部署三國犬將';
       const selDef = DG.DOGS[state.previewDogType];
@@ -426,7 +370,6 @@
       return;
     }
 
-    // 已部署犬將：動態等級立繪頭像＋升級＋索敵＋鍛煉＋專精
     const def = DG.DOGS[tower.type];
     const st = computeTowerStats(tower);
     const upCost = tower.lv < 5 ? Math.round(def.cost * (0.75 + tower.lv * 0.55)) : 0;
@@ -573,7 +516,6 @@
     };
   }
 
-  // 即時戰報 (DPS)（每隻狗旁顯示專屬立繪頭像）
   function renderDpsPanel() {
     panelTag.textContent = '即時戰報';
     panelTitle.textContent = '全軍輸出與划水監控';
@@ -697,7 +639,6 @@
       AudioSys.beep(440, 0.1);
     }
     syncHud();
-    resizeCanvas();
   }
 
   function spawnEnemy(type, scale) {
@@ -745,7 +686,8 @@
   }
 
   function spawnBurst(x, y, color, count) {
-    for (let i = 0; i < count; i++) {
+    const maxParts = 80;
+    for (let i = 0; i < count && state.effects.length < maxParts; i++) {
       const a = Math.random() * Math.PI * 2;
       const sp = 40 + Math.random() * 140;
       state.effects.push({
@@ -762,11 +704,12 @@
   }
 
   function spawnFloat(x, y, text, color, size = 14) {
+    if (state.floats.length > 32) state.floats.shift();
     state.floats.push({
       x: x + (Math.random() - 0.5) * 18,
-      y: y - 12,
-      vx: (Math.random() - 0.5) * 28,
-      vy: -52 - Math.random() * 20,
+      y: y - 10,
+      vx: (Math.random() - 0.5) * 24,
+      vy: -45 - Math.random() * 18,
       text,
       color,
       size,
@@ -828,8 +771,8 @@
       if (enemy.shield <= 0) {
         enemy.shield = 0;
         if (!enemy.isBoss) enemy.stunTimer = Math.max(enemy.stunTimer, 0.65);
-        state.effects.push({ kind: 'ring', x: enemy.x, y: enemy.y, r: enemy.radius + 26, color: '#38bdf8', life: 0.32, maxLife: 0.32 });
-        spawnBurst(enemy.x, enemy.y, '#7dd3fc', 16);
+        state.effects.push({ kind: 'ring', x: enemy.x, y: enemy.y, r: enemy.radius + 28, color: '#38bdf8', life: 0.32, maxLife: 0.32 });
+        spawnBurst(enemy.x, enemy.y, '#7dd3fc', 14);
         spawnFloat(enemy.x, enemy.y - 10, '💥 破盾!', '#38bdf8', 17);
         triggerShake(4.5);
         AudioSys.shatter();
@@ -860,7 +803,7 @@
       state.gold += enemy.reward;
       state.totalKills++;
       if (tower) tower.kills++;
-      spawnBurst(enemy.x, enemy.y, enemy.isBoss ? '#facc15' : '#a7f3d0', enemy.isBoss ? 28 : 10);
+      spawnBurst(enemy.x, enemy.y, enemy.isBoss ? '#facc15' : '#a7f3d0', enemy.isBoss ? 22 : 9);
       if (enemy.isBoss) triggerShake(11);
       syncHud();
     }
@@ -973,7 +916,7 @@
 
   function triggerAzureDragon(t, target, st) {
     state.effects.push({ kind: 'ring', x: target.x, y: target.y, r: 112, color: '#10b981', life: 0.4, maxLife: 0.4 });
-    spawnBurst(target.x, target.y, '#34d399', 18);
+    spawnBurst(target.x, target.y, '#34d399', 16);
     triggerShake(6);
     state.enemies.forEach(e => {
       if (e.hp > 0 && dist(e.x, e.y, target.x, target.y) <= 112) {
@@ -1002,8 +945,7 @@
       kind,
       pierce,
       hitIds: new Set(),
-      life: 1.5,
-      trail: [{ x: t.x, y: t.y - 6 }]
+      life: 1.5
     });
   }
 
@@ -1151,8 +1093,6 @@
 
       p.x += p.vx * dt;
       p.y += p.vy * dt;
-      p.trail.push({ x: p.x, y: p.y });
-      if (p.trail.length > 7) p.trail.shift();
 
       for (let j = 0; j < state.enemies.length; j++) {
         const e = state.enemies[j];
@@ -1178,7 +1118,6 @@
       f.life -= dt;
       f.x += f.vx * dt;
       f.y += f.vy * dt;
-      f.vy += 65 * dt;
       if (f.life <= 0) state.floats.splice(i, 1);
     }
 
@@ -1190,7 +1129,6 @@
       spawnFloat(400, 480, `波次凱旋 +🍖${bonus}`, '#fde047', 18);
       AudioSys.skill();
       syncHud();
-      resizeCanvas();
       if (state.panelMode === 'pad') renderPanel();
       if (state.wave === state.maxWave && !state.victoryShown) {
         state.victoryShown = true;
@@ -1256,103 +1194,6 @@
     }
   }
 
-  function render() {
-    const rect = stageWrap.getBoundingClientRect();
-    const w = Math.max(240, rect.width || 360);
-    const h = Math.max(220, rect.height || 480);
-    ctx.clearRect(0, 0, w, h);
-
-    const sx = state.shakeMag > 0 ? (Math.random() - 0.5) * state.shakeMag : 0;
-    const sy = state.shakeMag > 0 ? (Math.random() - 0.5) * state.shakeMag : 0;
-    const scale = state.baseScale * state.viewScale;
-
-    ctx.save();
-    ctx.translate(state.offsetX + sx, state.offsetY + sy);
-    ctx.scale(scale, scale);
-
-    DG.drawEnvironment(ctx, state.time);
-
-    if (state.selectedPadId !== null) {
-      const pad = DG.PADS[state.selectedPadId];
-      const existing = getTowerAtPad(pad.id);
-      const rng = existing ? computeTowerStats(existing).range : DG.DOGS[state.previewDogType].range;
-      const col = existing ? DG.DOGS[existing.type].color : DG.DOGS[state.previewDogType].color;
-      const hasSight = existing ? towerHasTrueSight(existing) : !!DG.DOGS[state.previewDogType].trueSight;
-
-      ctx.save();
-      ctx.beginPath();
-      ctx.arc(pad.x, pad.y, rng, 0, Math.PI * 2);
-      ctx.fillStyle = hasSight ? 'rgba(96, 165, 250, 0.12)' : 'rgba(52, 211, 153, 0.11)';
-      ctx.fill();
-      ctx.strokeStyle = hasSight ? '#60a5fa' : col;
-      ctx.lineWidth = 2;
-      ctx.setLineDash([8, 6]);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      const checkType = existing ? existing.type : state.previewDogType;
-      state.towers.forEach(other => {
-        if (other.padId === pad.id) return;
-        const isNeighbor = dist(pad.x, pad.y, other.x, other.y) <= 245 && (checkType === 'liubei' || other.type === 'liubei');
-        const sharesBond = DG.BONDS.some(b => b.req.includes(checkType) && b.req.includes(other.type) && checkType !== other.type);
-        if (isNeighbor || sharesBond) {
-          ctx.beginPath(); ctx.moveTo(pad.x, pad.y); ctx.lineTo(other.x, other.y);
-          ctx.strokeStyle = isNeighbor ? '#facc15' : '#34d399';
-          ctx.lineWidth = 3; ctx.setLineDash([6, 6]); ctx.stroke(); ctx.setLineDash([]);
-        }
-      });
-      ctx.restore();
-    }
-
-    DG.PADS.forEach(pad => {
-      const hasT = !!getTowerAtPad(pad.id);
-      DG.drawPad(ctx, pad, state.selectedPadId === pad.id, hasT, state.time);
-    });
-
-    state.towers.forEach(t => DG.drawDogTower(ctx, t, state.time, state.lordFrenzy > 0, towerHasTrueSight(t)));
-
-    const sortedEnemies = [...state.enemies].sort((a, b) => a.y - b.y);
-    sortedEnemies.forEach(e => DG.drawEnemy(ctx, e, state.time));
-
-    state.projs.forEach(p => DG.drawProjectile(ctx, p));
-
-    state.effects.forEach(ef => {
-      const alpha = Math.max(0, ef.life / ef.maxLife);
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      if (ef.kind === 'beam') {
-        ctx.strokeStyle = ef.color; ctx.lineWidth = ef.w; ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(ef.x1, ef.y1); ctx.lineTo(ef.x2, ef.y2); ctx.stroke();
-      } else if (ef.kind === 'heal') {
-        ctx.strokeStyle = ef.color; ctx.lineWidth = ef.w; ctx.setLineDash([6, 5]);
-        ctx.beginPath(); ctx.moveTo(ef.x1, ef.y1); ctx.lineTo(ef.x2, ef.y2); ctx.stroke();
-        ctx.setLineDash([]);
-      } else if (ef.kind === 'ring') {
-        ctx.strokeStyle = ef.color; ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.arc(ef.x, ef.y, ef.r * (1.15 - alpha * 0.4), 0, Math.PI * 2); ctx.stroke();
-      } else {
-        ctx.fillStyle = ef.color;
-        ctx.beginPath(); ctx.arc(ef.x, ef.y, ef.r, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.restore();
-    });
-
-    state.floats.forEach(f => {
-      ctx.save();
-      ctx.globalAlpha = Math.min(1, f.life / 0.25);
-      ctx.font = `900 ${f.size}px "Noto Sans TC", sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.lineWidth = 3.5;
-      ctx.strokeStyle = 'rgba(10, 14, 12, 0.85)';
-      ctx.strokeText(f.text, f.x, f.y);
-      ctx.fillStyle = f.color;
-      ctx.fillText(f.text, f.x, f.y);
-      ctx.restore();
-    });
-
-    ctx.restore();
-  }
-
   function showEndScreen(won) {
     if (!won) state.gameOver = true;
     endOverlay.classList.remove('hidden');
@@ -1406,66 +1247,71 @@
     renderPanel();
   }
 
+  // 防 iOS Safari 原生手勢縮放
   document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
   document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
 
+  // =========================================================
+  // 3D 戰場觸控／滑鼠互動：單指旋轉傾斜、雙指縮放、輕點射線選座
+  // =========================================================
   const pointers = new Map();
-  let dragStart = null;
+  let lastSingle = null;
+  let downPos = null;
   let moved = false;
-  let pinchStartDist = 0;
-  let pinchStartScale = 1;
+  let pinchDist = 0;
+
+  function hideCamHint() {
+    if (camHint && !camHint.classList.contains('fade')) camHint.classList.add('fade');
+  }
+  setTimeout(hideCamHint, 5500);
 
   canvas.addEventListener('pointerdown', (e) => {
     AudioSys.unlock();
+    hideCamHint();
     try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    moved = false;
     if (pointers.size === 1) {
-      dragStart = { x: e.clientX, y: e.clientY, panX: state.panX, panY: state.panY };
+      moved = false;
+      downPos = { x: e.clientX, y: e.clientY };
+      lastSingle = { x: e.clientX, y: e.clientY };
     } else if (pointers.size === 2) {
+      moved = true;
       const pts = [...pointers.values()];
-      pinchStartDist = dist(pts[0].x, pts[0].y, pts[1].x, pts[1].y);
-      pinchStartScale = state.viewScale;
+      pinchDist = dist(pts[0].x, pts[0].y, pts[1].x, pts[1].y);
     }
   });
 
   canvas.addEventListener('pointermove', (e) => {
     if (!pointers.has(e.pointerId)) return;
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
-    const rect = stageWrap.getBoundingClientRect();
 
     if (pointers.size === 2) {
       moved = true;
       const pts = [...pointers.values()];
       const d = dist(pts[0].x, pts[0].y, pts[1].x, pts[1].y);
-      if (pinchStartDist > 10) {
-        state.viewScale = Math.max(1, Math.min(1.85, pinchStartScale * (d / pinchStartDist)));
-        clampPan(rect.width, rect.height);
+      if (pinchDist > 10 && d > 10) {
+        DG.Scene3D.zoomByFactor(d / pinchDist);
+        pinchDist = d;
+        syncHud();
       }
-    } else if (pointers.size === 1 && dragStart && state.viewScale > 1.02) {
-      const dx = e.clientX - dragStart.x;
-      const dy = e.clientY - dragStart.y;
-      if (Math.hypot(dx, dy) > 8) moved = true;
-      state.panX = dragStart.panX + dx;
-      state.panY = dragStart.panY + dy;
-      clampPan(rect.width, rect.height);
+    } else if (pointers.size === 1 && lastSingle) {
+      const dx = e.clientX - lastSingle.x;
+      const dy = e.clientY - lastSingle.y;
+      if (downPos && Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 9) moved = true;
+      if (moved) {
+        DG.Scene3D.orbit(dx, dy);
+        syncHud();
+      }
+      lastSingle = { x: e.clientX, y: e.clientY };
     }
   });
 
   canvas.addEventListener('pointerup', (e) => {
     pointers.delete(e.pointerId);
     if (pointers.size === 0 && !moved) {
-      const wp = screenToWorld(e.clientX, e.clientY);
-      const curScale = Math.max(0.25, state.baseScale * state.viewScale);
-      const hitRadius = Math.max(38, Math.min(64, 26 / curScale));
-      let hitPad = null;
-      let bestDist = hitRadius;
-      for (const p of DG.PADS) {
-        const d = dist(wp.x, wp.y, p.x, p.y);
-        if (d <= bestDist) { bestDist = d; hitPad = p; }
-      }
-      if (hitPad) {
-        state.selectedPadId = hitPad.id;
+      const hitPadId = DG.Scene3D.pickPad(e.clientX, e.clientY);
+      if (hitPadId !== null) {
+        state.selectedPadId = hitPadId;
         state.panelMode = 'pad';
         btnDps.classList.remove('active');
         btnIntel.classList.remove('active');
@@ -1475,16 +1321,22 @@
         closePanel();
       }
     }
+    if (pointers.size === 1) {
+      const rem = [...pointers.values()][0];
+      lastSingle = { x: rem.x, y: rem.y };
+    } else {
+      lastSingle = null;
+    }
   });
   canvas.addEventListener('pointercancel', (e) => pointers.delete(e.pointerId));
 
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    const rect = stageWrap.getBoundingClientRect();
-    state.viewScale = Math.max(1, Math.min(1.85, state.viewScale + (e.deltaY < 0 ? 0.12 : -0.12)));
-    clampPan(rect.width, rect.height);
+    DG.Scene3D.zoomByFactor(e.deltaY < 0 ? 1.09 : 0.92);
+    syncHud();
   }, { passive: false });
 
+  // 按鈕綁定
   btnNextWave.onclick = startNextWave;
 
   btnLordSkill.onclick = () => {
@@ -1498,9 +1350,24 @@
     state.enemies.forEach(e => {
       if (e.hp > 0 && e.stealth) revealEnemy(e, 4.0, true);
     });
-    for (let i = 0; i < 16; i++) {
-      spawnFloat(120 + Math.random() * 560, 180 + Math.random() * 640, '🍖', '#facc15', 20);
+    for (let i = 0; i < 14; i++) {
+      spawnFloat(140 + Math.random() * 520, 180 + Math.random() * 640, '🍖', '#facc15', 20);
     }
+    syncHud();
+  };
+
+  const PRESET_LABELS = ['🎥 立體', '📐 俯視', '🎬 鑑賞'];
+  if (btnCamPreset) {
+    btnCamPreset.onclick = () => {
+      const next = DG.Scene3D.setPreset((DG.Scene3D.camPreset + 1) % 3);
+      btnCamPreset.textContent = PRESET_LABELS[next];
+      syncHud();
+    };
+  }
+
+  btnResetZoom.onclick = () => {
+    DG.Scene3D.resetCamera();
+    if (btnCamPreset) btnCamPreset.textContent = PRESET_LABELS[0];
     syncHud();
   };
 
@@ -1531,7 +1398,7 @@
     state.fpsCap = state.fpsCap === 60 ? 30 : 60;
     btnFps.textContent = `🔋${state.fpsCap}`;
     btnFps.classList.toggle('active', state.fpsCap === 30);
-    resizeCanvas();
+    if (DG.Scene3D && DG.Scene3D.ready) DG.Scene3D.resize(state.fpsCap);
   };
 
   btnShake.onclick = () => {
@@ -1543,12 +1410,6 @@
     AudioSys.muted = !AudioSys.muted;
     btnMute.textContent = AudioSys.muted ? '🔇' : '🔊';
     btnMute.classList.toggle('off', AudioSys.muted);
-  };
-
-  btnResetZoom.onclick = () => {
-    state.viewScale = 1; state.panX = 0; state.panY = 0;
-    const rect = stageWrap.getBoundingClientRect();
-    clampPan(rect.width, rect.height);
   };
 
   btnPrevTower.onclick = () => cycleTower(-1);
@@ -1581,35 +1442,53 @@
     window.visualViewport.addEventListener('scroll', syncViewportHeight);
   }
   if (typeof ResizeObserver !== 'undefined') {
-    new ResizeObserver(resizeCanvas).observe(stageWrap);
+    new ResizeObserver(() => {
+      if (DG.Scene3D && DG.Scene3D.ready) DG.Scene3D.resize(state.fpsCap);
+    }).observe(stageWrap);
   }
 
-  let lastTs = performance.now();
-  let hudTick = 0;
-  function loop(ts) {
-    requestAnimationFrame(loop);
-    const minDelta = 1000 / state.fpsCap;
-    if (ts - lastTs < minDelta * 0.85) return;
-    const rawDt = Math.min(0.05, (ts - lastTs) / 1000);
-    lastTs = ts;
+  // 啟動 3D 引擎與主迴圈（若 CDN 尚在備援載入中則稍候重試一次）
+  function boot3D(attempt) {
+    if (typeof THREE === 'undefined') {
+      if (attempt < 15) { setTimeout(() => boot3D(attempt + 1), 200); return; }
+      showErr('Three.js 3D 引擎未能載入，請確認網路連線後重新整理頁面。');
+      return;
+    }
+    try {
+      DG.Scene3D.init(canvas, stageWrap);
+    } catch (err) {
+      showErr('3D 場景初始化失敗：' + (err && err.message ? err.message : err));
+      return;
+    }
 
-    update(rawDt * state.speed);
-    render();
+    let lastTs = performance.now();
+    let hudTick = 0;
+    function loop(ts) {
+      requestAnimationFrame(loop);
+      const minDelta = 1000 / state.fpsCap;
+      if (ts - lastTs < minDelta * 0.85) return;
+      const rawDt = Math.min(0.05, (ts - lastTs) / 1000);
+      lastTs = ts;
 
-    hudTick += rawDt;
-    if (hudTick >= 0.35) {
-      hudTick = 0;
-      syncHud();
-      if (state.panelMode === 'dps' && !cmdPanel.classList.contains('closed')) {
-        renderDpsPanel();
+      update(rawDt * state.speed);
+      DG.Scene3D.syncAndRender(state, sceneHelpers);
+
+      hudTick += rawDt;
+      if (hudTick >= 0.35) {
+        hudTick = 0;
+        syncHud();
+        if (state.panelMode === 'dps' && !cmdPanel.classList.contains('closed')) {
+          renderDpsPanel();
+        }
       }
     }
+
+    window.addEventListener('dg-sprites-updated', () => { renderPanel(); });
+    syncHud();
+    renderPanel();
+    scheduleViewportSync();
+    requestAnimationFrame(loop);
   }
 
-  window.addEventListener('dg-sprites-updated', () => { renderPanel(); render(); });
-
-  syncHud();
-  renderPanel();
-  scheduleViewportSync();
-  requestAnimationFrame(loop);
+  boot3D(0);
 })(window.DG);

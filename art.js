@@ -1,26 +1,46 @@
-/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.3.6 — 概念圖高清精靈引擎（內建自動去背＋自動裁切＋厚墨備援） */
+/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.4-hd2d — Three.js HD-2D 立體水墨庭院＋高清精靈引擎 */
 window.DG = window.DG || {};
 
 (function(DG) {
-  let bgCanvas = null;
+  'use strict';
+
   const dogPortraitCache = {};
   const enemyPortraitCache = {};
+  const fallbackDogCanvasCache = {};
+  const enemyCanvasCache = {};
+  const sprites = {};
+  const spriteTextures = {};
 
   // =========================================================
-  // 0. 高精角色圖片自動載入＋智慧邊緣去背引擎
-  //    把生成的角色圖放進 GitHub 根目錄即可自動啟用（支援 .png 或 .jpg）：
-  //    guanyu / zhaoyun / zhangfei / zhuge / lubu / liubei / boss_vet
+  // 0. 智慧邊緣去背＋高清角色 PNG 自動載入器
+  //    讀取根目錄：guanyu / zhaoyun / zhangfei / zhuge / lubu / liubei / boss_vet
   // =========================================================
   const SPRITE_KEYS = ['guanyu', 'zhaoyun', 'zhangfei', 'zhuge', 'lubu', 'liubei', 'boss_vet'];
-  const sprites = {};
 
-  // 邊緣 Flood-Fill 自動去白底＋自動緊密裁切：
-  // 1) 若原本就是透明 PNG，只做緊密裁切；
-  // 2) 若下載成白底 PNG/JPG，只會從四週邊界往內清除連通白底，
-  //    完全不會傷到薩摩耶劉備或邊牧諸葛亮黑線框內的白色毛髮！
+  function rr(ctx, x, y, w, h, r) {
+    const rad = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
+    ctx.beginPath();
+    ctx.moveTo(x + rad, y);
+    ctx.arcTo(x + w, y, x + w, y + h, rad);
+    ctx.arcTo(x + w, y + h, x, y + h, rad);
+    ctx.arcTo(x, y + h, x, y, rad);
+    ctx.arcTo(x, y, x + w, y, rad);
+    ctx.closePath();
+  }
+
+  function mulberry32(seed) {
+    let a = seed;
+    return function() {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
   function processSprite(img) {
     try {
-      const maxDim = 256;
+      const maxDim = 320;
       const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
       const w = Math.max(1, Math.round(img.naturalWidth * scale));
       const h = Math.max(1, Math.round(img.naturalHeight * scale));
@@ -34,13 +54,10 @@ window.DG = window.DG || {};
       const imgData = ctx.getImageData(0, 0, w, h);
       const d = imgData.data;
 
-      // 檢查四個角落是否為不透明淺白底
       const corners = [0, (w - 1) * 4, ((h - 1) * w) * 4, ((h - 1) * w + (w - 1)) * 4];
       let whiteCorners = 0;
       for (const idx of corners) {
-        if (d[idx + 3] > 220 && d[idx] > 232 && d[idx + 1] > 232 && d[idx + 2] > 232) {
-          whiteCorners++;
-        }
+        if (d[idx + 3] > 220 && d[idx] > 232 && d[idx + 1] > 232 && d[idx + 2] > 232) whiteCorners++;
       }
 
       if (whiteCorners >= 2) {
@@ -78,7 +95,6 @@ window.DG = window.DG || {};
           if (y + 1 < h) enqueue(x, y + 1);
         }
 
-        // 柔化外圍 1px 白邊抗鋸齒
         for (let y = 1; y < h - 1; y++) {
           for (let x = 1; x < w - 1; x++) {
             const p = y * w + x;
@@ -89,16 +105,13 @@ window.DG = window.DG || {};
               d[(p - w) * 4 + 3] === 0 || d[(p + w) * 4 + 3] === 0;
             if (hasTransNeighbor) {
               const lum = (d[i] + d[i + 1] + d[i + 2]) / 3;
-              if (lum > 185) {
-                d[i + 3] = Math.round(d[i + 3] * Math.max(0.1, (240 - lum) / 60));
-              }
+              if (lum > 185) d[i + 3] = Math.round(d[i + 3] * Math.max(0.1, (240 - lum) / 60));
             }
           }
         }
         ctx.putImageData(imgData, 0, 0);
       }
 
-      // 緊密裁切透明邊界，讓角色在塔座上比例飽滿統一
       let minX = w, minY = h, maxX = 0, maxY = 0;
       for (let y = 0; y < h; y++) {
         for (let x = 0; x < w; x++) {
@@ -114,7 +127,7 @@ window.DG = window.DG || {};
 
       const cw = maxX - minX + 1;
       const ch = maxY - minY + 1;
-      const side = Math.max(cw, ch) + 8;
+      const side = Math.max(cw, ch) + 10;
       const out = document.createElement('canvas');
       out.width = side;
       out.height = side;
@@ -122,9 +135,18 @@ window.DG = window.DG || {};
       octx.drawImage(c, minX, minY, cw, ch, (side - cw) / 2, (side - ch) / 2, cw, ch);
       return out;
     } catch (e) {
-      // 若跨域或安全限制無法讀取像素，直接回傳原圖
       return img;
     }
+  }
+
+  function buildThreeTextureFromSource(src) {
+    if (typeof THREE === 'undefined') return null;
+    const tex = new THREE.CanvasTexture(src);
+    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+    tex.minFilter = THREE.LinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    return tex;
   }
 
   function loadSingleSprite(key, exts, idx) {
@@ -133,594 +155,40 @@ window.DG = window.DG || {};
     img.crossOrigin = 'anonymous';
     img.onload = () => {
       if (img.naturalWidth > 0) {
-        sprites[key] = processSprite(img);
+        const processed = processSprite(img);
+        sprites[key] = processed;
+        if (typeof THREE !== 'undefined') {
+          if (spriteTextures[key]) spriteTextures[key].dispose();
+          spriteTextures[key] = buildThreeTextureFromSource(processed);
+        }
         Object.keys(dogPortraitCache).forEach(k => {
           if (k.startsWith(key + '_')) delete dogPortraitCache[k];
         });
         if (enemyPortraitCache[key]) delete enemyPortraitCache[key];
+        if (DG.Scene3D && DG.Scene3D.refreshSpriteKey) DG.Scene3D.refreshSpriteKey(key);
         window.dispatchEvent(new CustomEvent('dg-sprites-updated', { detail: { key } }));
       }
     };
     img.onerror = () => loadSingleSprite(key, exts, idx + 1);
-    img.src = `${key}.${exts[idx]}?v=1.3.6`;
+    img.src = `${key}.${exts[idx]}?v=1.4-hd2d`;
   }
 
   SPRITE_KEYS.forEach(key => loadSingleSprite(key, ['png', 'jpg', 'jpeg', 'webp'], 0));
 
-  function rr(ctx, x, y, w, h, r) {
-    const rad = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
-    ctx.beginPath();
-    ctx.moveTo(x + rad, y);
-    ctx.arcTo(x + w, y, x + w, y + h, rad);
-    ctx.arcTo(x + w, y + h, x, y + h, rad);
-    ctx.arcTo(x, y + h, x, y, rad);
-    ctx.arcTo(x, y, x + w, y, rad);
-    ctx.closePath();
-  }
-
-  function mulberry32(seed) {
-    let a = seed;
-    return function() {
-      a |= 0; a = (a + 0x6D2B79F5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-
   // =========================================================
-  // 1. 離屏 2x 預繪：概念圖同款國風水墨石板庭院
-  // =========================================================
-  function buildBackground() {
-    if (bgCanvas) return bgCanvas;
-    const W = DG.WORLD_W, H = DG.WORLD_H;
-    const c = document.createElement('canvas');
-    c.width = W * 2;
-    c.height = H * 2;
-    const ctx = c.getContext('2d');
-    ctx.scale(2, 2);
-    const rand = mulberry32(20261216);
-
-    const g = ctx.createLinearGradient(0, 0, 0, H);
-    g.addColorStop(0, '#1e2723');
-    g.addColorStop(0.5, '#26312b');
-    g.addColorStop(1, '#18201d');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, W, H);
-
-    // 溫潤青灰石磚＋深墨石縫＋青苔裂紋
-    const bh = 46, bw = 68;
-    for (let row = 0; row * bh < H; row++) {
-      const y = row * bh;
-      const offset = (row % 2) * (bw / 2);
-      for (let x = -offset; x < W; x += bw) {
-        const shade = (rand() - 0.5) * 16;
-        const r = Math.round(44 + shade), gr = Math.round(54 + shade), b = Math.round(48 + shade);
-        ctx.fillStyle = `rgb(${r},${gr},${b})`;
-        ctx.fillRect(x + 1.6, y + 1.6, bw - 3.2, bh - 3.2);
-        ctx.fillStyle = 'rgba(255, 245, 220, 0.045)';
-        ctx.fillRect(x + 2, y + 2, bw - 4, 2.2);
-        if (rand() < 0.24) {
-          ctx.strokeStyle = 'rgba(12, 16, 14, 0.42)';
-          ctx.lineWidth = 1.1;
-          ctx.beginPath();
-          const cx = x + 12 + rand() * 38, cy = y + 10 + rand() * 24;
-          ctx.moveTo(cx, cy);
-          ctx.lineTo(cx + (rand() - 0.5) * 20, cy + (rand() - 0.5) * 15);
-          ctx.stroke();
-        }
-      }
-    }
-
-    const mossSpots = [
-      [58, 130, 64], [735, 165, 68], [95, 815, 76], [715, 790, 64],
-      [395, 255, 44], [412, 620, 56], [640, 220, 48], [150, 460, 52]
-    ];
-    mossSpots.forEach(([mx, my, mr]) => {
-      const mg = ctx.createRadialGradient(mx, my, 4, mx, my, mr);
-      mg.addColorStop(0, 'rgba(56, 122, 82, 0.4)');
-      mg.addColorStop(0.6, 'rgba(34, 86, 58, 0.18)');
-      mg.addColorStop(1, 'rgba(34, 86, 58, 0)');
-      ctx.fillStyle = mg;
-      ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill();
-    });
-
-    // 中央錦鯉荷花池
-    ctx.save();
-    ctx.beginPath();
-    ctx.ellipse(400, 442, 178, 62, 0, 0, Math.PI * 2);
-    ctx.fillStyle = '#334039'; ctx.fill();
-    ctx.lineWidth = 4; ctx.strokeStyle = '#121815'; ctx.stroke();
-
-    ctx.beginPath();
-    ctx.ellipse(400, 442, 168, 55, 0, 0, Math.PI * 2);
-    const pg = ctx.createRadialGradient(400, 434, 14, 400, 442, 172);
-    pg.addColorStop(0, '#237a6a');
-    pg.addColorStop(0.55, '#134c43');
-    pg.addColorStop(0.9, '#0b2d28');
-    pg.addColorStop(1, '#071c19');
-    ctx.fillStyle = pg; ctx.fill();
-
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * Math.PI * 2;
-      const sx = 400 + Math.cos(a) * 172, sy = 442 + Math.sin(a) * 58;
-      ctx.fillStyle = i % 2 === 0 ? '#55645c' : '#3f4c45';
-      ctx.beginPath(); ctx.ellipse(sx, sy, 8, 5, a, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = 'rgba(10,14,12,0.55)'; ctx.lineWidth = 1; ctx.stroke();
-    }
-
-    const lotuses = [[285, 438, 18, true], [316, 456, 13, false], [496, 430, 19, true], [524, 452, 14, false], [358, 412, 11, false]];
-    lotuses.forEach(([lx, ly, lr, hasFlower]) => {
-      ctx.fillStyle = 'rgba(0,0,0,0.3)';
-      ctx.beginPath(); ctx.arc(lx + 2, ly + 3, lr, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#257c53';
-      ctx.beginPath(); ctx.moveTo(lx, ly); ctx.arc(lx, ly, lr, 0.25, Math.PI * 2 - 0.2); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = '#123826'; ctx.lineWidth = 1.4; ctx.stroke();
-      if (hasFlower) {
-        for (let p = 0; p < 6; p++) {
-          ctx.save();
-          ctx.translate(lx - 2, ly - 2);
-          ctx.rotate((p / 6) * Math.PI * 2);
-          ctx.fillStyle = p % 2 === 0 ? '#f9a8d4' : '#fce7f3';
-          ctx.beginPath(); ctx.ellipse(5, 0, 5.5, 2.8, 0, 0, Math.PI * 2); ctx.fill();
-          ctx.restore();
-        }
-        ctx.fillStyle = '#fde047';
-        ctx.beginPath(); ctx.arc(lx - 2, ly - 2, 2.5, 0, Math.PI * 2); ctx.fill();
-      }
-    });
-    ctx.restore();
-
-    // S 型青石古道
-    ctx.save();
-    ctx.lineCap = 'round';
-    ctx.lineJoin = 'round';
-    ctx.strokeStyle = '#0c110f'; ctx.lineWidth = 74; tracePath(ctx, DG.PATH); ctx.stroke();
-    ctx.strokeStyle = '#475049'; ctx.lineWidth = 62; tracePath(ctx, DG.PATH); ctx.stroke();
-    ctx.strokeStyle = '#626b61'; ctx.lineWidth = 48; tracePath(ctx, DG.PATH); ctx.stroke();
-    ctx.strokeStyle = '#737c70'; ctx.lineWidth = 36; tracePath(ctx, DG.PATH); ctx.stroke();
-    ctx.strokeStyle = 'rgba(236, 196, 108, 0.38)'; ctx.lineWidth = 2.5;
-    ctx.setLineDash([12, 16]); tracePath(ctx, DG.PATH); ctx.stroke(); ctx.setLineDash([]);
-    ctx.restore();
-
-    // 朱紅古橋
-    drawBridge(ctx, 344, 334, 112, 62);
-    drawBridge(ctx, 344, 484, 112, 62);
-
-    // 上方盤龍雕柱・墨影山門
-    ctx.save();
-    ctx.fillStyle = '#2d3832';
-    ctx.fillRect(14, 14, 286, 36); ctx.fillRect(500, 14, 286, 36);
-    ctx.fillStyle = '#183a32';
-    ctx.fillRect(10, 10, 294, 14); ctx.fillRect(496, 10, 294, 14);
-
-    ctx.fillStyle = '#38423c'; ctx.fillRect(306, 52, 188, 28);
-    ctx.fillStyle = '#1d2522'; ctx.fillRect(310, 18, 180, 56);
-    [322, 478].forEach(px => {
-      ctx.fillStyle = '#5c665f'; ctx.fillRect(px - 10, 26, 20, 50);
-      ctx.strokeStyle = '#e2b659'; ctx.lineWidth = 1.6; ctx.strokeRect(px - 10, 26, 20, 50);
-    });
-    ctx.fillStyle = '#133a32';
-    ctx.beginPath();
-    ctx.moveTo(266, 38); ctx.quadraticCurveTo(400, -2, 534, 38);
-    ctx.lineTo(514, 54); ctx.quadraticCurveTo(400, 24, 286, 54);
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = '#f0c86d'; ctx.lineWidth = 2.2; ctx.stroke();
-
-    ctx.fillStyle = '#2e1912';
-    rr(ctx, 344, 31, 112, 26, 4); ctx.fill();
-    ctx.strokeStyle = '#f5d078'; ctx.lineWidth = 1.8; ctx.stroke();
-    ctx.fillStyle = '#fce5a2';
-    ctx.font = '900 14px "Noto Sans TC", sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('墨 影 山 門', 400, 44.5);
-    ctx.restore();
-
-    // 下方武聖肉乾八卦祭壇
-    ctx.save();
-    const ag = ctx.createRadialGradient(400, 930, 8, 400, 930, 82);
-    ag.addColorStop(0, 'rgba(245, 208, 120, 0.5)');
-    ag.addColorStop(0.55, 'rgba(31, 122, 92, 0.25)');
-    ag.addColorStop(1, 'rgba(212, 166, 74, 0)');
-    ctx.fillStyle = ag;
-    ctx.beginPath(); ctx.arc(400, 930, 82, 0, Math.PI * 2); ctx.fill();
-
-    ctx.fillStyle = '#24372f';
-    drawOctagon(ctx, 400, 930, 46); ctx.fill();
-    ctx.lineWidth = 3; ctx.strokeStyle = '#e5bc66'; ctx.stroke();
-
-    ctx.fillStyle = '#15251f';
-    ctx.beginPath(); ctx.arc(400, 930, 35, 0, Math.PI * 2); ctx.fill();
-    ctx.lineWidth = 1.6; ctx.strokeStyle = '#34d399'; ctx.stroke();
-
-    ctx.font = '26px serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText('🍖', 400, 924);
-    ctx.fillStyle = '#fce5a2';
-    ctx.font = '900 12px "Noto Sans TC", sans-serif';
-    ctx.fillText('武聖祭壇', 400, 954);
-    ctx.restore();
-
-    // 四角暖光石燈籠
-    const lanterns = [[64, 88], [736, 88], [64, 906], [736, 906]];
-    lanterns.forEach(([lx, ly]) => {
-      ctx.fillStyle = 'rgba(0,0,0,0.45)';
-      ctx.beginPath(); ctx.ellipse(lx + 3, ly + 15, 16, 7, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#47524c';
-      rr(ctx, lx - 13, ly - 13, 26, 26, 4); ctx.fill();
-      ctx.strokeStyle = '#141a17'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = '#ffe58f';
-      ctx.beginPath(); ctx.arc(lx, ly, 7.2, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#d4a64a'; ctx.lineWidth = 1.5; ctx.stroke();
-    });
-
-    const vig = ctx.createRadialGradient(W / 2, H / 2, W * 0.36, W / 2, H / 2, H * 0.68);
-    vig.addColorStop(0, 'rgba(0,0,0,0)');
-    vig.addColorStop(1, 'rgba(6, 10, 9, 0.42)');
-    ctx.fillStyle = vig;
-    ctx.fillRect(0, 0, W, H);
-
-    bgCanvas = c;
-    return c;
-  }
-
-  function tracePath(ctx, pts) {
-    ctx.beginPath();
-    ctx.moveTo(pts[0].x, pts[0].y);
-    for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
-  }
-
-  function drawOctagon(ctx, cx, cy, r) {
-    ctx.beginPath();
-    for (let i = 0; i < 8; i++) {
-      const a = (i / 8) * Math.PI * 2 + Math.PI / 8;
-      const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
-      if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
-    }
-    ctx.closePath();
-  }
-
-  function drawBridge(ctx, x, y, w, h) {
-    ctx.save();
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.38)';
-    ctx.fillRect(x + 4, y + 7, w, h);
-    ctx.fillStyle = '#68271f';
-    ctx.fillRect(x, y, w, h);
-    for (let px = x + 5; px < x + w - 5; px += 12) {
-      ctx.fillStyle = (px % 24 === 5) ? '#843429' : '#772d23';
-      ctx.fillRect(px, y + 5, 9, h - 10);
-    }
-    [y - 4, y + h - 4].forEach(ry => {
-      ctx.fillStyle = '#a83b2e';
-      ctx.fillRect(x - 5, ry, w + 10, 8);
-      ctx.strokeStyle = '#e5bc66'; ctx.lineWidth = 1.5;
-      ctx.strokeRect(x - 5, ry, w + 10, 8);
-      [x - 2, x + w / 2, x + w + 2].forEach(px => {
-        ctx.fillStyle = '#f5d078';
-        ctx.beginPath(); ctx.arc(px, ry + 4, 3.8, 0, Math.PI * 2); ctx.fill();
-      });
-    });
-    ctx.restore();
-  }
-
-  DG.drawEnvironment = function(ctx, time) {
-    const bg = buildBackground();
-    ctx.drawImage(bg, 0, 0, DG.WORLD_W, DG.WORLD_H);
-
-    // 荷花池水波
-    ctx.save();
-    ctx.strokeStyle = 'rgba(134, 239, 172, 0.16)';
-    ctx.lineWidth = 1.2;
-    for (let r = 0; r < 2; r++) {
-      const phase = (time * 0.4 + r * 0.5) % 1;
-      ctx.globalAlpha = (1 - phase) * 0.36;
-      ctx.beginPath();
-      ctx.ellipse(360 + r * 85, 446 - r * 8, 12 + phase * 38, 5 + phase * 14, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // 3 條游動錦鯉
-    for (let k = 0; k < 3; k++) {
-      const ang = time * (0.42 + k * 0.1) + k * 2.1;
-      const rx = 74 + k * 24, ry = 18 + k * 7;
-      const kx = 400 + Math.cos(ang) * rx, ky = 442 + Math.sin(ang) * ry;
-      const dir = Math.atan2(Math.cos(ang) * ry, -Math.sin(ang) * rx);
-      const wag = Math.sin(time * 9 + k * 2) * 3;
-      ctx.save();
-      ctx.translate(kx, ky);
-      ctx.rotate(dir);
-      ctx.fillStyle = 'rgba(255, 245, 225, 0.55)';
-      ctx.beginPath(); ctx.ellipse(2, -6, 4, 2, -0.5, 0, Math.PI * 2); ctx.fill();
-      ctx.beginPath(); ctx.ellipse(2, 6, 4, 2, 0.5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = k === 0 ? '#f97316' : k === 1 ? '#fff7ed' : '#ef4444';
-      ctx.beginPath(); ctx.ellipse(0, 0, 11, 4.4, 0, 0, Math.PI * 2); ctx.fill();
-      if (k === 1) {
-        ctx.fillStyle = '#ef4444';
-        ctx.beginPath(); ctx.arc(3, -1, 2.5, 0, Math.PI * 2); ctx.arc(-3, 1, 2, 0, Math.PI * 2); ctx.fill();
-      }
-      ctx.beginPath();
-      ctx.moveTo(-9, 0); ctx.lineTo(-17, -4.5 + wag); ctx.lineTo(-17, 4.5 + wag); ctx.closePath(); ctx.fill();
-      ctx.restore();
-    }
-
-    // 石燈籠暖光
-    const pulse = 0.27 + Math.sin(time * 3.1) * 0.06;
-    [[64, 88], [736, 88], [64, 906], [736, 906]].forEach(([lx, ly]) => {
-      const lg = ctx.createRadialGradient(lx, ly, 4, lx, ly, 82);
-      lg.addColorStop(0, `rgba(255, 212, 116, ${pulse})`);
-      lg.addColorStop(0.5, `rgba(255, 175, 70, ${pulse * 0.35})`);
-      lg.addColorStop(1, 'rgba(255, 175, 70, 0)');
-      ctx.fillStyle = lg;
-      ctx.beginPath(); ctx.arc(lx, ly, 82, 0, Math.PI * 2); ctx.fill();
-    });
-
-    // 水墨金塵微粒
-    ctx.save();
-    for (let i = 0; i < 16; i++) {
-      const mx = ((i * 97 + time * (10 + (i % 4) * 4)) % (DG.WORLD_W - 40)) + 20;
-      const my = ((i * 131 + Math.sin(time * 0.9 + i) * 35 + time * 7) % (DG.WORLD_H - 60)) + 30;
-      const alpha = 0.22 + Math.sin(time * 2.5 + i) * 0.16;
-      ctx.fillStyle = i % 3 === 0 ? `rgba(110, 231, 183, ${alpha})` : `rgba(253, 224, 71, ${alpha})`;
-      ctx.beginPath(); ctx.arc(mx, my, 1.5 + (i % 2), 0, Math.PI * 2); ctx.fill();
-    }
-    ctx.restore();
-
-    drawBambooCluster(ctx, 790, 14, time, 1);
-    drawBambooCluster(ctx, 10, 26, time + 1.5, -1);
-  };
-
-  function drawBambooCluster(ctx, x, y, time, dir) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.scale(dir, 1);
-    ctx.rotate(Math.sin(time * 1.3) * 0.045);
-    ctx.fillStyle = 'rgba(18, 58, 42, 0.8)';
-    for (let i = 0; i < 5; i++) {
-      ctx.save();
-      ctx.rotate(0.42 + i * 0.24);
-      ctx.beginPath(); ctx.ellipse(-52, 0, 48, 7.5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    }
-    ctx.restore();
-  }
-
-  // =========================================================
-  // 2. 八角翡翠建塔石座
-  // =========================================================
-  DG.drawPad = function(ctx, pad, isSelected, hasTower, time) {
-    ctx.save();
-    ctx.translate(pad.x, pad.y);
-
-    ctx.fillStyle = 'rgba(0,0,0,0.45)';
-    ctx.beginPath(); ctx.ellipse(0, 8, 33, 24, 0, 0, Math.PI * 2); ctx.fill();
-
-    drawOctagon(ctx, 0, 0, 31);
-    const pg = ctx.createRadialGradient(-6, -8, 4, 0, 0, 32);
-    pg.addColorStop(0, hasTower ? '#265847' : '#2d6a54');
-    pg.addColorStop(1, hasTower ? '#112a21' : '#143328');
-    ctx.fillStyle = pg; ctx.fill();
-    ctx.lineWidth = isSelected ? 3 : 2;
-    ctx.strokeStyle = isSelected ? '#fde047' : '#d4a64a'; ctx.stroke();
-
-    ctx.beginPath(); ctx.arc(0, 0, 23, 0, Math.PI * 2);
-    ctx.strokeStyle = hasTower ? 'rgba(52, 211, 153, 0.35)' : 'rgba(110, 231, 183, 0.58)';
-    ctx.lineWidth = 1.4; ctx.stroke();
-
-    if (!hasTower) {
-      const a = 0.65 + Math.sin(time * 3.2 + pad.id) * 0.28;
-      ctx.strokeStyle = `rgba(167, 243, 208, ${a})`;
-      ctx.lineWidth = 3; ctx.lineCap = 'round';
-      ctx.beginPath();
-      ctx.moveTo(-9, 0); ctx.lineTo(9, 0);
-      ctx.moveTo(0, -9); ctx.lineTo(0, 9);
-      ctx.stroke();
-    }
-
-    if (isSelected) {
-      ctx.rotate(time * 1.6);
-      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.6;
-      for (let i = 0; i < 4; i++) {
-        ctx.rotate(Math.PI / 2);
-        ctx.beginPath(); ctx.arc(0, 0, 38, -0.34, 0.34); ctx.stroke();
-      }
-    }
-    ctx.restore();
-  };
-
-  // =========================================================
-  // 3. 戰場犬將渲染：優先繪製概念圖高清精靈，未上傳則用厚墨水墨模型備援
-  // =========================================================
-  DG.drawDogTower = function(ctx, tower, time, frenzy, hasTrueSight) {
-    const def = DG.DOGS[tower.type];
-    const lv = tower.lv;
-    const recoil = tower.animRecoil || 0;
-    const aimAngle = tower.aimAngle || 0;
-    const seed = tower.padId * 1.7;
-
-    ctx.save();
-    ctx.translate(tower.x, tower.y);
-
-    // 反隱真視八卦陣紋
-    if (hasTrueSight) {
-      ctx.save();
-      ctx.strokeStyle = 'rgba(96, 165, 250, 0.65)';
-      ctx.lineWidth = 1.8;
-      ctx.setLineDash([5, 4]);
-      ctx.rotate(time * 0.9);
-      ctx.beginPath(); ctx.arc(0, 0, 34, 0, Math.PI * 2); ctx.stroke();
-      ctx.setLineDash([]);
-      ctx.restore();
-    }
-
-    // 主公灑肉乾狂熱光環
-    if (frenzy) {
-      ctx.beginPath();
-      ctx.arc(0, 0, 37 + Math.sin(time * 10) * 3, 0, Math.PI * 2);
-      ctx.strokeStyle = 'rgba(251, 191, 36, 0.9)';
-      ctx.lineWidth = 2.8;
-      ctx.stroke();
-    }
-
-    // Lv.3+ 專屬護身氣場
-    if (lv >= 3) {
-      const auraR = lv >= 5 ? 38 : 31;
-      const ag = ctx.createRadialGradient(0, -4, 8, 0, -4, auraR);
-      ag.addColorStop(0, def.color + '00');
-      ag.addColorStop(0.7, def.color + (lv >= 5 ? '48' : '2a'));
-      ag.addColorStop(1, def.color + '00');
-      ctx.fillStyle = ag;
-      ctx.beginPath(); ctx.arc(0, -4, auraR, 0, Math.PI * 2); ctx.fill();
-    }
-
-    // 腳底厚實接觸影
-    ctx.fillStyle = 'rgba(0, 0, 0, 0.48)';
-    ctx.beginPath(); ctx.ellipse(0, 21, 24, 9, 0, 0, Math.PI * 2); ctx.fill();
-
-    const sprite = sprites[tower.type];
-    if (sprite) {
-      // ★ 渲染概念圖高清精靈（自帶呼吸微動、攻擊前衝擠壓與面向轉向）
-      const bob = Math.sin(time * 3.5 + seed) * 2.1;
-      const facingRight = Math.cos(aimAngle) > 0.18;
-      // 預設立繪兵器偏左，往右打時自動水平鏡像讓武器指向敵軍
-      const flipX = (tower.type === 'guanyu' || tower.type === 'zhaoyun' || tower.type === 'lubu' || tower.type === 'zhuge')
-        ? (facingRight ? -1 : 1)
-        : (Math.cos(aimAngle) < -0.18 ? -1 : 1);
-      const lungeX = recoil * Math.cos(aimAngle) * 7.5;
-      const lungeY = recoil * Math.sin(aimAngle) * 4.5;
-      const squashX = 1 + recoil * 0.13;
-      const squashY = 1 - recoil * 0.09;
-      const size = lv >= 5 ? 88 : lv >= 3 ? 82 : 76;
-
-      ctx.save();
-      ctx.translate(lungeX, -11 + bob + lungeY);
-      ctx.scale(flipX * squashX, squashY);
-      if (lv >= 5 || frenzy) {
-        ctx.shadowColor = frenzy ? '#facc15' : def.color;
-        ctx.shadowBlur = 12;
-      }
-      ctx.drawImage(sprite, -size / 2, -size / 2, size, size);
-      ctx.restore();
-    } else {
-      renderFallbackDogModel(ctx, tower.type, { lv, time, recoil, aimAngle, seed, isPortrait: false });
-    }
-
-    // Lv.5 環繞翡翠／神兵靈刃（概念圖同款特效）
-    if (lv >= 5) {
-      const count = tower.type === 'guanyu' ? 4 : 3;
-      for (let i = 0; i < count; i++) {
-        const a = time * 3.0 + (i / count) * Math.PI * 2;
-        const ox = Math.cos(a) * 36;
-        const oy = Math.sin(a) * 15 - 6;
-        ctx.save();
-        ctx.translate(ox, oy);
-        ctx.rotate(a + Math.PI / 2);
-        ctx.fillStyle = def.color;
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 0.8;
-        ctx.beginPath();
-        ctx.moveTo(7, 0); ctx.lineTo(-4.5, -2.8); ctx.lineTo(-4.5, 2.8);
-        ctx.closePath(); ctx.fill(); ctx.stroke();
-        ctx.restore();
-      }
-    }
-
-    // 等級金框徽章
-    ctx.fillStyle = '#0e1613';
-    rr(ctx, -17, 15, 34, 13.5, 6); ctx.fill();
-    ctx.strokeStyle = lv >= 5 ? '#fef08a' : '#d4a64a';
-    ctx.lineWidth = 1.4; ctx.stroke();
-    ctx.fillStyle = lv >= 5 ? '#fde047' : '#f8e6b8';
-    ctx.font = 'bold 10px sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(`Lv.${lv}`, 0, 22);
-
-    if (hasTrueSight) {
-      ctx.fillStyle = '#1d4ed8';
-      ctx.beginPath(); ctx.arc(22, -24, 8.5, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#93c5fd'; ctx.lineWidth = 1.4; ctx.stroke();
-      ctx.font = '10px sans-serif';
-      ctx.fillText('👁', 22, -23.5);
-    }
-
-    ctx.restore();
-  };
-
-  // =========================================================
-  // 3B. 厚墨描邊賽璐璐備援模型（未放 PNG 時也緊貼概念圖風格）
+  // 1. 備援厚墨犬將與全敵軍 2D 精靈繪製（兼供 UI 頭像與 3D 立牌貼圖）
   // =========================================================
   const INK = '#16110e';
 
-  function renderFallbackDogModel(ctx, type, opts) {
-    const lv = opts.lv || 1;
-    const time = opts.time || 0;
-    const recoil = opts.recoil || 0;
-    const aimAngle = opts.aimAngle != null ? opts.aimAngle : 0;
-    const isPortrait = !!opts.isPortrait;
-
-    const bob = isPortrait ? 0 : Math.sin(time * 3.4 + (opts.seed || 0)) * 1.6;
-    const tailWag = Math.sin(time * 7.5 + (opts.seed || 0)) * 0.28;
-    const facingLeft = !isPortrait && Math.cos(aimAngle) < -0.15;
-
-    ctx.save();
-    if (!isPortrait) {
-      const sc = 1 + recoil * 0.12;
-      ctx.translate(0, bob);
-      ctx.scale(sc, 2 - sc);
-    }
-    if (facingLeft) ctx.scale(-1, 1);
-
-    drawDogTail(ctx, type, tailWag);
-
-    if (lv >= 3 || type === 'guanyu' || type === 'lubu' || type === 'zhuge') {
-      const sway = Math.sin(time * 4.5 + (opts.seed || 0)) * 3;
-      ctx.fillStyle = type === 'guanyu' ? '#14604c' :
-                      type === 'zhaoyun' ? '#1d4ed8' :
-                      type === 'zhangfei' ? '#881c1c' :
-                      type === 'zhuge' ? '#1e3a8a' :
-                      type === 'lubu' ? '#9f1239' : '#b45309';
-      ctx.beginPath();
-      ctx.moveTo(-13, 0); ctx.quadraticCurveTo(-24, 10, -21 + sway, 22);
-      ctx.lineTo(15 + sway * 0.4, 20); ctx.quadraticCurveTo(18, 9, 13, 0);
-      ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = INK; ctx.lineWidth = 1.8; ctx.stroke();
-    }
-
-    drawDogArmor(ctx, type, lv);
-    if (type === 'guanyu') drawHeadGuanyu(ctx, time, lv);
-    else if (type === 'zhaoyun') drawHeadZhaoyun(ctx, lv);
-    else if (type === 'zhangfei') drawHeadZhangfei(ctx, lv);
-    else if (type === 'zhuge') drawHeadZhuge(ctx, time, lv);
-    else if (type === 'lubu') drawHeadLubu(ctx, time, lv);
-    else drawHeadLiubei(ctx, lv);
-    drawDogWeapon(ctx, type, lv, recoil, time, isPortrait);
-
-    ctx.restore();
+  function drawExpressiveEyes(ctx, lx, rx, y, color, bright) {
+    [lx, rx].forEach(ex => {
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ex, y, 3.2, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(ex, y, 2.2, 0, Math.PI * 2); ctx.fill();
+      if (bright) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ex - 0.8, y - 0.8, 0.9, 0, Math.PI * 2); ctx.fill(); }
+    });
   }
 
-  function drawDogTail(ctx, type, wag) {
-    ctx.save();
-    ctx.translate(-14, 11);
-    ctx.rotate(-0.4 + wag);
-    ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
-    if (type === 'guanyu') {
-      ctx.fillStyle = '#5c4033'; ctx.beginPath(); ctx.arc(-5, -3, 5.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    } else if (type === 'zhaoyun') {
-      ctx.fillStyle = '#eab354'; ctx.beginPath(); ctx.ellipse(-7, -3, 9, 4, -0.4, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    } else if (type === 'zhangfei') {
-      ctx.strokeStyle = '#d26928'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-      ctx.beginPath(); ctx.arc(-4, -6, 6, 0.2, Math.PI * 1.45); ctx.stroke();
-    } else if (type === 'zhuge') {
-      ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.ellipse(-7, -2, 8.5, 3.6, -0.3, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    } else if (type === 'lubu') {
-      ctx.fillStyle = '#f59e0b'; ctx.beginPath(); ctx.arc(-3, -1, 4.2, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    } else {
-      ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.arc(-6, -6, 7.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    }
-    ctx.restore();
-  }
-
-  function drawDogArmor(ctx, type, lv) {
+  function renderFallbackDogModel(ctx, type, lv) {
     const bodyCol = type === 'guanyu' ? '#1c6b50' :
                     type === 'zhaoyun' ? '#475569' :
                     type === 'zhangfei' ? '#7a2020' :
@@ -733,7 +201,16 @@ window.DG = window.DG || {};
                    type === 'zhuge' ? '#f8fafc' :
                    type === 'lubu' ? '#fff7ed' : '#ffffff';
 
-    ctx.fillStyle = pawCol; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
+    // 披風
+    ctx.fillStyle = bodyCol;
+    ctx.beginPath();
+    ctx.moveTo(-13, 0); ctx.quadraticCurveTo(-24, 10, -20, 22);
+    ctx.lineTo(15, 20); ctx.quadraticCurveTo(18, 9, 13, 0);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = INK; ctx.lineWidth = 1.8; ctx.stroke();
+
+    // 腳掌與戰甲
+    ctx.fillStyle = pawCol;
     ctx.beginPath(); ctx.ellipse(-7, 19, 5, 3.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.beginPath(); ctx.ellipse(7, 19, 5, 3.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
 
@@ -742,221 +219,158 @@ window.DG = window.DG || {};
     ctx.fillStyle = ag;
     rr(ctx, -14, 1, 28, 17, 7); ctx.fill();
     ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
-
     ctx.strokeStyle = trimCol; ctx.lineWidth = 1.4;
     rr(ctx, -11, 3.5, 22, 12, 5); ctx.stroke();
-
     ctx.fillStyle = '#2a1c14'; ctx.fillRect(-13, 11, 26, 4);
     ctx.fillStyle = trimCol; ctx.beginPath(); ctx.arc(0, 13, 3.4, 0, Math.PI * 2); ctx.fill();
 
-    const shR = lv >= 3 ? 6.8 : 5.2;
-    [-13, 13].forEach(sx => {
-      ctx.fillStyle = bodyCol;
-      ctx.beginPath(); ctx.arc(sx, 5, shR, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = INK; ctx.lineWidth = 1.8; ctx.stroke();
-      ctx.strokeStyle = trimCol; ctx.lineWidth = 1.1;
-      ctx.beginPath(); ctx.arc(sx, 5, shR - 1.8, 0, Math.PI * 2); ctx.stroke();
-    });
-  }
-
-  function drawHeadGuanyu(ctx, time, lv) {
-    const sway = Math.sin(time * 4) * 3;
-    ctx.fillStyle = '#1a6e5b'; ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
-    ctx.beginPath();
-    ctx.moveTo(-12, -16); ctx.quadraticCurveTo(-25, -10, -26 + sway, 4);
-    ctx.lineTo(-15 + sway * 0.5, 2); ctx.quadraticCurveTo(-15, -8, -8, -14);
-    ctx.closePath(); ctx.fill(); ctx.stroke();
-
-    ctx.fillStyle = '#5a3d2f';
-    [[-14,-7,7],[-15,-1,5.5],[14,-7,7],[15,-1,5.5]].forEach(([x,y,r]) => {
-      ctx.beginPath(); ctx.arc(x, y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    });
-
-    const fg = ctx.createRadialGradient(-3, -11, 3, 0, -8, 16);
-    fg.addColorStop(0, '#855c47'); fg.addColorStop(1, '#4f3528');
-    ctx.fillStyle = fg;
-    ctx.beginPath(); ctx.arc(0, -8, 14.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-    ctx.fillStyle = '#1b735e';
-    ctx.beginPath(); ctx.arc(0, -15, 14.8, Math.PI, 0); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#145244';
-    ctx.beginPath(); ctx.arc(0, -28, 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#cc3232';
-    rr(ctx, -15, -18, 30, 5.5, 2.5); ctx.fill(); ctx.stroke();
-
-    ctx.fillStyle = '#f8fafc';
-    ctx.beginPath(); ctx.moveTo(0, -27); ctx.lineTo(6.5, -18.5); ctx.lineTo(0, -15); ctx.lineTo(-6.5, -18.5); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#e11d48';
-    ctx.beginPath(); ctx.moveTo(0, -24.5); ctx.lineTo(4, -18.5); ctx.lineTo(0, -16.5); ctx.lineTo(-4, -18.5); ctx.closePath(); ctx.fill();
-
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath(); ctx.ellipse(-5.5, -10, 3.6, 2.5, -0.08, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.ellipse(5.5, -10, 3.6, 2.5, 0.08, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#140c08';
-    ctx.beginPath(); ctx.arc(-3.9, -10, 1.8, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.arc(7.1, -10, 1.8, 0, Math.PI * 2); ctx.fill();
+    // 頭部
     ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
-    ctx.beginPath(); ctx.moveTo(-9, -12); ctx.lineTo(-2, -11.5); ctx.moveTo(2, -11.5); ctx.lineTo(9, -12); ctx.stroke();
-
-    ctx.fillStyle = '#1a120e';
-    ctx.beginPath(); ctx.ellipse(0, -5.5, 3, 2.2, 0, 0, Math.PI * 2); ctx.fill();
-
-    const beardSway = Math.sin(time * 3.8) * 1.8;
-    ctx.fillStyle = '#151515';
-    ctx.beginPath();
-    ctx.moveTo(-11, -3); ctx.quadraticCurveTo(-13, 10, -4 + beardSway, 17);
-    ctx.quadraticCurveTo(0, 21, 5 + beardSway, 17); ctx.quadraticCurveTo(13, 10, 11, -3);
-    ctx.quadraticCurveTo(0, 1, -11, -3); ctx.closePath(); ctx.fill();
-    if (lv >= 5) {
-      ctx.fillStyle = 'rgba(52, 211, 153, 0.9)';
-      ctx.beginPath(); ctx.arc(7.2, -10, 1.8, 0, Math.PI * 2); ctx.fill();
-    }
-  }
-
-  function drawHeadZhaoyun(ctx, lv) {
-    ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
-    ctx.fillStyle = '#c9882b';
-    ctx.beginPath(); ctx.ellipse(-14, -4, 5.5, 11.5, 0.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(14, -4, 5.5, 11.5, -0.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    const fg = ctx.createRadialGradient(-2, -11, 3, 0, -8, 16);
-    fg.addColorStop(0, '#fbd38d'); fg.addColorStop(1, '#d99635');
-    ctx.fillStyle = fg; ctx.beginPath(); ctx.arc(0, -8, 14.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#fef3c7'; ctx.beginPath(); ctx.ellipse(0, -3, 7.5, 5.8, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#e2e8f0';
-    ctx.beginPath(); ctx.moveTo(-11, -18); ctx.lineTo(-6, -24); ctx.lineTo(0, -29); ctx.lineTo(6, -24); ctx.lineTo(11, -18); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#38bdf8'; ctx.beginPath(); ctx.arc(0, -21, 2.8, 0, Math.PI * 2); ctx.fill();
-    drawExpressiveEyes(ctx, -5.5, 5.5, -10, '#1e293b', true);
-    ctx.fillStyle = '#1e293b'; ctx.beginPath(); ctx.ellipse(0, -5, 3, 2.2, 0, 0, Math.PI * 2); ctx.fill();
-  }
-
-  function drawHeadZhangfei(ctx, lv) {
-    ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
-    [[-1], [1]].forEach(([s]) => {
-      ctx.fillStyle = '#c85e22';
-      ctx.beginPath(); ctx.moveTo(s * 13, -14); ctx.lineTo(s * 15, -28); ctx.lineTo(s * 4, -19); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fde6c4';
-      ctx.beginPath(); ctx.moveTo(s * 11, -15); ctx.lineTo(s * 13, -24); ctx.lineTo(s * 6, -18); ctx.closePath(); ctx.fill();
-    });
-    ctx.fillStyle = '#d46a29'; ctx.beginPath(); ctx.arc(0, -8, 14.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#fff1d6'; ctx.beginPath(); ctx.ellipse(0, -2.5, 11.5, 7.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#7f1d1d'; ctx.fillRect(-12, -20, 24, 4);
-    ctx.fillStyle = '#facc15'; ctx.beginPath(); ctx.arc(0, -18, 3.2, 0, Math.PI * 2); ctx.fill();
-    drawExpressiveEyes(ctx, -5.5, 5.5, -8.5, '#111827', false);
-    ctx.strokeStyle = INK; ctx.lineWidth = 2.8; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.moveTo(-10, -13.5); ctx.lineTo(-2.5, -10.5); ctx.moveTo(10, -13.5); ctx.lineTo(2.5, -10.5); ctx.stroke();
-    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.ellipse(0, -5, 3, 2, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#991b1b'; ctx.beginPath(); ctx.ellipse(0, -0.5, 4.5, 2.8, 0, 0, Math.PI * 2); ctx.fill();
-  }
-
-  function drawHeadZhuge(ctx, time, lv) {
-    ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
-    ctx.fillStyle = '#111827';
-    ctx.beginPath(); ctx.moveTo(-12, -14); ctx.lineTo(-18, -23); ctx.lineTo(-5, -19); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.moveTo(12, -14); ctx.lineTo(18, -23); ctx.lineTo(5, -19); ctx.closePath(); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.arc(0, -8, 14.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.ellipse(0, -2, 8.5, 6.5, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.beginPath(); ctx.moveTo(-3, -19); ctx.lineTo(3, -19); ctx.lineTo(5, -5); ctx.lineTo(-5, -5); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = '#1d4ed8'; rr(ctx, -10, -28, 20, 12, 3); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#f5d078'; ctx.fillRect(-13, -18, 26, 3.5);
-    drawExpressiveEyes(ctx, -5.5, 5.5, -9, '#38bdf8', true);
-    ctx.fillStyle = '#111827'; ctx.beginPath(); ctx.ellipse(0, -4.5, 2.8, 2, 0, 0, Math.PI * 2); ctx.fill();
-  }
-
-  function drawHeadLubu(ctx, time, lv) {
-    const plumeSway = Math.sin(time * 4.2) * 4;
-    ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 2.6; ctx.lineCap = 'round';
-    ctx.beginPath();
-    ctx.moveTo(-3, -24); ctx.bezierCurveTo(-18, -38, -30, -32 + plumeSway, -34, -18 + plumeSway);
-    ctx.moveTo(3, -24); ctx.bezierCurveTo(18, -38, 30, -32 - plumeSway, 34, -18 - plumeSway);
-    ctx.stroke();
-
-    ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
-    [[-1, -0.32], [1, 0.32]].forEach(([s, rot]) => {
-      ctx.save(); ctx.translate(s * 12, -19); ctx.rotate(rot);
-      ctx.fillStyle = '#d97706'; ctx.beginPath(); ctx.ellipse(0, 0, 6.5, 12.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fef3c7'; ctx.beginPath(); ctx.ellipse(0, 1, 3.8, 8.5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-    });
-    ctx.fillStyle = '#ea8a1e'; ctx.beginPath(); ctx.arc(0, -8, 14, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#fffbeb'; ctx.beginPath(); ctx.ellipse(0, -2, 8.5, 6.8, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillRect(-2.5, -16, 5, 11);
-    ctx.fillStyle = '#fbbf24'; rr(ctx, -6.5, -25, 13, 8, 2); ctx.fill(); ctx.stroke();
-    drawExpressiveEyes(ctx, -5.5, 5.5, -9, '#b91c1c', false);
-    ctx.fillStyle = '#111'; ctx.beginPath(); ctx.ellipse(0, -4.5, 2.8, 2, 0, 0, Math.PI * 2); ctx.fill();
-  }
-
-  function drawHeadLiubei(ctx, lv) {
-    ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
-    ctx.fillStyle = '#f1f5f9'; ctx.beginPath(); ctx.arc(0, -4, 17, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    [[-1], [1]].forEach(([s]) => {
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath(); ctx.moveTo(s * 12, -15); ctx.lineTo(s * 11, -27); ctx.lineTo(s * 3, -19); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fecdd3';
-      ctx.beginPath(); ctx.moveTo(s * 10, -16); ctx.lineTo(s * 10, -23); ctx.lineTo(s * 5, -18); ctx.closePath(); ctx.fill();
-    });
-    ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0, -8, 14.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.fillStyle = '#f59e0b'; rr(ctx, -8, -24, 16, 6.5, 2); ctx.fill(); ctx.stroke();
-    ctx.strokeStyle = INK; ctx.lineWidth = 2.2; ctx.lineCap = 'round';
-    ctx.beginPath(); ctx.arc(-5.5, -9, 3.2, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
-    ctx.beginPath(); ctx.arc(5.5, -9, 3.2, Math.PI * 1.1, Math.PI * 1.9); ctx.stroke();
-    ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.ellipse(0, -5, 2.8, 2, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.fillStyle = '#fb7185'; ctx.beginPath(); ctx.ellipse(0, -0.5, 3.6, 4.6, 0, 0, Math.PI * 2); ctx.fill();
-  }
-
-  function drawExpressiveEyes(ctx, lx, rx, y, color, bright) {
-    [lx, rx].forEach(ex => {
-      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ex, y, 3.2, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(ex, y, 2.2, 0, Math.PI * 2); ctx.fill();
-      if (bright) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ex - 0.8, y - 0.8, 0.9, 0, Math.PI * 2); ctx.fill(); }
-    });
-  }
-
-  function drawDogWeapon(ctx, type, lv, recoil, time, isPortrait) {
-    ctx.save();
-    const swing = isPortrait ? 0 : recoil * 0.95;
     if (type === 'guanyu') {
-      ctx.translate(15, 6); ctx.rotate(-0.35 + swing);
-      ctx.strokeStyle = '#78350f'; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.moveTo(0, 14); ctx.lineTo(0, -18); ctx.stroke();
-      ctx.fillStyle = '#f5d078'; ctx.beginPath(); ctx.arc(0, -14, 4, 0, Math.PI * 2); ctx.fill();
-      const bg = ctx.createLinearGradient(0, -32, 14, -14);
-      bg.addColorStop(0, '#a7f3d0'); bg.addColorStop(0.5, '#10b981'); bg.addColorStop(1, '#065f46');
-      ctx.fillStyle = bg; ctx.strokeStyle = INK; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(-1, -15); ctx.quadraticCurveTo(13, -20, 8, -34); ctx.quadraticCurveTo(1, -28, -2, -16); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#5a3d2f';
+      [[-14,-7,7],[14,-7,7]].forEach(([x,y,r]) => { ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill(); ctx.stroke(); });
+      ctx.fillStyle = '#75503d'; ctx.beginPath(); ctx.arc(0, -8, 14.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#1b735e'; ctx.beginPath(); ctx.arc(0, -15, 14.8, Math.PI, 0); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#cc3232'; rr(ctx, -15, -18, 30, 5.5, 2.5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.moveTo(0,-27); ctx.lineTo(6,-18); ctx.lineTo(0,-15); ctx.lineTo(-6,-18); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.fillRect(-8, -12, 5.5, 3.5); ctx.fillRect(2.5, -12, 5.5, 3.5);
+      ctx.fillStyle = '#111'; ctx.fillRect(-5, -11.5, 2.5, 2.5); ctx.fillRect(5.5, -11.5, 2.5, 2.5);
+      ctx.fillStyle = '#141414'; ctx.beginPath(); ctx.moveTo(-11,-3); ctx.quadraticCurveTo(0,21,11,-3); ctx.closePath(); ctx.fill();
     } else if (type === 'zhaoyun') {
-      ctx.translate(14 + recoil * 10, 5); ctx.rotate(0.25);
-      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 2.8; ctx.beginPath(); ctx.moveTo(-8, 12); ctx.lineTo(14, -18); ctx.stroke();
-      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(10, -13, 3.5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = INK; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.moveTo(19, -25); ctx.lineTo(10, -17); ctx.lineTo(14, -13); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#c9882b';
+      ctx.beginPath(); ctx.ellipse(-14,-4,5.5,11.5,0.25,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(14,-4,5.5,11.5,-0.25,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f2be63'; ctx.beginPath(); ctx.arc(0,-8,14.5,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.moveTo(-11,-18); ctx.lineTo(0,-29); ctx.lineTo(11,-18); ctx.closePath(); ctx.fill(); ctx.stroke();
+      drawExpressiveEyes(ctx, -5.5, 5.5, -10, '#1e293b', true);
     } else if (type === 'zhangfei') {
-      ctx.translate(15, 6); ctx.rotate(-0.2 + swing * 1.1);
-      ctx.strokeStyle = '#27272a'; ctx.lineWidth = 3.2; ctx.beginPath(); ctx.moveTo(0, 14); ctx.lineTo(0, -14); ctx.stroke();
-      ctx.strokeStyle = '#f87171'; ctx.lineWidth = 3.2;
-      ctx.beginPath(); ctx.moveTo(0, -14); ctx.quadraticCurveTo(5, -19, 0, -23); ctx.quadraticCurveTo(-5, -27, 1, -33); ctx.stroke();
+      ctx.fillStyle = '#c85e22';
+      ctx.beginPath(); ctx.moveTo(-13,-14); ctx.lineTo(-15,-28); ctx.lineTo(-4,-19); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(13,-14); ctx.lineTo(15,-28); ctx.lineTo(4,-19); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#d46a29'; ctx.beginPath(); ctx.arc(0,-8,14.5,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fff1d6'; ctx.beginPath(); ctx.ellipse(0,-2.5,11.5,7.5,0,0,Math.PI*2); ctx.fill();
+      drawExpressiveEyes(ctx, -5.5, 5.5, -8.5, '#111', false);
     } else if (type === 'zhuge') {
-      ctx.translate(14, 7); ctx.rotate(Math.sin(time * 4) * 0.16 + swing * 0.5);
-      ctx.strokeStyle = '#b45309'; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.moveTo(0, 8); ctx.lineTo(2, -4); ctx.stroke();
-      ctx.fillStyle = '#f8fafc'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
-      ctx.beginPath(); ctx.ellipse(4, -10, 8.5, 11, 0.25, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.arc(0,-8,14.5,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.ellipse(0,-2,8.5,6.5,0,0,Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#1d4ed8'; rr(ctx, -10,-28,20,12,3); ctx.fill(); ctx.stroke();
+      drawExpressiveEyes(ctx, -5.5, 5.5, -9, '#38bdf8', true);
     } else if (type === 'lubu') {
-      ctx.translate(15, 6); ctx.rotate(-0.25 + swing);
-      ctx.strokeStyle = '#450a0a'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(0, 15); ctx.lineTo(0, -26); ctx.stroke();
-      ctx.fillStyle = '#f43f5e'; ctx.strokeStyle = INK; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.moveTo(0, -34); ctx.lineTo(3.5, -22); ctx.lineTo(-3.5, -22); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.arc(4, -21, 6, -1.2, 1.2); ctx.stroke();
-      ctx.beginPath(); ctx.arc(-4, -21, 6, Math.PI - 1.2, Math.PI + 1.2); ctx.stroke();
+      ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(-3,-24); ctx.bezierCurveTo(-18,-38,-30,-30,-34,-18); ctx.moveTo(3,-24); ctx.bezierCurveTo(18,-38,30,-30,34,-18); ctx.stroke();
+      ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
+      ctx.fillStyle = '#d97706'; ctx.beginPath(); ctx.ellipse(-12,-19,6,12,-0.3,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(12,-19,6,12,0.3,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ea8a1e'; ctx.beginPath(); ctx.arc(0,-8,14,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      drawExpressiveEyes(ctx, -5.5, 5.5, -9, '#b91c1c', false);
     } else {
-      ctx.translate(14, 7); ctx.rotate(-0.3 + swing * 0.7);
-      ctx.fillStyle = '#f59e0b'; ctx.fillRect(-1.5, -2, 3, 9);
-      ctx.fillStyle = '#d97706'; ctx.strokeStyle = INK; ctx.lineWidth = 1.5;
-      rr(ctx, -4, -16, 8, 15, 3); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0,-8,15,0,Math.PI*2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#f59e0b'; rr(ctx, -8,-24,16,6.5,2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(-5.5,-9,3,Math.PI,0); ctx.stroke(); ctx.beginPath(); ctx.arc(5.5,-9,3,Math.PI,0); ctx.stroke();
+      ctx.fillStyle = '#fb7185'; ctx.beginPath(); ctx.ellipse(0,-1,3.6,4.5,0,0,Math.PI*2); ctx.fill();
     }
-    ctx.restore();
+  }
+
+  function getFallbackDogCanvas(type) {
+    if (fallbackDogCanvasCache[type]) return fallbackDogCanvasCache[type];
+    const c = document.createElement('canvas');
+    c.width = 192; c.height = 192;
+    const ctx = c.getContext('2d');
+    ctx.translate(96, 114);
+    ctx.scale(2.5, 2.5);
+    renderFallbackDogModel(ctx, type, 1);
+    fallbackDogCanvasCache[type] = c;
+    return c;
+  }
+
+  function drawEnemySprite2D(ctx, type, r) {
+    if (type === 'slime') {
+      const sg = ctx.createRadialGradient(-5, -4, 2, 0, 2, r);
+      sg.addColorStop(0, '#fce7f3'); sg.addColorStop(0.6, '#f472b6'); sg.addColorStop(1, '#db2777');
+      ctx.fillStyle = sg; ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(0, 2, r, Math.PI, 0); ctx.quadraticCurveTo(r, r * 0.85, 0, r * 0.85); ctx.quadraticCurveTo(-r, r * 0.85, -r, 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.ellipse(-6, -5, 5.5, 3, -0.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(-5, 3, 2.4, 0, Math.PI * 2); ctx.arc(5, 3, 2.4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#fb7185'; ctx.beginPath(); ctx.arc(0, 6.5, 2.2, 0, Math.PI * 2); ctx.fill();
+    } else if (type === 'bubble_shield') {
+      const bg = ctx.createRadialGradient(-4, -4, 2, 0, 0, r * 0.82);
+      bg.addColorStop(0, '#c7d2fe'); bg.addColorStop(1, '#4338ca');
+      ctx.fillStyle = bg; ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.arc(0, 0, r * 0.78, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(-5.5, -2, 3.6, 0, Math.PI * 2); ctx.arc(5.5, -2, 3.6, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#1e1b4b'; ctx.beginPath(); ctx.arc(-5.5, -2, 1.7, 0, Math.PI * 2); ctx.arc(5.5, -2, 1.7, 0, Math.PI * 2); ctx.fill();
+    } else if (type === 'flea_assassin') {
+      ctx.fillStyle = '#3b155e'; ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.ellipse(0, 2, r * 0.96, r * 0.74, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e11d48'; ctx.fillRect(-r * 0.78, -5, r * 1.56, 4.4);
+      ctx.beginPath(); ctx.moveTo(-r * 0.75, -3); ctx.lineTo(-r * 1.4, -7); ctx.lineTo(-r * 1.2, -1); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#f0abfc';
+      ctx.beginPath(); ctx.moveTo(-6, -1); ctx.lineTo(-1, 1); ctx.lineTo(-5, 3); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(6, -1); ctx.lineTo(1, 1); ctx.lineTo(5, 3); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(r * 0.65, 2); ctx.lineTo(r * 1.35, -5); ctx.stroke();
+    } else if (type === 'medic_syringe') {
+      ctx.fillStyle = '#e2e8f0'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
+      rr(ctx, -r * 0.56, -r * 0.8, r * 1.12, r * 1.48, 6); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#22c55e'; ctx.fillRect(-r * 0.42, -2, r * 0.84, r * 0.56);
+      ctx.fillStyle = '#ffffff'; rr(ctx, -11, -r - 5, 22, 11, 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ef4444'; ctx.fillRect(-2.2, -r - 3, 4.4, 7); ctx.fillRect(-4.5, -r - 0.8, 9, 2.4);
+      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(0, r * 0.68); ctx.lineTo(0, r * 1.12); ctx.stroke();
+      ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(-4.2, -6, 2.2, 0, Math.PI * 2); ctx.arc(4.2, -6, 2.2, 0, Math.PI * 2); ctx.fill();
+    } else if (type === 'dryer' || type === 'boss_dryer') {
+      const isBoss = type === 'boss_dryer';
+      const dg = ctx.createLinearGradient(-r, -r, r, r);
+      dg.addColorStop(0, isBoss ? '#fb7185' : '#fbcfe8'); dg.addColorStop(1, isBoss ? '#9d174d' : '#db2777');
+      ctx.fillStyle = dg; ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+      rr(ctx, -r * 0.92, -r * 0.62, r * 1.65, r * 0.92, 9); ctx.fill(); ctx.stroke();
+      rr(ctx, -r * 0.16, r * 0.2, r * 0.46, r * 0.78, 4); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#1f2937'; ctx.fillRect(r * 0.68, -r * 0.46, r * 0.24, r * 0.6);
+      ctx.strokeStyle = INK; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(-8, -6); ctx.lineTo(3, -1); ctx.stroke();
+      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(-2, 0, 2.8, 0, Math.PI * 2); ctx.fill();
+    } else if (type === 'clipper' || type === 'boss_clipper') {
+      ctx.strokeStyle = INK; ctx.lineWidth = 2.6;
+      [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([sx, sy]) => {
+        ctx.beginPath(); ctx.moveTo(sx * 4, 4); ctx.lineTo(sx * (r * 0.92), 4 + sy * 4); ctx.lineTo(sx * (r * 1.08), r * 0.9); ctx.stroke();
+      });
+      const cg = ctx.createLinearGradient(-r, -r, r, r);
+      cg.addColorStop(0, '#f1f5f9'); cg.addColorStop(1, '#64748b');
+      ctx.fillStyle = cg; ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.moveTo(-r * 0.95, -r * 0.35); ctx.lineTo(r * 0.95, -r * 0.78); ctx.lineTo(r * 0.95, r * 0.45); ctx.lineTo(-r * 0.95, r * 0.28); ctx.closePath(); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(3, -2, 3.4, 0, Math.PI * 2); ctx.fill();
+    } else if (type === 'boss_vet') {
+      ctx.fillStyle = '#1b1629'; ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#4c1d95';
+      ctx.beginPath(); ctx.moveTo(-16, -24); ctx.lineTo(-28, -40); ctx.lineTo(-6, -30); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(16, -24); ctx.lineTo(28, -40); ctx.lineTo(6, -30); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = '#e879f9'; ctx.beginPath(); ctx.arc(-9, -8, 4.5, 0, Math.PI * 2); ctx.arc(9, -8, 4.5, 0, Math.PI * 2); ctx.fill();
+    } else {
+      ctx.fillStyle = '#27272a'; ctx.strokeStyle = '#8b5cf6'; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#c084fc'; ctx.fillRect(-6.5, -4, 4.5, 3.2); ctx.fillRect(2, -4, 4.5, 3.2);
+    }
+  }
+
+  function getEnemyCanvas(type) {
+    if (type === 'boss_vet' && sprites.boss_vet) return sprites.boss_vet;
+    if (enemyCanvasCache[type]) return enemyCanvasCache[type];
+    const c = document.createElement('canvas');
+    c.width = 192; c.height = 192;
+    const ctx = c.getContext('2d');
+    const def = DG.ENEMIES[type];
+    const sc = def.isBoss ? 1.85 : 2.55;
+    ctx.translate(96, 102);
+    ctx.scale(sc, sc);
+    drawEnemySprite2D(ctx, type, Math.min(30, def.radius));
+    enemyCanvasCache[type] = c;
+    return c;
   }
 
   // =========================================================
-  // 4. 高解析 UI 武將頭像 & 敵軍頭像生成器（自動套用去背後高清精靈）
+  // 2. UI 頭像輸出（軍帳選角、升級、DPS 戰報、敵情圖鑑共用）
   // =========================================================
   DG.getDogPortrait = function(type, lv = 1) {
     const tier = lv >= 5 ? 5 : lv >= 3 ? 3 : 1;
@@ -964,40 +378,29 @@ window.DG = window.DG || {};
     if (dogPortraitCache[key]) return dogPortraitCache[key];
 
     const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 128;
+    c.width = 128; c.height = 128;
     const ctx = c.getContext('2d');
     const def = DG.DOGS[type];
 
     const bg = ctx.createRadialGradient(64, 52, 10, 64, 64, 72);
     bg.addColorStop(0, tier >= 5 ? '#2e5240' : '#1f3930');
     bg.addColorStop(1, '#0d1613');
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, 128, 128);
 
     const aura = ctx.createRadialGradient(64, 60, 4, 64, 60, 58);
     aura.addColorStop(0, def.color + '55');
     aura.addColorStop(1, def.color + '00');
-    ctx.fillStyle = aura;
-    ctx.beginPath(); ctx.arc(64, 60, 58, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(64, 60, 58, 0, Math.PI * 2); ctx.fill();
 
-    ctx.strokeStyle = tier >= 5 ? 'rgba(253, 224, 71, 0.75)' : 'rgba(212, 166, 74, 0.45)';
+    ctx.strokeStyle = tier >= 5 ? 'rgba(253, 224, 71, 0.78)' : 'rgba(212, 166, 74, 0.45)';
     ctx.lineWidth = tier >= 5 ? 2.8 : 2;
     ctx.beginPath(); ctx.arc(64, 64, 55, 0, Math.PI * 2); ctx.stroke();
 
-    const sprite = sprites[type];
-    if (sprite) {
-      ctx.save();
-      ctx.beginPath(); ctx.arc(64, 64, 53, 0, Math.PI * 2); ctx.clip();
-      ctx.drawImage(sprite, 6, 6, 116, 116);
-      ctx.restore();
-    } else {
-      ctx.save();
-      ctx.translate(60, 74);
-      ctx.scale(1.88, 1.88);
-      renderFallbackDogModel(ctx, type, { lv: tier, time: 0.4, recoil: 0, aimAngle: 0, isPortrait: true });
-      ctx.restore();
-    }
+    const src = sprites[type] || getFallbackDogCanvas(type);
+    ctx.save();
+    ctx.beginPath(); ctx.arc(64, 64, 53, 0, Math.PI * 2); ctx.clip();
+    ctx.drawImage(src, 6, 6, 116, 116);
+    ctx.restore();
 
     const url = c.toDataURL('image/png');
     dogPortraitCache[key] = url;
@@ -1007,28 +410,20 @@ window.DG = window.DG || {};
   DG.getEnemyPortrait = function(type) {
     if (enemyPortraitCache[type]) return enemyPortraitCache[type];
     const c = document.createElement('canvas');
-    c.width = 96;
-    c.height = 96;
+    c.width = 96; c.height = 96;
     const ctx = c.getContext('2d');
-
     const bg = ctx.createRadialGradient(48, 44, 6, 48, 48, 52);
     bg.addColorStop(0, '#2c2238'); bg.addColorStop(1, '#111418');
     ctx.fillStyle = bg; ctx.fillRect(0, 0, 96, 96);
 
-    const def = DG.ENEMIES[type];
-    const mock = {
-      type, isBoss: !!def.isBoss, x: 0, y: 0, prog: 0,
-      hp: 100, maxHp: 100,
-      shield: def.shieldRatio ? 80 : 0, maxShield: def.shieldRatio ? 80 : 0,
-      stealth: false, revealedTimer: 1, healPulse: 0, hitFlash: 0, slowTimer: 0, stunTimer: 0,
-      radius: def.radius
-    };
+    const src = getEnemyCanvas(type);
+    ctx.drawImage(src, 8, 8, 80, 80);
 
-    ctx.save();
-    ctx.translate(48, 54);
-    ctx.scale(1.22, 1.22);
-    drawEnemyBody(ctx, mock, 0, false);
-    ctx.restore();
+    // 若為護盾泡澡球，補上招牌半透明泡泡外圈
+    if (type === 'bubble_shield') {
+      ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.arc(48, 50, 34, 0, Math.PI * 2); ctx.stroke();
+    }
 
     const url = c.toDataURL('image/png');
     enemyPortraitCache[type] = url;
@@ -1036,238 +431,1444 @@ window.DG = window.DG || {};
   };
 
   // =========================================================
-  // 5. 概念圖風格敵軍繪製（含蜘蛛機械長腳指甲剪、高清墨影魔王）
+  // 3. 離屏繪製 3D 庭院地面高解析水墨石板＋S型古道貼圖
   // =========================================================
-  function drawEnemyBody(ctx, e, time, showBars = true) {
-    const flash = e.hitFlash > 0;
-    const r = e.radius;
-    const hop = Math.abs(Math.sin(time * 7 + (e.prog || 0) * 0.08)) * 3;
-    ctx.translate(0, -hop);
+  function buildGroundTexture() {
+    const W = 1200, H = 1500;
+    const c = document.createElement('canvas');
+    c.width = W; c.height = H;
+    const ctx = c.getContext('2d');
+    ctx.scale(W / DG.WORLD_W, H / DG.WORLD_H);
+    const rand = mulberry32(20261216);
 
-    if (e.type === 'boss_vet' && sprites.boss_vet && !flash) {
-      const aura = ctx.createRadialGradient(0, 0, r * 0.5, 0, 0, r * 1.65);
-      aura.addColorStop(0, 'rgba(168, 85, 247, 0.58)');
-      aura.addColorStop(1, 'rgba(168, 85, 247, 0)');
-      ctx.fillStyle = aura;
-      ctx.beginPath(); ctx.arc(0, 0, r * 1.65, 0, Math.PI * 2); ctx.fill();
-      const sz = r * 2.95;
-      ctx.drawImage(sprites.boss_vet, -sz / 2, -sz / 2 - 8, sz, sz);
-    } else if (e.type === 'slime') {
-      const sg = ctx.createRadialGradient(-5, -4, 2, 0, 2, r);
-      sg.addColorStop(0, flash ? '#ffffff' : '#fce7f3');
-      sg.addColorStop(0.65, flash ? '#ffffff' : '#f472b6');
-      sg.addColorStop(1, flash ? '#ffffff' : '#db2777');
-      ctx.fillStyle = sg; ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
+    const g = ctx.createLinearGradient(0, 0, 0, DG.WORLD_H);
+    g.addColorStop(0, '#2b3630');
+    g.addColorStop(0.5, '#334039');
+    g.addColorStop(1, '#252f2a');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, DG.WORLD_W, DG.WORLD_H);
+
+    // 溫潤青灰石磚
+    const bh = 46, bw = 68;
+    for (let row = 0; row * bh < DG.WORLD_H; row++) {
+      const y = row * bh;
+      const offset = (row % 2) * (bw / 2);
+      for (let x = -offset; x < DG.WORLD_W; x += bw) {
+        const shade = (rand() - 0.5) * 18;
+        const r = Math.round(58 + shade), gr = Math.round(69 + shade), b = Math.round(62 + shade);
+        ctx.fillStyle = `rgb(${r},${gr},${b})`;
+        ctx.fillRect(x + 1.8, y + 1.8, bw - 3.6, bh - 3.6);
+        ctx.fillStyle = 'rgba(255, 245, 220, 0.06)';
+        ctx.fillRect(x + 2, y + 2, bw - 4, 2.2);
+        if (rand() < 0.25) {
+          ctx.strokeStyle = 'rgba(12, 16, 14, 0.42)'; ctx.lineWidth = 1.1;
+          ctx.beginPath();
+          const cx = x + 12 + rand() * 38, cy = y + 10 + rand() * 24;
+          ctx.moveTo(cx, cy); ctx.lineTo(cx + (rand() - 0.5) * 20, cy + (rand() - 0.5) * 15);
+          ctx.stroke();
+        }
+      }
+    }
+
+    // 青苔暈染
+    [[58,130,68],[735,165,72],[95,815,82],[715,790,68],[395,255,48],[412,620,62],[640,220,52],[150,460,56]].forEach(([mx,my,mr]) => {
+      const mg = ctx.createRadialGradient(mx, my, 4, mx, my, mr);
+      mg.addColorStop(0, 'rgba(62, 134, 88, 0.45)');
+      mg.addColorStop(0.65, 'rgba(38, 92, 60, 0.18)');
+      mg.addColorStop(1, 'rgba(38, 92, 60, 0)');
+      ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill();
+    });
+
+    // S 型青石古道
+    ctx.save();
+    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+    const trace = () => {
       ctx.beginPath();
-      ctx.arc(0, 2, r, Math.PI, 0);
-      ctx.quadraticCurveTo(r, r * 0.85, 0, r * 0.85);
-      ctx.quadraticCurveTo(-r, r * 0.85, -r, 2);
-      ctx.fill(); ctx.stroke();
-      if (!flash) {
-        ctx.fillStyle = 'rgba(255,255,255,0.8)';
-        ctx.beginPath(); ctx.ellipse(-6, -5, 5, 2.8, -0.5, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = INK;
-        ctx.beginPath(); ctx.arc(-5, 3, 2.2, 0, Math.PI * 2); ctx.arc(5, 3, 2.2, 0, Math.PI * 2); ctx.fill();
-      }
-    } else if (e.type === 'bubble_shield') {
-      const bg = ctx.createRadialGradient(-4, -4, 2, 0, 0, r * 0.78);
-      bg.addColorStop(0, flash ? '#ffffff' : '#a5b4fc');
-      bg.addColorStop(1, flash ? '#ffffff' : '#4338ca');
-      ctx.fillStyle = bg; ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.74, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      if (!flash) {
-        ctx.fillStyle = '#fef08a';
-        ctx.beginPath(); ctx.arc(-5.5, -2, 3.2, 0, Math.PI * 2); ctx.arc(5.5, -2, 3.2, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#1e1b4b';
-        ctx.beginPath(); ctx.arc(-5.5, -2, 1.5, 0, Math.PI * 2); ctx.arc(5.5, -2, 1.5, 0, Math.PI * 2); ctx.fill();
-      }
-    } else if (e.type === 'flea_assassin') {
-      ctx.fillStyle = flash ? '#ffffff' : '#3b155e';
-      ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 1.8;
-      ctx.beginPath(); ctx.ellipse(0, 2, r * 0.94, r * 0.72, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      if (!flash) {
-        ctx.fillStyle = '#e11d48'; ctx.fillRect(-r * 0.78, -5, r * 1.56, 4.2);
-        ctx.beginPath(); ctx.moveTo(-r * 0.75, -3); ctx.lineTo(-r * 1.35, -7); ctx.lineTo(-r * 1.2, -1); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#f0abfc';
-        ctx.beginPath(); ctx.moveTo(-6, -1); ctx.lineTo(-1, 1); ctx.lineTo(-5, 3); ctx.closePath(); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(6, -1); ctx.lineTo(1, 1); ctx.lineTo(5, 3); ctx.closePath(); ctx.fill();
-        ctx.strokeStyle = '#e2e8f0'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(r * 0.7, 2); ctx.lineTo(r * 1.3, -4); ctx.stroke();
-      }
-    } else if (e.type === 'medic_syringe') {
-      ctx.fillStyle = flash ? '#ffffff' : '#e2e8f0';
-      ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
-      rr(ctx, -r * 0.56, -r * 0.8, r * 1.12, r * 1.48, 6); ctx.fill(); ctx.stroke();
-      if (!flash) {
-        ctx.fillStyle = '#22c55e'; ctx.fillRect(-r * 0.42, -2, r * 0.84, r * 0.56);
-        ctx.fillStyle = '#ffffff'; rr(ctx, -10, -r - 5, 20, 10, 2); ctx.fill(); ctx.stroke();
-        ctx.fillStyle = '#ef4444'; ctx.fillRect(-2, -r - 3, 4, 6); ctx.fillRect(-4, -r - 1, 8, 2);
-        ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.moveTo(0, r * 0.68); ctx.lineTo(0, r * 1.08); ctx.stroke();
-        ctx.fillStyle = '#0f172a';
-        ctx.beginPath(); ctx.arc(-4, -6, 2, 0, Math.PI * 2); ctx.arc(4, -6, 2, 0, Math.PI * 2); ctx.fill();
-      }
-      if (e.healPulse > 0) {
-        ctx.strokeStyle = `rgba(74, 222, 128, ${e.healPulse})`; ctx.lineWidth = 2.5;
-        ctx.beginPath(); ctx.arc(0, 0, r + (1 - e.healPulse) * 40, 0, Math.PI * 2); ctx.stroke();
-      }
-    } else if (e.type === 'dryer' || e.type === 'boss_dryer') {
-      const dg = ctx.createLinearGradient(-r, -r, r, r);
-      dg.addColorStop(0, flash ? '#ffffff' : (e.isBoss ? '#f43f5e' : '#fbcfe8'));
-      dg.addColorStop(1, flash ? '#ffffff' : (e.isBoss ? '#9d174d' : '#db2777'));
-      ctx.fillStyle = dg; ctx.strokeStyle = INK; ctx.lineWidth = 2;
-      rr(ctx, -r * 0.92, -r * 0.62, r * 1.65, r * 0.92, 9); ctx.fill(); ctx.stroke();
-      rr(ctx, -r * 0.16, r * 0.2, r * 0.46, r * 0.78, 4); ctx.fill(); ctx.stroke();
-      if (!flash) {
-        ctx.fillStyle = '#1f2937'; ctx.fillRect(r * 0.68, -r * 0.46, r * 0.24, r * 0.6);
-        ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
-        ctx.beginPath(); ctx.moveTo(-8, -6); ctx.lineTo(3, -1); ctx.stroke();
-        ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(-2, 0, 2.6, 0, Math.PI * 2); ctx.fill();
-      }
-    } else if (e.type === 'clipper' || e.type === 'boss_clipper') {
-      ctx.strokeStyle = INK; ctx.lineWidth = 2.4;
-      const legWag = Math.sin(time * 12 + (e.prog || 0) * 0.1) * 4;
-      [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([sx, sy]) => {
-        ctx.beginPath();
-        ctx.moveTo(sx * 4, 4);
-        ctx.lineTo(sx * (r * 0.9), 4 + sy * 4 + legWag * sx);
-        ctx.lineTo(sx * (r * 1.05), r * 0.85);
-        ctx.stroke();
-      });
-      const cg = ctx.createLinearGradient(-r, -r, r, r);
-      cg.addColorStop(0, flash ? '#ffffff' : '#e2e8f0');
-      cg.addColorStop(1, flash ? '#ffffff' : '#64748b');
-      ctx.fillStyle = cg; ctx.strokeStyle = INK; ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(-r * 0.95, -r * 0.35); ctx.lineTo(r * 0.95, -r * 0.78);
-      ctx.lineTo(r * 0.95, r * 0.45); ctx.lineTo(-r * 0.95, r * 0.28);
-      ctx.closePath(); ctx.fill(); ctx.stroke();
-      if (!flash) {
-        ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(3, -2, 3.2, 0, Math.PI * 2); ctx.fill();
-      }
-    } else if (e.type === 'boss_vet') {
-      const aura = ctx.createRadialGradient(0, 0, r * 0.6, 0, 0, r * 1.45);
-      aura.addColorStop(0, 'rgba(168, 85, 247, 0.45)');
-      aura.addColorStop(1, 'rgba(168, 85, 247, 0)');
-      ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(0, 0, r * 1.45, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = flash ? '#ffffff' : '#1b1629';
-      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 3; ctx.stroke();
-      if (!flash) {
-        ctx.fillStyle = '#4c1d95';
-        ctx.beginPath(); ctx.moveTo(-18, -28); ctx.lineTo(-30, -44); ctx.lineTo(-8, -34); ctx.closePath(); ctx.fill();
-        ctx.beginPath(); ctx.moveTo(18, -28); ctx.lineTo(30, -44); ctx.lineTo(8, -34); ctx.closePath(); ctx.fill();
-        ctx.fillStyle = '#f8fafc'; ctx.fillRect(-r * 0.56, -2, r * 1.12, r * 0.82);
-        ctx.fillStyle = '#ef4444'; ctx.fillRect(-3.5, 4, 7, 17); ctx.fillRect(-8.5, 9, 17, 7);
-        ctx.fillStyle = '#e879f9';
-        ctx.beginPath(); ctx.arc(-10, -11, 4.5, 0, Math.PI * 2); ctx.arc(10, -11, 4.5, 0, Math.PI * 2); ctx.fill();
-      }
-    } else {
-      ctx.fillStyle = flash ? '#ffffff' : '#27272a';
-      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#8b5cf6'; ctx.lineWidth = 2.2; ctx.stroke();
-      if (!flash) {
-        ctx.fillStyle = '#c084fc'; ctx.fillRect(-6, -4, 4, 3); ctx.fillRect(2, -4, 4, 3);
-      }
-    }
+      ctx.moveTo(DG.PATH[0].x, DG.PATH[0].y);
+      for (let i = 1; i < DG.PATH.length; i++) ctx.lineTo(DG.PATH[i].x, DG.PATH[i].y);
+    };
+    ctx.strokeStyle = '#141c18'; ctx.lineWidth = 74; trace(); ctx.stroke();
+    ctx.strokeStyle = '#535e56'; ctx.lineWidth = 62; trace(); ctx.stroke();
+    ctx.strokeStyle = '#737d72'; ctx.lineWidth = 48; trace(); ctx.stroke();
+    ctx.strokeStyle = '#858e81'; ctx.lineWidth = 34; trace(); ctx.stroke();
+    ctx.strokeStyle = 'rgba(245, 208, 120, 0.48)'; ctx.lineWidth = 2.6;
+    ctx.setLineDash([12, 16]); trace(); ctx.stroke(); ctx.setLineDash([]);
+    ctx.restore();
 
-    if (e.shield > 0) {
-      const shR = r + 5;
-      const sg = ctx.createRadialGradient(-4, -5, 2, 0, 0, shR);
-      sg.addColorStop(0, 'rgba(224, 242, 254, 0.45)');
-      sg.addColorStop(0.7, 'rgba(56, 189, 248, 0.28)');
-      sg.addColorStop(1, 'rgba(125, 211, 252, 0.82)');
-      ctx.fillStyle = sg;
-      ctx.beginPath(); ctx.arc(0, 0, shR, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.78)';
-      ctx.beginPath(); ctx.ellipse(-shR * 0.35, -shR * 0.35, 4.5, 2.5, -0.6, 0, Math.PI * 2); ctx.fill();
-    }
-
-    if (showBars) {
-      if (e.stealth && e.revealedTimer > 0) {
-        ctx.globalAlpha = 1;
-        ctx.font = 'bold 13px sans-serif'; ctx.textAlign = 'center';
-        ctx.fillText('👁️', 0, -r - 17);
-      }
-      const bw = e.isBoss ? 72 : 36;
-      const bh = e.isBoss ? 7 : 5;
-      const by = -r - (e.isBoss ? 18 : 11);
-      ctx.fillStyle = 'rgba(0,0,0,0.75)';
-      ctx.fillRect(-bw / 2, by, bw, bh);
-      const ratio = Math.max(0, e.hp / e.maxHp);
-      ctx.fillStyle = e.isBoss ? '#c084fc' : (ratio > 0.45 ? '#22c55e' : '#ef4444');
-      ctx.fillRect(-bw / 2 + 1, by + 1, (bw - 2) * ratio, bh - 2);
-
-      if (e.maxShield > 0 && e.shield > 0) {
-        const shRatio = Math.max(0, e.shield / e.maxShield);
-        ctx.fillStyle = 'rgba(0,0,0,0.75)';
-        ctx.fillRect(-bw / 2, by - 5, bw, 4);
-        ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(-bw / 2 + 1, by - 4, (bw - 2) * shRatio, 2);
-      }
-    }
+    const tex = new THREE.CanvasTexture(c);
+    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+    tex.anisotropy = 4;
+    tex.needsUpdate = true;
+    return tex;
   }
 
-  DG.drawEnemy = function(ctx, e, time) {
-    ctx.save();
-    ctx.translate(e.x, e.y);
+  // =========================================================
+  // 4. Three.js HD-2D 立體水墨庭院主引擎 (DG.Scene3D)
+  // =========================================================
+  const S = 0.1; // 2D 世界座標 10px = 3D 世界 1 單位
+  function w2x(x) { return (x - DG.WORLD_W / 2) * S; }
+  function w2z(y) { return (y - DG.WORLD_H / 2) * S; }
 
-    const isHidden = e.stealth && e.revealedTimer <= 0;
-    if (isHidden) ctx.globalAlpha = 0.28 + Math.sin(time * 9 + e.prog * 0.05) * 0.08;
+  // 計算古道上某點的拱橋抬升高度（讓敵軍真的沿著 3D 朱紅拱橋走上走下！）
+  function getBridgeElevation(x, y) {
+    if (x < 342 || x > 458) return 0;
+    const onTop = Math.abs(y - 365) < 34;
+    const onBot = Math.abs(y - 515) < 34;
+    if (!onTop && !onBot) return 0;
+    const t = Math.max(0, Math.min(1, (x - 344) / 112));
+    return Math.sin(t * Math.PI) * 2.15;
+  }
 
-    const hitSquish = e.hitFlash > 0 ? 1.14 : 1;
-    ctx.scale(hitSquish, 2 - hitSquish);
-
-    ctx.fillStyle = 'rgba(0,0,0,0.4)';
-    ctx.beginPath(); ctx.ellipse(0, e.radius * 0.78, e.radius * 0.88, e.radius * 0.36, 0, 0, Math.PI * 2); ctx.fill();
-
-    if (e.slowTimer > 0) {
-      ctx.strokeStyle = 'rgba(96, 165, 250, 0.8)'; ctx.lineWidth = 2.5;
-      ctx.beginPath(); ctx.arc(0, 0, e.radius + 4, 0, Math.PI * 2); ctx.stroke();
-    }
-    if (e.stunTimer > 0) {
-      ctx.strokeStyle = '#facc15'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(0, -e.radius - 8, 6, 0, Math.PI * 2); ctx.stroke();
-    }
-
-    drawEnemyBody(ctx, e, time, true);
-    ctx.restore();
-  };
-
-  DG.drawProjectile = function(ctx, p) {
-    if (p.trail && p.trail.length > 1) {
-      for (let i = 1; i < p.trail.length; i++) {
-        const t0 = p.trail[i - 1], t1 = p.trail[i];
-        ctx.strokeStyle = p.color;
-        ctx.globalAlpha = (i / p.trail.length) * 0.7;
-        ctx.lineWidth = (i / p.trail.length) * (p.size * 1.6);
-        ctx.lineCap = 'round';
-        ctx.beginPath(); ctx.moveTo(t0.x, t0.y); ctx.lineTo(t1.x, t1.y); ctx.stroke();
-      }
-      ctx.globalAlpha = 1;
-    }
-
-    ctx.save();
-    ctx.translate(p.x, p.y);
-    ctx.rotate(p.angle || 0);
-    ctx.fillStyle = p.color;
-    if (p.kind === 'crescent') {
-      ctx.beginPath();
-      ctx.arc(0, 0, p.size * 2.0, -1.18, 1.18);
-      ctx.arc(-4.5, 0, p.size * 1.45, 1.0, -1.0, true);
-      ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = '#ecfdf5'; ctx.lineWidth = 1.4; ctx.stroke();
-    } else if (p.kind === 'spear') {
-      ctx.beginPath();
-      ctx.moveTo(p.size * 2.5, 0); ctx.lineTo(-p.size * 1.3, -p.size * 0.72); ctx.lineTo(-p.size * 1.3, p.size * 0.72);
-      ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#fffbeb'; ctx.beginPath(); ctx.arc(p.size * 0.8, 0, p.size * 0.35, 0, Math.PI * 2); ctx.fill();
+  function makeCircleTexture(colorInner, colorOuter, ringOnly) {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const ctx = c.getContext('2d');
+    if (ringOnly) {
+      ctx.strokeStyle = colorInner;
+      ctx.lineWidth = 7;
+      ctx.setLineDash([14, 10]);
+      ctx.beginPath(); ctx.arc(64, 64, 56, 0, Math.PI * 2); ctx.stroke();
     } else {
-      ctx.beginPath(); ctx.arc(0, 0, p.size, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = 'rgba(255,255,255,0.68)';
-      ctx.beginPath(); ctx.arc(-p.size * 0.25, -p.size * 0.25, p.size * 0.35, 0, Math.PI * 2); ctx.fill();
+      const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
+      g.addColorStop(0, colorInner);
+      g.addColorStop(1, colorOuter);
+      ctx.fillStyle = g;
+      ctx.beginPath(); ctx.arc(64, 64, 60, 0, Math.PI * 2); ctx.fill();
     }
-    ctx.restore();
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function makeBadgeTexture(text, bg, border, fg) {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 48;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = bg;
+    rr(ctx, 8, 6, 112, 36, 16); ctx.fill();
+    ctx.strokeStyle = border; ctx.lineWidth = 3.5; ctx.stroke();
+    ctx.fillStyle = fg;
+    ctx.font = '900 22px "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, 64, 25);
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function makePlaqueTexture(text) {
+    const c = document.createElement('canvas');
+    c.width = 256; c.height = 64;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#2e1810';
+    ctx.fillRect(0, 0, 256, 64);
+    ctx.strokeStyle = '#f5d078'; ctx.lineWidth = 6;
+    ctx.strokeRect(4, 4, 248, 56);
+    ctx.fillStyle = '#fce5a2';
+    ctx.font = '900 32px "Noto Sans TC", sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(text, 128, 34);
+    const tex = new THREE.CanvasTexture(c);
+    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  function makeIconTexture(emoji) {
+    const c = document.createElement('canvas');
+    c.width = 96; c.height = 96;
+    const ctx = c.getContext('2d');
+    ctx.font = '64px serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(emoji, 48, 52);
+    const tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  DG.Scene3D = {
+    ready: false,
+    renderer: null,
+    scene: null,
+    camera: null,
+    raycaster: null,
+    stageWrap: null,
+
+    // 攝影機球座標控制（含平滑阻尼）
+    camPreset: 0, // 0: 黃金立體 | 1: 戰術俯視 | 2: 低角鑑賞
+    yaw: 0,
+    targetYaw: 0,
+    pitch: 0.86,       // ~49° 經典 HD-2D 俯角
+    targetPitch: 0.86,
+    dist: 122,
+    targetDist: 122,
+    baseDist: 122,
+    focusX: 0,
+    focusZ: 1.5,
+    targetFocusX: 0,
+    targetFocusZ: 1.5,
+
+    // 場景動態元件參照
+    padGroups: [],
+    pickSpheres: [],
+    koiList: [],
+    lanternLights: [],
+    lanternCores: [],
+    bambooGroups: [],
+    dustPoints: null,
+    altarRing: null,
+    altarIcon: null,
+    waterRipple1: null,
+    waterRipple2: null,
+
+    // 選取預覽群組
+    selReticle: null,
+    rangeFillMesh: null,
+    rangeEdgeMesh: null,
+    bondLineGroup: null,
+
+    // 動態實體映射表
+    towerMap: new Map(),
+    enemyMap: new Map(),
+    projMap: new Map(),
+    effectMap: new Map(),
+    floatMap: new Map(),
+
+    // 共用資源
+    shared: {},
+
+    init(canvas, stageWrap) {
+      if (typeof THREE === 'undefined') {
+        throw new Error('Three.js 3D 引擎載入失敗，請檢查網路連線後重整網頁');
+      }
+      this.stageWrap = stageWrap;
+      this.raycaster = new THREE.Raycaster();
+
+      // WebGLRenderer
+      this.renderer = new THREE.WebGLRenderer({
+        canvas,
+        antialias: true,
+        powerPreference: 'high-performance',
+        alpha: false
+      });
+      this.renderer.shadowMap.enabled = true;
+      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      if (THREE.sRGBEncoding) this.renderer.outputEncoding = THREE.sRGBEncoding;
+
+      // Scene ＋ 遠景水墨霧
+      this.scene = new THREE.Scene();
+      this.scene.background = new THREE.Color(0x111a17);
+      this.scene.fog = new THREE.FogExp2(0x111a17, 0.0042);
+
+      // PerspectiveCamera
+      this.camera = new THREE.PerspectiveCamera(40, 1, 1, 420);
+
+      // 共用材質與幾何體
+      this.shared.shadowTex = makeCircleTexture('rgba(0,0,0,0.58)', 'rgba(0,0,0,0)', false);
+      this.shared.sightRingTex = makeCircleTexture('#60a5fa', '#60a5fa', true);
+      this.shared.frenzyRingTex = makeCircleTexture('#facc15', '#facc15', true);
+      this.shared.bossAuraTex = makeCircleTexture('rgba(168,85,247,0.75)', 'rgba(168,85,247,0)', false);
+      this.shared.eyeTex = makeIconTexture('👁️');
+      this.shared.plusTex = makeBadgeTexture('＋', 'rgba(16,59,45,0.85)', '#6ee7b7', '#a7f3d0');
+      this.shared.bladeGeo = new THREE.ConeGeometry(0.42, 1.4, 4);
+      this.shared.bladeGeo.rotateX(Math.PI / 2);
+      this.shared.partGeo = new THREE.SphereGeometry(0.32, 6, 6);
+      this.shared.shieldGeo = new THREE.SphereGeometry(1, 16, 12);
+      this.shared.projOrbGeo = new THREE.SphereGeometry(0.6, 8, 8);
+      this.shared.projSpearGeo = new THREE.ConeGeometry(0.45, 2.4, 5);
+      this.shared.projSpearGeo.rotateX(Math.PI / 2);
+      this.shared.projCresGeo = new THREE.TorusGeometry(0.95, 0.24, 6, 12, Math.PI * 1.15);
+      this.shared.projCresGeo.rotateX(Math.PI / 2);
+      this.shared.lvBadgeCache = {};
+      this.shared.dogTexCache = {};
+      this.shared.enemyTexCache = {};
+
+      // 預載已完成的 PNG 轉為 Three Texture
+      SPRITE_KEYS.forEach(k => {
+        if (sprites[k] && !spriteTextures[k]) {
+          spriteTextures[k] = buildThreeTextureFromSource(sprites[k]);
+        }
+      });
+
+      this.buildLights();
+      this.buildWorld();
+      this.buildPads();
+      this.buildSelectionHelpers();
+
+      this.ready = true;
+      this.resize(60);
+    },
+
+    getDogTexture(type) {
+      if (spriteTextures[type]) return spriteTextures[type];
+      if (!this.shared.dogTexCache[type]) {
+        this.shared.dogTexCache[type] = buildThreeTextureFromSource(getFallbackDogCanvas(type));
+      }
+      return this.shared.dogTexCache[type];
+    },
+
+    getEnemyTexture(type) {
+      if (type === 'boss_vet' && spriteTextures.boss_vet) return spriteTextures.boss_vet;
+      if (!this.shared.enemyTexCache[type]) {
+        this.shared.enemyTexCache[type] = buildThreeTextureFromSource(getEnemyCanvas(type));
+      }
+      return this.shared.enemyTexCache[type];
+    },
+
+    getLvBadgeTex(lv) {
+      if (!this.shared.lvBadgeCache[lv]) {
+        const isMax = lv >= 5;
+        this.shared.lvBadgeCache[lv] = makeBadgeTexture(
+          `Lv.${lv}`, '#0e1714', isMax ? '#fef08a' : '#d4a64a', isMax ? '#fde047' : '#f8e6b8'
+        );
+      }
+      return this.shared.lvBadgeCache[lv];
+    },
+
+    refreshSpriteKey(key) {
+      if (!this.ready) return;
+      const tex = spriteTextures[key];
+      if (!tex) return;
+      this.towerMap.forEach((entry, tower) => {
+        if (tower.type === key && entry.sprite) {
+          entry.sprite.material.map = tex;
+          entry.sprite.material.needsUpdate = true;
+        }
+      });
+      if (key === 'boss_vet') {
+        this.enemyMap.forEach((entry, e) => {
+          if (e.type === 'boss_vet' && entry.sprite) {
+            entry.sprite.material.map = tex;
+            entry.sprite.material.needsUpdate = true;
+          }
+        });
+      }
+    },
+
+    buildLights() {
+      // 天地環境光（偏水墨青藍＋暖地反光）
+      const hemi = new THREE.HemisphereLight(0xcbe8df, 0x2a332e, 0.85);
+      this.scene.add(hemi);
+
+      // 主月光方向光（投射真實柔陰影）
+      const dir = new THREE.DirectionalLight(0xfff1d6, 0.95);
+      dir.position.set(36, 78, 32);
+      dir.castShadow = true;
+      dir.shadow.mapSize.width = 1024;
+      dir.shadow.mapSize.height = 1024;
+      dir.shadow.camera.near = 15;
+      dir.shadow.camera.far = 190;
+      const d = 62;
+      dir.shadow.camera.left = -d;
+      dir.shadow.camera.right = d;
+      dir.shadow.camera.top = d;
+      dir.shadow.camera.bottom = -d;
+      dir.shadow.bias = -0.0012;
+      this.scene.add(dir);
+    },
+
+    buildWorld() {
+      // 1. 庭院立體石台
+      const groundTex = buildGroundTexture();
+      const topMat = new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.88, metalness: 0.05 });
+      const sideMat = new THREE.MeshStandardMaterial({ color: 0x1e2824, roughness: 0.92 });
+      const baseGeo = new THREE.BoxGeometry(80, 6, 100);
+      const baseMesh = new THREE.Mesh(baseGeo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
+      baseMesh.position.set(0, -3, 0);
+      baseMesh.receiveShadow = true;
+      this.scene.add(baseMesh);
+
+      // 外圍寬闊深色石坪襯底
+      const outerGeo = new THREE.PlaneGeometry(320, 320);
+      const outerMat = new THREE.MeshStandardMaterial({ color: 0x101815, roughness: 0.98 });
+      const outer = new THREE.Mesh(outerGeo, outerMat);
+      outer.rotation.x = -Math.PI / 2;
+      outer.position.y = -6.02;
+      this.scene.add(outer);
+
+      // 2. 中央翡翠錦鯉荷花池 (x=400, y=442 => X=0, Z=-5.8)
+      const pondGroup = new THREE.Group();
+      pondGroup.position.set(0, 0.06, w2z(442));
+
+      // 碧水橢圓面
+      const waterGeo = new THREE.CircleGeometry(16.8, 36);
+      waterGeo.scale(1, 0.34, 1);
+      const waterMat = new THREE.MeshStandardMaterial({
+        color: 0x165e54,
+        emissive: 0x072622,
+        roughness: 0.18,
+        metalness: 0.35
+      });
+      const water = new THREE.Mesh(waterGeo, waterMat);
+      water.rotation.x = -Math.PI / 2;
+      water.receiveShadow = true;
+      pondGroup.add(water);
+
+      // 水波紋擴散環
+      const ripMat = new THREE.MeshBasicMaterial({ color: 0x86efac, transparent: true, opacity: 0.25, side: THREE.DoubleSide });
+      this.waterRipple1 = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.0, 24), ripMat.clone());
+      this.waterRipple1.rotation.x = -Math.PI / 2;
+      this.waterRipple1.position.set(-4, 0.08, 0.4);
+      pondGroup.add(this.waterRipple1);
+
+      this.waterRipple2 = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.0, 24), ripMat.clone());
+      this.waterRipple2.rotation.x = -Math.PI / 2;
+      this.waterRipple2.position.set(4.5, 0.08, -0.6);
+      pondGroup.add(this.waterRipple2);
+
+      // 26 顆立體池岸鵝卵石
+      const rockGeo = new THREE.DodecahedronGeometry(0.95, 0);
+      const rockMat1 = new THREE.MeshStandardMaterial({ color: 0x4b5852, roughness: 0.9 });
+      const rockMat2 = new THREE.MeshStandardMaterial({ color: 0x39443f, roughness: 0.92 });
+      for (let i = 0; i < 26; i++) {
+        const a = (i / 26) * Math.PI * 2;
+        const rock = new THREE.Mesh(rockGeo, i % 2 === 0 ? rockMat1 : rockMat2);
+        rock.position.set(Math.cos(a) * 17.0, 0.25, Math.sin(a) * 5.8);
+        rock.scale.set(1.2, 0.55, 0.9);
+        rock.rotation.y = a;
+        rock.castShadow = true;
+        rock.receiveShadow = true;
+        pondGroup.add(rock);
+      }
+
+      // 立體荷葉＋盛開粉荷花
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x247c53, roughness: 0.7 });
+      const petalMat = new THREE.MeshStandardMaterial({ color: 0xf9a8d4, emissive: 0x3b0a22, roughness: 0.5 });
+      const stamenMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
+      [[-11.2, -0.3, 1.8, true], [-8.2, 1.4, 1.3, false], [9.8, -1.1, 1.9, true], [12.4, 1.1, 1.3, false]].forEach(([lx, lz, lr, flower]) => {
+        const leaf = new THREE.Mesh(new THREE.CylinderGeometry(lr, lr, 0.14, 14, 1, false, 0.2, Math.PI * 1.82), leafMat);
+        leaf.position.set(lx, 0.12, lz);
+        pondGroup.add(leaf);
+        if (flower) {
+          const fg = new THREE.Group();
+          fg.position.set(lx, 0.35, lz);
+          for (let p = 0; p < 6; p++) {
+            const pt = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.75, 4), petalMat);
+            const pa = (p / 6) * Math.PI * 2;
+            pt.position.set(Math.cos(pa) * 0.42, 0.15, Math.sin(pa) * 0.42);
+            pt.rotation.z = -Math.cos(pa) * 0.6;
+            pt.rotation.x = Math.sin(pa) * 0.6;
+            fg.add(pt);
+          }
+          const core = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), stamenMat);
+          fg.add(core);
+          pondGroup.add(fg);
+        }
+      });
+
+      // 3 條真正 3D 游動錦鯉
+      const koiColors = [0xf97316, 0xfff7ed, 0xef4444];
+      for (let k = 0; k < 3; k++) {
+        const kg = new THREE.Group();
+        const kMat = new THREE.MeshStandardMaterial({ color: koiColors[k], roughness: 0.3 });
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), kMat);
+        body.scale.set(2.2, 0.65, 0.9);
+        kg.add(body);
+        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.95, 4), kMat);
+        tail.rotation.z = Math.PI / 2;
+        tail.position.set(-1.15, 0, 0);
+        kg.add(tail);
+        kg.position.y = 0.22;
+        pondGroup.add(kg);
+        this.koiList.push({ group: kg, tail, rx: 7.4 + k * 2.5, rz: 1.9 + k * 0.75, speed: 0.45 + k * 0.11, phase: k * 2.1 });
+      }
+      this.scene.add(pondGroup);
+
+      // 3. 兩座真 3D 拱形朱紅木橋（橫跨錦鯉池上下古道）
+      this.buildBridge3D(0, w2z(365));
+      this.buildBridge3D(0, w2z(515));
+
+      // 4. 上方 3D 墨影山門與青瓦矮牆
+      this.buildGate3D();
+
+      // 5. 下方 3D 武聖肉乾八卦祭壇
+      this.buildAltar3D();
+
+      // 6. 四角 3D 古風石燈籠（內含真實暖黃 PointLight！）
+      [[64, 88], [736, 88], [64, 906], [736, 906]].forEach(([lx, ly]) => {
+        this.buildLantern3D(w2x(lx), w2z(ly));
+      });
+
+      // 7. 四周 3D 水墨搖曳竹林
+      const bambooPos = [
+        [36, -44], [38, -37], [34, -47],
+        [-36, -43], [-38, -36],
+        [37, 36], [35, 44],
+        [-37, 38], [-35, 45]
+      ];
+      bambooPos.forEach(([bx, bz], idx) => this.buildBamboo3D(bx, bz, idx));
+
+      // 8. 飄浮 3D 水墨金塵粒子
+      const count = 65;
+      const pos = new Float32Array(count * 3);
+      const cols = new Float32Array(count * 3);
+      const cGold = new THREE.Color(0xfde047);
+      const cJade = new THREE.Color(0x6ee7b7);
+      for (let i = 0; i < count; i++) {
+        pos[i * 3] = (Math.random() - 0.5) * 76;
+        pos[i * 3 + 1] = 1.2 + Math.random() * 14;
+        pos[i * 3 + 2] = (Math.random() - 0.5) * 94;
+        const c = i % 3 === 0 ? cJade : cGold;
+        cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b;
+      }
+      const pGeo = new THREE.BufferGeometry();
+      pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      pGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
+      const pMat = new THREE.PointsMaterial({ size: 0.85, vertexColors: true, transparent: true, opacity: 0.72 });
+      this.dustPoints = new THREE.Points(pGeo, pMat);
+      this.scene.add(this.dustPoints);
+    },
+
+    buildBridge3D(cx, cz) {
+      const g = new THREE.Group();
+      g.position.set(cx, 0, cz);
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0x7c2d23, roughness: 0.78 });
+      const railMat = new THREE.MeshStandardMaterial({ color: 0xb03c2e, roughness: 0.65 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xf5d078, roughness: 0.35, metalness: 0.65 });
+
+      const steps = 11;
+      const span = 11.4;
+      const plankW = span / steps + 0.14;
+      for (let i = 0; i < steps; i++) {
+        const t = (i + 0.5) / steps;
+        const px = -span / 2 + t * span;
+        const py = Math.sin(t * Math.PI) * 2.15;
+        const slope = Math.cos(t * Math.PI) * 0.42;
+        const plank = new THREE.Mesh(new THREE.BoxGeometry(plankW, 0.45, 6.2), woodMat);
+        plank.position.set(px, py + 0.15, 0);
+        plank.rotation.z = slope;
+        plank.castShadow = true;
+        plank.receiveShadow = true;
+        g.add(plank);
+      }
+
+      // 兩側立柱、金珠與弧形扶手
+      [-2.95, 2.95].forEach(rz => {
+        [0.04, 0.5, 0.96].forEach(t => {
+          const px = -span / 2 + t * span;
+          const py = Math.sin(t * Math.PI) * 2.15;
+          const post = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.3, 0.45), railMat);
+          post.position.set(px, py + 1.25, rz);
+          post.castShadow = true;
+          g.add(post);
+          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.36, 8, 8), goldMat);
+          orb.position.set(px, py + 2.55, rz);
+          g.add(orb);
+        });
+        // 兩段斜向欄杆
+        [-0.25, 0.25].forEach((side, idx) => {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(span * 0.52, 0.34, 0.34), railMat);
+          rail.position.set(side * span, 2.25, rz);
+          rail.rotation.z = idx === 0 ? 0.36 : -0.36;
+          rail.castShadow = true;
+          g.add(rail);
+        });
+      });
+
+      this.scene.add(g);
+    },
+
+    buildGate3D() {
+      const g = new THREE.Group();
+      g.position.set(0, 0, w2z(42));
+
+      const wallMat = new THREE.MeshStandardMaterial({ color: 0x2c3832, roughness: 0.9 });
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0x153e35, roughness: 0.65, metalness: 0.15 });
+      const colMat = new THREE.MeshStandardMaterial({ color: 0x56625a, roughness: 0.72 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xe5bc66, roughness: 0.35, metalness: 0.7 });
+
+      // 左右庭院圍牆與青瓦檐
+      [-24.5, 24.5].forEach(wx => {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(29, 4.4, 2.2), wallMat);
+        wall.position.set(wx, 2.2, -1);
+        wall.castShadow = true; wall.receiveShadow = true;
+        g.add(wall);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(29.8, 0.9, 3.0), roofMat);
+        cap.position.set(wx, 4.7, -1);
+        cap.castShadow = true;
+        g.add(cap);
+      });
+
+      // 山門石階
+      const step = new THREE.Mesh(new THREE.BoxGeometry(18, 0.7, 5.5), wallMat);
+      step.position.set(0, 0.35, 1.2);
+      step.receiveShadow = true;
+      g.add(step);
+
+      // 兩側盤龍大圓柱
+      [-7.4, 7.4].forEach(px => {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.2, 9.2, 12), colMat);
+        col.position.set(px, 4.6, 0);
+        col.castShadow = true;
+        g.add(col);
+        [2.2, 5.0, 7.6].forEach(ry => {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.16, 6, 16), goldMat);
+          ring.rotation.x = Math.PI / 2;
+          ring.position.set(px, ry, 0);
+          g.add(ring);
+        });
+      });
+
+      // 門楣與深墨幽影門洞
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(17.5, 2.0, 2.6), new THREE.MeshStandardMaterial({ color: 0x3b1f18, roughness: 0.8 }));
+      beam.position.set(0, 8.6, 0);
+      beam.castShadow = true;
+      g.add(beam);
+
+      // 雙層青瓦飛簷大屋頂
+      const roof1 = new THREE.Mesh(new THREE.BoxGeometry(22.5, 1.4, 6.2), roofMat);
+      roof1.position.set(0, 10.2, 0);
+      roof1.castShadow = true;
+      g.add(roof1);
+
+      const roof2 = new THREE.Mesh(new THREE.ConeGeometry(11.5, 3.6, 4), roofMat);
+      roof2.rotation.y = Math.PI / 4;
+      roof2.scale.set(1.35, 1, 0.45);
+      roof2.position.set(0, 12.6, 0);
+      roof2.castShadow = true;
+      g.add(roof2);
+
+      // 屋脊金條
+      const ridge = new THREE.Mesh(new THREE.BoxGeometry(14, 0.45, 0.55), goldMat);
+      ridge.position.set(0, 14.35, 0);
+      g.add(ridge);
+
+      // 「墨影山門」金字立體牌匾
+      const plaqueTex = makePlaqueTexture('墨 影 山 門');
+      const plaque = new THREE.Mesh(
+        new THREE.BoxGeometry(10.5, 2.6, 0.45),
+        new THREE.MeshBasicMaterial({ map: plaqueTex })
+      );
+      plaque.position.set(0, 8.6, 1.5);
+      g.add(plaque);
+
+      this.scene.add(g);
+    },
+
+    buildAltar3D() {
+      const g = new THREE.Group();
+      g.position.set(0, 0, w2z(930));
+
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x21352d, roughness: 0.65 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xe5bc66, roughness: 0.3, metalness: 0.72 });
+
+      // 雙層八角玉金祭台
+      const base1 = new THREE.Mesh(new THREE.CylinderGeometry(5.0, 5.6, 0.9, 8), stoneMat);
+      base1.position.y = 0.45;
+      base1.castShadow = true; base1.receiveShadow = true;
+      g.add(base1);
+
+      const trim1 = new THREE.Mesh(new THREE.CylinderGeometry(5.15, 5.15, 0.22, 8), goldMat);
+      trim1.position.y = 0.85;
+      g.add(trim1);
+
+      const base2 = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 4.0, 0.7, 8), stoneMat);
+      base2.position.y = 1.25;
+      base2.castShadow = true;
+      g.add(base2);
+
+      // 發光旋轉翡翠符文陣
+      const ringMat = new THREE.MeshBasicMaterial({ map: makeCircleTexture('#34d399', '#34d399', true), transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+      this.altarRing = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 11.5), ringMat);
+      this.altarRing.rotation.x = -Math.PI / 2;
+      this.altarRing.position.y = 0.14;
+      g.add(this.altarRing);
+
+      // 柔和神光光柱
+      const beamMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false });
+      const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.0, 9.5, 16, 1, true), beamMat);
+      beam.position.y = 6.2;
+      g.add(beam);
+
+      // 漂浮發光肉乾聖物立牌
+      const meatMat = new THREE.SpriteMaterial({ map: makeIconTexture('🍖'), transparent: true });
+      this.altarIcon = new THREE.Sprite(meatMat);
+      this.altarIcon.scale.set(4.5, 4.5, 1);
+      this.altarIcon.position.y = 4.2;
+      g.add(this.altarIcon);
+
+      this.scene.add(g);
+    },
+
+    buildLantern3D(x, z) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x45504a, roughness: 0.85 });
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0x26352e, roughness: 0.7 });
+
+      const base = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 2.6), stoneMat);
+      base.position.y = 0.45; base.castShadow = true; g.add(base);
+
+      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, 3.4, 6), stoneMat);
+      pillar.position.y = 2.6; pillar.castShadow = true; g.add(pillar);
+
+      const coreMat = new THREE.MeshBasicMaterial({ color: 0xffe58f });
+      const core = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.6, 1.5), coreMat);
+      core.position.y = 5.0; g.add(core);
+
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(2.4, 1.6, 4), roofMat);
+      cap.rotation.y = Math.PI / 4;
+      cap.position.y = 6.5; cap.castShadow = true; g.add(cap);
+
+      // 真實暖黃點光源照亮周圍石磚與武將！
+      const light = new THREE.PointLight(0xffbe5c, 1.45, 34, 1.6);
+      light.position.set(0, 5.4, 0);
+      g.add(light);
+
+      this.lanternLights.push(light);
+      this.lanternCores.push(core);
+      this.scene.add(g);
+    },
+
+    buildBamboo3D(x, z, seed) {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      const stalkMat = new THREE.MeshStandardMaterial({ color: 0x1d523d, roughness: 0.72 });
+      const leafMat = new THREE.MeshStandardMaterial({ color: 0x236c4d, roughness: 0.65, side: THREE.DoubleSide });
+
+      for (let i = 0; i < 3; i++) {
+        const h = 12 + ((seed + i) % 4) * 3.2;
+        const ox = (i - 1) * 1.4;
+        const oz = ((i % 2) - 0.5) * 1.3;
+        const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, h, 6), stalkMat);
+        stalk.position.set(ox, h / 2, oz);
+        stalk.rotation.z = (i - 1) * 0.04;
+        stalk.castShadow = true;
+        g.add(stalk);
+
+        for (let l = 0; l < 4; l++) {
+          const leaf = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.85), leafMat);
+          const la = (l / 4) * Math.PI * 2 + seed;
+          leaf.position.set(ox + Math.cos(la) * 1.2, h - 1.5 - l * 1.4, oz + Math.sin(la) * 1.2);
+          leaf.rotation.y = -la;
+          leaf.rotation.x = 0.45;
+          g.add(leaf);
+        }
+      }
+      this.bambooGroups.push({ group: g, seed });
+      this.scene.add(g);
+    },
+
+    buildPads() {
+      const jadeMat = new THREE.MeshStandardMaterial({ color: 0x22634c, roughness: 0.42, metalness: 0.15 });
+      const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4a64a, roughness: 0.32, metalness: 0.7 });
+      const pickMat = new THREE.MeshBasicMaterial({ visible: false });
+
+      DG.PADS.forEach(pad => {
+        const g = new THREE.Group();
+        g.position.set(w2x(pad.x), 0, w2z(pad.y));
+
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(3.15, 3.55, 0.78, 8), jadeMat);
+        base.position.y = 0.39;
+        base.castShadow = true;
+        base.receiveShadow = true;
+        g.add(base);
+
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(3.22, 0.15, 6, 8), goldMat);
+        rim.rotation.x = Math.PI / 2;
+        rim.rotation.z = Math.PI / 8;
+        rim.position.y = 0.78;
+        g.add(rim);
+
+        // 空石座發光「＋」漂浮標記
+        const plusSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.shared.plusTex, transparent: true }));
+        plusSprite.scale.set(2.8, 1.15, 1);
+        plusSprite.position.y = 1.65;
+        g.add(plusSprite);
+
+        // 隱形加大點擊球（手機單手怎麼轉 3D 都超好點！）
+        const pickMesh = new THREE.Mesh(new THREE.SphereGeometry(4.3, 10, 8), pickMat);
+        pickMesh.position.y = 1.2;
+        pickMesh.userData.padId = pad.id;
+        g.add(pickMesh);
+
+        this.scene.add(g);
+        this.padGroups.push({ id: pad.id, group: g, plusSprite });
+        this.pickSpheres.push(pickMesh);
+      });
+    },
+
+    buildSelectionHelpers() {
+      // 3D 旋轉金準星環
+      const retMat = new THREE.MeshBasicMaterial({ map: this.shared.frenzyRingTex, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false });
+      this.selReticle = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 8.8), retMat);
+      this.selReticle.rotation.x = -Math.PI / 2;
+      this.selReticle.position.y = 0.86;
+      this.selReticle.visible = false;
+      this.scene.add(this.selReticle);
+
+      // 貼地射程光圈（填充＋虛線外邊）
+      this.rangeFillMesh = new THREE.Mesh(
+        new THREE.CircleGeometry(1, 48),
+        new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })
+      );
+      this.rangeFillMesh.rotation.x = -Math.PI / 2;
+      this.rangeFillMesh.position.y = 0.24;
+      this.rangeFillMesh.visible = false;
+      this.scene.add(this.rangeFillMesh);
+
+      this.rangeEdgeMesh = new THREE.Mesh(
+        new THREE.RingGeometry(0.96, 1.0, 48),
+        new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
+      );
+      this.rangeEdgeMesh.rotation.x = -Math.PI / 2;
+      this.rangeEdgeMesh.position.y = 0.26;
+      this.rangeEdgeMesh.visible = false;
+      this.scene.add(this.rangeEdgeMesh);
+
+      // 3D 羈絆預覽空中拋物線群組
+      this.bondLineGroup = new THREE.Group();
+      this.scene.add(this.bondLineGroup);
+    },
+
+    // =========================================================
+    // 攝影機控制 API（支援 3 種電影視角、單指旋轉傾斜、雙指縮放）
+    // =========================================================
+    resize(fpsCap) {
+      if (!this.ready || !this.stageWrap) return;
+      const rect = this.stageWrap.getBoundingClientRect();
+      const w = Math.max(240, rect.width || window.innerWidth || 360);
+      const h = Math.max(220, rect.height || window.innerHeight * 0.72 || 480);
+
+      const maxDpr = fpsCap === 30 ? 1.25 : 2;
+      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
+      this.renderer.setSize(w, h, false);
+
+      const aspect = w / h;
+      this.camera.aspect = aspect;
+      this.camera.updateProjectionMatrix();
+
+      // 依直立／展開／橫向自動算出完美包覆 10 座石座的最佳鏡頭距離
+      const fitDist = aspect < 0.78 ? (116 / Math.max(0.55, aspect * 1.18))
+                    : aspect < 1.15 ? 132
+                    : 120;
+      const ratio = this.baseDist > 0 ? (this.targetDist / this.baseDist) : 1;
+      this.baseDist = fitDist;
+      this.targetDist = Math.max(52, Math.min(205, fitDist * ratio));
+      this.updateCameraTransform(1, 0);
+    },
+
+    orbit(dx, dy) {
+      this.targetYaw -= dx * 0.0068;
+      this.targetPitch = Math.max(0.42, Math.min(1.36, this.targetPitch + dy * 0.0052));
+    },
+
+    zoomByFactor(factor) {
+      this.targetDist = Math.max(48, Math.min(205, this.targetDist / factor));
+    },
+
+    setPreset(idx) {
+      this.camPreset = idx % 3;
+      this.targetFocusX = 0;
+      if (this.camPreset === 0) {
+        // 黃金 HD-2D 立體
+        this.targetYaw = 0;
+        this.targetPitch = 0.86;
+        this.targetDist = this.baseDist;
+        this.targetFocusZ = 1.5;
+      } else if (this.camPreset === 1) {
+        // 戰術鳥瞰俯視
+        this.targetYaw = 0;
+        this.targetPitch = 1.30;
+        this.targetDist = this.baseDist * 1.06;
+        this.targetFocusZ = 0.5;
+      } else {
+        // 電影低角斜視鑑賞
+        this.targetYaw = -0.36;
+        this.targetPitch = 0.54;
+        this.targetDist = this.baseDist * 0.78;
+        this.targetFocusZ = 4.0;
+      }
+      return this.camPreset;
+    },
+
+    resetCamera() {
+      this.setPreset(0);
+    },
+
+    isCameraModified() {
+      return Math.abs(this.targetYaw) > 0.06 ||
+             Math.abs(this.targetPitch - 0.86) > 0.08 ||
+             Math.abs(this.targetDist - this.baseDist) > 6;
+    },
+
+    updateCameraTransform(lerpAmt, shakeMag) {
+      this.yaw += (this.targetYaw - this.yaw) * lerpAmt;
+      this.pitch += (this.targetPitch - this.pitch) * lerpAmt;
+      this.dist += (this.targetDist - this.dist) * lerpAmt;
+      this.focusX += (this.targetFocusX - this.focusX) * lerpAmt;
+      this.focusZ += (this.targetFocusZ - this.focusZ) * lerpAmt;
+
+      const horiz = Math.cos(this.pitch) * this.dist;
+      const cx = this.focusX + Math.sin(this.yaw) * horiz;
+      const cy = Math.sin(this.pitch) * this.dist;
+      const cz = this.focusZ + Math.cos(this.yaw) * horiz;
+
+      const sx = shakeMag > 0 ? (Math.random() - 0.5) * shakeMag * 0.25 : 0;
+      const sy = shakeMag > 0 ? (Math.random() - 0.5) * shakeMag * 0.25 : 0;
+
+      this.camera.position.set(cx + sx, Math.max(8, cy + sy), cz);
+      this.camera.lookAt(this.focusX, 1.5, this.focusZ);
+    },
+
+    // Three.js Raycaster 3D 射線點選石座
+    pickPad(clientX, clientY) {
+      if (!this.ready) return null;
+      const rect = this.renderer.domElement.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((clientX - rect.left) / rect.width) * 2 - 1,
+        -((clientY - rect.top) / rect.height) * 2 + 1
+      );
+      this.raycaster.setFromCamera(ndc, this.camera);
+      const hits = this.raycaster.intersectObjects(this.pickSpheres, false);
+      if (hits.length > 0) return hits[0].object.userData.padId;
+      return null;
+    },
+
+    // =========================================================
+    // 5. 每幀同步遊戲狀態至 3D 場景並渲染
+    // =========================================================
+    syncAndRender(state, helpers) {
+      if (!this.ready) return;
+      const time = state.time;
+
+      // 5.1 攝影機阻尼平滑與微震屏
+      this.updateCameraTransform(0.14, state.shakeMag);
+
+      // 5.2 動態環境動畫（錦鯉、水波、燈籠呼吸光、搖曳竹林、祭壇聖物、金塵）
+      this.koiList.forEach(k => {
+        const ang = time * k.speed + k.phase;
+        const kx = Math.cos(ang) * k.rx;
+        const kz = Math.sin(ang) * k.rz;
+        const dir = Math.atan2(-Math.cos(ang) * k.rz, -Math.sin(ang) * k.rx);
+        k.group.position.set(kx, 0.22, kz);
+        k.group.rotation.y = dir;
+        k.tail.rotation.y = Math.sin(time * 10 + k.phase) * 0.42;
+      });
+
+      const r1 = (time * 0.4) % 1;
+      const r2 = (time * 0.4 + 0.5) % 1;
+      this.waterRipple1.scale.setScalar(1 + r1 * 4.2);
+      this.waterRipple1.material.opacity = (1 - r1) * 0.34;
+      this.waterRipple2.scale.setScalar(1 + r2 * 4.2);
+      this.waterRipple2.material.opacity = (1 - r2) * 0.34;
+
+      this.lanternLights.forEach((lt, idx) => {
+        lt.intensity = 1.38 + Math.sin(time * 3.4 + idx * 1.3) * 0.24;
+      });
+
+      this.bambooGroups.forEach(b => {
+        b.group.rotation.z = Math.sin(time * 1.35 + b.seed) * 0.032;
+        b.group.rotation.x = Math.cos(time * 1.1 + b.seed) * 0.02;
+      });
+
+      if (this.altarRing) this.altarRing.rotation.z = time * 0.65;
+      if (this.altarIcon) this.altarIcon.position.y = 4.2 + Math.sin(time * 3.0) * 0.45;
+
+      if (this.dustPoints) {
+        this.dustPoints.rotation.y = time * 0.025;
+        this.dustPoints.position.y = Math.sin(time * 0.9) * 0.6;
+      }
+
+      // 5.3 同步 10 座翡翠石座空位「＋」標記
+      this.padGroups.forEach(pg => {
+        const occupied = !!helpers.getTowerAtPad(pg.id);
+        pg.plusSprite.visible = !occupied;
+        if (!occupied) {
+          pg.plusSprite.position.y = 1.65 + Math.sin(time * 3.2 + pg.id) * 0.25;
+          pg.plusSprite.material.opacity = 0.72 + Math.sin(time * 3.2 + pg.id) * 0.25;
+        }
+      });
+
+      // 5.4 選中石座預覽（3D 旋轉準星、貼地射程圈、3D 空中羈絆拋物線）
+      this.syncSelectionPreview(state, helpers, time);
+
+      // 5.5 同步犬將 3D 立牌
+      this.syncTowers(state, helpers, time);
+
+      // 5.6 同步敵軍 3D 立牌＋立體 3D 護盾球
+      this.syncEnemies(state, time);
+
+      // 5.7 同步 3D 飛行彈道
+      this.syncProjectiles(state);
+
+      // 5.8 同步 3D 光束、治療線、衝擊波、爆裂粒子
+      this.syncEffects(state);
+
+      // 5.9 同步 3D 空間彈跳傷害數字
+      this.syncFloats(state);
+
+      this.renderer.render(this.scene, this.camera);
+    },
+
+    syncSelectionPreview(state, helpers, time) {
+      // 清空上一幀羈絆弧線
+      while (this.bondLineGroup.children.length > 0) {
+        const ch = this.bondLineGroup.children.pop();
+        if (ch.geometry) ch.geometry.dispose();
+        if (ch.material) ch.material.dispose();
+      }
+
+      if (state.selectedPadId === null) {
+        this.selReticle.visible = false;
+        this.rangeFillMesh.visible = false;
+        this.rangeEdgeMesh.visible = false;
+        return;
+      }
+
+      const pad = DG.PADS[state.selectedPadId];
+      const existing = helpers.getTowerAtPad(pad.id);
+      const rng = (existing ? helpers.computeTowerStats(existing).range : DG.DOGS[state.previewDogType].range) * S;
+      const hasSight = existing ? helpers.towerHasTrueSight(existing) : !!DG.DOGS[state.previewDogType].trueSight;
+      const colHex = hasSight ? 0x60a5fa : new THREE.Color(existing ? DG.DOGS[existing.type].color : DG.DOGS[state.previewDogType].color).getHex();
+
+      const px = w2x(pad.x), pz = w2z(pad.y);
+      this.selReticle.visible = true;
+      this.selReticle.position.set(px, 0.86, pz);
+      this.selReticle.rotation.z = time * 1.4;
+
+      this.rangeFillMesh.visible = true;
+      this.rangeFillMesh.position.set(px, 0.24, pz);
+      this.rangeFillMesh.scale.set(rng, rng, 1);
+      this.rangeFillMesh.material.color.setHex(colHex);
+
+      this.rangeEdgeMesh.visible = true;
+      this.rangeEdgeMesh.position.set(px, 0.26, pz);
+      this.rangeEdgeMesh.scale.set(rng, rng, 1);
+      this.rangeEdgeMesh.material.color.setHex(colHex);
+
+      // 3D 空中羈絆與劉備光環弧線
+      const checkType = existing ? existing.type : state.previewDogType;
+      state.towers.forEach(other => {
+        if (other.padId === pad.id) return;
+        const d2d = Math.hypot(pad.x - other.x, pad.y - other.y);
+        const isNeighbor = d2d <= 245 && (checkType === 'liubei' || other.type === 'liubei');
+        const sharesBond = DG.BONDS.some(b => b.req.includes(checkType) && b.req.includes(other.type) && checkType !== other.type);
+        if (isNeighbor || sharesBond) {
+          const p0 = new THREE.Vector3(px, 2.2, pz);
+          const p2 = new THREE.Vector3(w2x(other.x), 2.2, w2z(other.y));
+          const mid = new THREE.Vector3((p0.x + p2.x) / 2, 7.2, (p0.z + p2.z) / 2);
+          const curve = new THREE.QuadraticBezierCurve3(p0, mid, p2);
+          const pts = curve.getPoints(18);
+          const geo = new THREE.BufferGeometry().setFromPoints(pts);
+          const mat = new THREE.LineBasicMaterial({ color: isNeighbor ? 0xfacc15 : 0x34d399 });
+          this.bondLineGroup.add(new THREE.Line(geo, mat));
+        }
+      });
+    },
+
+    syncTowers(state, helpers, time) {
+      const alive = new Set(state.towers);
+      this.towerMap.forEach((entry, tower) => {
+        if (!alive.has(tower)) {
+          this.scene.remove(entry.group);
+          entry.sprite.material.dispose();
+          entry.auraMat.dispose();
+          this.towerMap.delete(tower);
+        }
+      });
+
+      const frenzy = state.lordFrenzy > 0;
+      state.towers.forEach(t => {
+        let entry = this.towerMap.get(t);
+        if (!entry) {
+          const def = DG.DOGS[t.type];
+          const grp = new THREE.Group();
+          grp.position.set(w2x(t.x), 0.78, w2z(t.y));
+
+          // 接觸圓影
+          const sh = new THREE.Mesh(
+            new THREE.PlaneGeometry(5.6, 5.6),
+            new THREE.MeshBasicMaterial({ map: this.shared.shadowTex, transparent: true, depthWrite: false })
+          );
+          sh.rotation.x = -Math.PI / 2;
+          sh.position.y = 0.04;
+          grp.add(sh);
+
+          // Lv.3+ 護身光環
+          const auraMat = new THREE.MeshBasicMaterial({
+            map: makeCircleTexture(def.color, 'rgba(0,0,0,0)', false),
+            transparent: true, opacity: 0, depthWrite: false
+          });
+          const aura = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 7.6), auraMat);
+          aura.rotation.x = -Math.PI / 2;
+          aura.position.y = 0.06;
+          grp.add(aura);
+
+          // 反隱真視藍圈
+          const sightMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(7.6, 7.6),
+            new THREE.MeshBasicMaterial({ map: this.shared.sightRingTex, transparent: true, opacity: 0.78, depthWrite: false })
+          );
+          sightMesh.rotation.x = -Math.PI / 2;
+          sightMesh.position.y = 0.09;
+          sightMesh.visible = false;
+          grp.add(sightMesh);
+
+          // 主公灑肉乾狂熱金圈
+          const frenzyMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(8.4, 8.4),
+            new THREE.MeshBasicMaterial({ map: this.shared.frenzyRingTex, transparent: true, opacity: 0.9, depthWrite: false })
+          );
+          frenzyMesh.rotation.x = -Math.PI / 2;
+          frenzyMesh.position.y = 0.11;
+          frenzyMesh.visible = false;
+          grp.add(frenzyMesh);
+
+          // HD-2D 高清犬將立牌 Sprite
+          const sprMat = new THREE.SpriteMaterial({ map: this.getDogTexture(t.type), transparent: true });
+          const sprite = new THREE.Sprite(sprMat);
+          sprite.center.set(0.5, 0.08);
+          sprite.position.y = 0.1;
+          grp.add(sprite);
+
+          // 等級銘牌
+          const lvSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.getLvBadgeTex(t.lv), transparent: true }));
+          lvSpr.scale.set(3.2, 1.2, 1);
+          lvSpr.position.set(0, 0.95, 2.2);
+          grp.add(lvSpr);
+
+          // 反隱眼徽章
+          const eyeSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.shared.eyeTex, transparent: true }));
+          eyeSpr.scale.set(2.0, 2.0, 1);
+          eyeSpr.position.set(2.6, 7.8, 0);
+          eyeSpr.visible = false;
+          grp.add(eyeSpr);
+
+          // Lv.5 環繞 3D 飛刃群組
+          const bladeGrp = new THREE.Group();
+          const bCount = t.type === 'guanyu' ? 4 : 3;
+          const bMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(def.color) });
+          for (let i = 0; i < bCount; i++) {
+            const b = new THREE.Mesh(this.shared.bladeGeo, bMat);
+            const a = (i / bCount) * Math.PI * 2;
+            b.position.set(Math.cos(a) * 4.0, 4.2, Math.sin(a) * 4.0);
+            b.rotation.y = -a;
+            bladeGrp.add(b);
+          }
+          bladeGrp.visible = false;
+          grp.add(bladeGrp);
+
+          this.scene.add(grp);
+          entry = { group: grp, sprite, auraMat, sightMesh, frenzyMesh, lvSpr, eyeSpr, bladeGrp, lastLv: t.lv };
+          this.towerMap.set(t, entry);
+        }
+
+        // 動態更新：呼吸、攻擊前衝擠壓、朝向翻轉、等級進化
+        const seed = t.padId * 1.7;
+        const recoil = t.animRecoil || 0;
+        const bob = Math.sin(time * 3.5 + seed) * 0.24;
+        const baseSz = t.lv >= 5 ? 9.4 : t.lv >= 3 ? 8.7 : 8.1;
+
+        const facingRight = Math.cos(t.aimAngle || 0) > 0.18;
+        const flipX = (t.type === 'guanyu' || t.type === 'zhaoyun' || t.type === 'lubu' || t.type === 'zhuge')
+          ? (facingRight ? -1 : 1)
+          : (Math.cos(t.aimAngle || 0) < -0.18 ? -1 : 1);
+
+        const lungeX = recoil * Math.cos(t.aimAngle || 0) * 0.95;
+        const lungeZ = recoil * Math.sin(t.aimAngle || 0) * 0.95;
+        entry.sprite.position.set(lungeX, 0.12 + bob, lungeZ);
+        entry.sprite.scale.set(flipX * baseSz * (1 + recoil * 0.13), baseSz * (1 - recoil * 0.08), 1);
+
+        entry.auraMat.opacity = t.lv >= 5 ? 0.65 : t.lv >= 3 ? 0.38 : 0;
+        const hasSight = helpers.towerHasTrueSight(t);
+        entry.sightMesh.visible = hasSight;
+        if (hasSight) entry.sightMesh.rotation.z = time * 0.9;
+        entry.eyeSpr.visible = hasSight;
+
+        entry.frenzyMesh.visible = frenzy;
+        if (frenzy) {
+          entry.frenzyMesh.rotation.z = -time * 2.2;
+          const fs = 1 + Math.sin(time * 10) * 0.06;
+          entry.frenzyMesh.scale.set(fs, fs, 1);
+        }
+
+        entry.bladeGrp.visible = t.lv >= 5;
+        if (t.lv >= 5) {
+          entry.bladeGrp.rotation.y = time * 2.8;
+          entry.bladeGrp.position.y = Math.sin(time * 4) * 0.35;
+        }
+
+        if (entry.lastLv !== t.lv) {
+          entry.lastLv = t.lv;
+          entry.lvSpr.material.map = this.getLvBadgeTex(t.lv);
+          entry.lvSpr.material.needsUpdate = true;
+        }
+      });
+    },
+
+    updateHpCanvas(entry, e) {
+      const ratio = Math.max(0, Math.min(1, e.hp / e.maxHp));
+      const shRatio = e.maxShield > 0 ? Math.max(0, Math.min(1, e.shield / e.maxShield)) : 0;
+      const key = `${Math.round(ratio * 40)}_${Math.round(shRatio * 40)}`;
+      if (entry.lastHpKey === key) return;
+      entry.lastHpKey = key;
+
+      const c = entry.hpCanvas;
+      const ctx = c.getContext('2d');
+      ctx.clearRect(0, 0, c.width, c.height);
+
+      // 血條
+      ctx.fillStyle = 'rgba(0,0,0,0.82)';
+      ctx.fillRect(4, 14, 120, 14);
+      ctx.fillStyle = e.isBoss ? '#c084fc' : (ratio > 0.45 ? '#22c55e' : '#ef4444');
+      ctx.fillRect(6, 16, Math.round(116 * ratio), 10);
+
+      // 護盾條
+      if (shRatio > 0) {
+        ctx.fillStyle = 'rgba(0,0,0,0.82)';
+        ctx.fillRect(4, 2, 120, 10);
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(6, 4, Math.round(116 * shRatio), 6);
+      }
+      entry.hpTex.needsUpdate = true;
+    },
+
+    syncEnemies(state, time) {
+      const alive = new Set(state.enemies);
+      this.enemyMap.forEach((entry, e) => {
+        if (!alive.has(e)) {
+          this.scene.remove(entry.group);
+          entry.sprite.material.dispose();
+          entry.hpTex.dispose();
+          entry.hpSpr.material.dispose();
+          if (entry.shieldMesh) entry.shieldMesh.material.dispose();
+          this.enemyMap.delete(e);
+        }
+      });
+
+      state.enemies.forEach(e => {
+        let entry = this.enemyMap.get(e);
+        if (!entry) {
+          const grp = new THREE.Group();
+
+          // 接觸圓影
+          const shSize = e.isBoss ? 8.2 : 4.2;
+          const sh = new THREE.Mesh(
+            new THREE.PlaneGeometry(shSize, shSize),
+            new THREE.MeshBasicMaterial({ map: this.shared.shadowTex, transparent: true, depthWrite: false })
+          );
+          sh.rotation.x = -Math.PI / 2;
+          sh.position.y = 0.08;
+          grp.add(sh);
+
+          // Boss 專屬旋轉紫焰魔陣
+          let bossAura = null;
+          if (e.isBoss) {
+            bossAura = new THREE.Mesh(
+              new THREE.PlaneGeometry(12.5, 12.5),
+              new THREE.MeshBasicMaterial({ map: this.shared.bossAuraTex, transparent: true, opacity: 0.82, depthWrite: false })
+            );
+            bossAura.rotation.x = -Math.PI / 2;
+            bossAura.position.y = 0.12;
+            grp.add(bossAura);
+          }
+
+          // 高清敵軍立牌 Sprite
+          const sprMat = new THREE.SpriteMaterial({ map: this.getEnemyTexture(e.type), transparent: true, color: 0xffffff });
+          const sprite = new THREE.Sprite(sprMat);
+          sprite.center.set(0.5, 0.06);
+          grp.add(sprite);
+
+          // 真 3D 透明反光泡泡護盾球體！
+          let shieldMesh = null;
+          if (e.maxShield > 0) {
+            const sMat = new THREE.MeshPhongMaterial({
+              color: 0x7dd3fc,
+              emissive: 0x0c4a6e,
+              specular: 0xffffff,
+              shininess: 95,
+              transparent: true,
+              opacity: 0.42,
+              depthWrite: false
+            });
+            shieldMesh = new THREE.Mesh(this.shared.shieldGeo, sMat);
+            const sr = e.isBoss ? 5.6 : 3.2;
+            shieldMesh.scale.setScalar(sr);
+            shieldMesh.position.y = sr * 0.92;
+            grp.add(shieldMesh);
+          }
+
+          // 血條＋護盾條 Sprite
+          const hpCanvas = document.createElement('canvas');
+          hpCanvas.width = 128; hpCanvas.height = 32;
+          const hpTex = new THREE.CanvasTexture(hpCanvas);
+          const hpSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: hpTex, transparent: true }));
+          const hpW = e.isBoss ? 8.2 : 4.6;
+          hpSpr.scale.set(hpW, hpW * 0.25, 1);
+          hpSpr.position.y = e.isBoss ? 12.8 : 6.4;
+          grp.add(hpSpr);
+
+          // 顯形破隱標記 👁️
+          let eyeSpr = null;
+          if (e.stealth) {
+            eyeSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.shared.eyeTex, transparent: true }));
+            eyeSpr.scale.set(2.0, 2.0, 1);
+            eyeSpr.position.y = 7.8;
+            eyeSpr.visible = false;
+            grp.add(eyeSpr);
+          }
+
+          this.scene.add(grp);
+          entry = { group: grp, sprite, shieldMesh, bossAura, hpCanvas, hpTex, hpSpr, eyeSpr, lastHpKey: '' };
+          this.enemyMap.set(e, entry);
+        }
+
+        // 位置同步（上拱橋會自動沿橋拱抬升！）
+        const by = getBridgeElevation(e.x, e.y);
+        const hop = e.stunTimer > 0 ? 0 : Math.abs(Math.sin(time * 7.5 + e.prog * 0.08)) * 0.45;
+        entry.group.position.set(w2x(e.x), by, w2z(e.y));
+
+        const baseSz = e.type === 'boss_vet' ? 12.2 : e.isBoss ? 9.8 : (e.radius * 0.25);
+        const hitSq = e.hitFlash > 0 ? 1.16 : 1;
+        entry.sprite.position.y = 0.1 + hop;
+        entry.sprite.scale.set(baseSz * hitSq, baseSz * (2 - hitSq), 1);
+
+        // 受擊閃白 / 減速泛冰藍 / 潛行半透明
+        const isHidden = e.stealth && e.revealedTimer <= 0;
+        entry.sprite.material.opacity = isHidden ? (0.26 + Math.sin(time * 9) * 0.08) : 1.0;
+        if (e.hitFlash > 0) entry.sprite.material.color.setHex(0xffffff);
+        else if (e.slowTimer > 0) entry.sprite.material.color.setHex(0x93c5fd);
+        else if (e.stunTimer > 0) entry.sprite.material.color.setHex(0xfef08a);
+        else entry.sprite.material.color.setHex(0xffffff);
+
+        if (entry.shieldMesh) {
+          entry.shieldMesh.visible = e.shield > 0;
+          if (e.shield > 0) {
+            entry.shieldMesh.rotation.y = time * 1.4;
+            const pulse = 1 + Math.sin(time * 6) * 0.04;
+            const sr = (e.isBoss ? 5.6 : 3.2) * pulse;
+            entry.shieldMesh.scale.setScalar(sr);
+          }
+        }
+        if (entry.bossAura) entry.bossAura.rotation.z = -time * 1.1;
+        if (entry.eyeSpr) entry.eyeSpr.visible = e.stealth && e.revealedTimer > 0;
+
+        entry.hpSpr.material.opacity = isHidden ? 0.32 : 1.0;
+        this.updateHpCanvas(entry, e);
+      });
+    },
+
+    syncProjectiles(state) {
+      const alive = new Set(state.projs);
+      this.projMap.forEach((mesh, p) => {
+        if (!alive.has(p)) {
+          this.scene.remove(mesh);
+          mesh.material.dispose();
+          this.projMap.delete(p);
+        }
+      });
+
+      state.projs.forEach(p => {
+        let mesh = this.projMap.get(p);
+        if (!mesh) {
+          const geo = p.kind === 'crescent' ? this.shared.projCresGeo :
+                      p.kind === 'spear' ? this.shared.projSpearGeo : this.shared.projOrbGeo;
+          const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(p.color) });
+          mesh = new THREE.Mesh(geo, mat);
+          this.scene.add(mesh);
+          this.projMap.set(p, mesh);
+        }
+        const by = getBridgeElevation(p.x, p.y);
+        mesh.position.set(w2x(p.x), 2.8 + by, w2z(p.y));
+        mesh.rotation.y = -(p.angle || 0) + Math.PI / 2;
+      });
+    },
+
+    syncEffects(state) {
+      const alive = new Set(state.effects);
+      this.effectMap.forEach((obj, ef) => {
+        if (!alive.has(ef)) {
+          this.scene.remove(obj);
+          if (obj.geometry && obj.geometry !== this.shared.partGeo) obj.geometry.dispose();
+          if (obj.material) obj.material.dispose();
+          this.effectMap.delete(ef);
+        }
+      });
+
+      state.effects.forEach(ef => {
+        const alpha = Math.max(0, ef.life / ef.maxLife);
+        let obj = this.effectMap.get(ef);
+        if (!obj) {
+          if (ef.kind === 'beam' || ef.kind === 'heal') {
+            const p1 = new THREE.Vector3(w2x(ef.x1), 3.0, w2z(ef.y1));
+            const p2 = new THREE.Vector3(w2x(ef.x2), 2.6, w2z(ef.y2));
+            const dist3 = Math.max(0.2, p1.distanceTo(p2));
+            const rad = ef.kind === 'heal' ? 0.22 : Math.max(0.18, (ef.w || 3) * 0.085);
+            const geo = new THREE.CylinderGeometry(rad, rad, dist3, 6);
+            geo.translate(0, dist3 / 2, 0);
+            geo.rotateX(Math.PI / 2);
+            const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(ef.color), transparent: true, opacity: 0.92 });
+            obj = new THREE.Mesh(geo, mat);
+            obj.position.copy(p1);
+            obj.lookAt(p2);
+          } else if (ef.kind === 'ring') {
+            const geo = new THREE.RingGeometry(0.76, 1.0, 28);
+            const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(ef.color), transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
+            obj = new THREE.Mesh(geo, mat);
+            obj.rotation.x = -Math.PI / 2;
+            obj.position.set(w2x(ef.x), 0.5 + getBridgeElevation(ef.x, ef.y), w2z(ef.y));
+          } else {
+            const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(ef.color), transparent: true, opacity: 0.9 });
+            obj = new THREE.Mesh(this.shared.partGeo, mat);
+            obj.position.set(w2x(ef.x), 2.4 + Math.random() * 1.4, w2z(ef.y));
+          }
+          this.scene.add(obj);
+          this.effectMap.set(ef, obj);
+        }
+
+        if (ef.kind === 'ring') {
+          const r3 = ef.r * S * (1.15 - alpha * 0.45);
+          obj.scale.set(r3, r3, 1);
+          obj.material.opacity = alpha * 0.85;
+        } else if (ef.kind === 'part') {
+          obj.position.x = w2x(ef.x);
+          obj.position.z = w2z(ef.y);
+          obj.position.y += 0.05;
+          obj.material.opacity = alpha;
+          obj.scale.setScalar(Math.max(0.3, alpha * 1.2));
+        } else {
+          obj.material.opacity = alpha;
+        }
+      });
+    },
+
+    syncFloats(state) {
+      const alive = new Set(state.floats);
+      this.floatMap.forEach((spr, f) => {
+        if (!alive.has(f)) {
+          this.scene.remove(spr);
+          if (spr.material.map) spr.material.map.dispose();
+          spr.material.dispose();
+          this.floatMap.delete(f);
+        }
+      });
+
+      state.floats.forEach(f => {
+        let spr = this.floatMap.get(f);
+        if (!spr) {
+          const c = document.createElement('canvas');
+          c.width = 256; c.height = 64;
+          const ctx = c.getContext('2d');
+          const fSize = Math.min(36, Math.max(20, Math.round((f.size || 14) * 1.85)));
+          ctx.font = `900 ${fSize}px "Noto Sans TC", sans-serif`;
+          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(10, 14, 12, 0.92)';
+          ctx.strokeText(f.text, 128, 34);
+          ctx.fillStyle = f.color;
+          ctx.fillText(f.text, 128, 34);
+          const tex = new THREE.CanvasTexture(c);
+          const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+          spr = new THREE.Sprite(mat);
+          spr.scale.set(11.5, 2.9, 1);
+          spr.renderOrder = 999;
+          this.scene.add(spr);
+          this.floatMap.set(f, spr);
+        }
+        const progress = 1 - Math.max(0, f.life / f.maxLife);
+        spr.position.set(w2x(f.x), 5.6 + progress * 4.8, w2z(f.y));
+        spr.material.opacity = Math.min(1, f.life / 0.28);
+      });
+    }
   };
 })(window.DG);
