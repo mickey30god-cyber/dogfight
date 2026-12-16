@@ -1,10 +1,10 @@
-/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.2 — 數值、犬將、技能樹、羈絆與波次資料庫 */
+/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.3 — 數值、犬將、技能樹、羈絆與特種反制敵軍資料庫 */
 window.DG = window.DG || {};
 
 window.DG.WORLD_W = 800;
 window.DG.WORLD_H = 1000;
 
-// S 型青石古道（由上方妖獸山門出發，經紅木拱橋，至下方武聖祭壇）
+// S 型青石古道
 window.DG.PATH = [
   { x: 400, y: 78 },
   { x: 400, y: 175 },
@@ -20,7 +20,7 @@ window.DG.PATH = [
   { x: 400, y: 925 }
 ];
 
-// 10 座翡翠石座座標（鄰近距離 <= 235 視為相鄰羈絆）
+// 10 座翡翠石座
 window.DG.PADS = [
   { id: 0, x: 278, y: 268 },
   { id: 1, x: 522, y: 268 },
@@ -34,7 +34,7 @@ window.DG.PADS = [
   { id: 9, x: 400, y: 778 }
 ];
 
-// 六大三國名犬武將
+// 六大三國名犬武將（v1.3：諸葛亮天生反隱；任意犬將「鷹眼 ≥ +2」亦解鎖反隱）
 window.DG.DOGS = {
   guanyu: {
     id: 'guanyu',
@@ -42,7 +42,7 @@ window.DG.DOGS = {
     title: '武聖美髯公',
     breed: '灰貴賓',
     cost: 70,
-    role: '青龍月牙刀氣・均衡核心',
+    role: '青龍月牙刀氣・均衡破甲',
     color: '#2dd4bf',
     atk: 34,
     aspd: 1.05,
@@ -52,14 +52,15 @@ window.DG.DOGS = {
     projSpeed: 540,
     splash: 46,
     isSupport: false,
+    trueSight: false,
     branches: {
       3: [
-        { id: 'blade_double', name: '偃月連斬', desc: '35% 機率追加一道 70% 傷害青龍刀氣' },
-        { id: 'side_eye', name: '死亡斜眼', desc: '普攻改射穿透翠金雷射並緩速 22%' }
+        { id: 'blade_double', name: '偃月連斬', desc: '35% 機率追加一道 70% 傷害刀氣（高頻破盾）' },
+        { id: 'side_eye', name: '死亡斜眼', desc: '穿透翠金雷射並緩速 22%，且破盾倍率 1.8x' }
       ],
       5: [
-        { id: 'azure_dragon', name: '青龍無雙', desc: '每 5 次攻擊喚出青龍衝擊，大範圍 240% 傷害' },
-        { id: 'loyal_aura', name: '武聖威壓', desc: '暴擊率 +18%、暴傷 +45% 並破甲 25%' }
+        { id: 'azure_dragon', name: '青龍無雙', desc: '每 5 擊喚出青龍衝擊，大範圍 240% 傷害並破隱' },
+        { id: 'loyal_aura', name: '武聖威壓', desc: '暴擊 +18%、暴傷 +45%，對護盾造成 2.4x 破甲傷' }
       ]
     }
   },
@@ -69,24 +70,25 @@ window.DG.DOGS = {
     title: '常山銀龍將',
     breed: '黃金獵犬',
     cost: 80,
-    role: '銀龍貫穿槍・越戰越快',
+    role: '高頻銀龍貫穿・破盾首選',
     color: '#fbbf24',
     atk: 28,
-    aspd: 1.35,
+    aspd: 1.38,
     range: 210,
     crit: 0.18,
     critMult: 1.85,
     projSpeed: 680,
     pierce: 2,
     isSupport: false,
+    trueSight: false,
     branches: {
       3: [
-        { id: 'seven_in', name: '七進七出', desc: '連續命中同波敵軍攻速最高疊加 +45%' },
-        { id: 'silver_pierce', name: '貫日銀槍', desc: '貫穿上限 +2，每次貫穿不衰減' }
+        { id: 'seven_in', name: '七進七出', desc: '連續命中同波敵軍攻速最高疊加 +45%（極速削盾）' },
+        { id: 'silver_pierce', name: '貫日銀槍', desc: '貫穿上限 +2，能直接刺穿前排打到後排醫療兵' }
       ],
       5: [
         { id: 'dragon_flurry', name: '幻影槍幕', desc: '每 4 擊齊發 3 支扇形銀龍槍' },
-        { id: 'armor_rend', name: '龍膽碎甲', desc: '暴擊附帶 120% 額外真實傷害' }
+        { id: 'armor_rend', name: '龍膽碎甲', desc: '命中機率附帶真實傷害，對護盾 2.5x 粉碎效果' }
       ]
     }
   },
@@ -96,7 +98,7 @@ window.DG.DOGS = {
     title: '燕人震天吼',
     breed: '赤柴',
     cost: 75,
-    role: '赤墨重砸・範圍暈眩控場',
+    role: '赤墨重砸・破甲暈眩震隱',
     color: '#f87171',
     atk: 46,
     aspd: 0.72,
@@ -108,14 +110,15 @@ window.DG.DOGS = {
     stunChance: 0.28,
     stunDur: 0.75,
     isSupport: false,
+    trueSight: false,
     branches: {
       3: [
-        { id: 'roar_stun', name: '燕人咆哮', desc: '暈眩機率升至 45% 並額外破甲 20%' },
-        { id: 'ink_bleed', name: '蛇矛裂傷', desc: '命中附加 3 秒紫墨流血（每秒 35% 攻）' }
+        { id: 'roar_stun', name: '燕人咆哮', desc: '暈眩升至 45%、破甲 25% 並對護盾造成 2.2x 傷害' },
+        { id: 'ink_bleed', name: '蛇矛裂傷', desc: '命中附加 3 秒紫墨流血並壓制敵方治療效果 50%' }
       ],
       5: [
-        { id: 'earth_shatter', name: '震天裂地', desc: '爆炸半徑 +35%，對暈眩目標增傷 50%' },
-        { id: 'furious_slam', name: '暴走柴威', desc: '攻速 +35%，每次攻擊震飛小怪少許距離' }
+        { id: 'earth_shatter', name: '震天裂地', desc: '重砸半徑 +35%，衝擊波可震出範圍內隱形刺客' },
+        { id: 'furious_slam', name: '暴走柴威', desc: '攻速 +35%，高頻重錘打斷醫療針筒兵' }
       ]
     }
   },
@@ -125,7 +128,7 @@ window.DG.DOGS = {
     title: '臥龍八卦師',
     breed: '邊境牧羊犬',
     cost: 90,
-    role: '遠程八卦天雷・連鎖緩速',
+    role: '👁️ 天生破隱陣・連鎖天雷',
     color: '#60a5fa',
     atk: 30,
     aspd: 0.92,
@@ -136,14 +139,15 @@ window.DG.DOGS = {
     chain: 3,
     slow: 0.28,
     isSupport: false,
+    trueSight: true,
     branches: {
       3: [
-        { id: 'bagua_chain', name: '九宮連雷', desc: '連鎖目標 +2（共 5 目標），法傷 +20%' },
-        { id: 'frost_wind', name: '借東寒風', desc: '緩速強化至 45%，持續 2.5 秒' }
+        { id: 'bagua_chain', name: '九宮連雷', desc: '連鎖 +2（共 5 目標），命中強制顯形 4 秒' },
+        { id: 'frost_wind', name: '借東寒風', desc: '緩速強化至 45% 持續 2.5 秒，拖慢高速刺客' }
       ],
       5: [
-        { id: 'seven_stars', name: '七星落雷', desc: '每 4 擊在敵陣降下大範圍天雷 260% 法傷' },
-        { id: 'hex_mark', name: '奇門易傷', desc: '受天雷擊中敵人承受全傷害 +22%' }
+        { id: 'seven_stars', name: '七星落雷', desc: '每 4 擊降下大範圍天雷 260% 法傷並破盾破隱' },
+        { id: 'hex_mark', name: '奇門易傷', desc: '受天雷擊中敵人承受全傷害 +22% 且受療減半' }
       ]
     }
   },
@@ -153,7 +157,7 @@ window.DG.DOGS = {
     title: '短腿無雙戰神',
     breed: '柯基',
     cost: 100,
-    role: '超遠狙擊・專斬首領殘血',
+    role: '超遠狙擊・點殺醫療與首領',
     color: '#f43f5e',
     atk: 68,
     aspd: 0.65,
@@ -163,14 +167,15 @@ window.DG.DOGS = {
     projSpeed: 760,
     bossMult: 1.35,
     isSupport: false,
+    trueSight: false,
     branches: {
       3: [
-        { id: 'sky_execute', name: '方天斬殺', desc: '對血量低於 30% 敵人直接追加真傷斬殺' },
-        { id: 'boss_hunter', name: '戟破魔王', desc: '對菁英與 Boss 傷害再 +45%' }
+        { id: 'sky_execute', name: '方天斬殺', desc: '對血量低於 30% 敵人直接追加真傷斬殺（防補血）' },
+        { id: 'boss_hunter', name: '戟破魔王', desc: '對菁英、醫療兵與 Boss 傷害再 +45%' }
       ],
       5: [
-        { id: 'corgi_musou', name: '短腿無雙', desc: '暴擊傷害額外 +70% 且無視敵方護甲' },
-        { id: 'crimson_comet', name: '赤兔彗星', desc: '攻速 +38%，命中時爆出小範圍赤焰' }
+        { id: 'corgi_musou', name: '短腿無雙', desc: '暴傷 +70%、無視護甲，對護盾 2.5x 粉碎傷害' },
+        { id: 'crimson_comet', name: '赤兔彗星', desc: '攻速 +38%，命中爆出赤焰濺射並破隱' }
       ]
     }
   },
@@ -192,9 +197,10 @@ window.DG.DOGS = {
     auraAtk: 0.16,
     auraAspd: 0.14,
     isSupport: true,
+    trueSight: false,
     branches: {
       3: [
-        { id: 'benevolence', name: '仁德賜福', desc: '鄰格友軍攻擊 +12%、攻速 +12%' },
+        { id: 'benevolence', name: '仁德賜福', desc: '鄰格友軍攻擊 +12%、攻速 +12%（加速破盾）' },
         { id: 'jerky_trade', name: '肉乾商道', desc: '每次命中額外 +3 肉乾，波末獎金 +25' }
       ],
       5: [
@@ -222,7 +228,7 @@ window.DG.BONDS = [
     id: 'five_tigers',
     name: '蜀漢虎將',
     req: ['guanyu', 'zhaoyun', 'zhangfei'],
-    desc: '全場暴擊率 +10%、破甲 +15%',
+    desc: '全場暴擊率 +10%、破甲破盾強化',
     atkBonus: 0.08,
     aspdBonus: 0,
     critBonus: 0.10
@@ -247,7 +253,7 @@ window.DG.BONDS = [
   }
 ];
 
-// 敵軍資料
+// 敵軍資料（v1.3 加入 護盾泡澡球 / 隱形跳蚤刺客 / 醫療針筒兵）
 window.DG.ENEMIES = {
   slime: {
     id: 'slime', name: '泡泡史萊姆', hp: 85, speed: 62, armor: 0, reward: 8, radius: 18, isBoss: false
@@ -261,47 +267,117 @@ window.DG.ENEMIES = {
   shadow: {
     id: 'shadow', name: '墨影兵卒', hp: 185, speed: 72, armor: 8, reward: 13, radius: 20, isBoss: false
   },
+  // v1.3 三大反制特種敵軍
+  bubble_shield: {
+    id: 'bubble_shield',
+    name: '護盾泡澡球',
+    hp: 155,
+    shieldRatio: 0.85,
+    speed: 55,
+    armor: 6,
+    reward: 17,
+    radius: 23,
+    isBoss: false,
+    special: 'shield'
+  },
+  flea_assassin: {
+    id: 'flea_assassin',
+    name: '隱形跳蚤刺客',
+    hp: 115,
+    speed: 96,
+    armor: 2,
+    reward: 18,
+    radius: 17,
+    isBoss: false,
+    stealth: true,
+    special: 'stealth'
+  },
+  medic_syringe: {
+    id: 'medic_syringe',
+    name: '醫療針筒兵',
+    hp: 165,
+    speed: 60,
+    armor: 4,
+    reward: 20,
+    radius: 21,
+    isBoss: false,
+    healer: true,
+    healCd: 3.1,
+    healRange: 145,
+    healPct: 0.16,
+    special: 'medic'
+  },
   boss_dryer: {
-    id: 'boss_dryer', name: '吹水機校尉', hp: 1450, speed: 44, armor: 12, reward: 110, radius: 34, isBoss: true
+    id: 'boss_dryer', name: '吹水機校尉', hp: 1450, shieldRatio: 0.25, speed: 44, armor: 12, reward: 115, radius: 34, isBoss: true
   },
   boss_clipper: {
-    id: 'boss_clipper', name: '剪指甲將軍', hp: 3400, speed: 40, armor: 20, reward: 170, radius: 36, isBoss: true
+    id: 'boss_clipper', name: '剪指甲將軍', hp: 3400, shieldRatio: 0.30, speed: 40, armor: 20, reward: 175, radius: 36, isBoss: true
   },
   boss_vet: {
-    id: 'boss_vet', name: '五關魔王・白袍獸醫', hp: 7800, speed: 38, armor: 28, reward: 320, radius: 40, isBoss: true
+    id: 'boss_vet', name: '五關魔王・白袍獸醫', hp: 7800, shieldRatio: 0.35, speed: 38, armor: 28, reward: 320, radius: 40, isBoss: true, healer: true, healCd: 4.5, healRange: 170, healPct: 0.08
   }
 };
 
-// 15 波配置（第 16 波起由函式動態生成無盡試煉）
+// 敵軍反制情報圖鑑
+window.DG.ENEMY_INTEL = [
+  {
+    id: 'bubble_shield',
+    tag: '🛡️ 護盾生態',
+    tagCls: 'shield',
+    name: '護盾泡澡球',
+    mech: '自帶厚重虹彩泡泡盾，一般物理普攻僅造成 50% 破盾傷害；盾破瞬間會炸開並暈眩 0.6 秒。',
+    counter: '反制：派「黃金獵犬・趙雲」或「疾風鍛煉」靠高頻連擊保底削盾，或靠暴擊／破甲／真傷（關羽威壓、張飛咆哮、柯基呂布無雙）打出 2.2x+ 碎盾！'
+  },
+  {
+    id: 'flea_assassin',
+    tag: '👻 隱形突襲',
+    tagCls: 'stealth',
+    name: '隱形跳蚤刺客',
+    mech: '高速潛行突進，隱身期間一般犬將無法鎖定，放任不管會直接衝線偷咬祭壇。',
+    counter: '反制：部署「邊牧・諸葛亮（天生八卦破隱）」，或幫任何前排犬將把「鷹眼鍛煉升至 +2」解鎖 👁️ 反隱光環；範圍震波與「主公灑肉乾」也能震出顯形！'
+  },
+  {
+    id: 'medic_syringe',
+    tag: '💉 後排治療',
+    tagCls: 'medic',
+    name: '醫療針筒兵',
+    mech: '每 3 秒替周圍受傷友軍注入翠綠藥水（回復 16% 血量，對 Boss 亦有效），拖久了前排永遠打不死。',
+    counter: '反制：把「柯基・呂布」或「趙雲」索敵策略切換為【專切特種】點殺後排，或用張飛《蛇矛裂傷》／諸葛亮《奇門易傷》掛上 50% 減療壓制！'
+  }
+];
+
+// 15 波＋無盡試煉配置（第 2～4 波起循序登場三大特種敵軍，並附下波預警標籤）
 window.DG.getWaveConfig = function(wave) {
-  const scale = Math.pow(1.23, wave - 1);
-  if (wave === 1) return { list: [{ t: 'slime', n: 8, gap: 0.95 }], scale: 1 };
-  if (wave === 2) return { list: [{ t: 'slime', n: 7, gap: 0.85 }, { t: 'dryer', n: 4, gap: 0.9 }], scale };
-  if (wave === 3) return { list: [{ t: 'dryer', n: 8, gap: 0.8 }, { t: 'clipper', n: 4, gap: 1.1 }], scale };
-  if (wave === 4) return { list: [{ t: 'slime', n: 10, gap: 0.65 }, { t: 'shadow', n: 6, gap: 0.85 }], scale };
-  if (wave === 5) return { list: [{ t: 'dryer', n: 6, gap: 0.8 }, { t: 'boss_dryer', n: 1, gap: 1.4 }, { t: 'slime', n: 6, gap: 0.6 }], scale, bossName: '東嶺關・吹水機校尉' };
-  if (wave === 6) return { list: [{ t: 'shadow', n: 10, gap: 0.7 }, { t: 'clipper', n: 6, gap: 0.95 }], scale };
-  if (wave === 7) return { list: [{ t: 'dryer', n: 12, gap: 0.62 }, { t: 'shadow', n: 8, gap: 0.72 }], scale };
-  if (wave === 8) return { list: [{ t: 'clipper', n: 10, gap: 0.85 }, { t: 'slime', n: 12, gap: 0.45 }], scale };
-  if (wave === 9) return { list: [{ t: 'shadow', n: 12, gap: 0.62 }, { t: 'dryer', n: 10, gap: 0.62 }], scale };
-  if (wave === 10) return { list: [{ t: 'clipper', n: 8, gap: 0.8 }, { t: 'boss_clipper', n: 1, gap: 1.5 }, { t: 'shadow', n: 8, gap: 0.6 }], scale, bossName: '汜水關・剪指甲將軍' };
-  if (wave === 11) return { list: [{ t: 'shadow', n: 15, gap: 0.55 }, { t: 'clipper', n: 9, gap: 0.75 }], scale };
-  if (wave === 12) return { list: [{ t: 'dryer', n: 16, gap: 0.5 }, { t: 'clipper', n: 10, gap: 0.7 }], scale };
-  if (wave === 13) return { list: [{ t: 'shadow', n: 16, gap: 0.5 }, { t: 'boss_dryer', n: 1, gap: 1.4 }, { t: 'dryer', n: 10, gap: 0.55 }], scale, bossName: '滎陽城・雙雄突襲' };
-  if (wave === 14) return { list: [{ t: 'clipper', n: 14, gap: 0.62 }, { t: 'shadow', n: 16, gap: 0.48 }], scale };
-  if (wave === 15) return { list: [{ t: 'shadow', n: 10, gap: 0.55 }, { t: 'boss_vet', n: 1, gap: 1.6 }, { t: 'clipper', n: 8, gap: 0.65 }], scale, bossName: '五關魔王・白袍獸醫' };
+  const scale = Math.pow(1.22, wave - 1);
+  if (wave === 1) return { list: [{ t: 'slime', n: 8, gap: 0.92 }], scale: 1, threats: [] };
+  if (wave === 2) return { list: [{ t: 'slime', n: 6, gap: 0.8 }, { t: 'bubble_shield', n: 3, gap: 1.25 }, { t: 'dryer', n: 3, gap: 0.85 }], scale, threats: ['shield'] };
+  if (wave === 3) return { list: [{ t: 'clipper', n: 4, gap: 1.0 }, { t: 'medic_syringe', n: 3, gap: 1.2 }, { t: 'dryer', n: 6, gap: 0.78 }], scale, threats: ['medic'] };
+  if (wave === 4) return { list: [{ t: 'slime', n: 6, gap: 0.7 }, { t: 'flea_assassin', n: 5, gap: 0.95 }, { t: 'shadow', n: 5, gap: 0.8 }], scale, threats: ['stealth'] };
+  if (wave === 5) return { list: [{ t: 'bubble_shield', n: 4, gap: 0.9 }, { t: 'boss_dryer', n: 1, gap: 1.4 }, { t: 'medic_syringe', n: 2, gap: 1.1 }, { t: 'slime', n: 5, gap: 0.6 }], scale, bossName: '東嶺關・吹水機校尉', threats: ['shield', 'medic'] };
+  if (wave === 6) return { list: [{ t: 'flea_assassin', n: 7, gap: 0.72 }, { t: 'shadow', n: 8, gap: 0.68 }, { t: 'bubble_shield', n: 4, gap: 0.95 }], scale, threats: ['stealth', 'shield'] };
+  if (wave === 7) return { list: [{ t: 'clipper', n: 6, gap: 0.85 }, { t: 'medic_syringe', n: 5, gap: 0.95 }, { t: 'dryer', n: 10, gap: 0.58 }], scale, threats: ['medic'] };
+  if (wave === 8) return { list: [{ t: 'bubble_shield', n: 7, gap: 0.78 }, { t: 'flea_assassin', n: 8, gap: 0.68 }, { t: 'medic_syringe', n: 4, gap: 0.95 }], scale, threats: ['shield', 'stealth', 'medic'] };
+  if (wave === 9) return { list: [{ t: 'shadow', n: 12, gap: 0.58 }, { t: 'flea_assassin', n: 8, gap: 0.62 }, { t: 'dryer', n: 8, gap: 0.6 }], scale, threats: ['stealth'] };
+  if (wave === 10) return { list: [{ t: 'bubble_shield', n: 6, gap: 0.75 }, { t: 'boss_clipper', n: 1, gap: 1.5 }, { t: 'medic_syringe', n: 4, gap: 0.95 }, { t: 'flea_assassin', n: 5, gap: 0.65 }], scale, bossName: '汜水關・剪指甲將軍', threats: ['shield', 'stealth', 'medic'] };
+  if (wave === 11) return { list: [{ t: 'flea_assassin', n: 12, gap: 0.52 }, { t: 'bubble_shield', n: 7, gap: 0.72 }, { t: 'shadow', n: 10, gap: 0.55 }], scale, threats: ['stealth', 'shield'] };
+  if (wave === 12) return { list: [{ t: 'clipper', n: 10, gap: 0.65 }, { t: 'medic_syringe', n: 7, gap: 0.8 }, { t: 'bubble_shield', n: 7, gap: 0.7 }], scale, threats: ['medic', 'shield'] };
+  if (wave === 13) return { list: [{ t: 'flea_assassin', n: 10, gap: 0.55 }, { t: 'boss_dryer', n: 1, gap: 1.4 }, { t: 'medic_syringe', n: 5, gap: 0.85 }, { t: 'dryer', n: 10, gap: 0.52 }], scale, bossName: '滎陽城・隱刃醫療聯軍', threats: ['stealth', 'medic', 'shield'] };
+  if (wave === 14) return { list: [{ t: 'bubble_shield', n: 10, gap: 0.62 }, { t: 'flea_assassin', n: 12, gap: 0.5 }, { t: 'medic_syringe', n: 6, gap: 0.78 }], scale, threats: ['shield', 'stealth', 'medic'] };
+  if (wave === 15) return { list: [{ t: 'bubble_shield', n: 7, gap: 0.65 }, { t: 'boss_vet', n: 1, gap: 1.6 }, { t: 'medic_syringe', n: 5, gap: 0.85 }, { t: 'flea_assassin', n: 8, gap: 0.58 }], scale, bossName: '五關魔王・白袍獸醫', threats: ['shield', 'stealth', 'medic'] };
 
   // 無盡試煉（Wave 16+）
-  const eScale = Math.pow(1.26, wave - 1);
+  const eScale = Math.pow(1.25, wave - 1);
   const bossPool = ['boss_dryer', 'boss_clipper', 'boss_vet'];
   const bossType = bossPool[wave % bossPool.length];
   return {
     list: [
-      { t: 'shadow', n: 12 + (wave % 6), gap: 0.48 },
-      { t: 'clipper', n: 8 + (wave % 5), gap: 0.6 },
+      { t: 'bubble_shield', n: 6 + (wave % 4), gap: 0.62 },
+      { t: 'flea_assassin', n: 7 + (wave % 5), gap: 0.52 },
+      { t: 'medic_syringe', n: 4 + (wave % 3), gap: 0.8 },
       ...(wave % 2 === 0 ? [{ t: bossType, n: 1, gap: 1.4 }] : [])
     ],
     scale: eScale,
-    bossName: wave % 2 === 0 ? `無盡試煉第 ${wave} 層・墨影強敵` : null
+    bossName: wave % 2 === 0 ? `無盡試煉第 ${wave} 層・墨影強敵` : null,
+    threats: ['shield', 'stealth', 'medic']
   };
 };

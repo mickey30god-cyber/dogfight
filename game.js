@@ -1,8 +1,22 @@
-/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.2 — 核心塔防引擎、點座預覽、雙指縮放、DPS戰報與音效 */
+/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.3 — 敵軍反制生態（護盾／隱形／醫療）、跨裝置視口與 DPS 戰報 */
 (function(DG) {
   'use strict';
 
-  // 全域防白屏報錯橫幅
+  // 舊版 iOS Safari (<15.4) Canvas roundRect 相容補丁
+  if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
+    CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
+      const rr = Math.min(typeof r === 'number' ? r : (r && r[0]) || 0, Math.abs(w) / 2, Math.abs(h) / 2);
+      this.beginPath();
+      this.moveTo(x + rr, y);
+      this.arcTo(x + w, y, x + w, y + h, rr);
+      this.arcTo(x + w, y + h, x, y + h, rr);
+      this.arcTo(x, y + h, x, y, rr);
+      this.arcTo(x, y, x + w, y, rr);
+      this.closePath();
+      return this;
+    };
+  }
+
   window.onerror = function(msg, src, line) {
     const b = document.getElementById('errBanner');
     if (b) {
@@ -15,10 +29,14 @@
   const canvas = document.getElementById('gameCanvas');
   const ctx = canvas.getContext('2d');
   const stageWrap = document.getElementById('stageWrap');
+  const stageHudTop = document.getElementById('stageHudTop');
+  const stageHudBottom = document.getElementById('stageHudBottom');
   const uiGold = document.getElementById('uiGold');
   const uiLives = document.getElementById('uiLives');
   const uiWave = document.getElementById('uiWave');
   const bondBar = document.getElementById('bondBar');
+  const threatBar = document.getElementById('threatBar');
+  const btnIntel = document.getElementById('btnIntel');
   const btnDps = document.getElementById('btnDps');
   const btnSpeed = document.getElementById('btnSpeed');
   const btnFps = document.getElementById('btnFps');
@@ -39,6 +57,7 @@
   const btnEndless = document.getElementById('btnEndless');
   const btnRestart = document.getElementById('btnRestart');
   const cmdPanel = document.getElementById('cmdPanel');
+  const drawerGrip = document.getElementById('drawerGrip');
   const panelTag = document.getElementById('panelTag');
   const panelTitle = document.getElementById('panelTitle');
   const panelBody = document.getElementById('panelBody');
@@ -46,7 +65,7 @@
   const btnNextTower = document.getElementById('btnNextTower');
   const btnClosePanel = document.getElementById('btnClosePanel');
 
-  // 簡易五聲音階音效引擎（首次點擊自動解鎖 iOS Safari）
+  // 音效引擎
   const AudioSys = {
     ac: null,
     muted: false,
@@ -73,6 +92,8 @@
       } catch (e) {}
     },
     hit(isCrit) { this.beep(isCrit ? 660 : 440, isCrit ? 0.11 : 0.06, isCrit ? 'sawtooth' : 'triangle', isCrit ? 0.07 : 0.035); },
+    shatter() { this.beep(880, 0.08, 'sine', 0.08); setTimeout(() => this.beep(1174, 0.14, 'triangle', 0.07), 50); },
+    heal() { this.beep(587, 0.12, 'sine', 0.045); },
     build() { this.beep(523, 0.08); setTimeout(() => this.beep(659, 0.11), 65); },
     skill() { [392, 523, 659, 784].forEach((f, i) => setTimeout(() => this.beep(f, 0.14, 'triangle', 0.07), i * 55)); }
   };
@@ -94,8 +115,8 @@
     floats: [],
     selectedPadId: null,
     previewDogType: 'guanyu',
-    panelMode: 'idle', // 'idle' | 'pad' | 'dps'
-    dpsTab: 'wave',    // 'wave' | 'total'
+    panelMode: 'idle', // 'idle' | 'pad' | 'dps' | 'intel'
+    dpsTab: 'wave',
     speed: 1,
     fpsCap: 60,
     shakeEnabled: true,
@@ -107,27 +128,30 @@
     bossBannerTimer: 0,
     gameOver: false,
     victoryShown: false,
-    // 視口與雙指縮放平移
     viewScale: 1,
     baseScale: 1,
     offsetX: 0,
     offsetY: 0,
     panX: 0,
-    panY: 0
+    panY: 0,
+    safeTopPad: 42,
+    safeBotPad: 64
   };
 
-  // 工具函式
   function dist(ax, ay, bx, by) { return Math.hypot(ax - bx, ay - by); }
   function getTowerAtPad(padId) { return state.towers.find(t => t.padId === padId) || null; }
 
-  // 計算當前啟動的三國犬絆
+  // 判斷犬將是否擁有「反隱真視」（諸葛亮天生具備，或任何犬將鷹眼鍛煉 >= +2）
+  function towerHasTrueSight(t) {
+    return !!DG.DOGS[t.type].trueSight || t.trainRng >= 2;
+  }
+
   function getActiveBonds(extraType = null) {
     const present = new Set(state.towers.map(t => t.type));
     if (extraType) present.add(extraType);
     return DG.BONDS.filter(b => b.req.every(r => present.has(r)));
   }
 
-  // 計算單座犬將即時數值（含等級、三項鍛煉、劉備鄰格光環、犬絆、主公灑肉乾）
   function computeTowerStats(t) {
     const def = DG.DOGS[t.type];
     const bonds = getActiveBonds();
@@ -137,7 +161,6 @@
     let critAdd = t.trainRng * 0.03;
     let critMult = def.critMult;
 
-    // 羈絆加成
     bonds.forEach(b => {
       atkMult += b.atkBonus;
       aspdMult += b.aspdBonus;
@@ -145,7 +168,6 @@
       if (b.id === 'musou') critMult += 0.35;
     });
 
-    // 劉備鄰格／全場光環
     state.towers.forEach(other => {
       if (other.type !== 'liubei' || other === t) return;
       const oDef = DG.DOGS.liubei;
@@ -160,14 +182,12 @@
       if (other.branch5 === 'golden_feast') critAdd += 0.10;
     });
 
-    // 專精加成
     if (t.branch5 === 'loyal_aura') { critAdd += 0.18; critMult += 0.45; }
     if (t.branch5 === 'furious_slam') aspdMult += 0.35;
     if (t.branch5 === 'corgi_musou') critMult += 0.70;
     if (t.branch5 === 'crimson_comet') aspdMult += 0.38;
     if (t.branch3 === 'seven_in') aspdMult += Math.min(0.45, (t.rampStacks || 0) * 0.05);
 
-    // 主公灑肉乾狂熱
     if (state.lordFrenzy > 0) {
       atkMult += 0.25;
       aspdMult += 0.25;
@@ -178,21 +198,38 @@
       aspd: +(def.aspd * aspdMult).toFixed(2),
       range: Math.round(def.range + rangeAdd),
       crit: Math.min(0.95, def.crit + critAdd),
-      critMult
+      critMult,
+      trueSight: towerHasTrueSight(t)
     };
   }
 
-  // 畫布自適應（零尺寸保底＋Retina DPR）
+  // 跨裝置視口同步
+  function syncViewportHeight() {
+    const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || document.documentElement.clientHeight;
+    if (vh > 180) document.documentElement.style.setProperty('--app-h', `${Math.round(vh)}px`);
+    resizeCanvas();
+  }
+
   function resizeCanvas() {
     const rect = stageWrap.getBoundingClientRect();
-    const w = Math.max(300, rect.width || window.innerWidth || 360);
-    const h = Math.max(300, rect.height || window.innerHeight * 0.75 || 480);
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(240, rect.width || window.innerWidth || 360);
+    const h = Math.max(220, rect.height || window.innerHeight * 0.72 || 480);
+
+    const maxDpr = state.fpsCap === 30 ? 1.5 : 2;
+    const dpr = Math.min(window.devicePixelRatio || 1, maxDpr);
     canvas.width = Math.round(w * dpr);
     canvas.height = Math.round(h * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    state.baseScale = Math.min(w / DG.WORLD_W, h / DG.WORLD_H);
+    const topH = stageHudTop ? Math.max(22, Math.min(68, stageHudTop.offsetHeight + 10)) : 32;
+    const botH = stageHudBottom ? Math.max(54, Math.min(92, stageHudBottom.offsetHeight + 18)) : 66;
+    state.safeTopPad = topH;
+    state.safeBotPad = botH;
+
+    const availW = Math.max(180, w - 8);
+    const availH = Math.max(180, h - topH - botH);
+    state.baseScale = Math.min(availW / DG.WORLD_W, availH / DG.WORLD_H);
+
     clampPan(w, h);
     render();
   }
@@ -201,12 +238,20 @@
     const s = state.baseScale * state.viewScale;
     const drawW = DG.WORLD_W * s;
     const drawH = DG.WORLD_H * s;
-    const maxPanX = Math.max(0, (drawW - w) / 2);
-    const maxPanY = Math.max(0, (drawH - h) / 2);
+    const availH = Math.max(180, h - state.safeTopPad - state.safeBotPad);
+
+    const baseOffX = (w - drawW) / 2;
+    const baseOffY = state.viewScale <= 1.02
+      ? state.safeTopPad + (availH - drawH) / 2
+      : (h - drawH) / 2;
+
+    const maxPanX = Math.max(0, (drawW - w) / 2 + 12);
+    const maxPanY = Math.max(0, (drawH - availH) / 2 + 24);
     state.panX = Math.max(-maxPanX, Math.min(maxPanX, state.panX));
     state.panY = Math.max(-maxPanY, Math.min(maxPanY, state.panY));
-    state.offsetX = (w - drawW) / 2 + state.panX;
-    state.offsetY = (h - drawH) / 2 + state.panY;
+
+    state.offsetX = baseOffX + state.panX;
+    state.offsetY = baseOffY + state.panY;
     btnResetZoom.classList.toggle('hidden', state.viewScale <= 1.02);
   }
 
@@ -215,13 +260,10 @@
     const sx = clientX - rect.left;
     const sy = clientY - rect.top;
     const s = state.baseScale * state.viewScale;
-    return {
-      x: (sx - state.offsetX) / s,
-      y: (sy - state.offsetY) / s
-    };
+    return { x: (sx - state.offsetX) / s, y: (sy - state.offsetY) / s };
   }
 
-  // 更新頂部 HUD 與羈絆列
+  // 更新頂部 HUD、羈絆與「本波／下波特種敵軍預警」
   function syncHud() {
     uiGold.textContent = Math.floor(state.gold);
     uiLives.textContent = state.lives;
@@ -229,6 +271,27 @@
 
     const bonds = getActiveBonds();
     bondBar.innerHTML = bonds.map(b => `<span class="bond-chip" title="${b.desc}">✨ ${b.name}</span>`).join('');
+
+    // 特種敵軍預警（激戰中顯示本波，整備中顯示下一波）
+    const targetWave = state.waveActive ? state.wave : state.wave + 1;
+    const wCfg = DG.getWaveConfig(targetWave);
+    const prefix = state.waveActive ? `第${targetWave}波` : `下波預警`;
+    const threatMeta = {
+      shield: { cls: 'shield', txt: '🛡️ 護盾球' },
+      stealth: { cls: 'stealth', txt: '👻 隱形刺客' },
+      medic: { cls: 'medic', txt: '💉 醫療針筒' }
+    };
+    if (wCfg.threats && wCfg.threats.length) {
+      threatBar.innerHTML = wCfg.threats.map(tk => {
+        const m = threatMeta[tk];
+        return `<span class="threat-chip ${m.cls}" data-open-intel="${tk}">${prefix}：${m.txt}</span>`;
+      }).join('');
+      threatBar.querySelectorAll('[data-open-intel]').forEach(el => {
+        el.onclick = () => openIntelPanel(el.dataset.openIntel);
+      });
+    } else {
+      threatBar.innerHTML = '';
+    }
 
     if (state.lordFrenzy > 0) {
       btnLordSkill.classList.remove('cooldown');
@@ -243,36 +306,67 @@
 
     if (state.waveActive) {
       btnNextWave.classList.add('running');
-      waveBtnTxt.textContent = `⚔️ 第 ${state.wave} 波激戰中 (${state.enemies.length + state.spawnQueue.length})`;
+      waveBtnTxt.textContent = `⚔️ 第 ${state.wave} 波 (${state.enemies.length + state.spawnQueue.length})`;
     } else {
       btnNextWave.classList.remove('running');
       waveBtnTxt.textContent = `⚔️ 迎戰第 ${state.wave + 1} 波`;
     }
   }
 
-  // 面板開合
   function openPanel() { cmdPanel.classList.remove('closed'); }
   function closePanel() {
     cmdPanel.classList.add('closed');
     state.selectedPadId = null;
-    if (state.panelMode === 'dps') btnDps.classList.remove('active');
+    btnDps.classList.remove('active');
+    btnIntel.classList.remove('active');
     state.panelMode = 'idle';
+    renderPanel();
   }
 
-  // 渲染右側／底部軍帳面板
+  function openIntelPanel(highlightKey = null) {
+    state.panelMode = 'intel';
+    btnIntel.classList.add('active');
+    btnDps.classList.remove('active');
+    openPanel();
+    renderIntelPanel(highlightKey);
+  }
+
+  function renderIntelPanel(highlightKey = null) {
+    panelTag.textContent = '敵情圖鑑';
+    panelTitle.textContent = 'v1.3 特種敵軍與反制生態';
+
+    const keyMap = { shield: 'bubble_shield', stealth: 'flea_assassin', medic: 'medic_syringe' };
+    const hiId = keyMap[highlightKey] || null;
+
+    panelBody.innerHTML = DG.ENEMY_INTEL.map(item => `
+      <div class="intel-card ${hiId === item.id ? 'highlight' : ''}">
+        <div class="intel-head">
+          <span>${item.name}</span>
+          <span class="intel-tag ${item.tagCls}">${item.tag}</span>
+        </div>
+        <div class="intel-body">${item.mech}</div>
+        <div class="intel-counter">💡 ${item.counter}</div>
+      </div>
+    `).join('') + `
+      <div class="hint-box">
+        <strong>戰術小抄：</strong>善用犬將面板的 <strong>【專切特種】</strong> 索敵模式，讓呂布或趙雲優先點殺後排醫療針筒兵；鷹眼鍛煉 <strong>+2</strong> 就能讓任意犬將具備 👁️ 反隱能力！
+      </div>`;
+  }
+
   function renderPanel() {
-    if (state.panelMode === 'dps') {
-      renderDpsPanel();
-      return;
-    }
+    if (state.panelMode === 'dps') { renderDpsPanel(); return; }
+    if (state.panelMode === 'intel') { renderIntelPanel(); return; }
+
     if (state.selectedPadId === null) {
       panelTag.textContent = '軍帳';
       panelTitle.textContent = '點選翡翠石座佈陣';
       panelBody.innerHTML = `
         <div class="hint-box">
-          <strong>【純粹點座佈陣】</strong><br/>
-          點擊戰場上任一顆發光的 <strong>翡翠石座 (+)</strong>，即可即時預覽各犬將的射程圈與鄰近羈絆連線。<br/><br/>
-          💡 支援雙指縮放戰場、<code>Q / E</code> 快速切換已建塔位，點擊右上 <strong>📊</strong> 可隨時揪出哪隻狗在划水！
+          <strong>【v1.3 敵軍反制戰術】</strong><br/>
+          點擊戰場上任一顆 <strong>翡翠石座 (+)</strong> 預覽射程與羈絆並部署犬將。<br/><br/>
+          🛡️ <strong>護盾泡澡球</strong>：靠高頻攻速、暴擊或破甲擊破<br/>
+          👻 <strong>隱形刺客</strong>：諸葛亮天生破隱，或鷹眼鍛煉 <strong>+2</strong> 反隱<br/>
+          💉 <strong>醫療針筒兵</strong>：切換【專切特種】優先點殺後排！
         </div>`;
       return;
     }
@@ -281,7 +375,6 @@
     const tower = getTowerAtPad(pad.id);
 
     if (!tower) {
-      // 空石座部署介面
       panelTag.textContent = `石座 #${pad.id + 1}`;
       panelTitle.textContent = '預覽並部署三國犬將';
       const selDef = DG.DOGS[state.previewDogType];
@@ -309,6 +402,7 @@
             <span class="stat-chip">⚡ 速 ${selDef.aspd}/s</span>
             <span class="stat-chip">🎯 程 ${selDef.range}</span>
             <span class="stat-chip">💥 暴 ${Math.round(selDef.crit * 100)}%</span>
+            ${selDef.trueSight ? '<span class="stat-chip sight">👁️ 天生破隱</span>' : ''}
           </div>
           <button id="btnConfirmDeploy" class="act-btn jade full" ${canBuy ? '' : 'disabled'}>
             ${canBuy ? `✅ 確認部署 ${selDef.name}（🍖${selDef.cost}）` : `肉乾不足（需 🍖${selDef.cost}）`}
@@ -316,17 +410,13 @@
         </div>`;
 
       panelBody.querySelectorAll('[data-preview]').forEach(btn => {
-        btn.onclick = () => {
-          state.previewDogType = btn.dataset.preview;
-          renderPanel();
-        };
+        btn.onclick = () => { state.previewDogType = btn.dataset.preview; renderPanel(); };
       });
       const confirmBtn = document.getElementById('btnConfirmDeploy');
       if (confirmBtn) confirmBtn.onclick = () => deployTower(pad, state.previewDogType);
       return;
     }
 
-    // 已部署犬將：升級、三項鍛煉、索敵策略、Lv.3/Lv.5 分支技能樹
     const def = DG.DOGS[tower.type];
     const st = computeTowerStats(tower);
     const upCost = tower.lv < 5 ? Math.round(def.cost * (0.75 + tower.lv * 0.55)) : 0;
@@ -361,6 +451,7 @@
       <div class="tower-hero">
         <div>
           <strong>${def.name}</strong> <small>Lv.${tower.lv} / 5</small>
+          ${st.trueSight ? '<span class="sight-badge">👁️ 反隱啟用</span>' : ''}
           <div class="tower-meta">⚔️${st.atk} · ⚡${st.aspd}/s · 🎯${st.range} · 💥${Math.round(st.crit * 100)}%</div>
         </div>
         <button id="btnUpgradeLv" class="act-btn gold" ${tower.lv >= 5 || state.gold < upCost ? 'disabled' : ''}>
@@ -368,14 +459,22 @@
         </button>
       </div>
 
-      <div class="sec-title"><span>🎯 索敵策略</span><span>累積傷害 ${Math.round(tower.totalDmg).toLocaleString()}</span></div>
+      <div class="sec-title"><span>🎯 索敵策略（反制必切）</span><span>總傷 ${Math.round(tower.totalDmg).toLocaleString()}</span></div>
       <div class="target-row">
-        ${[['first', '最前線'], ['strong', '最高血'], ['weak', '最殘血']].map(([k, lbl]) => `
+        ${[
+          ['first', '最前線'],
+          ['strong', '最高血'],
+          ['weak', '最殘血'],
+          ['special', '💉 專切特種']
+        ].map(([k, lbl]) => `
           <button class="act-btn parchment ${tower.targetMode === k ? 'active' : ''}" data-tmode="${k}">${lbl}</button>
         `).join('')}
       </div>
 
-      <div class="sec-title"><span>⚒️ 個別武藝鍛煉（上限 +5）</span></div>
+      <div class="sec-title">
+        <span>⚒️ 個別武藝鍛煉（上限 +5）</span>
+        <span>${!def.trueSight && tower.trainRng < 2 ? '鷹眼 +2 解鎖反隱' : '👁️ 已具備破隱'}</span>
+      </div>
       <div class="train-grid">
         <button class="train-btn" data-train="atk" ${tower.trainAtk >= 5 || state.gold < trainCostAtk ? 'disabled' : ''}>
           <span>鋒刃 +${tower.trainAtk}</span>
@@ -385,8 +484,8 @@
           <span>疾風 +${tower.trainAspd}</span>
           <small>${tower.trainAspd >= 5 ? 'MAX' : `🍖${trainCostAspd}`}</small>
         </button>
-        <button class="train-btn" data-train="rng" ${tower.trainRng >= 5 || state.gold < trainCostRng ? 'disabled' : ''}>
-          <span>鷹眼 +${tower.trainRng}</span>
+        <button class="train-btn ${tower.trainRng >= 2 ? 'sight-on' : ''}" data-train="rng" ${tower.trainRng >= 5 || state.gold < trainCostRng ? 'disabled' : ''}>
+          <span>鷹眼 +${tower.trainRng}${tower.trainRng >= 2 ? ' 👁' : ''}</span>
           <small>${tower.trainRng >= 5 ? 'MAX' : `🍖${trainCostRng}`}</small>
         </button>
       </div>
@@ -423,7 +522,12 @@
         state.gold -= cost;
         tower.invested += cost;
         tower[prop]++;
-        AudioSys.beep(587, 0.08);
+        if (prop === 'trainRng' && tower.trainRng === 2 && !def.trueSight) {
+          spawnFloat(tower.x, tower.y - 16, '👁️ 鷹眼反隱覺醒!', '#60a5fa', 15);
+          AudioSys.skill();
+        } else {
+          AudioSys.beep(587, 0.08);
+        }
         spawnBurst(tower.x, tower.y, '#34d399', 8);
         syncHud();
         renderPanel();
@@ -457,14 +561,12 @@
     };
   }
 
-  // 即時戰報 (DPS) 面板
   function renderDpsPanel() {
     panelTag.textContent = '即時戰報';
     panelTitle.textContent = '全軍輸出與划水監控';
 
     const list = state.towers.map(t => {
       const dmg = state.dpsTab === 'wave' ? t.waveDmg : t.totalDmg;
-      // 5 秒滑動 DPS
       const now = state.time;
       t.recentHits = t.recentHits.filter(h => now - h.t <= 5);
       const dps5 = t.recentHits.reduce((s, h) => s + h.d, 0) / 5;
@@ -520,7 +622,6 @@
     });
   }
 
-  // 部署犬將
   function deployTower(pad, type) {
     const def = DG.DOGS[type];
     if (state.gold < def.cost || getTowerAtPad(pad.id)) return;
@@ -537,7 +638,7 @@
       trainRng: 0,
       branch3: null,
       branch5: null,
-      targetMode: type === 'lubu' ? 'strong' : 'first',
+      targetMode: type === 'lubu' ? 'special' : 'first',
       cd: 0,
       atkCount: 0,
       rampStacks: 0,
@@ -553,7 +654,6 @@
     renderPanel();
   }
 
-  // 開啟下一波
   function startNextWave() {
     if (state.waveActive || state.gameOver) return;
     AudioSys.unlock();
@@ -580,21 +680,32 @@
       AudioSys.beep(440, 0.1);
     }
     syncHud();
+    resizeCanvas();
   }
 
   function spawnEnemy(type, scale) {
     const def = DG.ENEMIES[type];
     const start = DG.PATH[0];
     const hp = Math.round(def.hp * scale);
+    const maxShield = def.shieldRatio ? Math.round(hp * def.shieldRatio) : 0;
     state.enemies.push({
       type,
-      isBoss: def.isBoss,
+      isBoss: !!def.isBoss,
+      special: def.special || null,
       x: start.x,
       y: start.y,
       seg: 0,
       prog: 0,
       hp,
       maxHp: hp,
+      shield: maxShield,
+      maxShield,
+      stealth: !!def.stealth,
+      revealedTimer: 0,
+      healer: !!def.healer,
+      healCd: def.healCd ? def.healCd * 0.6 : 0,
+      healPulse: 0,
+      antiHealTimer: 0,
       speed: def.speed,
       armor: def.armor,
       reward: def.reward,
@@ -647,7 +758,16 @@
     });
   }
 
-  // 核心傷害結算（分色分級、暴擊震屏、DPS 紀錄）
+  function revealEnemy(enemy, dur = 3.0, showText = false) {
+    if (!enemy || !enemy.stealth) return;
+    const wasHidden = enemy.revealedTimer <= 0;
+    enemy.revealedTimer = Math.max(enemy.revealedTimer, dur);
+    if (wasHidden && showText) {
+      spawnFloat(enemy.x, enemy.y - 12, '👁️ 破隱!', '#60a5fa', 14);
+    }
+  }
+
+  // 核心傷害結算（v1.3 加入護盾吸收、高頻保底削盾、破甲/暴擊/真傷碎盾倍率）
   function dealDamage(tower, enemy, rawDmg, opts = {}) {
     if (!enemy || enemy.hp <= 0) return;
     const isTrue = !!opts.isTrue;
@@ -669,16 +789,54 @@
     }
 
     dmg = Math.round(dmg);
-    enemy.hp -= dmg;
     enemy.hitFlash = 0.075;
 
-    if (tower) {
-      tower.waveDmg += dmg;
-      tower.totalDmg += dmg;
-      tower.recentHits.push({ t: state.time, d: dmg });
+    // 護盾吸收與反制倍率計算
+    let dealtTotal = dmg;
+    if (enemy.shield > 0) {
+      let shieldMult = opts.shieldMult || 0.52;
+      if (isTrue) shieldMult = Math.max(shieldMult, 2.3);
+      else if (isCrit) shieldMult = Math.max(shieldMult, 1.85);
+      else if (enemy.armorBreak > 0) shieldMult = Math.max(shieldMult, 1.75);
+      if (tower && getActiveBonds().some(b => b.id === 'five_tigers')) shieldMult += 0.35;
+
+      // 高頻攻擊保底削盾（每次命中至少剝掉 6% 最大護盾，獎勵趙雲與疾風鍛煉）
+      const minChip = isDot ? 0 : Math.ceil(enemy.maxShield * 0.06);
+      const shieldDmg = Math.max(minChip, Math.round(dmg * shieldMult));
+      const absorbed = Math.min(enemy.shield, shieldDmg);
+      enemy.shield -= absorbed;
+      dealtTotal = absorbed;
+
+      if (tower) {
+        tower.waveDmg += absorbed;
+        tower.totalDmg += absorbed;
+        tower.recentHits.push({ t: state.time, d: absorbed });
+      }
+
+      if (enemy.shield <= 0) {
+        // 破盾爆炸＋短暫暈眩
+        enemy.shield = 0;
+        if (!enemy.isBoss) enemy.stunTimer = Math.max(enemy.stunTimer, 0.65);
+        state.effects.push({ kind: 'ring', x: enemy.x, y: enemy.y, r: enemy.radius + 26, color: '#38bdf8', life: 0.32, maxLife: 0.32 });
+        spawnBurst(enemy.x, enemy.y, '#7dd3fc', 16);
+        spawnFloat(enemy.x, enemy.y - 10, '💥 破盾!', '#38bdf8', 17);
+        triggerShake(4.5);
+        AudioSys.shatter();
+      } else {
+        spawnFloat(enemy.x, enemy.y, `🛡️-${absorbed}`, shieldMult >= 1.7 ? '#7dd3fc' : '#bae6fd', shieldMult >= 1.7 ? 14 : 12);
+        if (!isDot) AudioSys.beep(720, 0.045, 'sine', 0.035);
+      }
+      return;
     }
 
-    // 分色分級跳字
+    // 正常扣血
+    enemy.hp -= dmg;
+    if (tower) {
+      tower.waveDmg += dealtTotal;
+      tower.totalDmg += dealtTotal;
+      tower.recentHits.push({ t: state.time, d: dealtTotal });
+    }
+
     let color = '#f8f5ec', size = 13, label = `${dmg}`;
     if (isTrue) { color = '#fb7185'; size = 16; label = `斬 ${dmg}`; }
     else if (isDot) { color = '#c084fc'; size = 12; }
@@ -698,34 +856,39 @@
     }
   }
 
-  // 索敵邏輯
+  // 索敵邏輯（忽略未顯形的隱形刺客；新增「專切特種」模式優先狙殺醫療兵）
   function findTarget(tower, range) {
-    const inRange = state.enemies.filter(e => e.hp > 0 && dist(tower.x, tower.y, e.x, e.y) <= range + e.radius);
+    const inRange = state.enemies.filter(e => {
+      if (e.hp <= 0) return false;
+      if (e.stealth && e.revealedTimer <= 0) return false;
+      return dist(tower.x, tower.y, e.x, e.y) <= range + e.radius;
+    });
     if (!inRange.length) return null;
-    if (tower.targetMode === 'strong') {
-      inRange.sort((a, b) => (b.isBoss - a.isBoss) || (b.hp - a.hp));
+
+    if (tower.targetMode === 'special') {
+      const prio = (e) => e.healer ? 4 : (e.stealth ? 3 : (e.shield > 0 ? 2 : (e.isBoss ? 1 : 0)));
+      inRange.sort((a, b) => (prio(b) - prio(a)) || (b.prog - a.prog));
+    } else if (tower.targetMode === 'strong') {
+      inRange.sort((a, b) => (b.isBoss - a.isBoss) || ((b.hp + b.shield) - (a.hp + a.shield)));
     } else if (tower.targetMode === 'weak') {
-      inRange.sort((a, b) => a.hp - b.hp);
+      inRange.sort((a, b) => (a.hp + a.shield) - (b.hp + b.shield));
     } else {
       inRange.sort((a, b) => b.prog - a.prog);
     }
     return inRange[0];
   }
 
-  // 犬將發動攻擊
   function fireTower(t, target) {
     const def = DG.DOGS[t.type];
     const st = computeTowerStats(t);
     t.atkCount++;
     t.animRecoil = 1;
 
-    // 薩摩耶劉備：產金
     if (t.type === 'liubei') {
       state.gold += def.goldPerHit + (t.branch3 === 'jerky_trade' ? 3 : 0);
       syncHud();
     }
 
-    // 邊牧諸葛亮：即時連鎖天雷
     if (t.type === 'zhuge') {
       const maxChain = def.chain + (t.branch3 === 'bagua_chain' ? 2 : 0);
       const slowAmt = t.branch3 === 'frost_wind' ? 0.45 : def.slow;
@@ -738,19 +901,24 @@
       for (let i = 0; i < maxChain && cur; i++) {
         hitSet.add(cur);
         state.effects.push({ kind: 'beam', x1: prevX, y1: prevY, x2: cur.x, y2: cur.y, color: '#60a5fa', w: 3, life: 0.16, maxLife: 0.16 });
-        dealDamage(t, cur, st.atk * mult, { isMagic: true });
+        revealEnemy(cur, t.branch3 === 'bagua_chain' ? 4.0 : 2.5, true);
+        dealDamage(t, cur, st.atk * mult, { isMagic: true, shieldMult: 1.15 });
         cur.slowTimer = Math.max(cur.slowTimer, slowDur);
         cur.slowVal = Math.max(cur.slowVal, slowAmt);
-        if (t.branch5 === 'hex_mark') cur.hexMark = 3.0;
+        if (t.branch5 === 'hex_mark') {
+          cur.hexMark = 3.0;
+          cur.antiHealTimer = Math.max(cur.antiHealTimer, 3.0);
+        }
         prevX = cur.x; prevY = cur.y;
-        cur = state.enemies.find(e => e.hp > 0 && !hitSet.has(e) && dist(prevX, prevY, e.x, e.y) <= 130);
+        cur = state.enemies.find(e => e.hp > 0 && !hitSet.has(e) && dist(prevX, prevY, e.x, e.y) <= 135);
       }
 
       if (t.branch5 === 'seven_stars' && t.atkCount % 4 === 0) {
-        state.effects.push({ kind: 'ring', x: target.x, y: target.y, r: 96, color: '#38bdf8', life: 0.32, maxLife: 0.32 });
+        state.effects.push({ kind: 'ring', x: target.x, y: target.y, r: 98, color: '#38bdf8', life: 0.32, maxLife: 0.32 });
         state.enemies.forEach(e => {
-          if (e.hp > 0 && dist(e.x, e.y, target.x, target.y) <= 96) {
-            dealDamage(t, e, st.atk * 2.6, { isMagic: true });
+          if (e.hp > 0 && dist(e.x, e.y, target.x, target.y) <= 98) {
+            revealEnemy(e, 4.0, true);
+            dealDamage(t, e, st.atk * 2.6, { isMagic: true, shieldMult: 2.0 });
           }
         });
         triggerShake(5);
@@ -758,7 +926,6 @@
       return;
     }
 
-    // 貴賓關羽：死亡斜眼雷射分支
     if (t.type === 'guanyu' && t.branch3 === 'side_eye') {
       const ang = Math.atan2(target.y - t.y, target.x - t.x);
       const ex = t.x + Math.cos(ang) * st.range;
@@ -768,7 +935,7 @@
         if (e.hp <= 0) return;
         const dLine = pointToSegDist(e.x, e.y, t.x, t.y, ex, ey);
         if (dLine <= e.radius + 18) {
-          dealDamage(t, e, st.atk * 1.15, { isMagic: true });
+          dealDamage(t, e, st.atk * 1.15, { isMagic: true, shieldMult: 1.8 });
           e.slowTimer = Math.max(e.slowTimer, 1.4);
           e.slowVal = Math.max(e.slowVal, 0.22);
         }
@@ -777,36 +944,31 @@
       return;
     }
 
-    // 射出實體飛行彈道
     const baseAngle = Math.atan2(target.y - t.y, target.x - t.x);
     const shots = (t.type === 'zhaoyun' && t.branch5 === 'dragon_flurry' && t.atkCount % 4 === 0)
       ? [-0.22, 0, 0.22] : [0];
 
-    shots.forEach(offset => {
-      spawnProj(t, target, baseAngle + offset, st, 1);
-    });
+    shots.forEach(offset => spawnProj(t, target, baseAngle + offset, st, 1));
 
-    // 關羽偃月連斬
     if (t.type === 'guanyu' && t.branch3 === 'blade_double' && Math.random() < 0.35) {
       spawnProj(t, target, baseAngle + 0.08, st, 0.7);
     }
-    // 關羽青龍無雙
     if (t.type === 'guanyu' && t.branch5 === 'azure_dragon' && t.atkCount % 5 === 0) {
       triggerAzureDragon(t, target, st);
     }
-    // 趙雲七進七出疊層
     if (t.type === 'zhaoyun' && t.branch3 === 'seven_in') {
       t.rampStacks = Math.min(9, (t.rampStacks || 0) + 1);
     }
   }
 
   function triggerAzureDragon(t, target, st) {
-    state.effects.push({ kind: 'ring', x: target.x, y: target.y, r: 108, color: '#10b981', life: 0.4, maxLife: 0.4 });
+    state.effects.push({ kind: 'ring', x: target.x, y: target.y, r: 112, color: '#10b981', life: 0.4, maxLife: 0.4 });
     spawnBurst(target.x, target.y, '#34d399', 18);
     triggerShake(6);
     state.enemies.forEach(e => {
-      if (e.hp > 0 && dist(e.x, e.y, target.x, target.y) <= 108) {
-        dealDamage(t, e, st.atk * 2.4, { isMagic: false });
+      if (e.hp > 0 && dist(e.x, e.y, target.x, target.y) <= 112) {
+        revealEnemy(e, 3.5, true);
+        dealDamage(t, e, st.atk * 2.4, { shieldMult: 2.0 });
       }
     });
   }
@@ -857,7 +1019,6 @@
     if (state.lordFrenzy > 0) state.lordFrenzy = Math.max(0, state.lordFrenzy - dt);
     if (state.lordCd > 0) state.lordCd = Math.max(0, state.lordCd - dt);
 
-    // 刷怪佇列
     if (state.waveActive && state.spawnQueue.length > 0) {
       state.spawnTimer -= dt;
       if (state.spawnTimer <= 0) {
@@ -867,7 +1028,21 @@
       }
     }
 
-    // 更新敵軍移動與狀態
+    // 真視反隱光環偵測（諸葛亮與鷹眼 >= +2 犬將）
+    const sightTowers = state.towers.filter(towerHasTrueSight).map(t => ({ t, r: computeTowerStats(t).range }));
+    if (sightTowers.length) {
+      state.enemies.forEach(e => {
+        if (!e.stealth || e.hp <= 0) return;
+        for (const stw of sightTowers) {
+          if (dist(e.x, e.y, stw.t.x, stw.t.y) <= stw.r + e.radius) {
+            revealEnemy(e, 0.65, e.revealedTimer <= 0);
+            break;
+          }
+        }
+      });
+    }
+
+    // 更新敵軍移動、異常狀態與醫療兵治療 AI
     for (let i = state.enemies.length - 1; i >= 0; i--) {
       const e = state.enemies[i];
       if (e.hp <= 0) { state.enemies.splice(i, 1); continue; }
@@ -875,6 +1050,10 @@
       if (e.hitFlash > 0) e.hitFlash -= dt;
       if (e.slowTimer > 0) e.slowTimer -= dt;
       if (e.hexMark > 0) e.hexMark -= dt;
+      if (e.revealedTimer > 0) e.revealedTimer = Math.max(0, e.revealedTimer - dt);
+      if (e.antiHealTimer > 0) e.antiHealTimer = Math.max(0, e.antiHealTimer - dt);
+      if (e.healPulse > 0) e.healPulse = Math.max(0, e.healPulse - dt * 2.2);
+
       if (e.bleedTimer > 0) {
         e.bleedTimer -= dt;
         e._bleedAcc = (e._bleedAcc || 0) + dt;
@@ -888,6 +1067,33 @@
       if (e.stunTimer > 0) {
         e.stunTimer -= dt;
         continue;
+      }
+
+      // 醫療針筒兵（或白袍獸醫）週期替受傷前排補血
+      if (e.healer) {
+        const def = DG.ENEMIES[e.type];
+        e.healCd -= dt;
+        if (e.healCd <= 0) {
+          const candidates = state.enemies
+            .filter(a => a.hp > 0 && a.hp < a.maxHp && dist(e.x, e.y, a.x, a.y) <= def.healRange)
+            .sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp));
+          if (candidates.length > 0) {
+            const targets = candidates.slice(0, 2);
+            targets.forEach(ally => {
+              const pct = ally.isBoss ? Math.min(0.06, def.healPct) : def.healPct;
+              const antiMult = ally.antiHealTimer > 0 ? 0.5 : 1;
+              const healAmt = Math.max(12, Math.round(ally.maxHp * pct * antiMult));
+              ally.hp = Math.min(ally.maxHp, ally.hp + healAmt);
+              state.effects.push({ kind: 'heal', x1: e.x, y1: e.y, x2: ally.x, y2: ally.y, color: '#4ade80', w: 3, life: 0.35, maxLife: 0.35 });
+              spawnFloat(ally.x, ally.y - 8, `+${healAmt}${antiMult < 1 ? ' (減療)' : ''}`, '#4ade80', 13);
+            });
+            e.healPulse = 1;
+            AudioSys.heal();
+            e.healCd = def.healCd;
+          } else {
+            e.healCd = 0.5;
+          }
+        }
       }
 
       const slowFactor = e.slowTimer > 0 ? (1 - e.slowVal) : 1;
@@ -908,7 +1114,6 @@
         }
       }
 
-      // 抵達武聖祭壇
       if (e.seg >= DG.PATH.length - 1) {
         const loss = e.isBoss ? 5 : 1;
         state.lives = Math.max(0, state.lives - loss);
@@ -920,7 +1125,7 @@
       }
     }
 
-    // 更新犬將冷卻與自動索敵
+    // 更新犬將冷卻與索敵
     state.towers.forEach(t => {
       if (t.animRecoil > 0) t.animRecoil = Math.max(0, t.animRecoil - dt * 5);
       if (t.cd > 0) t.cd -= dt;
@@ -940,7 +1145,7 @@
       p.life -= dt;
       if (p.life <= 0) { state.projs.splice(i, 1); continue; }
 
-      if (p.target && p.target.hp > 0) {
+      if (p.target && p.target.hp > 0 && !(p.target.stealth && p.target.revealedTimer <= 0)) {
         const ang = Math.atan2(p.target.y - p.y, p.target.x - p.x);
         p.vx = Math.cos(ang) * p.speed;
         p.vy = Math.sin(ang) * p.speed;
@@ -955,6 +1160,7 @@
       for (let j = 0; j < state.enemies.length; j++) {
         const e = state.enemies[j];
         if (e.hp <= 0 || p.hitIds.has(e)) continue;
+        if (e.stealth && e.revealedTimer <= 0 && p.pierce <= 1) continue;
         if (dist(p.x, p.y, e.x, e.y) <= e.radius + p.size + 6) {
           p.hitIds.add(e);
           applyProjHit(p, e);
@@ -964,7 +1170,7 @@
       }
     }
 
-    // 更新粒子與跳字
+    // 更新特效與跳字
     for (let i = state.effects.length - 1; i >= 0; i--) {
       const ef = state.effects[i];
       ef.life -= dt;
@@ -980,7 +1186,6 @@
       if (f.life <= 0) state.floats.splice(i, 1);
     }
 
-    // 檢查波次結束
     if (state.waveActive && state.spawnQueue.length === 0 && state.enemies.length === 0) {
       state.waveActive = false;
       let bonus = 30 + state.wave * 6;
@@ -989,6 +1194,7 @@
       spawnFloat(400, 480, `波次凱旋 +🍖${bonus}`, '#fde047', 18);
       AudioSys.skill();
       syncHud();
+      resizeCanvas();
       if (state.panelMode === 'pad') renderPanel();
       if (state.wave === state.maxWave && !state.victoryShown) {
         state.victoryShown = true;
@@ -1001,63 +1207,63 @@
     const t = p.tower;
     const def = DG.DOGS[t.type];
     let dmg = p.dmg;
+    let shieldMult = 0.55;
 
-    if (t.type === 'lubu' && (e.isBoss || e.type === 'clipper')) {
+    if (t.type === 'lubu' && (e.isBoss || e.type === 'clipper' || e.healer)) {
       dmg *= def.bossMult * (t.branch3 === 'boss_hunter' ? 1.45 : 1);
     }
-    if (t.type === 'zhangfei' && t.branch5 === 'earth_shatter' && e.stunTimer > 0) {
-      dmg *= 1.5;
-    }
+    if (t.type === 'zhangfei' && t.branch5 === 'earth_shatter' && e.stunTimer > 0) dmg *= 1.5;
+    if (t.type === 'guanyu' && t.branch5 === 'loyal_aura') shieldMult = 2.4;
+    if (t.type === 'zhangfei' && t.branch3 === 'roar_stun') shieldMult = 2.2;
+    if (t.type === 'zhaoyun' && t.branch5 === 'armor_rend') shieldMult = 2.5;
+    if (t.type === 'lubu' && t.branch5 === 'corgi_musou') shieldMult = 2.5;
 
     const ignoreArmor = t.type === 'lubu' && t.branch5 === 'corgi_musou';
-    dealDamage(t, e, dmg, { isTrue: ignoreArmor });
+    dealDamage(t, e, dmg, { isTrue: ignoreArmor, shieldMult });
 
-    // 關羽武聖威壓破甲
     if (t.type === 'guanyu' && t.branch5 === 'loyal_aura') e.armorBreak = Math.max(e.armorBreak, 0.25);
 
-    // 趙雲龍膽碎甲
     if (t.type === 'zhaoyun' && t.branch5 === 'armor_rend' && Math.random() < 0.35) {
-      dealDamage(t, e, dmg * 0.6, { isTrue: true, canCrit: false });
+      dealDamage(t, e, dmg * 0.65, { isTrue: true, canCrit: false, shieldMult: 2.5 });
     }
 
-    // 柯基呂布斬殺
-    if (t.type === 'lubu' && t.branch3 === 'sky_execute' && e.hp > 0 && e.hp / e.maxHp < 0.30) {
+    if (t.type === 'lubu' && t.branch3 === 'sky_execute' && e.hp > 0 && e.shield <= 0 && e.hp / e.maxHp < 0.30) {
       dealDamage(t, e, e.isBoss ? dmg * 1.4 : e.hp + 10, { isTrue: true, canCrit: false });
     }
 
-    // 範圍濺射（關羽、張飛、赤兔呂布）
     let splash = def.splash || 0;
     if (t.type === 'zhangfei' && t.branch5 === 'earth_shatter') splash *= 1.35;
-    if (t.type === 'lubu' && t.branch5 === 'crimson_comet') splash = 62;
+    if (t.type === 'lubu' && t.branch5 === 'crimson_comet') splash = 66;
     if (splash > 0) {
+      const revealSplash = (t.type === 'zhangfei' && t.branch5 === 'earth_shatter') || (t.type === 'lubu' && t.branch5 === 'crimson_comet');
       state.effects.push({ kind: 'ring', x: e.x, y: e.y, r: splash, color: def.color, life: 0.2, maxLife: 0.2 });
       state.enemies.forEach(o => {
         if (o !== e && o.hp > 0 && dist(o.x, o.y, e.x, e.y) <= splash) {
-          dealDamage(t, o, dmg * 0.6, { canCrit: false });
+          if (revealSplash) revealEnemy(o, 3.5, true);
+          dealDamage(t, o, dmg * 0.6, { canCrit: false, shieldMult });
         }
       });
     }
 
-    // 張飛暈眩與流血
     if (t.type === 'zhangfei') {
       const stunP = t.branch3 === 'roar_stun' ? 0.45 : def.stunChance;
       if (Math.random() < stunP && !e.isBoss) {
         e.stunTimer = Math.max(e.stunTimer, def.stunDur);
-        if (t.branch3 === 'roar_stun') e.armorBreak = Math.max(e.armorBreak, 0.2);
+        if (t.branch3 === 'roar_stun') e.armorBreak = Math.max(e.armorBreak, 0.25);
       }
       if (t.branch3 === 'ink_bleed') {
         e.bleedTimer = 3.0;
         e.bleedDps = dmg * 0.35;
         e.bleedSource = t;
+        e.antiHealTimer = Math.max(e.antiHealTimer, 3.0);
       }
     }
   }
 
-  // 主畫面渲染
   function render() {
     const rect = stageWrap.getBoundingClientRect();
-    const w = Math.max(300, rect.width || 360);
-    const h = Math.max(300, rect.height || 480);
+    const w = Math.max(240, rect.width || 360);
+    const h = Math.max(220, rect.height || 480);
     ctx.clearRect(0, 0, w, h);
 
     const sx = state.shakeMag > 0 ? (Math.random() - 0.5) * state.shakeMag : 0;
@@ -1068,76 +1274,67 @@
     ctx.translate(state.offsetX + sx, state.offsetY + sy);
     ctx.scale(scale, scale);
 
-    // 1. 背景庭院
     DG.drawEnvironment(ctx, state.time);
 
-    // 2. 預覽射程圈與羈絆連線（選中空石座或已建塔座時）
+    // 選中石座／塔座預覽射程圈與羈絆連線
     if (state.selectedPadId !== null) {
       const pad = DG.PADS[state.selectedPadId];
       const existing = getTowerAtPad(pad.id);
       const rng = existing ? computeTowerStats(existing).range : DG.DOGS[state.previewDogType].range;
       const col = existing ? DG.DOGS[existing.type].color : DG.DOGS[state.previewDogType].color;
+      const hasSight = existing ? towerHasTrueSight(existing) : !!DG.DOGS[state.previewDogType].trueSight;
 
       ctx.save();
       ctx.beginPath();
       ctx.arc(pad.x, pad.y, rng, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(52, 211, 153, 0.11)';
+      ctx.fillStyle = hasSight ? 'rgba(96, 165, 250, 0.12)' : 'rgba(52, 211, 153, 0.11)';
       ctx.fill();
-      ctx.strokeStyle = col;
+      ctx.strokeStyle = hasSight ? '#60a5fa' : col;
       ctx.lineWidth = 2;
       ctx.setLineDash([8, 6]);
       ctx.stroke();
       ctx.setLineDash([]);
 
-      // 顯示鄰近光環與羈絆預覽連線
       const checkType = existing ? existing.type : state.previewDogType;
       state.towers.forEach(other => {
         if (other.padId === pad.id) return;
         const isNeighbor = dist(pad.x, pad.y, other.x, other.y) <= 245 && (checkType === 'liubei' || other.type === 'liubei');
         const sharesBond = DG.BONDS.some(b => b.req.includes(checkType) && b.req.includes(other.type) && checkType !== other.type);
         if (isNeighbor || sharesBond) {
-          ctx.beginPath();
-          ctx.moveTo(pad.x, pad.y);
-          ctx.lineTo(other.x, other.y);
+          ctx.beginPath(); ctx.moveTo(pad.x, pad.y); ctx.lineTo(other.x, other.y);
           ctx.strokeStyle = isNeighbor ? '#facc15' : '#34d399';
-          ctx.lineWidth = 3;
-          ctx.setLineDash([6, 6]);
-          ctx.stroke();
-          ctx.setLineDash([]);
+          ctx.lineWidth = 3; ctx.setLineDash([6, 6]); ctx.stroke(); ctx.setLineDash([]);
         }
       });
       ctx.restore();
     }
 
-    // 3. 10 座翡翠石座
     DG.PADS.forEach(pad => {
       const hasT = !!getTowerAtPad(pad.id);
       DG.drawPad(ctx, pad, state.selectedPadId === pad.id, hasT, state.time);
     });
 
-    // 4. 犬將（按 Y 軸排序）
-    state.towers.forEach(t => DG.drawDogTower(ctx, t, state.time, state.lordFrenzy > 0));
+    state.towers.forEach(t => DG.drawDogTower(ctx, t, state.time, state.lordFrenzy > 0, towerHasTrueSight(t)));
 
-    // 5. 敵軍（按 Y 軸排序）
     const sortedEnemies = [...state.enemies].sort((a, b) => a.y - b.y);
     sortedEnemies.forEach(e => DG.drawEnemy(ctx, e, state.time));
 
-    // 6. 彈道
     state.projs.forEach(p => DG.drawProjectile(ctx, p));
 
-    // 7. 特效（雷射、衝擊波、粒子）
+    // 特效（雷射、治療光束、破盾環、粒子）
     state.effects.forEach(ef => {
       const alpha = Math.max(0, ef.life / ef.maxLife);
       ctx.save();
       ctx.globalAlpha = alpha;
       if (ef.kind === 'beam') {
-        ctx.strokeStyle = ef.color;
-        ctx.lineWidth = ef.w;
-        ctx.lineCap = 'round';
+        ctx.strokeStyle = ef.color; ctx.lineWidth = ef.w; ctx.lineCap = 'round';
         ctx.beginPath(); ctx.moveTo(ef.x1, ef.y1); ctx.lineTo(ef.x2, ef.y2); ctx.stroke();
+      } else if (ef.kind === 'heal') {
+        ctx.strokeStyle = ef.color; ctx.lineWidth = ef.w; ctx.setLineDash([6, 5]);
+        ctx.beginPath(); ctx.moveTo(ef.x1, ef.y1); ctx.lineTo(ef.x2, ef.y2); ctx.stroke();
+        ctx.setLineDash([]);
       } else if (ef.kind === 'ring') {
-        ctx.strokeStyle = ef.color;
-        ctx.lineWidth = 3;
+        ctx.strokeStyle = ef.color; ctx.lineWidth = 3;
         ctx.beginPath(); ctx.arc(ef.x, ef.y, ef.r * (1.15 - alpha * 0.4), 0, Math.PI * 2); ctx.stroke();
       } else {
         ctx.fillStyle = ef.color;
@@ -1146,7 +1343,6 @@
       ctx.restore();
     });
 
-    // 8. 傷害跳字
     state.floats.forEach(f => {
       ctx.save();
       ctx.globalAlpha = Math.min(1, f.life / 0.25);
@@ -1168,7 +1364,7 @@
     endOverlay.classList.remove('hidden');
     endBadge.textContent = won ? '武聖凱旋' : '祭壇失守';
     endTitle.textContent = won ? '過五關斬肉乾！' : '肉乾被搶光了...';
-    endDesc.textContent = won ? '你已成功守住十五波墨影大軍，要繼續挑戰無盡試煉嗎？' : `守到第 ${state.wave} 波，調整一下羈絆站位再戰一場！`;
+    endDesc.textContent = won ? '你已成功守住十五波反制大軍，要繼續挑戰無盡試煉嗎？' : `守到第 ${state.wave} 波，調整一下反隱與專切後排陣容再戰！`;
     const mvp = [...state.towers].sort((a, b) => b.totalDmg - a.totalDmg)[0];
     endStats.innerHTML = `
       🚩 達成波次：第 ${state.wave} 波<br/>
@@ -1203,7 +1399,6 @@
     renderPanel();
   }
 
-  // 快速塔位切換（按鈕 & Q/E 快捷鍵）
   function cycleTower(dir) {
     if (!state.towers.length) return;
     const sorted = [...state.towers].sort((a, b) => a.padId - b.padId);
@@ -1212,11 +1407,16 @@
     state.selectedPadId = sorted[nextIdx].padId;
     state.panelMode = 'pad';
     btnDps.classList.remove('active');
+    btnIntel.classList.remove('active');
     openPanel();
     renderPanel();
   }
 
-  // 觸控／滑鼠互動（點選石座、雙指縮放、單指拖曳平移、點空白秒收抽屜）
+  // 防 iOS Safari 原生手勢縮放
+  document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
+  document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
+
+  // 觸控／滑鼠互動
   const pointers = new Map();
   let dragStart = null;
   let moved = false;
@@ -1225,7 +1425,7 @@
 
   canvas.addEventListener('pointerdown', (e) => {
     AudioSys.unlock();
-    canvas.setPointerCapture(e.pointerId);
+    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
     pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     moved = false;
     if (pointers.size === 1) {
@@ -1264,11 +1464,19 @@
     pointers.delete(e.pointerId);
     if (pointers.size === 0 && !moved) {
       const wp = screenToWorld(e.clientX, e.clientY);
-      const hitPad = DG.PADS.find(p => dist(wp.x, wp.y, p.x, p.y) <= 38);
+      const curScale = Math.max(0.25, state.baseScale * state.viewScale);
+      const hitRadius = Math.max(38, Math.min(64, 26 / curScale));
+      let hitPad = null;
+      let bestDist = hitRadius;
+      for (const p of DG.PADS) {
+        const d = dist(wp.x, wp.y, p.x, p.y);
+        if (d <= bestDist) { bestDist = d; hitPad = p; }
+      }
       if (hitPad) {
         state.selectedPadId = hitPad.id;
         state.panelMode = 'pad';
         btnDps.classList.remove('active');
+        btnIntel.classList.remove('active');
         openPanel();
         renderPanel();
       } else {
@@ -1278,7 +1486,6 @@
   });
   canvas.addEventListener('pointercancel', (e) => pointers.delete(e.pointerId));
 
-  // 滾輪縮放（桌機支援）
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
     const rect = stageWrap.getBoundingClientRect();
@@ -1286,7 +1493,7 @@
     clampPan(rect.width, rect.height);
   }, { passive: false });
 
-  // 按鈕事件綁定
+  // 按鈕綁定
   btnNextWave.onclick = startNextWave;
 
   btnLordSkill.onclick = () => {
@@ -1297,10 +1504,22 @@
     state.lordCd = hasFeast ? 21 : 30;
     AudioSys.skill();
     triggerShake(6);
+    // v1.3：主公灑肉乾順便震出全場隱形刺客 4 秒！
+    state.enemies.forEach(e => {
+      if (e.hp > 0 && e.stealth) revealEnemy(e, 4.0, true);
+    });
     for (let i = 0; i < 16; i++) {
       spawnFloat(120 + Math.random() * 560, 180 + Math.random() * 640, '🍖', '#facc15', 20);
     }
     syncHud();
+  };
+
+  btnIntel.onclick = () => {
+    if (state.panelMode === 'intel' && !cmdPanel.classList.contains('closed')) {
+      closePanel();
+    } else {
+      openIntelPanel();
+    }
   };
 
   btnDps.onclick = () => {
@@ -1309,6 +1528,7 @@
     } else {
       state.panelMode = 'dps';
       btnDps.classList.add('active');
+      btnIntel.classList.remove('active');
       openPanel();
       renderDpsPanel();
     }
@@ -1324,6 +1544,7 @@
     state.fpsCap = state.fpsCap === 60 ? 30 : 60;
     btnFps.textContent = `🔋${state.fpsCap}`;
     btnFps.classList.toggle('active', state.fpsCap === 30);
+    resizeCanvas();
   };
 
   btnShake.onclick = () => {
@@ -1338,9 +1559,7 @@
   };
 
   btnResetZoom.onclick = () => {
-    state.viewScale = 1;
-    state.panX = 0;
-    state.panY = 0;
+    state.viewScale = 1; state.panX = 0; state.panY = 0;
     const rect = stageWrap.getBoundingClientRect();
     clampPan(rect.width, rect.height);
   };
@@ -1348,6 +1567,7 @@
   btnPrevTower.onclick = () => cycleTower(-1);
   btnNextTower.onclick = () => cycleTower(1);
   btnClosePanel.onclick = closePanel;
+  if (drawerGrip) drawerGrip.onclick = closePanel;
 
   btnEndless.onclick = () => {
     state.endless = true;
@@ -1362,13 +1582,21 @@
     if (e.key === ' ') { e.preventDefault(); startNextWave(); }
   });
 
-  // 視窗縮放監聽（支援三星 Z Fold 即時展開／摺疊）
-  window.addEventListener('resize', resizeCanvas);
+  function scheduleViewportSync() {
+    syncViewportHeight();
+    setTimeout(syncViewportHeight, 140);
+    setTimeout(syncViewportHeight, 360);
+  }
+  window.addEventListener('resize', scheduleViewportSync);
+  window.addEventListener('orientationchange', scheduleViewportSync);
+  if (window.visualViewport) {
+    window.visualViewport.addEventListener('resize', syncViewportHeight);
+    window.visualViewport.addEventListener('scroll', syncViewportHeight);
+  }
   if (typeof ResizeObserver !== 'undefined') {
     new ResizeObserver(resizeCanvas).observe(stageWrap);
   }
 
-  // 主迴圈（含 60/30FPS 省電節流與 DPS 面板定期更新）
   let lastTs = performance.now();
   let hudTick = 0;
   function loop(ts) {
@@ -1391,9 +1619,8 @@
     }
   }
 
-  // 初始化
   syncHud();
   renderPanel();
-  resizeCanvas();
+  scheduleViewportSync();
   requestAnimationFrame(loop);
 })(window.DG);

@@ -1,4 +1,4 @@
-/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.2.1 — 跨裝置全螢幕自適應（iOS / Android / Z Fold / 平板） */
+/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.3 — 跨裝置全螢幕自適應＋敵軍反制情報介面 */
 :root {
   --ink-bg: #121715;
   --ink-deep: #0b0e0d;
@@ -69,7 +69,7 @@ html, body {
   overflow: hidden;
 }
 
-/* 頂部列：原生延伸至動態島／狀態列安全區 */
+/* 頂部列 */
 #topBar {
   flex: 0 0 auto;
   display: flex;
@@ -85,7 +85,7 @@ html, body {
 .res-group, .ctrl-group {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   min-width: 0;
 }
 
@@ -108,14 +108,14 @@ html, body {
 .res-pill.wave { border-color: #34d399; color: #a7f3d0; }
 
 .icon-btn {
-  min-width: 38px;
-  min-height: 38px;
-  padding: 0 8px;
+  min-width: 36px;
+  min-height: 36px;
+  padding: 0 7px;
   border-radius: 10px;
   border: 1px solid rgba(212, 166, 74, 0.45);
   background: rgba(25, 34, 30, 0.92);
   color: #f3e4c3;
-  font-size: 15px;
+  font-size: 14.5px;
   font-weight: 800;
   cursor: pointer;
   display: inline-flex;
@@ -124,7 +124,7 @@ html, body {
   transition: transform 0.1s, background 0.15s;
 }
 .icon-btn:active { transform: scale(0.93); }
-.icon-btn.text-pill { font-size: 12px; padding: 0 8px; }
+.icon-btn.text-pill { font-size: 11.5px; padding: 0 7px; }
 .icon-btn.active {
   background: linear-gradient(180deg, #27785b, #174c39);
   border-color: var(--gold-bright);
@@ -132,7 +132,7 @@ html, body {
 }
 .icon-btn.off { opacity: 0.55; }
 
-/* 主區域：預設手機直立 */
+/* 主區域 */
 #mainArea {
   flex: 1 1 auto;
   position: relative;
@@ -158,7 +158,7 @@ html, body {
   touch-action: none;
 }
 
-/* 戰場上方浮動：羈絆與重置縮放 */
+/* 戰場上方浮動：羈絆＋特種敵軍預警 */
 #stageHudTop {
   position: absolute;
   top: 8px;
@@ -172,11 +172,17 @@ html, body {
   gap: 8px;
 }
 
-.bond-bar {
+.hud-top-left {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-width: 78%;
+}
+
+.bond-bar, .threat-bar {
   display: flex;
   flex-wrap: wrap;
   gap: 4px;
-  max-width: 72%;
 }
 
 .bond-chip {
@@ -190,6 +196,22 @@ html, body {
   font-weight: 700;
   box-shadow: 0 2px 6px rgba(0,0,0,0.45);
 }
+
+.threat-chip {
+  pointer-events: auto;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(45, 22, 34, 0.9);
+  border: 1px solid rgba(244, 114, 182, 0.65);
+  color: #fce7f3;
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.45);
+  cursor: pointer;
+}
+.threat-chip.shield { background: rgba(14, 48, 66, 0.92); border-color: #38bdf8; color: #bae6fd; }
+.threat-chip.stealth { background: rgba(46, 20, 68, 0.92); border-color: #c084fc; color: #e9d5ff; }
+.threat-chip.medic { background: rgba(14, 54, 38, 0.92); border-color: #4ade80; color: #bbf7d0; }
 
 .pill-float {
   pointer-events: auto;
@@ -205,7 +227,7 @@ html, body {
   white-space: nowrap;
 }
 
-/* 戰場下方浮動：大招與開波（自動避開 iPhone Home Bar 與 Android 手勢條） */
+/* 戰場下方浮動 */
 #stageHudBottom {
   position: absolute;
   bottom: calc(10px + var(--safe-b));
@@ -281,12 +303,7 @@ html, body {
   z-index: 25;
   width: min(88%, 340px);
 }
-.boss-sub {
-  font-size: 12px;
-  letter-spacing: 3px;
-  color: #f59e0b;
-  font-weight: 800;
-}
+.boss-sub { font-size: 12px; letter-spacing: 3px; color: #f59e0b; font-weight: 800; }
 .boss-title {
   font-size: clamp(18px, 5vw, 22px);
   font-weight: 900;
@@ -340,13 +357,13 @@ html, body {
 }
 .end-actions { display: flex; gap: 8px; justify-content: center; }
 
-/* RO 羊皮紙軍帳面板 — 手機直立預設底部抽屜 */
+/* RO 羊皮紙軍帳面板 */
 .cmd-panel {
   position: absolute;
   left: var(--safe-l);
   right: var(--safe-r);
   bottom: 0;
-  max-height: min(62%, 500px);
+  max-height: min(64%, 520px);
   background: linear-gradient(180deg, var(--parchment) 0%, var(--parchment-2) 100%);
   border-top: 2.5px solid var(--gold);
   border-radius: 18px 18px 0 0;
@@ -413,12 +430,7 @@ html, body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.panel-nav {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-  flex-shrink: 0;
-}
+.panel-nav { display: flex; align-items: center; gap: 5px; flex-shrink: 0; }
 .nav-mini {
   min-width: 36px;
   min-height: 36px;
@@ -440,13 +452,13 @@ html, body {
   padding: 10px 12px 14px;
 }
 
-/* 面板內通用卡片與按鈕 */
+/* 面板內元件 */
 .hint-box {
-  background: rgba(255,255,255,0.55);
+  background: rgba(255,255,255,0.58);
   border: 1px dashed var(--parchment-border);
   border-radius: 12px;
-  padding: 14px;
-  font-size: 13px;
+  padding: 12px;
+  font-size: 12.5px;
   line-height: 1.6;
   color: var(--muted-text);
   text-align: center;
@@ -478,12 +490,7 @@ html, body {
   box-shadow: 0 0 0 2px rgba(31, 122, 92, 0.25);
 }
 .dog-card.cant-afford { opacity: 0.6; }
-.dog-card-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 4px;
-}
+.dog-card-top { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
 .dog-name {
   font-size: 12.5px;
   font-weight: 900;
@@ -512,59 +519,30 @@ html, body {
   flex-direction: column;
   gap: 7px;
 }
-.preview-stats {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-  font-size: 12px;
-  font-weight: 700;
-}
-.stat-chip {
-  background: var(--parchment-2);
-  padding: 3px 7px;
-  border-radius: 6px;
-}
+.preview-stats { display: flex; flex-wrap: wrap; gap: 5px; font-size: 12px; font-weight: 700; }
+.stat-chip { background: var(--parchment-2); padding: 3px 7px; border-radius: 6px; }
+.stat-chip.sight { background: #dbeafe; color: #1d4ed8; }
 
 .act-btn {
-  min-height: 44px;
-  padding: 8px 11px;
+  min-height: 42px;
+  padding: 7px 10px;
   border-radius: 10px;
   border: 1.5px solid transparent;
-  font-size: 13px;
+  font-size: 12.5px;
   font-weight: 800;
   cursor: pointer;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 5px;
+  gap: 4px;
 }
 .act-btn:active { transform: scale(0.96); }
 .act-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.act-btn.jade {
-  background: linear-gradient(180deg, #257d5e, #154e3a);
-  border-color: var(--gold-bright);
-  color: #fff7e2;
-}
-.act-btn.gold {
-  background: linear-gradient(180deg, #c68e28, #8c5d11);
-  border-color: #fde68a;
-  color: #fff;
-}
-.act-btn.danger {
-  background: linear-gradient(180deg, #a63434, #701f1f);
-  border-color: #f3a6a6;
-  color: #fff;
-}
-.act-btn.parchment {
-  background: #fff9eb;
-  border-color: var(--parchment-border);
-  color: var(--ink-text);
-}
-.act-btn.parchment.active {
-  background: var(--jade-dark);
-  border-color: var(--gold);
-  color: var(--gold-bright);
-}
+.act-btn.jade { background: linear-gradient(180deg, #257d5e, #154e3a); border-color: var(--gold-bright); color: #fff7e2; }
+.act-btn.gold { background: linear-gradient(180deg, #c68e28, #8c5d11); border-color: #fde68a; color: #fff; }
+.act-btn.danger { background: linear-gradient(180deg, #a63434, #701f1f); border-color: #f3a6a6; color: #fff; }
+.act-btn.parchment { background: #fff9eb; border-color: var(--parchment-border); color: var(--ink-text); }
+.act-btn.parchment.active { background: var(--jade-dark); border-color: var(--gold); color: var(--gold-bright); }
 .act-btn.full { width: 100%; }
 
 /* 塔座鍛煉介面 */
@@ -589,9 +567,21 @@ html, body {
   gap: 8px;
 }
 .tower-meta { font-size: 11.5px; color: var(--muted-text); margin-top: 3px; }
+.sight-badge {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #dbeafe;
+  color: #1e40af;
+  font-size: 10.5px;
+  font-weight: 800;
+}
+
+/* 4 種索敵策略 2x2 佈局，超窄螢幕也不會擠爆 */
 .target-row {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(2, 1fr);
   gap: 6px;
 }
 .train-grid {
@@ -600,7 +590,7 @@ html, body {
   gap: 6px;
 }
 .train-btn {
-  min-height: 52px;
+  min-height: 54px;
   padding: 6px 4px;
   border-radius: 10px;
   border: 1.5px solid var(--parchment-border);
@@ -616,14 +606,10 @@ html, body {
   font-weight: 800;
 }
 .train-btn small { font-size: 10px; color: var(--muted-text); font-weight: 700; }
+.train-btn.sight-on { border-color: #3b82f6; background: #eff6ff; }
 .train-btn:disabled { opacity: 0.45; }
 
-.branch-pair {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-  margin-bottom: 6px;
-}
+.branch-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
 .branch-card {
   min-height: 62px;
   padding: 7px 8px;
@@ -634,27 +620,15 @@ html, body {
   cursor: pointer;
   color: var(--ink-text);
 }
-.branch-card.chosen {
-  background: #dff4ea;
-  border-color: var(--jade);
-  box-shadow: 0 0 0 2px rgba(31,122,92,0.22);
-}
+.branch-card.chosen { background: #dff4ea; border-color: var(--jade); box-shadow: 0 0 0 2px rgba(31,122,92,0.22); }
 .branch-card.locked { opacity: 0.5; cursor: not-allowed; }
 .branch-card .b-name { font-size: 12px; font-weight: 900; }
 .branch-card .b-desc { font-size: 11px; color: var(--muted-text); margin-top: 3px; line-height: 1.3; }
 
-.foot-actions {
-  display: flex;
-  gap: 8px;
-  margin-top: 10px;
-}
+.foot-actions { display: flex; gap: 8px; margin-top: 10px; }
 
 /* 即時戰報 (DPS) */
-.dps-tabs {
-  display: flex;
-  gap: 6px;
-  margin-bottom: 8px;
-}
+.dps-tabs { display: flex; gap: 6px; margin-bottom: 8px; }
 .dps-row {
   background: #fffaf0;
   border: 1.5px solid var(--parchment-border);
@@ -664,97 +638,79 @@ html, body {
   cursor: pointer;
 }
 .dps-row:active { background: #e8f5ee; }
-.dps-top {
+.dps-top { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; font-weight: 800; gap: 6px; }
+.dps-badges { display: inline-flex; gap: 4px; align-items: center; flex-shrink: 0; }
+.badge-mvp { background: #f59e0b; color: #fff; font-size: 10px; padding: 1px 6px; border-radius: 999px; }
+.badge-slack { background: #64748b; color: #fff; font-size: 10px; padding: 1px 6px; border-radius: 999px; }
+.dps-bar-bg { height: 7px; background: #e2d4b7; border-radius: 999px; overflow: hidden; margin: 5px 0 4px; }
+.dps-bar-fill { height: 100%; background: linear-gradient(90deg, #1f7a5c, #d4a64a); border-radius: 999px; }
+.dps-sub { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted-text); font-weight: 700; }
+
+/* 敵軍反制情報卡 (v1.3) */
+.intel-card {
+  background: #fffaf0;
+  border: 1.5px solid var(--parchment-border);
+  border-radius: 12px;
+  padding: 9px 10px;
+  margin-bottom: 8px;
+}
+.intel-card.highlight { border-color: var(--jade); background: #edf8f2; }
+.intel-head {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  font-size: 12.5px;
+  font-size: 13px;
+  font-weight: 900;
+  margin-bottom: 4px;
+}
+.intel-tag {
+  font-size: 10.5px;
+  padding: 2px 7px;
+  border-radius: 999px;
   font-weight: 800;
-  gap: 6px;
 }
-.dps-badges { display: inline-flex; gap: 4px; align-items: center; flex-shrink: 0; }
-.badge-mvp {
-  background: #f59e0b;
-  color: #fff;
-  font-size: 10px;
-  padding: 1px 6px;
-  border-radius: 999px;
-}
-.badge-slack {
-  background: #64748b;
-  color: #fff;
-  font-size: 10px;
-  padding: 1px 6px;
-  border-radius: 999px;
-}
-.dps-bar-bg {
-  height: 7px;
-  background: #e2d4b7;
-  border-radius: 999px;
-  overflow: hidden;
-  margin: 5px 0 4px;
-}
-.dps-bar-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #1f7a5c, #d4a64a);
-  border-radius: 999px;
-}
-.dps-sub {
-  display: flex;
-  justify-content: space-between;
-  font-size: 11px;
-  color: var(--muted-text);
-  font-weight: 700;
+.intel-tag.shield { background: #e0f2fe; color: #0369a1; }
+.intel-tag.stealth { background: #f3e8ff; color: #7e22ce; }
+.intel-tag.medic { background: #dcfce7; color: #15803d; }
+.intel-body { font-size: 11.5px; color: var(--ink-text); line-height: 1.5; }
+.intel-counter {
+  margin-top: 5px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(31, 122, 92, 0.1);
+  color: var(--jade-dark);
+  font-size: 11.5px;
+  font-weight: 800;
+  line-height: 1.45;
 }
 
 /* =========================================================
-   跨裝置斷點 1：超窄直立螢幕（Z Fold 封面螢幕 ~344px、iPhone SE / mini 375px、小螢幕 Android）
+   跨裝置斷點 1：超窄直立螢幕（Z Fold 封面螢幕、iPhone SE / mini、小螢幕 Android）
    ========================================================= */
-@media (max-width: 415px) and (orientation: portrait) {
+@media (max-width: 430px) and (orientation: portrait) {
   #topBar {
     flex-direction: column;
     align-items: stretch;
     gap: 5px;
     padding: calc(6px + var(--safe-t)) calc(8px + var(--safe-r)) 6px calc(8px + var(--safe-l));
   }
-  .res-group {
-    justify-content: space-between;
-    gap: 5px;
-  }
-  .res-pill {
-    flex: 1 1 0;
-    padding: 4px 6px;
-    font-size: 12px;
-  }
-  .ctrl-group {
-    justify-content: space-between;
-    gap: 5px;
-  }
-  .icon-btn {
-    flex: 1 1 0;
-    min-width: 0;
-    min-height: 35px;
-    font-size: 13.5px;
-    padding: 0 4px;
-  }
-  .icon-btn.text-pill { font-size: 11.5px; }
-  .lord-btn, .wave-btn {
-    min-height: 42px;
-    padding: 7px 10px;
-  }
+  .res-group, .ctrl-group { justify-content: space-between; gap: 4px; }
+  .res-pill { flex: 1 1 0; padding: 4px 6px; font-size: 12px; }
+  .icon-btn { flex: 1 1 0; min-width: 0; min-height: 34px; font-size: 13.5px; padding: 0 3px; }
+  .icon-btn.text-pill { font-size: 11px; }
+  .lord-btn, .wave-btn { min-height: 42px; padding: 7px 10px; }
   .lord-txt { font-size: 12px; }
-  .cmd-panel { max-height: 66%; }
+  .cmd-panel { max-height: 67%; }
 }
 
-/* 極窄螢幕（<= 355px，如 Z Fold 封面螢幕放大字體）：隱藏大招文字贅字保版面 */
 @media (max-width: 355px) and (orientation: portrait) {
-  .lord-btn { padding: 7px 9px; }
-  .wave-btn { padding: 7px 10px; font-size: 12px; }
+  .lord-btn { padding: 7px 8px; }
+  .wave-btn { padding: 7px 9px; font-size: 12px; }
   .dog-name { font-size: 12px; }
 }
 
 /* =========================================================
-   跨裝置斷點 2：三星 Galaxy Z Fold 展開態（~680px+ 接近方型）／平板／桌機雙欄
+   跨裝置斷點 2：三星 Galaxy Z Fold 展開態／平板／桌機雙欄
    ========================================================= */
 @media (min-width: 660px) and (min-height: 480px) {
   .cmd-panel {
@@ -762,7 +718,7 @@ html, body {
     left: auto;
     right: auto;
     bottom: auto;
-    flex: 0 0 clamp(285px, 36vw, 360px);
+    flex: 0 0 clamp(290px, 36vw, 365px);
     max-height: none;
     height: 100%;
     border-top: none;
@@ -782,20 +738,18 @@ html, body {
 }
 
 /* =========================================================
-   跨裝置斷點 3：手機橫向模式（iPhone / Android 橫擺，高度偏矮 <= 500px）
+   跨裝置斷點 3：手機橫向模式（iPhone / Android 橫擺）
    ========================================================= */
 @media (orientation: landscape) and (max-height: 500px) and (min-width: 540px) {
-  #topBar {
-    padding: 4px calc(10px + var(--safe-r)) 4px calc(10px + var(--safe-l));
-  }
+  #topBar { padding: 4px calc(10px + var(--safe-r)) 4px calc(10px + var(--safe-l)); }
   .res-pill { padding: 3px 8px; font-size: 12px; }
-  .icon-btn { min-width: 34px; min-height: 32px; font-size: 13px; }
+  .icon-btn { min-width: 32px; min-height: 32px; font-size: 13px; }
   .cmd-panel {
     position: relative;
     left: auto;
     right: auto;
     bottom: auto;
-    flex: 0 0 clamp(265px, 40vw, 320px);
+    flex: 0 0 clamp(270px, 40vw, 325px);
     max-height: none;
     height: 100%;
     border-top: none;
@@ -809,7 +763,7 @@ html, body {
   .drawer-grip, .close-only-mobile { display: none; }
   .panel-header { padding: 6px 10px; }
   .panel-body { padding: 8px 10px calc(12px + var(--safe-b)); }
-  .act-btn { min-height: 38px; padding: 6px 10px; font-size: 12px; }
+  .act-btn { min-height: 36px; padding: 5px 8px; font-size: 11.5px; }
   .train-btn { min-height: 44px; }
   .lord-btn, .wave-btn { min-height: 38px; padding: 6px 11px; font-size: 12px; }
   #stageHudBottom { bottom: calc(6px + var(--safe-b)); right: 10px; }
