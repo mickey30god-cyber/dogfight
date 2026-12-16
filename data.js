@@ -1,4 +1,4 @@
-/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.3 — 數值、犬將、技能樹、羈絆與特種反制敵軍資料庫 */
+/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.5 — 數值、犬將、經濟利息常數與加速節奏波次資料庫 */
 window.DG = window.DG || {};
 
 window.DG.WORLD_W = 800;
@@ -346,14 +346,28 @@ window.DG.ENEMY_INTEL = [
   }
 ];
 
+// v1.5 經濟與連勝利息常數
+window.DG.ECONOMY = {
+  interestRate: 0.10,       // 無漏怪 10% 利息
+  leakedRate: 0.05,         // 漏怪當波 5% 利息
+  baseCap: 40,              // 基礎利息上限
+  streakCapStep: 10,        // 每 1 連勝提高利息上限 +10
+  maxCap: 100,              // 最高利息上限（6 連勝後存 1,000 肉乾躺領 100）
+  leakedCap: 25,            // 漏怪當波利息上限
+  earlyBase: 14,            // 提前開波基礎賞金
+  earlyPerWave: 3,          // 每波額外提前開波賞金
+  earlyPerEnemy: 3,         // 場上每隻殘留敵軍加碼賞金
+  earlyMax: 85              // 單次提前開波賞金上限
+};
+
 // 15 波＋無盡試煉配置（第 2～4 波起循序登場三大特種敵軍，並附下波預警標籤）
 window.DG.getWaveConfig = function(wave) {
   const scale = Math.pow(1.22, wave - 1);
-  if (wave === 1) return { list: [{ t: 'slime', n: 8, gap: 0.92 }], scale: 1, threats: [] };
-  if (wave === 2) return { list: [{ t: 'slime', n: 6, gap: 0.8 }, { t: 'bubble_shield', n: 3, gap: 1.25 }, { t: 'dryer', n: 3, gap: 0.85 }], scale, threats: ['shield'] };
-  if (wave === 3) return { list: [{ t: 'clipper', n: 4, gap: 1.0 }, { t: 'medic_syringe', n: 3, gap: 1.2 }, { t: 'dryer', n: 6, gap: 0.78 }], scale, threats: ['medic'] };
-  if (wave === 4) return { list: [{ t: 'slime', n: 6, gap: 0.7 }, { t: 'flea_assassin', n: 5, gap: 0.95 }, { t: 'shadow', n: 5, gap: 0.8 }], scale, threats: ['stealth'] };
-  if (wave === 5) return { list: [{ t: 'bubble_shield', n: 4, gap: 0.9 }, { t: 'boss_dryer', n: 1, gap: 1.4 }, { t: 'medic_syringe', n: 2, gap: 1.1 }, { t: 'slime', n: 5, gap: 0.6 }], scale, bossName: '東嶺關・吹水機校尉', threats: ['shield', 'medic'] };
+  if (wave === 1) return { list: [{ t: 'slime', n: 8, gap: 0.65 }], scale: 1, threats: [] };
+  if (wave === 2) return { list: [{ t: 'slime', n: 6, gap: 0.58 }, { t: 'bubble_shield', n: 3, gap: 0.95 }, { t: 'dryer', n: 3, gap: 0.66 }], scale, threats: ['shield'] };
+  if (wave === 3) return { list: [{ t: 'clipper', n: 4, gap: 0.78 }, { t: 'medic_syringe', n: 3, gap: 0.92 }, { t: 'dryer', n: 6, gap: 0.60 }], scale, threats: ['medic'] };
+  if (wave === 4) return { list: [{ t: 'slime', n: 6, gap: 0.56 }, { t: 'flea_assassin', n: 5, gap: 0.78 }, { t: 'shadow', n: 5, gap: 0.68 }], scale, threats: ['stealth'] };
+  if (wave === 5) return { list: [{ t: 'bubble_shield', n: 4, gap: 0.76 }, { t: 'boss_dryer', n: 1, gap: 1.2 }, { t: 'medic_syringe', n: 2, gap: 0.92 }, { t: 'slime', n: 5, gap: 0.52 }], scale, bossName: '東嶺關・吹水機校尉', threats: ['shield', 'medic'] };
   if (wave === 6) return { list: [{ t: 'flea_assassin', n: 7, gap: 0.72 }, { t: 'shadow', n: 8, gap: 0.68 }, { t: 'bubble_shield', n: 4, gap: 0.95 }], scale, threats: ['stealth', 'shield'] };
   if (wave === 7) return { list: [{ t: 'clipper', n: 6, gap: 0.85 }, { t: 'medic_syringe', n: 5, gap: 0.95 }, { t: 'dryer', n: 10, gap: 0.58 }], scale, threats: ['medic'] };
   if (wave === 8) return { list: [{ t: 'bubble_shield', n: 7, gap: 0.78 }, { t: 'flea_assassin', n: 8, gap: 0.68 }, { t: 'medic_syringe', n: 4, gap: 0.95 }], scale, threats: ['shield', 'stealth', 'medic'] };

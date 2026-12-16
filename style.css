@@ -1,4 +1,4 @@
-/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.4-hd2d — 國風水墨美術升級＋武將立繪頭像樣式 */
+/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.5 — 國風水墨美術升級＋武將立繪頭像樣式 */
 :root {
   --ink-bg: #121715;
   --ink-deep: #0b0e0d;
@@ -449,7 +449,7 @@ html, body {
 }
 
 /* =========================================================
-   武將立繪與角色頭像框樣式 (v1.4-hd2d)
+   武將立繪與角色頭像框樣式 (v1.5)
    ========================================================= */
 .dog-avatar-sm {
   width: 44px;
@@ -773,7 +773,7 @@ html, body {
 }
 
 /* 跨裝置斷點 1：超窄直立螢幕 */
-@media (max-width: 430px) and (orientation: portrait) {
+@media (max-width: 520px) and (orientation: portrait) {
   #topBar {
     flex-direction: column;
     align-items: stretch;
@@ -880,3 +880,105 @@ html, body {
   transition: opacity 0.6s ease;
 }
 .cam-hint.fade { opacity: 0; }
+/* =========================================================
+   v1.5 經濟利息膠囊、提前開波發光按鈕、戰報 Toast 與跨端存檔面板
+   ========================================================= */
+.eco-bar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.eco-chip {
+  pointer-events: auto;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: rgba(42, 30, 12, 0.9);
+  border: 1px solid rgba(245, 208, 120, 0.72);
+  color: #fde68a;
+  font-size: 11px;
+  font-weight: 800;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+}
+.eco-chip.leaked {
+  background: rgba(58, 22, 22, 0.9);
+  border-color: rgba(248, 113, 113, 0.65);
+  color: #fecaca;
+}
+
+.wave-btn.early {
+  background: linear-gradient(180deg, #d97706, #92400e);
+  border-color: #fef08a;
+  color: #fffbeb;
+  animation: earlyPulse 1.4s ease-in-out infinite;
+}
+@keyframes earlyPulse {
+  0%, 100% { box-shadow: 0 4px 14px rgba(217, 119, 6, 0.55); }
+  50% { box-shadow: 0 0 20px rgba(253, 224, 71, 0.95); }
+}
+
+.stage-toast {
+  position: absolute;
+  top: 72px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 7px 14px;
+  border-radius: 12px;
+  background: rgba(14, 34, 27, 0.94);
+  border: 1.5px solid var(--gold-bright);
+  color: #fef3c7;
+  font-size: 12.5px;
+  font-weight: 800;
+  text-align: center;
+  max-width: min(92%, 380px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.55);
+  pointer-events: none;
+  z-index: 26;
+  line-height: 1.45;
+}
+
+.save-box {
+  background: #fffaf0;
+  border: 1.5px solid var(--parchment-border);
+  border-radius: 12px;
+  padding: 10px;
+  margin-bottom: 9px;
+}
+.save-meta {
+  font-size: 12px;
+  color: var(--muted-text);
+  line-height: 1.55;
+  margin-bottom: 8px;
+}
+.save-textarea {
+  width: 100%;
+  min-height: 76px;
+  padding: 8px;
+  border-radius: 9px;
+  border: 1.5px solid var(--parchment-border);
+  background: #ffffff;
+  color: var(--ink-text);
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 11px;
+  line-height: 1.4;
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+  margin-bottom: 7px;
+}
+.save-btn-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.save-status {
+  margin-top: 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--jade-dark);
+  min-height: 16px;
+}
+.save-status.err { color: #b91c1c; }
+
+.end-actions { flex-wrap: wrap; }

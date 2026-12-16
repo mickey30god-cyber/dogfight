@@ -1,6 +1,9 @@
-/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.4-hd2d — HD-2D 立體庭院核心引擎、3D 運鏡、反制生態與 DPS 戰報 */
+/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.5 — HD-2D 3D 庭院 × 經濟利息 × 提前開波 × 單波重打與跨端存檔 */
 (function(DG) {
   'use strict';
+
+  const SAVE_KEY = 'dog_guanyu_td_save_v15';
+  const SAVE_PREFIX = 'DG15-';
 
   if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
     CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
@@ -30,8 +33,11 @@
   const uiGold = document.getElementById('uiGold');
   const uiLives = document.getElementById('uiLives');
   const uiWave = document.getElementById('uiWave');
+  const ecoBar = document.getElementById('ecoBar');
   const bondBar = document.getElementById('bondBar');
   const threatBar = document.getElementById('threatBar');
+  const stageToast = document.getElementById('stageToast');
+  const btnSave = document.getElementById('btnSave');
   const btnIntel = document.getElementById('btnIntel');
   const btnDps = document.getElementById('btnDps');
   const btnSpeed = document.getElementById('btnSpeed');
@@ -52,6 +58,7 @@
   const endTitle = document.getElementById('endTitle');
   const endDesc = document.getElementById('endDesc');
   const endStats = document.getElementById('endStats');
+  const btnRetryWaveEnd = document.getElementById('btnRetryWaveEnd');
   const btnEndless = document.getElementById('btnEndless');
   const btnRestart = document.getElementById('btnRestart');
   const cmdPanel = document.getElementById('cmdPanel');
@@ -92,6 +99,7 @@
     hit(isCrit) { this.beep(isCrit ? 660 : 440, isCrit ? 0.11 : 0.06, isCrit ? 'sawtooth' : 'triangle', isCrit ? 0.07 : 0.035); },
     shatter() { this.beep(880, 0.08, 'sine', 0.08); setTimeout(() => this.beep(1174, 0.14, 'triangle', 0.07), 50); },
     heal() { this.beep(587, 0.12, 'sine', 0.045); },
+    coin() { this.beep(784, 0.07, 'sine', 0.06); setTimeout(() => this.beep(1046, 0.11, 'sine', 0.06), 60); },
     build() { this.beep(523, 0.08); setTimeout(() => this.beep(659, 0.11), 65); },
     skill() { [392, 523, 659, 784].forEach((f, i) => setTimeout(() => this.beep(f, 0.14, 'triangle', 0.07), i * 55)); }
   };
@@ -113,7 +121,7 @@
     floats: [],
     selectedPadId: null,
     previewDogType: 'guanyu',
-    panelMode: 'idle',
+    panelMode: 'idle', // 'idle' | 'pad' | 'dps' | 'intel' | 'save'
     dpsTab: 'wave',
     speed: 1,
     fpsCap: 60,
@@ -125,12 +133,275 @@
     totalKills: 0,
     bossBannerTimer: 0,
     gameOver: false,
-    victoryShown: false
+    victoryShown: false,
+    // v1.5 經濟連勝、提前開波與快照存檔狀態
+    perfectStreak: 0,
+    waveLeaked: false,
+    earlySendLock: 0,
+    earlySendCount: 0,
+    totalInterestEarned: 0,
+    waveSnapshot: null, // 開波前的乾淨快照，供「重打本波」與戰鬥中安全存檔使用
+    lastSaveTime: null,
+    toastTimer: 0
   };
 
   function dist(ax, ay, bx, by) { return Math.hypot(ax - bx, ay - by); }
   function getTowerAtPad(padId) { return state.towers.find(t => t.padId === padId) || null; }
   function towerHasTrueSight(t) { return !!DG.DOGS[t.type].trueSight || t.trainRng >= 2; }
+
+  function showToast(msg, dur = 3.2) {
+    if (!stageToast) return;
+    stageToast.textContent = msg;
+    stageToast.classList.remove('hidden');
+    state.toastTimer = dur;
+  }
+
+  // =========================================================
+  // v1.5 經濟精算：連勝利息、提前開波獎勵、智慧拆塔退費
+  // =========================================================
+  function getEconomyCfg() {
+    return DG.ECONOMY || {
+      interestRate: 0.10, leakedRate: 0.05, baseCap: 40, streakCapStep: 10,
+      maxCap: 100, leakedCap: 25, earlyBase: 14, earlyPerWave: 3, earlyPerEnemy: 3, earlyMax: 85
+    };
+  }
+
+  function calcInterestPreview(gold, streak, leaked) {
+    const eco = getEconomyCfg();
+    if (leaked) {
+      const cap = eco.leakedCap;
+      return { amt: Math.min(cap, Math.floor(gold * eco.leakedRate)), cap, ratePct: Math.round(eco.leakedRate * 100) };
+    }
+    const cap = Math.min(eco.maxCap, eco.baseCap + streak * eco.streakCapStep);
+    return { amt: Math.min(cap, Math.floor(gold * eco.interestRate)), cap, ratePct: Math.round(eco.interestRate * 100) };
+  }
+
+  function canEarlySend() {
+    if (!state.waveActive || state.gameOver) return false;
+    if (state.earlySendLock > 0) return false;
+    if (!state.endless && state.wave >= state.maxWave) return false;
+    // 當本波剩餘待刷出怪 <= 3 隻且場上仍有敵軍時，開放提前放下一波搶肉乾！
+    return state.spawnQueue.length <= 3 && state.enemies.length > 0;
+  }
+
+  function calcEarlySendBonus() {
+    const eco = getEconomyCfg();
+    const raw = eco.earlyBase + state.wave * eco.earlyPerWave + state.enemies.length * eco.earlyPerEnemy;
+    return Math.min(eco.earlyMax, raw);
+  }
+
+  function getTowerSellRefund(tower) {
+    // 本波整備期剛蓋好且還沒開打過的塔：100% 全額退費（防擺錯位）
+    if (!tower.fought) return Math.round(tower.invested);
+    return Math.round(tower.invested * 0.8);
+  }
+
+  // 結算單波獎金＋利息＋無漏怪獎勵
+  function settleWaveEconomy(completedWave, isEarlyTransition) {
+    let baseBonus = 28 + completedWave * 6;
+    state.towers.forEach(t => { if (t.branch3 === 'jerky_trade') baseBonus += 25; });
+
+    const leaked = state.waveLeaked;
+    const prevStreak = state.perfectStreak;
+    const interestInfo = calcInterestPreview(state.gold, prevStreak, leaked);
+    let perfectBonus = 0;
+
+    if (leaked) {
+      state.perfectStreak = 0;
+    } else {
+      state.perfectStreak++;
+      perfectBonus = 8 + Math.min(24, state.perfectStreak * 4);
+    }
+
+    const totalGain = baseBonus + interestInfo.amt + perfectBonus;
+    state.gold += totalGain;
+    state.totalInterestEarned += interestInfo.amt;
+    state.waveLeaked = false;
+
+    const parts = [`軍餉 +${baseBonus}`];
+    if (interestInfo.amt > 0) parts.push(`利息 +${interestInfo.amt}`);
+    if (perfectBonus > 0) parts.push(`無傷${state.perfectStreak}連 +${perfectBonus}`);
+    else parts.push('漏怪斷連');
+
+    const title = isEarlyTransition ? `⚡ 第 ${completedWave} 波提早結算` : `🏆 第 ${completedWave} 波凱旋`;
+    showToast(`${title}（共 +🍖${totalGain}）：${parts.join(' · ')}`, 3.6);
+    spawnFloat(400, 480, `+🍖${totalGain}`, '#fde047', 18);
+  }
+
+  // =========================================================
+  // v1.5 快照、本波重打、LocalStorage 自動存檔、跨端序號匯出／匯入
+  // =========================================================
+  function serializeCleanState(sourceObj) {
+    const src = sourceObj || state;
+    return {
+      v: 15,
+      ts: Date.now(),
+      gold: Math.floor(src.gold),
+      lives: src.lives,
+      wave: src.wave,
+      endless: !!src.endless,
+      perfectStreak: src.perfectStreak || 0,
+      totalKills: src.totalKills || 0,
+      totalInterestEarned: src.totalInterestEarned || 0,
+      earlySendCount: src.earlySendCount || 0,
+      lordCd: Math.max(0, Math.round(src.lordCd || 0)),
+      victoryShown: !!src.victoryShown,
+      towers: (src.towers || []).map(t => ({
+        padId: t.padId,
+        type: t.type,
+        lv: t.lv,
+        invested: t.invested,
+        trainAtk: t.trainAtk || 0,
+        trainAspd: t.trainAspd || 0,
+        trainRng: t.trainRng || 0,
+        branch3: t.branch3 || null,
+        branch5: t.branch5 || null,
+        targetMode: t.targetMode || 'first',
+        totalDmg: Math.round(t.totalDmg || 0),
+        kills: t.kills || 0,
+        fought: !!t.fought
+      }))
+    };
+  }
+
+  function takeWaveSnapshot() {
+    // 僅於整備狀態（場上無怪）開波前拍下乾淨快照
+    state.waveSnapshot = serializeCleanState(state);
+  }
+
+  function restoreFromSnapshot(snap, toastMsg) {
+    if (!snap || typeof snap !== 'object') return false;
+    const validTowers = [];
+    const usedPads = new Set();
+
+    if (Array.isArray(snap.towers)) {
+      for (const raw of snap.towers) {
+        if (!raw || typeof raw.padId !== 'number' || raw.padId < 0 || raw.padId >= DG.PADS.length) continue;
+        if (usedPads.has(raw.padId) || !DG.DOGS[raw.type]) continue;
+        usedPads.add(raw.padId);
+        const pad = DG.PADS[raw.padId];
+        validTowers.push({
+          padId: pad.id,
+          x: pad.x,
+          y: pad.y,
+          type: raw.type,
+          lv: Math.max(1, Math.min(5, Math.round(raw.lv || 1))),
+          invested: Math.max(DG.DOGS[raw.type].cost, Math.round(raw.invested || DG.DOGS[raw.type].cost)),
+          trainAtk: Math.max(0, Math.min(5, Math.round(raw.trainAtk || 0))),
+          trainAspd: Math.max(0, Math.min(5, Math.round(raw.trainAspd || 0))),
+          trainRng: Math.max(0, Math.min(5, Math.round(raw.trainRng || 0))),
+          branch3: raw.branch3 || null,
+          branch5: raw.branch5 || null,
+          targetMode: ['first', 'strong', 'weak', 'special'].includes(raw.targetMode) ? raw.targetMode : 'first',
+          cd: 0,
+          atkCount: 0,
+          rampStacks: 0,
+          aimAngle: 0,
+          animRecoil: 0,
+          waveDmg: 0,
+          totalDmg: Math.max(0, Math.round(raw.totalDmg || 0)),
+          kills: Math.max(0, Math.round(raw.kills || 0)),
+          recentHits: [],
+          fought: !!raw.fought
+        });
+      }
+    }
+
+    state.gold = Math.max(0, Math.round(Number(snap.gold) || 180));
+    state.lives = Math.max(1, Math.min(99, Math.round(Number(snap.lives) || 20)));
+    state.wave = Math.max(0, Math.round(Number(snap.wave) || 0));
+    state.endless = !!snap.endless;
+    state.perfectStreak = Math.max(0, Math.round(Number(snap.perfectStreak) || 0));
+    state.totalKills = Math.max(0, Math.round(Number(snap.totalKills) || 0));
+    state.totalInterestEarned = Math.max(0, Math.round(Number(snap.totalInterestEarned) || 0));
+    state.earlySendCount = Math.max(0, Math.round(Number(snap.earlySendCount) || 0));
+    state.lordCd = Math.max(0, Number(snap.lordCd) || 0);
+    state.lordFrenzy = 0;
+    state.victoryShown = !!snap.victoryShown;
+
+    state.waveActive = false;
+    state.waveLeaked = false;
+    state.earlySendLock = 0;
+    state.spawnQueue = [];
+    state.spawnTimer = 0;
+    state.enemies = [];
+    state.projs = [];
+    state.effects = [];
+    state.floats = [];
+    state.towers = validTowers;
+    state.bossBannerTimer = 0;
+    state.gameOver = false;
+
+    bossBanner.classList.add('hidden');
+    endOverlay.classList.add('hidden');
+    state.waveSnapshot = serializeCleanState(state);
+
+    syncHud();
+    renderPanel();
+    saveToLocal(false);
+    if (toastMsg) showToast(toastMsg, 3.2);
+    return true;
+  }
+
+  function saveToLocal(showNotice = false) {
+    try {
+      // 若正在激戰中，優先存下乾淨的「本波開戰前快照」，避免重載掉入半波混亂狀態
+      const payload = (state.waveActive && state.waveSnapshot)
+        ? Object.assign({}, state.waveSnapshot, { ts: Date.now() })
+        : serializeCleanState(state);
+      localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+      state.lastSaveTime = payload.ts;
+      if (showNotice) showToast(`💾 已存檔（第 ${payload.wave + 1} 波整備狀態）`, 2.2);
+    } catch (e) {}
+  }
+
+  function loadFromLocal() {
+    try {
+      const raw = localStorage.getItem(SAVE_KEY);
+      if (!raw) return false;
+      const snap = JSON.parse(raw);
+      if (!snap || snap.v !== 15) return false;
+      // 若為全空初始狀態（第 0 波且無塔），直接開新局不跳提示
+      if ((snap.wave || 0) === 0 && (!snap.towers || snap.towers.length === 0)) return false;
+      state.lastSaveTime = snap.ts || Date.now();
+      return restoreFromSnapshot(snap, `💾 已自動還原上次進度（準備迎戰第 ${snap.wave + 1} 波）`);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  function encodeSaveCode() {
+    const payload = (state.waveActive && state.waveSnapshot)
+      ? state.waveSnapshot
+      : serializeCleanState(state);
+    const json = JSON.stringify(payload);
+    const b64 = btoa(unescape(encodeURIComponent(json)))
+      .split('+').join('-').split('/').join('_').replace(/=+$/, '');
+    return SAVE_PREFIX + b64;
+  }
+
+  function decodeSaveCode(codeStr) {
+    const trimmed = (codeStr || '').trim().replace(/\s+/g, '');
+    if (!trimmed.startsWith(SAVE_PREFIX)) throw new Error('序號格式錯誤（須以 DG15- 開頭）');
+    let b64 = trimmed.slice(SAVE_PREFIX.length).replace(/-/g, '+').replace(/_/g, '/');
+    while (b64.length % 4) b64 += '=';
+    const json = decodeURIComponent(escape(atob(b64)));
+    const obj = JSON.parse(json);
+    if (!obj || obj.v !== 15 || typeof obj.gold !== 'number') {
+      throw new Error('存檔內容損毀或版本不相容');
+    }
+    return obj;
+  }
+
+  function retryCurrentWave() {
+    if (!state.waveSnapshot) {
+      showToast('目前尚無可重打的波次快照，請先開打第一波！', 2.4);
+      return;
+    }
+    const targetW = (state.waveSnapshot.wave || 0) + 1;
+    AudioSys.skill();
+    restoreFromSnapshot(state.waveSnapshot, `⏪ 已時光倒流回「第 ${targetW} 波」開戰前，可重新調整陣容！`);
+  }
 
   function getActiveBonds(extraType = null) {
     const present = new Set(state.towers.map(t => t.type));
@@ -195,7 +466,6 @@
     towerHasTrueSight
   };
 
-  // 跨裝置視口同步
   function syncViewportHeight() {
     const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || document.documentElement.clientHeight;
     if (vh > 180) document.documentElement.style.setProperty('--app-h', `${Math.round(vh)}px`);
@@ -206,6 +476,17 @@
     uiGold.textContent = Math.floor(state.gold);
     uiLives.textContent = state.lives;
     uiWave.textContent = state.endless ? `無盡 ${state.wave}` : `${Math.max(1, state.wave)} / ${state.maxWave}`;
+
+    // 連勝與利息即時預估膠囊
+    if (ecoBar) {
+      const info = calcInterestPreview(state.gold, state.perfectStreak, state.waveLeaked);
+      const streakTxt = state.waveLeaked
+        ? '⚠️ 本波漏怪'
+        : state.perfectStreak > 0 ? `🔥 ${state.perfectStreak}連無傷` : '🛡️ 完美守備';
+      ecoBar.innerHTML = `<span class="eco-chip ${state.waveLeaked ? 'leaked' : ''}" id="ecoChipClick">${streakTxt} · 息 +🍖${info.amt}/${info.cap}</span>`;
+      const chip = document.getElementById('ecoChipClick');
+      if (chip) chip.onclick = () => showToast(`目前持有 🍖${Math.floor(state.gold)}，波末領 ${info.ratePct}% 利息（上限 ${info.cap}）。無漏怪每連勝 1 波利息上限 +10，最高 100！`, 4.0);
+    }
 
     const bonds = getActiveBonds();
     bondBar.innerHTML = bonds.map(b => `<span class="bond-chip" title="${b.desc}">✨ ${b.name}</span>`).join('');
@@ -245,31 +526,148 @@
       lordCdEl.textContent = '就緒';
     }
 
-    if (state.waveActive) {
+    // 開波按鈕三態：整備迎戰 / 激戰中 / ⚡ 提前放下一波搶肉乾
+    if (!state.waveActive) {
+      btnNextWave.classList.remove('running', 'early');
+      waveBtnTxt.textContent = `⚔️ 迎戰第 ${state.wave + 1} 波`;
+    } else if (canEarlySend()) {
+      btnNextWave.classList.remove('running');
+      btnNextWave.classList.add('early');
+      waveBtnTxt.textContent = `⚡ 提前開第 ${state.wave + 1} 波 (+🍖${calcEarlySendBonus()})`;
+    } else {
+      btnNextWave.classList.remove('early');
       btnNextWave.classList.add('running');
       waveBtnTxt.textContent = `⚔️ 第 ${state.wave} 波 (${state.enemies.length + state.spawnQueue.length})`;
-    } else {
-      btnNextWave.classList.remove('running');
-      waveBtnTxt.textContent = `⚔️ 迎戰第 ${state.wave + 1} 波`;
     }
+  }
+
+  function clearTopActiveBtns() {
+    btnDps.classList.remove('active');
+    btnIntel.classList.remove('active');
+    if (btnSave) btnSave.classList.remove('active');
   }
 
   function openPanel() { cmdPanel.classList.remove('closed'); }
   function closePanel() {
     cmdPanel.classList.add('closed');
     state.selectedPadId = null;
-    btnDps.classList.remove('active');
-    btnIntel.classList.remove('active');
+    clearTopActiveBtns();
     state.panelMode = 'idle';
     renderPanel();
   }
 
   function openIntelPanel(highlightKey = null) {
     state.panelMode = 'intel';
+    clearTopActiveBtns();
     btnIntel.classList.add('active');
-    btnDps.classList.remove('active');
     openPanel();
     renderIntelPanel(highlightKey);
+  }
+
+  function openSavePanel() {
+    state.panelMode = 'save';
+    clearTopActiveBtns();
+    if (btnSave) btnSave.classList.add('active');
+    openPanel();
+    renderSavePanel();
+  }
+
+  function renderSavePanel() {
+    panelTag.textContent = '軍機存檔';
+    panelTitle.textContent = '單波重打與跨裝置序號';
+
+    const snapWave = state.waveSnapshot ? (state.waveSnapshot.wave + 1) : null;
+    const hasRetry = !!state.waveSnapshot && (state.waveActive || state.wave > 0);
+    const saveTimeTxt = state.lastSaveTime
+      ? new Date(state.lastSaveTime).toLocaleTimeString('zh-TW', { hour12: false })
+      : '尚未建立（開波或佈陣時自動儲存）';
+    const currentCode = encodeSaveCode();
+
+    panelBody.innerHTML = `
+      <div class="save-box">
+        <div class="sec-title" style="margin-top:0"><span>⏪ 本波重試（漏怪救星）</span><span>${snapWave ? `快照：第 ${snapWave} 波前` : '無快照'}</span></div>
+        <div class="save-meta">
+          每次開打新波次前都會自動拍下快照。不小心漏掉隱形刺客或擺錯位，按一下就能時光倒流重調陣容，不用整局重練。
+        </div>
+        <div class="save-btn-row">
+          <button id="btnRetryWavePanel" class="act-btn gold" ${hasRetry ? '' : 'disabled'}>⏪ 重打第 ${snapWave || 1} 波</button>
+          <button id="btnHardResetPanel" class="act-btn danger">🔄 整局重開</button>
+        </div>
+      </div>
+
+      <div class="save-box">
+        <div class="sec-title" style="margin-top:0"><span>💾 本機自動存檔</span><span>${saveTimeTxt}</span></div>
+        <div class="save-meta">
+          本機瀏覽器會自動保存進度（關分頁重開直接續玩）。累計已領利息 <strong>🍖${state.totalInterestEarned}</strong>、提前開波 <strong>${state.earlySendCount}</strong> 次。
+        </div>
+        <button id="btnManualSave" class="act-btn jade full">💾 立即寫入本機存檔</button>
+      </div>
+
+      <div class="save-box">
+        <div class="sec-title" style="margin-top:0"><span>🔁 跨裝置存檔序號（Z Fold / iPhone / 電腦）</span></div>
+        <div class="save-meta">複製下方序號傳給自己的另一台裝置，貼上即可無縫接手目前波次與所有犬將配置：</div>
+        <textarea id="saveCodeInput" class="save-textarea" spellcheck="false">${currentCode}</textarea>
+        <div class="save-btn-row">
+          <button id="btnCopyCode" class="act-btn parchment">📋 複製序號</button>
+          <button id="btnImportCode" class="act-btn jade">📥 匯入還原</button>
+        </div>
+        <div id="saveStatusMsg" class="save-status"></div>
+      </div>`;
+
+    const setStatus = (msg, isErr = false) => {
+      const el = document.getElementById('saveStatusMsg');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.toggle('err', isErr);
+    };
+
+    const btnR = document.getElementById('btnRetryWavePanel');
+    if (btnR) btnR.onclick = () => { retryCurrentWave(); closePanel(); };
+
+    const btnReset = document.getElementById('btnHardResetPanel');
+    if (btnReset) btnReset.onclick = () => {
+      if (confirm('確定要清空目前進度、從第 1 波重新開局嗎？')) {
+        try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+        resetGame();
+        showToast('🔄 已清空存檔並重新佈陣', 2.4);
+      }
+    };
+
+    const btnManual = document.getElementById('btnManualSave');
+    if (btnManual) btnManual.onclick = () => { saveToLocal(true); renderSavePanel(); };
+
+    const btnCopy = document.getElementById('btnCopyCode');
+    const txtEl = document.getElementById('saveCodeInput');
+    if (btnCopy && txtEl) {
+      btnCopy.onclick = () => {
+        const val = encodeSaveCode();
+        txtEl.value = val;
+        txtEl.select();
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(val).then(
+            () => { setStatus('✅ 已複製存檔序號！可直接貼到 LINE 傳給另一台手機。'); AudioSys.coin(); },
+            () => { document.execCommand('copy'); setStatus('✅ 已選取並複製序號！'); }
+          );
+        } else {
+          try { document.execCommand('copy'); setStatus('✅ 已複製存檔序號！'); }
+          catch (e) { setStatus('請長按上方文字框手動全選複製。'); }
+        }
+      };
+    }
+
+    const btnImp = document.getElementById('btnImportCode');
+    if (btnImp && txtEl) {
+      btnImp.onclick = () => {
+        try {
+          const snap = decodeSaveCode(txtEl.value);
+          restoreFromSnapshot(snap, `📥 存檔序號匯入成功！（準備迎戰第 ${snap.wave + 1} 波）`);
+          AudioSys.skill();
+          closePanel();
+        } catch (err) {
+          setStatus(`❌ 匯入失敗：${err.message}`, true);
+        }
+      };
+    }
   }
 
   function renderIntelPanel(highlightKey = null) {
@@ -293,13 +691,14 @@
       </div>
     `).join('') + `
       <div class="hint-box">
-        <strong>戰術小抄：</strong>善用犬將面板的 <strong>【專切特種】</strong> 索敵模式點殺後排醫療針筒兵；鷹眼鍛煉 <strong>+2</strong> 就能讓任意犬將具備 👁️ 反隱能力！
+        <strong>精算經濟小抄：</strong>波末可領持有肉乾 <strong>10% 利息</strong>（無漏怪連勝越多上限越高，最高每波躺領 🍖100）；戰鬥中右下按鈕亮金光時按下 <strong>⚡ 提前開波</strong> 可立刻搶賺額外肉乾！
       </div>`;
   }
 
   function renderPanel() {
     if (state.panelMode === 'dps') { renderDpsPanel(); return; }
     if (state.panelMode === 'intel') { renderIntelPanel(); return; }
+    if (state.panelMode === 'save') { renderSavePanel(); return; }
 
     if (state.selectedPadId === null) {
       panelTag.textContent = '3D 軍帳';
@@ -310,8 +709,9 @@
       panelBody.innerHTML = `
         <div class="hint-box">
           <div class="roster-strip">${rosterIcons}</div>
-          <strong>【HD-2D 立體水墨庭院】</strong><br/>
-          單指拖曳可 360° 旋轉傾斜庭院、雙指捏合拉近欣賞高清武將，點選 <strong>八角翡翠石座</strong> 立即預覽 3D 射程圈與羈絆光弧！
+          <strong>【v1.5 經濟精算 × 單波重試】</strong><br/>
+          單指拖曳旋轉 3D 庭院、點選 <strong>八角翡翠石座</strong> 佈陣（開打前撤防 <strong>100% 全額退費</strong>）。<br/><br/>
+          💰 留肉乾吃 <strong>10% 連勝利息</strong> · ⚡ 敢雙線接怪可<strong>提前開波搶肉乾</strong> · 💾 漏怪隨時點頂部重打本波！
         </div>`;
       return;
     }
@@ -376,7 +776,8 @@
     const trainCostAtk = 35 + tower.trainAtk * 25;
     const trainCostAspd = 35 + tower.trainAspd * 25;
     const trainCostRng = 35 + tower.trainRng * 25;
-    const sellRefund = Math.round(tower.invested * 0.8);
+    const sellRefund = getTowerSellRefund(tower);
+    const sellLabel = tower.fought ? `💰 撤防(80%) +🍖${sellRefund}` : `💰 全額退費 +🍖${sellRefund}`;
 
     panelTag.textContent = `塔座 #${pad.id + 1}`;
     panelTitle.textContent = `${def.name} Lv.${tower.lv}`;
@@ -450,7 +851,7 @@
 
       <div class="foot-actions">
         <button id="btnResetBranch" class="act-btn parchment" style="flex:1">♻️ 免費洗點</button>
-        <button id="btnSellTower" class="act-btn danger" style="flex:1">💰 撤防 +🍖${sellRefund}</button>
+        <button id="btnSellTower" class="act-btn danger" style="flex:1">${sellLabel}</button>
       </div>`;
 
     document.getElementById('btnUpgradeLv').onclick = () => {
@@ -460,12 +861,17 @@
       tower.lv++;
       AudioSys.build();
       spawnBurst(tower.x, tower.y, '#facc15', 16);
+      if (!state.waveActive) saveToLocal(false);
       syncHud();
       renderPanel();
     };
 
     panelBody.querySelectorAll('[data-tmode]').forEach(btn => {
-      btn.onclick = () => { tower.targetMode = btn.dataset.tmode; renderPanel(); };
+      btn.onclick = () => {
+        tower.targetMode = btn.dataset.tmode;
+        if (!state.waveActive) saveToLocal(false);
+        renderPanel();
+      };
     });
 
     panelBody.querySelectorAll('[data-train]').forEach(btn => {
@@ -484,6 +890,7 @@
           AudioSys.beep(587, 0.08);
         }
         spawnBurst(tower.x, tower.y, '#34d399', 8);
+        if (!state.waveActive) saveToLocal(false);
         syncHud();
         renderPanel();
       };
@@ -496,6 +903,7 @@
         if (lv === 3) tower.branch3 = btn.dataset.branchId;
         if (lv === 5) tower.branch5 = btn.dataset.branchId;
         AudioSys.skill();
+        if (!state.waveActive) saveToLocal(false);
         renderPanel();
       };
     });
@@ -504,6 +912,7 @@
       tower.branch3 = null;
       tower.branch5 = null;
       AudioSys.beep(440, 0.08);
+      if (!state.waveActive) saveToLocal(false);
       renderPanel();
     };
 
@@ -511,6 +920,7 @@
       state.gold += sellRefund;
       state.towers = state.towers.filter(x => x !== tower);
       AudioSys.beep(330, 0.1);
+      if (!state.waveActive) saveToLocal(false);
       syncHud();
       renderPanel();
     };
@@ -574,7 +984,7 @@
       row.onclick = () => {
         state.selectedPadId = Number(row.dataset.focusPad);
         state.panelMode = 'pad';
-        btnDps.classList.remove('active');
+        clearTopActiveBtns();
         renderPanel();
       };
     });
@@ -605,29 +1015,54 @@
       waveDmg: 0,
       totalDmg: 0,
       kills: 0,
-      recentHits: []
+      recentHits: [],
+      fought: !!state.waveActive
     });
     AudioSys.build();
     spawnBurst(pad.x, pad.y, def.color, 16);
+    if (!state.waveActive) saveToLocal(false);
     syncHud();
     renderPanel();
   }
 
+  // 開啟下一波（支援整備期開波＋激戰中提前放下一波搶肉乾！）
   function startNextWave() {
-    if (state.waveActive || state.gameOver) return;
+    if (state.gameOver) return;
     AudioSys.unlock();
+
+    if (state.waveActive) {
+      if (!canEarlySend()) return;
+      // 提前開波：立刻領取提前賞金＋上一波經濟利息結算，並把新波怪物接上佇列！
+      const bonus = calcEarlySendBonus();
+      state.gold += bonus;
+      state.earlySendCount++;
+      state.earlySendLock = 2.0;
+      spawnFloat(400, 360, `⚡ 提前迎戰 +🍖${bonus}`, '#facc15', 18);
+      AudioSys.coin();
+      settleWaveEconomy(state.wave, true);
+    } else {
+      // 正常整備期開波：拍下乾淨的「本波重打快照」並寫入本機存檔
+      takeWaveSnapshot();
+      saveToLocal(false);
+      state.waveLeaked = false;
+      state.earlySendLock = 1.5;
+    }
+
     state.wave++;
     state.waveActive = true;
-    state.towers.forEach(t => { t.waveDmg = 0; t.rampStacks = 0; });
+    state.towers.forEach(t => {
+      t.waveDmg = 0;
+      t.rampStacks = 0;
+      t.fought = true;
+    });
 
     const cfg = DG.getWaveConfig(state.wave);
-    state.spawnQueue = [];
     cfg.list.forEach(group => {
       for (let i = 0; i < group.n; i++) {
         state.spawnQueue.push({ type: group.t, gap: group.gap, scale: cfg.scale });
       }
     });
-    state.spawnTimer = 0.2;
+    if (state.spawnTimer <= 0) state.spawnTimer = 0.2;
 
     if (cfg.bossName) {
       bossTitle.textContent = cfg.bossName;
@@ -639,6 +1074,7 @@
       AudioSys.beep(440, 0.1);
     }
     syncHud();
+    if (state.panelMode === 'pad') renderPanel();
   }
 
   function spawnEnemy(type, scale) {
@@ -957,10 +1393,16 @@
     return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
   }
 
-  function update(dt) {
+  function update(dt, rawDt) {
+    if (state.toastTimer > 0) {
+      state.toastTimer -= rawDt;
+      if (state.toastTimer <= 0 && stageToast) stageToast.classList.add('hidden');
+    }
+
     if (state.gameOver) return;
     state.time += dt;
 
+    if (state.earlySendLock > 0) state.earlySendLock = Math.max(0, state.earlySendLock - rawDt);
     if (state.shakeMag > 0) state.shakeMag = Math.max(0, state.shakeMag - dt * 28);
     if (state.bossBannerTimer > 0) {
       state.bossBannerTimer -= dt;
@@ -1058,6 +1500,7 @@
       if (e.seg >= DG.PATH.length - 1) {
         const loss = e.isBoss ? 5 : 1;
         state.lives = Math.max(0, state.lives - loss);
+        state.waveLeaked = true;
         triggerShake(10);
         spawnFloat(400, 900, `-${loss} ❤️`, '#ef4444', 18);
         state.enemies.splice(i, 1);
@@ -1121,17 +1564,17 @@
       if (f.life <= 0) state.floats.splice(i, 1);
     }
 
+    // 波次清空結算（軍餉＋連勝利息＋完美無傷＋自動存檔）
     if (state.waveActive && state.spawnQueue.length === 0 && state.enemies.length === 0) {
       state.waveActive = false;
-      let bonus = 30 + state.wave * 6;
-      state.towers.forEach(t => { if (t.branch3 === 'jerky_trade') bonus += 25; });
-      state.gold += bonus;
-      spawnFloat(400, 480, `波次凱旋 +🍖${bonus}`, '#fde047', 18);
+      settleWaveEconomy(state.wave, false);
       AudioSys.skill();
+      saveToLocal(false);
       syncHud();
-      if (state.panelMode === 'pad') renderPanel();
+      if (state.panelMode === 'pad' || state.panelMode === 'save') renderPanel();
       if (state.wave === state.maxWave && !state.victoryShown) {
         state.victoryShown = true;
+        saveToLocal(false);
         showEndScreen(true);
       }
     }
@@ -1199,14 +1642,21 @@
     endOverlay.classList.remove('hidden');
     endBadge.textContent = won ? '武聖凱旋' : '祭壇失守';
     endTitle.textContent = won ? '過五關斬肉乾！' : '肉乾被搶光了...';
-    endDesc.textContent = won ? '你已成功守住十五波反制大軍，要繼續挑戰無盡試煉嗎？' : `守到第 ${state.wave} 波，調整一下反隱與專切後排陣容再戰！`;
+    endDesc.textContent = won
+      ? '你已成功守住十五波反制大軍，要繼續挑戰無盡試煉嗎？'
+      : `守到第 ${state.wave} 波！你可以直接「重打本波」微調站位，不用整局重練。`;
     const mvp = [...state.towers].sort((a, b) => b.totalDmg - a.totalDmg)[0];
     endStats.innerHTML = `
-      🚩 達成波次：第 ${state.wave} 波<br/>
-      ⚔️ 累計擊退：${state.totalKills} 隻敵軍<br/>
+      🚩 達成波次：第 ${state.wave} 波（提前開波 ${state.earlySendCount} 次）<br/>
+      ⚔️ 累計擊退：${state.totalKills} 隻 · 💰 累計利息：🍖${state.totalInterestEarned}<br/>
       👑 全場 MVP：${mvp ? `${DG.DOGS[mvp.type].name}（${Math.round(mvp.totalDmg).toLocaleString()} 傷害）` : '無'}
     `;
     btnEndless.classList.toggle('hidden', !won);
+    if (btnRetryWaveEnd) {
+      const showRetry = !won && !!state.waveSnapshot;
+      btnRetryWaveEnd.classList.toggle('hidden', !showRetry);
+      if (showRetry) btnRetryWaveEnd.textContent = `⏪ 重打第 ${state.waveSnapshot.wave + 1} 波`;
+    }
   }
 
   function resetGame() {
@@ -1215,6 +1665,12 @@
     state.wave = 0;
     state.endless = false;
     state.waveActive = false;
+    state.waveLeaked = false;
+    state.perfectStreak = 0;
+    state.earlySendLock = 0;
+    state.earlySendCount = 0;
+    state.totalInterestEarned = 0;
+    state.waveSnapshot = null;
     state.spawnQueue = [];
     state.towers = [];
     state.enemies = [];
@@ -1241,19 +1697,15 @@
     const nextIdx = curIdx === -1 ? 0 : (curIdx + dir + sorted.length) % sorted.length;
     state.selectedPadId = sorted[nextIdx].padId;
     state.panelMode = 'pad';
-    btnDps.classList.remove('active');
-    btnIntel.classList.remove('active');
+    clearTopActiveBtns();
     openPanel();
     renderPanel();
   }
 
-  // 防 iOS Safari 原生手勢縮放
   document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
   document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
 
-  // =========================================================
-  // 3D 戰場觸控／滑鼠互動：單指旋轉傾斜、雙指縮放、輕點射線選座
-  // =========================================================
+  // 3D 戰場觸控／滑鼠互動
   const pointers = new Map();
   let lastSingle = null;
   let downPos = null;
@@ -1313,8 +1765,7 @@
       if (hitPadId !== null) {
         state.selectedPadId = hitPadId;
         state.panelMode = 'pad';
-        btnDps.classList.remove('active');
-        btnIntel.classList.remove('active');
+        clearTopActiveBtns();
         openPanel();
         renderPanel();
       } else {
@@ -1371,6 +1822,13 @@
     syncHud();
   };
 
+  if (btnSave) {
+    btnSave.onclick = () => {
+      if (state.panelMode === 'save' && !cmdPanel.classList.contains('closed')) closePanel();
+      else openSavePanel();
+    };
+  }
+
   btnIntel.onclick = () => {
     if (state.panelMode === 'intel' && !cmdPanel.classList.contains('closed')) closePanel();
     else openIntelPanel();
@@ -1381,8 +1839,8 @@
       closePanel();
     } else {
       state.panelMode = 'dps';
+      clearTopActiveBtns();
       btnDps.classList.add('active');
-      btnIntel.classList.remove('active');
       openPanel();
       renderDpsPanel();
     }
@@ -1417,17 +1875,29 @@
   btnClosePanel.onclick = closePanel;
   if (drawerGrip) drawerGrip.onclick = closePanel;
 
+  if (btnRetryWaveEnd) btnRetryWaveEnd.onclick = retryCurrentWave;
+
   btnEndless.onclick = () => {
     state.endless = true;
     endOverlay.classList.add('hidden');
+    saveToLocal(false);
     syncHud();
   };
-  btnRestart.onclick = resetGame;
+  btnRestart.onclick = () => {
+    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+    resetGame();
+  };
 
   window.addEventListener('keydown', (e) => {
+    if (document.activeElement && document.activeElement.tagName === 'TEXTAREA') return;
     if (e.key === 'q' || e.key === 'Q') cycleTower(-1);
     if (e.key === 'e' || e.key === 'E') cycleTower(1);
     if (e.key === ' ') { e.preventDefault(); startNextWave(); }
+  });
+
+  // 頁面切背景或離開前自動寫入最後一次安全存檔
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'hidden') saveToLocal(false);
   });
 
   function scheduleViewportSync() {
@@ -1447,7 +1917,6 @@
     }).observe(stageWrap);
   }
 
-  // 啟動 3D 引擎與主迴圈（若 CDN 尚在備援載入中則稍候重試一次）
   function boot3D(attempt) {
     if (typeof THREE === 'undefined') {
       if (attempt < 15) { setTimeout(() => boot3D(attempt + 1), 200); return; }
@@ -1461,6 +1930,9 @@
       return;
     }
 
+    // 嘗試自動還原上次本機存檔
+    loadFromLocal();
+
     let lastTs = performance.now();
     let hudTick = 0;
     function loop(ts) {
@@ -1470,11 +1942,11 @@
       const rawDt = Math.min(0.05, (ts - lastTs) / 1000);
       lastTs = ts;
 
-      update(rawDt * state.speed);
+      update(rawDt * state.speed, rawDt);
       DG.Scene3D.syncAndRender(state, sceneHelpers);
 
       hudTick += rawDt;
-      if (hudTick >= 0.35) {
+      if (hudTick >= 0.3) {
         hudTick = 0;
         syncHud();
         if (state.panelMode === 'dps' && !cmdPanel.classList.contains('closed')) {
