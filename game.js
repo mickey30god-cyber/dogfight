@@ -1,4 +1,4 @@
-/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.3.5 — 美術建模串接、武將立繪介面、敵軍反制與跨裝置視口引擎 */
+/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.3.6 — 美術建模串接、武將立繪介面、敵軍反制與跨裝置視口引擎 */
 (function(DG) {
   'use strict';
 
@@ -1605,6 +1605,8 @@
       }
     }
   }
+
+  window.addEventListener('dg-sprites-updated', () => { renderPanel(); render(); });
 
   syncHud();
   renderPanel();
