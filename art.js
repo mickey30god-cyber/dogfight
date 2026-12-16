@@ -1,1874 +1,996 @@
-/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.5.5 — Three.js HD-2D 立體水墨庭院＋高清精靈引擎 */
-window.DG = window.DG || {};
+/* =========================================================
+   犬關羽：墨影塔防 v1.6 — 滿版 HD 2.5D 手繪戰場渲染引擎
+   ========================================================= */
+window.TD_ART = (function () {
+  const { MAP_W, MAP_H, HEROES, ENEMIES } = window.TD_DATA;
 
-(function(DG) {
-  'use strict';
+  const spriteCache = {};   // key -> { img, ready, isMap }
+  const thumbCache = {};    // key -> dataURL
+  let onSpriteLoadedCb = null;
 
-  const dogPortraitCache = {};
-  const enemyPortraitCache = {};
-  const fallbackDogCanvasCache = {};
-  const enemyCanvasCache = {};
-  const sprites = {};
-  const spriteTextures = {};
+  // 邊緣洪泛去白底 + 自動緊密裁切（保留角色內部白毛與黑墨描邊）
+  function processCutout(img) {
+    const w = img.naturalWidth || img.width;
+    const h = img.naturalHeight || img.height;
+    if (!w || !h) return img;
+    // 縮小到合適貼圖上限（避免手機顯存吃太兇，同時保有高清銳利度）
+    const maxDim = 360;
+    const scale = Math.min(1, maxDim / Math.max(w, h));
+    const cw = Math.max(1, Math.round(w * scale));
+    const ch = Math.max(1, Math.round(h * scale));
 
-  // =========================================================
-  // 0. 智慧邊緣去背＋高清角色 PNG 自動載入器
-  //    讀取根目錄：guanyu / zhaoyun / zhangfei / zhuge / lubu / liubei / boss_vet
-  // =========================================================
-  const SPRITE_KEYS = ['guanyu', 'zhaoyun', 'zhangfei', 'zhuge', 'lubu', 'liubei', 'boss_vet'];
+    const c = document.createElement("canvas");
+    c.width = cw;
+    c.height = ch;
+    const ctx = c.getContext("2d", { willReadFrequently: true });
+    ctx.drawImage(img, 0, 0, cw, ch);
 
-  function rr(ctx, x, y, w, h, r) {
-    const rad = Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2);
-    ctx.beginPath();
-    ctx.moveTo(x + rad, y);
-    ctx.arcTo(x + w, y, x + w, y + h, rad);
-    ctx.arcTo(x + w, y + h, x, y + h, rad);
-    ctx.arcTo(x, y + h, x, y, rad);
-    ctx.arcTo(x, y, x + w, y, rad);
-    ctx.closePath();
-  }
-
-  function mulberry32(seed) {
-    let a = seed;
-    return function() {
-      a |= 0; a = (a + 0x6D2B79F5) | 0;
-      let t = Math.imul(a ^ (a >>> 15), 1 | a);
-      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
-      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-    };
-  }
-
-  function processSprite(img) {
+    let data;
     try {
-      const maxDim = 320;
-      const scale = Math.min(1, maxDim / Math.max(img.naturalWidth, img.naturalHeight));
-      const w = Math.max(1, Math.round(img.naturalWidth * scale));
-      const h = Math.max(1, Math.round(img.naturalHeight * scale));
-
-      const c = document.createElement('canvas');
-      c.width = w;
-      c.height = h;
-      const ctx = c.getContext('2d', { willReadFrequently: true });
-      ctx.drawImage(img, 0, 0, w, h);
-
-      const imgData = ctx.getImageData(0, 0, w, h);
-      const d = imgData.data;
-
-      const corners = [0, (w - 1) * 4, ((h - 1) * w) * 4, ((h - 1) * w + (w - 1)) * 4];
-      let whiteCorners = 0;
-      for (const idx of corners) {
-        if (d[idx + 3] > 220 && d[idx] > 232 && d[idx + 1] > 232 && d[idx + 2] > 232) whiteCorners++;
-      }
-
-      if (whiteCorners >= 2) {
-        const visited = new Uint8Array(w * h);
-        const queue = new Int32Array(w * h);
-        let head = 0, tail = 0;
-
-        const isBgPixel = (p) => {
-          const i = p * 4;
-          const r = d[i], g = d[i + 1], b = d[i + 2], a = d[i + 3];
-          if (a < 25) return true;
-          const minC = Math.min(r, g, b);
-          const maxC = Math.max(r, g, b);
-          return minC > 224 && (maxC - minC) < 26;
-        };
-
-        const enqueue = (x, y) => {
-          const p = y * w + x;
-          if (!visited[p] && isBgPixel(p)) {
-            visited[p] = 1;
-            queue[tail++] = p;
-          }
-        };
-
-        for (let x = 0; x < w; x++) { enqueue(x, 0); enqueue(x, h - 1); }
-        for (let y = 0; y < h; y++) { enqueue(0, y); enqueue(w - 1, y); }
-
-        while (head < tail) {
-          const p = queue[head++];
-          d[p * 4 + 3] = 0;
-          const x = p % w, y = (p - x) / w;
-          if (x > 0) enqueue(x - 1, y);
-          if (x + 1 < w) enqueue(x + 1, y);
-          if (y > 0) enqueue(x, y - 1);
-          if (y + 1 < h) enqueue(x, y + 1);
-        }
-
-        for (let y = 1; y < h - 1; y++) {
-          for (let x = 1; x < w - 1; x++) {
-            const p = y * w + x;
-            const i = p * 4;
-            if (d[i + 3] === 0) continue;
-            const hasTransNeighbor =
-              d[(p - 1) * 4 + 3] === 0 || d[(p + 1) * 4 + 3] === 0 ||
-              d[(p - w) * 4 + 3] === 0 || d[(p + w) * 4 + 3] === 0;
-            if (hasTransNeighbor) {
-              const lum = (d[i] + d[i + 1] + d[i + 2]) / 3;
-              if (lum > 185) d[i + 3] = Math.round(d[i + 3] * Math.max(0.1, (240 - lum) / 60));
-            }
-          }
-        }
-        ctx.putImageData(imgData, 0, 0);
-      }
-
-      let minX = w, minY = h, maxX = 0, maxY = 0;
-      for (let y = 0; y < h; y++) {
-        for (let x = 0; x < w; x++) {
-          if (d[(y * w + x) * 4 + 3] > 28) {
-            if (x < minX) minX = x;
-            if (x > maxX) maxX = x;
-            if (y < minY) minY = y;
-            if (y > maxY) maxY = y;
-          }
-        }
-      }
-      if (maxX <= minX || maxY <= minY) return img;
-
-      const cw = maxX - minX + 1;
-      const ch = maxY - minY + 1;
-      const side = Math.max(cw, ch) + 10;
-      const out = document.createElement('canvas');
-      out.width = side;
-      out.height = side;
-      const octx = out.getContext('2d');
-      octx.drawImage(c, minX, minY, cw, ch, (side - cw) / 2, (side - ch) / 2, cw, ch);
-      return out;
+      data = ctx.getImageData(0, 0, cw, ch);
     } catch (e) {
       return img;
     }
-  }
+    const px = data.data;
 
-  function buildThreeTextureFromSource(src) {
-    if (typeof THREE === 'undefined') return null;
-    const tex = new THREE.CanvasTexture(src);
-    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
-    tex.minFilter = THREE.LinearFilter;
-    tex.magFilter = THREE.LinearFilter;
-    tex.needsUpdate = true;
-    return tex;
-  }
+    // 若四個角落已經透明，就不需洪泛去背，直接做緊密裁切
+    const cornerAlpha = (x, y) => px[(y * cw + x) * 4 + 3];
+    const hasAlpha =
+      cornerAlpha(0, 0) < 20 &&
+      cornerAlpha(cw - 1, 0) < 20 &&
+      cornerAlpha(0, ch - 1) < 20 &&
+      cornerAlpha(cw - 1, ch - 1) < 20;
 
-  function loadSingleSprite(key, exts, idx) {
-    if (idx >= exts.length) return;
-    const img = new Image();
-    img.crossOrigin = 'anonymous';
-    img.onload = () => {
-      if (img.naturalWidth > 0) {
-        const processed = processSprite(img);
-        sprites[key] = processed;
-        if (typeof THREE !== 'undefined') {
-          if (spriteTextures[key]) spriteTextures[key].dispose();
-          spriteTextures[key] = buildThreeTextureFromSource(processed);
+    if (!hasAlpha) {
+      // 取四角落平均背景色（通常為純白或微米白）
+      const isBg = (i) => {
+        const r = px[i], g = px[i + 1], b = px[i + 2], a = px[i + 3];
+        if (a < 18) return true;
+        const bright = (r + g + b) / 3;
+        const diff = Math.max(Math.abs(r - g), Math.abs(g - b), Math.abs(r - b));
+        return bright > 230 && diff < 24;
+      };
+
+      const visited = new Uint8Array(cw * ch);
+      const q = new Int32Array(cw * ch);
+      let head = 0, tail = 0;
+
+      const tryPush = (x, y) => {
+        const idx = y * cw + x;
+        if (visited[idx]) return;
+        if (isBg(idx * 4)) {
+          visited[idx] = 1;
+          q[tail++] = idx;
         }
-        Object.keys(dogPortraitCache).forEach(k => {
-          if (k.startsWith(key + '_')) delete dogPortraitCache[k];
-        });
-        if (enemyPortraitCache[key]) delete enemyPortraitCache[key];
-        if (DG.Scene3D && DG.Scene3D.refreshSpriteKey) DG.Scene3D.refreshSpriteKey(key);
-        window.dispatchEvent(new CustomEvent('dg-sprites-updated', { detail: { key } }));
+      };
+
+      for (let x = 0; x < cw; x++) { tryPush(x, 0); tryPush(x, ch - 1); }
+      for (let y = 0; y < ch; y++) { tryPush(0, y); tryPush(cw - 1, y); }
+
+      while (head < tail) {
+        const idx = q[head++];
+        const x = idx % cw;
+        const y = (idx - x) / cw;
+        px[idx * 4 + 3] = 0;
+        if (x > 0) tryPush(x - 1, y);
+        if (x + 1 < cw) tryPush(x + 1, y);
+        if (y > 0) tryPush(x, y - 1);
+        if (y + 1 < ch) tryPush(x, y + 1);
       }
-    };
-    img.onerror = () => loadSingleSprite(key, exts, idx + 1);
-    img.src = `${key}.${exts[idx]}?v=1.4-hd2d`;
+
+      // 柔化一圈 1px 抗鋸齒白邊
+      for (let y = 1; y < ch - 1; y++) {
+        for (let x = 1; x < cw - 1; x++) {
+          const idx = y * cw + x;
+          const p = idx * 4;
+          if (px[p + 3] > 0) {
+            const bright = (px[p] + px[p + 1] + px[p + 2]) / 3;
+            if (bright > 215 && (
+              px[(idx - 1) * 4 + 3] === 0 ||
+              px[(idx + 1) * 4 + 3] === 0 ||
+              px[(idx - cw) * 4 + 3] === 0 ||
+              px[(idx + cw) * 4 + 3] === 0
+            )) {
+              px[p + 3] = Math.round(px[p + 3] * 0.28);
+            }
+          }
+        }
+      }
+      ctx.putImageData(data, 0, 0);
+    }
+
+    // 緊密裁切有效邊界
+    let minX = cw, minY = ch, maxX = 0, maxY = 0;
+    for (let y = 0; y < ch; y++) {
+      for (let x = 0; x < cw; x++) {
+        if (px[(y * cw + x) * 4 + 3] > 20) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
+      }
+    }
+    if (maxX <= minX || maxY <= minY) return c;
+
+    const pad = 4;
+    const rx = Math.max(0, minX - pad);
+    const ry = Math.max(0, minY - pad);
+    const rw = Math.min(cw - rx, maxX - minX + 1 + pad * 2);
+    const rh = Math.min(ch - ry, maxY - minY + 1 + pad * 2);
+
+    const out = document.createElement("canvas");
+    out.width = rw;
+    out.height = rh;
+    out.getContext("2d").drawImage(c, rx, ry, rw, rh, 0, 0, rw, rh);
+    return out;
   }
 
-  SPRITE_KEYS.forEach(key => loadSingleSprite(key, ['png', 'jpg', 'jpeg', 'webp'], 0));
+  function loadSprite(key, isMap) {
+    if (spriteCache[key]) return;
+    spriteCache[key] = { img: null, ready: false, isMap: !!isMap };
+    const exts = isMap ? [".jpg", ".png", ".webp"] : [".png", ".jpg", ".webp"];
 
-  // =========================================================
-  // 1. 備援厚墨犬將與全敵軍 2D 精靈繪製（兼供 UI 頭像與 3D 立牌貼圖）
-  // =========================================================
-  const INK = '#16110e';
-
-  function drawExpressiveEyes(ctx, lx, rx, y, color, bright) {
-    [lx, rx].forEach(ex => {
-      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ex, y, 3.2, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(ex, y, 2.2, 0, Math.PI * 2); ctx.fill();
-      if (bright) { ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(ex - 0.8, y - 0.8, 0.9, 0, Math.PI * 2); ctx.fill(); }
-    });
+    let attempt = 0;
+    function tryNext() {
+      if (attempt >= exts.length) return;
+      const src = `${key}${exts[attempt++]}?v=1.6`;
+      const img = new Image();
+      img.crossOrigin = "anonymous";
+      img.onload = () => {
+        spriteCache[key].img = isMap ? img : processCutout(img);
+        spriteCache[key].ready = true;
+        delete thumbCache[key];
+        if (onSpriteLoadedCb) onSpriteLoadedCb(key);
+      };
+      img.onerror = tryNext;
+      img.src = src;
+    }
+    tryNext();
   }
 
-  function renderFallbackDogModel(ctx, type, lv) {
-    const bodyCol = type === 'guanyu' ? '#1c6b50' :
-                    type === 'zhaoyun' ? '#475569' :
-                    type === 'zhangfei' ? '#7a2020' :
-                    type === 'zhuge' ? '#1e40af' :
-                    type === 'lubu' ? '#5e172c' : '#b7791f';
-    const trimCol = lv >= 5 ? '#fef08a' : '#e5bc66';
-    const pawCol = type === 'guanyu' ? '#634435' :
-                   type === 'zhaoyun' ? '#f2be63' :
-                   type === 'zhangfei' ? '#d97332' :
-                   type === 'zhuge' ? '#f8fafc' :
-                   type === 'lubu' ? '#fff7ed' : '#ffffff';
+  function preloadAll(cb) {
+    onSpriteLoadedCb = cb;
+    ["map_courtyard", "map_bathhouse"].forEach(k => loadSprite(k, true));
+    Object.keys(HEROES).forEach(k => loadSprite(k, false));
+    [
+      "boss_vet",
+      "enemy_slime", "enemy_dryer", "enemy_clipper",
+      "enemy_shadow", "enemy_shield", "enemy_assassin", "enemy_medic"
+    ].forEach(k => loadSprite(k, false));
+  }
 
-    // 披風
-    ctx.fillStyle = bodyCol;
+  // 生成介面用頭像 DataURL（優先使用高清精靈，否則自動繪製可愛水墨立繪備援）
+  function getPortrait(key, kind, lv) {
+    const cacheKey = `${key}_${lv || 1}`;
+    if (thumbCache[cacheKey]) return thumbCache[cacheKey];
+
+    const c = document.createElement("canvas");
+    c.width = 112;
+    c.height = 112;
+    const ctx = c.getContext("2d");
+
+    // 玉金水墨背景光暈
+    const g = ctx.createRadialGradient(56, 48, 8, 56, 56, 56);
+    g.addColorStop(0, "#fffaf0");
+    g.addColorStop(1, "#e2d3b1");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 112, 112);
+
+    const sp = spriteCache[key];
+    if (sp && sp.ready && sp.img) {
+      const iw = sp.img.width;
+      const ih = sp.img.height;
+      const sc = Math.min(98 / iw, 98 / ih);
+      const dw = iw * sc;
+      const dh = ih * sc;
+      ctx.drawImage(sp.img, (112 - dw) / 2, (112 - dh) / 2 + 2, dw, dh);
+    } else if (kind === "enemy") {
+      drawFallbackEnemy(ctx, key, 56, 66, 36, 0);
+    } else {
+      drawFallbackHero(ctx, key, 56, 74, 42, 0);
+    }
+
+    if (lv && lv >= 3) {
+      ctx.strokeStyle = lv >= 5 ? "#f5be3d" : "#3ba57b";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(3, 3, 106, 106);
+    }
+
+    const url = c.toDataURL("image/png");
+    thumbCache[cacheKey] = url;
+    return url;
+  }
+
+  // 圓角矩形相容方法
+  function roundRect(ctx, x, y, w, h, r) {
     ctx.beginPath();
-    ctx.moveTo(-13, 0); ctx.quadraticCurveTo(-24, 10, -20, 22);
-    ctx.lineTo(15, 20); ctx.quadraticCurveTo(18, 9, 13, 0);
-    ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = INK; ctx.lineWidth = 1.8; ctx.stroke();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
 
-    // 腳掌與戰甲
-    ctx.fillStyle = pawCol;
-    ctx.beginPath(); ctx.ellipse(-7, 19, 5, 3.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-    ctx.beginPath(); ctx.ellipse(7, 19, 5, 3.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-
-    const ag = ctx.createLinearGradient(-14, 2, 14, 18);
-    ag.addColorStop(0, bodyCol); ag.addColorStop(1, '#121917');
-    ctx.fillStyle = ag;
-    rr(ctx, -14, 1, 28, 17, 7); ctx.fill();
-    ctx.strokeStyle = INK; ctx.lineWidth = 2; ctx.stroke();
-    ctx.strokeStyle = trimCol; ctx.lineWidth = 1.4;
-    rr(ctx, -11, 3.5, 22, 12, 5); ctx.stroke();
-    ctx.fillStyle = '#2a1c14'; ctx.fillRect(-13, 11, 26, 4);
-    ctx.fillStyle = trimCol; ctx.beginPath(); ctx.arc(0, 13, 3.4, 0, Math.PI * 2); ctx.fill();
-
-    // 頭部
-    ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
-    if (type === 'guanyu') {
-      ctx.fillStyle = '#5a3d2f';
-      [[-14,-7,7],[14,-7,7]].forEach(([x,y,r]) => { ctx.beginPath(); ctx.arc(x,y,r,0,Math.PI*2); ctx.fill(); ctx.stroke(); });
-      ctx.fillStyle = '#75503d'; ctx.beginPath(); ctx.arc(0, -8, 14.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#1b735e'; ctx.beginPath(); ctx.arc(0, -15, 14.8, Math.PI, 0); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#cc3232'; rr(ctx, -15, -18, 30, 5.5, 2.5); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.moveTo(0,-27); ctx.lineTo(6,-18); ctx.lineTo(0,-15); ctx.lineTo(-6,-18); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#ffffff'; ctx.fillRect(-8, -12, 5.5, 3.5); ctx.fillRect(2.5, -12, 5.5, 3.5);
-      ctx.fillStyle = '#111'; ctx.fillRect(-5, -11.5, 2.5, 2.5); ctx.fillRect(5.5, -11.5, 2.5, 2.5);
-      ctx.fillStyle = '#141414'; ctx.beginPath(); ctx.moveTo(-11,-3); ctx.quadraticCurveTo(0,21,11,-3); ctx.closePath(); ctx.fill();
-    } else if (type === 'zhaoyun') {
-      ctx.fillStyle = '#c9882b';
-      ctx.beginPath(); ctx.ellipse(-14,-4,5.5,11.5,0.25,0,Math.PI*2); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.ellipse(14,-4,5.5,11.5,-0.25,0,Math.PI*2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#f2be63'; ctx.beginPath(); ctx.arc(0,-8,14.5,0,Math.PI*2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#e2e8f0'; ctx.beginPath(); ctx.moveTo(-11,-18); ctx.lineTo(0,-29); ctx.lineTo(11,-18); ctx.closePath(); ctx.fill(); ctx.stroke();
-      drawExpressiveEyes(ctx, -5.5, 5.5, -10, '#1e293b', true);
-    } else if (type === 'zhangfei') {
-      ctx.fillStyle = '#c85e22';
-      ctx.beginPath(); ctx.moveTo(-13,-14); ctx.lineTo(-15,-28); ctx.lineTo(-4,-19); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(13,-14); ctx.lineTo(15,-28); ctx.lineTo(4,-19); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#d46a29'; ctx.beginPath(); ctx.arc(0,-8,14.5,0,Math.PI*2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fff1d6'; ctx.beginPath(); ctx.ellipse(0,-2.5,11.5,7.5,0,0,Math.PI*2); ctx.fill();
-      drawExpressiveEyes(ctx, -5.5, 5.5, -8.5, '#111', false);
-    } else if (type === 'zhuge') {
-      ctx.fillStyle = '#1f2937'; ctx.beginPath(); ctx.arc(0,-8,14.5,0,Math.PI*2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#f8fafc'; ctx.beginPath(); ctx.ellipse(0,-2,8.5,6.5,0,0,Math.PI*2); ctx.fill();
-      ctx.fillStyle = '#1d4ed8'; rr(ctx, -10,-28,20,12,3); ctx.fill(); ctx.stroke();
-      drawExpressiveEyes(ctx, -5.5, 5.5, -9, '#38bdf8', true);
-    } else if (type === 'lubu') {
-      ctx.strokeStyle = '#f43f5e'; ctx.lineWidth = 2.6;
-      ctx.beginPath(); ctx.moveTo(-3,-24); ctx.bezierCurveTo(-18,-38,-30,-30,-34,-18); ctx.moveTo(3,-24); ctx.bezierCurveTo(18,-38,30,-30,34,-18); ctx.stroke();
-      ctx.strokeStyle = INK; ctx.lineWidth = 1.8;
-      ctx.fillStyle = '#d97706'; ctx.beginPath(); ctx.ellipse(-12,-19,6,12,-0.3,0,Math.PI*2); ctx.fill(); ctx.stroke();
-      ctx.beginPath(); ctx.ellipse(12,-19,6,12,0.3,0,Math.PI*2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#ea8a1e'; ctx.beginPath(); ctx.arc(0,-8,14,0,Math.PI*2); ctx.fill(); ctx.stroke();
-      drawExpressiveEyes(ctx, -5.5, 5.5, -9, '#b91c1c', false);
+  // 備援地圖繪製（當玩家還沒上傳 map_*.jpg 時依舊美觀清晰）
+  function drawFallbackMap(ctx, stage, time) {
+    const isBath = stage.id === "bathhouse";
+    const bg = ctx.createLinearGradient(0, 0, 0, MAP_H);
+    if (isBath) {
+      bg.addColorStop(0, "#d7e2d6");
+      bg.addColorStop(0.5, "#e6dfc9");
+      bg.addColorStop(1, "#c7d6cc");
     } else {
-      ctx.fillStyle = '#ffffff'; ctx.beginPath(); ctx.arc(0,-8,15,0,Math.PI*2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#f59e0b'; rr(ctx, -8,-24,16,6.5,2); ctx.fill(); ctx.stroke();
-      ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.arc(-5.5,-9,3,Math.PI,0); ctx.stroke(); ctx.beginPath(); ctx.arc(5.5,-9,3,Math.PI,0); ctx.stroke();
-      ctx.fillStyle = '#fb7185'; ctx.beginPath(); ctx.ellipse(0,-1,3.6,4.5,0,0,Math.PI*2); ctx.fill();
+      bg.addColorStop(0, "#cfd9c6");
+      bg.addColorStop(0.5, "#ded6be");
+      bg.addColorStop(1, "#c4ceb8");
     }
-  }
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, MAP_W, MAP_H);
 
-  function getFallbackDogCanvas(type) {
-    if (fallbackDogCanvasCache[type]) return fallbackDogCanvasCache[type];
-    const c = document.createElement('canvas');
-    c.width = 192; c.height = 192;
-    const ctx = c.getContext('2d');
-    ctx.translate(96, 114);
-    ctx.scale(2.5, 2.5);
-    renderFallbackDogModel(ctx, type, 1);
-    fallbackDogCanvasCache[type] = c;
-    return c;
-  }
-
-  function drawEnemySprite2D(ctx, type, r) {
-    if (type === 'slime') {
-      const sg = ctx.createRadialGradient(-5, -4, 2, 0, 2, r);
-      sg.addColorStop(0, '#fce7f3'); sg.addColorStop(0.6, '#f472b6'); sg.addColorStop(1, '#db2777');
-      ctx.fillStyle = sg; ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.arc(0, 2, r, Math.PI, 0); ctx.quadraticCurveTo(r, r * 0.85, 0, r * 0.85); ctx.quadraticCurveTo(-r, r * 0.85, -r, 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = 'rgba(255,255,255,0.85)'; ctx.beginPath(); ctx.ellipse(-6, -5, 5.5, 3, -0.5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(-5, 3, 2.4, 0, Math.PI * 2); ctx.arc(5, 3, 2.4, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#fb7185'; ctx.beginPath(); ctx.arc(0, 6.5, 2.2, 0, Math.PI * 2); ctx.fill();
-    } else if (type === 'bubble_shield') {
-      const bg = ctx.createRadialGradient(-4, -4, 2, 0, 0, r * 0.82);
-      bg.addColorStop(0, '#c7d2fe'); bg.addColorStop(1, '#4338ca');
-      ctx.fillStyle = bg; ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.arc(0, 0, r * 0.78, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#fef08a'; ctx.beginPath(); ctx.arc(-5.5, -2, 3.6, 0, Math.PI * 2); ctx.arc(5.5, -2, 3.6, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = '#1e1b4b'; ctx.beginPath(); ctx.arc(-5.5, -2, 1.7, 0, Math.PI * 2); ctx.arc(5.5, -2, 1.7, 0, Math.PI * 2); ctx.fill();
-    } else if (type === 'flea_assassin') {
-      ctx.fillStyle = '#3b155e'; ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.ellipse(0, 2, r * 0.96, r * 0.74, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#e11d48'; ctx.fillRect(-r * 0.78, -5, r * 1.56, 4.4);
-      ctx.beginPath(); ctx.moveTo(-r * 0.75, -3); ctx.lineTo(-r * 1.4, -7); ctx.lineTo(-r * 1.2, -1); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#f0abfc';
-      ctx.beginPath(); ctx.moveTo(-6, -1); ctx.lineTo(-1, 1); ctx.lineTo(-5, 3); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(6, -1); ctx.lineTo(1, 1); ctx.lineTo(5, 3); ctx.closePath(); ctx.fill();
-      ctx.strokeStyle = '#f1f5f9'; ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.moveTo(r * 0.65, 2); ctx.lineTo(r * 1.35, -5); ctx.stroke();
-    } else if (type === 'medic_syringe') {
-      ctx.fillStyle = '#e2e8f0'; ctx.strokeStyle = INK; ctx.lineWidth = 2;
-      rr(ctx, -r * 0.56, -r * 0.8, r * 1.12, r * 1.48, 6); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#22c55e'; ctx.fillRect(-r * 0.42, -2, r * 0.84, r * 0.56);
-      ctx.fillStyle = '#ffffff'; rr(ctx, -11, -r - 5, 22, 11, 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#ef4444'; ctx.fillRect(-2.2, -r - 3, 4.4, 7); ctx.fillRect(-4.5, -r - 0.8, 9, 2.4);
-      ctx.strokeStyle = '#94a3b8'; ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.moveTo(0, r * 0.68); ctx.lineTo(0, r * 1.12); ctx.stroke();
-      ctx.fillStyle = '#0f172a'; ctx.beginPath(); ctx.arc(-4.2, -6, 2.2, 0, Math.PI * 2); ctx.arc(4.2, -6, 2.2, 0, Math.PI * 2); ctx.fill();
-    } else if (type === 'dryer' || type === 'boss_dryer') {
-      const isBoss = type === 'boss_dryer';
-      const dg = ctx.createLinearGradient(-r, -r, r, r);
-      dg.addColorStop(0, isBoss ? '#fb7185' : '#fbcfe8'); dg.addColorStop(1, isBoss ? '#9d174d' : '#db2777');
-      ctx.fillStyle = dg; ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
-      rr(ctx, -r * 0.92, -r * 0.62, r * 1.65, r * 0.92, 9); ctx.fill(); ctx.stroke();
-      rr(ctx, -r * 0.16, r * 0.2, r * 0.46, r * 0.78, 4); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#1f2937'; ctx.fillRect(r * 0.68, -r * 0.46, r * 0.24, r * 0.6);
-      ctx.strokeStyle = INK; ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.moveTo(-8, -6); ctx.lineTo(3, -1); ctx.stroke();
-      ctx.fillStyle = INK; ctx.beginPath(); ctx.arc(-2, 0, 2.8, 0, Math.PI * 2); ctx.fill();
-    } else if (type === 'clipper' || type === 'boss_clipper') {
-      ctx.strokeStyle = INK; ctx.lineWidth = 2.6;
-      [[-1, -1], [-1, 1], [1, -1], [1, 1]].forEach(([sx, sy]) => {
-        ctx.beginPath(); ctx.moveTo(sx * 4, 4); ctx.lineTo(sx * (r * 0.92), 4 + sy * 4); ctx.lineTo(sx * (r * 1.08), r * 0.9); ctx.stroke();
-      });
-      const cg = ctx.createLinearGradient(-r, -r, r, r);
-      cg.addColorStop(0, '#f1f5f9'); cg.addColorStop(1, '#64748b');
-      ctx.fillStyle = cg; ctx.strokeStyle = INK; ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.moveTo(-r * 0.95, -r * 0.35); ctx.lineTo(r * 0.95, -r * 0.78); ctx.lineTo(r * 0.95, r * 0.45); ctx.lineTo(-r * 0.95, r * 0.28); ctx.closePath(); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#ef4444'; ctx.beginPath(); ctx.arc(3, -2, 3.4, 0, Math.PI * 2); ctx.fill();
-    } else if (type === 'boss_vet') {
-      ctx.fillStyle = '#1b1629'; ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#4c1d95';
-      ctx.beginPath(); ctx.moveTo(-16, -24); ctx.lineTo(-28, -40); ctx.lineTo(-6, -30); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.moveTo(16, -24); ctx.lineTo(28, -40); ctx.lineTo(6, -30); ctx.closePath(); ctx.fill();
-      ctx.fillStyle = '#e879f9'; ctx.beginPath(); ctx.arc(-9, -8, 4.5, 0, Math.PI * 2); ctx.arc(9, -8, 4.5, 0, Math.PI * 2); ctx.fill();
-    } else {
-      ctx.fillStyle = '#27272a'; ctx.strokeStyle = '#8b5cf6'; ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = '#c084fc'; ctx.fillRect(-6.5, -4, 4.5, 3.2); ctx.fillRect(2, -4, 4.5, 3.2);
+    // 石板格線
+    ctx.strokeStyle = "rgba(82, 92, 74, 0.14)";
+    ctx.lineWidth = 2;
+    for (let x = 0; x <= MAP_W; x += 64) {
+      ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, MAP_H); ctx.stroke();
     }
-  }
+    for (let y = 0; y <= MAP_H; y += 64) {
+      ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(MAP_W, y); ctx.stroke();
+    }
 
-  function getEnemyCanvas(type) {
-    if (type === 'boss_vet' && sprites.boss_vet) return sprites.boss_vet;
-    if (enemyCanvasCache[type]) return enemyCanvasCache[type];
-    const c = document.createElement('canvas');
-    c.width = 192; c.height = 192;
-    const ctx = c.getContext('2d');
-    const def = DG.ENEMIES[type];
-    const sc = def.isBoss ? 1.85 : 2.55;
-    ctx.translate(96, 102);
-    ctx.scale(sc, sc);
-    drawEnemySprite2D(ctx, type, Math.min(30, def.radius));
-    enemyCanvasCache[type] = c;
-    return c;
-  }
-
-  // =========================================================
-  // 2. UI 頭像輸出（軍帳選角、升級、DPS 戰報、敵情圖鑑共用）
-  // =========================================================
-  DG.getDogPortrait = function(type, lv = 1) {
-    const tier = lv >= 5 ? 5 : lv >= 3 ? 3 : 1;
-    const key = `${type}_${tier}`;
-    if (dogPortraitCache[key]) return dogPortraitCache[key];
-
-    const c = document.createElement('canvas');
-    c.width = 128; c.height = 128;
-    const ctx = c.getContext('2d');
-    const def = DG.DOGS[type];
-
-    const bg = ctx.createRadialGradient(64, 52, 10, 64, 64, 72);
-    bg.addColorStop(0, tier >= 5 ? '#2e5240' : '#1f3930');
-    bg.addColorStop(1, '#0d1613');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, 128, 128);
-
-    const aura = ctx.createRadialGradient(64, 60, 4, 64, 60, 58);
-    aura.addColorStop(0, def.color + '55');
-    aura.addColorStop(1, def.color + '00');
-    ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(64, 60, 58, 0, Math.PI * 2); ctx.fill();
-
-    ctx.strokeStyle = tier >= 5 ? 'rgba(253, 224, 71, 0.78)' : 'rgba(212, 166, 74, 0.45)';
-    ctx.lineWidth = tier >= 5 ? 2.8 : 2;
-    ctx.beginPath(); ctx.arc(64, 64, 55, 0, Math.PI * 2); ctx.stroke();
-
-    const src = sprites[type] || getFallbackDogCanvas(type);
+    // 古道石路
     ctx.save();
-    ctx.beginPath(); ctx.arc(64, 64, 53, 0, Math.PI * 2); ctx.clip();
-    ctx.drawImage(src, 6, 6, 116, 116);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    stage.path.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+    ctx.strokeStyle = isBath ? "#b4c5bc" : "#c5b798";
+    ctx.lineWidth = 76;
+    ctx.stroke();
+    ctx.strokeStyle = isBath ? "#efe7d3" : "#ebe0c7";
+    ctx.lineWidth = 60;
+    ctx.stroke();
     ctx.restore();
 
-    const url = c.toDataURL('image/png');
-    dogPortraitCache[key] = url;
-    return url;
-  };
-
-  DG.getEnemyPortrait = function(type) {
-    if (enemyPortraitCache[type]) return enemyPortraitCache[type];
-    const c = document.createElement('canvas');
-    c.width = 96; c.height = 96;
-    const ctx = c.getContext('2d');
-    const bg = ctx.createRadialGradient(48, 44, 6, 48, 48, 52);
-    bg.addColorStop(0, '#2c2238'); bg.addColorStop(1, '#111418');
-    ctx.fillStyle = bg; ctx.fillRect(0, 0, 96, 96);
-
-    const src = getEnemyCanvas(type);
-    ctx.drawImage(src, 8, 8, 80, 80);
-
-    // 若為護盾泡澡球，補上招牌半透明泡泡外圈
-    if (type === 'bubble_shield') {
-      ctx.strokeStyle = '#7dd3fc'; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(48, 50, 34, 0, Math.PI * 2); ctx.stroke();
+    // 裝飾水域
+    if (!isBath) {
+      ctx.save();
+      ctx.fillStyle = "#5aa4a0";
+      ctx.beginPath();
+      ctx.ellipse(400, 495, 130, 82, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#8a9884";
+      ctx.lineWidth = 8;
+      ctx.stroke();
+      ctx.restore();
+    } else {
+      // 澡堂溫泉池裝飾
+      [[140, 340, 75], [660, 340, 75], [500, 515, 58], [135, 650, 75], [670, 660, 75]].forEach(([x, y, r]) => {
+        ctx.fillStyle = "#76c9ca";
+        ctx.beginPath(); ctx.ellipse(x, y, r, r * 0.65, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#7c8b86"; ctx.lineWidth = 6; ctx.stroke();
+      });
     }
 
-    const url = c.toDataURL('image/png');
-    enemyPortraitCache[type] = url;
-    return url;
-  };
+    // 上方山門 & 下方祭壇標示
+    ctx.fillStyle = "#5d3522";
+    roundRect(ctx, 290, 95, 220, 90, 12);
+    ctx.fill();
+    ctx.strokeStyle = "#d9a541";
+    ctx.lineWidth = 4;
+    ctx.stroke();
+
+    ctx.fillStyle = "#3b8a6b";
+    ctx.beginPath();
+    ctx.arc(400, 845, 76, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#e6b84c";
+    ctx.lineWidth = 6;
+    ctx.stroke();
+  }
+
+  function drawFallbackHero(ctx, heroId, x, y, size, time) {
+    const h = HEROES[heroId] || HEROES.guanyu;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = h.color;
+    ctx.beginPath();
+    ctx.arc(0, -size * 0.45, size * 0.42, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#1e241d";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+    ctx.fillStyle = "#fff8e8";
+    ctx.font = `bold ${Math.round(size * 0.34)}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(h.name.slice(-2), 0, -size * 0.45);
+    ctx.restore();
+  }
+
+  function drawFallbackEnemy(ctx, spriteKey, x, y, size, time) {
+    ctx.save();
+    ctx.translate(x, y);
+    const col = spriteKey.includes("shield") ? "#6658c7"
+      : spriteKey.includes("assassin") ? "#8c2b59"
+      : spriteKey.includes("medic") ? "#2d9b72"
+      : spriteKey.includes("dryer") ? "#d44b35"
+      : "#d978a8";
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(0, -size * 0.45, size * 0.38, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#1e241d";
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+    ctx.restore();
+  }
 
   // =========================================================
-  // 3. 離屏繪製 3D 庭院地面高解析水墨石板＋S型古道貼圖
+  // 主繪製入口（每幀由 game.js 呼叫）
   // =========================================================
-  function buildGroundTexture() {
-    const W = 1200, H = 1500;
-    const c = document.createElement('canvas');
-    c.width = W; c.height = H;
-    const ctx = c.getContext('2d');
-    ctx.scale(W / DG.WORLD_W, H / DG.WORLD_H);
-    const rand = mulberry32(20261216);
+  function render(ctx, state, cam, viewW, viewH) {
+    const time = state.time;
+    const stage = state.stage;
 
-    const g = ctx.createLinearGradient(0, 0, 0, DG.WORLD_H);
-    g.addColorStop(0, '#5a685c');
-    g.addColorStop(0.5, '#687769');
-    g.addColorStop(1, '#526054');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, DG.WORLD_W, DG.WORLD_H);
+    ctx.save();
+    ctx.clearRect(0, 0, viewW, viewH);
 
-    // 溫潤青灰石磚
-    const bh = 46, bw = 68;
-    for (let row = 0; row * bh < DG.WORLD_H; row++) {
-      const y = row * bh;
-      const offset = (row % 2) * (bw / 2);
-      for (let x = -offset; x < DG.WORLD_W; x += bw) {
-        const shade = (rand() - 0.5) * 18;
-        const r = Math.round(118 + shade), gr = Math.round(130 + shade), b = Math.round(116 + shade);
-        ctx.fillStyle = `rgb(${r},${gr},${b})`;
-        ctx.fillRect(x + 1.8, y + 1.8, bw - 3.6, bh - 3.6);
-        ctx.fillStyle = 'rgba(255, 250, 232, 0.14)';
-        ctx.fillRect(x + 2, y + 2, bw - 4, 2.2);
-        if (rand() < 0.25) {
-          ctx.strokeStyle = 'rgba(42, 50, 44, 0.35)'; ctx.lineWidth = 1.1;
+    // 柔和水墨外框底色（極限拉伸時不露黑邊）
+    ctx.fillStyle = stage.id === "bathhouse" ? "#263330" : "#222b23";
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    // 震屏偏移
+    let sx = 0, sy = 0;
+    if (state.shakeTime > 0 && state.shakeEnabled) {
+      const mag = state.shakePower * (state.shakeTime / 0.22);
+      sx = (Math.random() - 0.5) * 2 * mag;
+      sy = (Math.random() - 0.5) * 2 * mag;
+    }
+
+    // 攝影機變換（自由平移 + 中心/雙指縮放）
+    ctx.translate(cam.x + sx, cam.y + sy);
+    ctx.scale(cam.scale, cam.scale);
+
+    // 1. 繪製滿版手繪地圖底圖
+    const mapSp = spriteCache[stage.mapSprite];
+    if (mapSp && mapSp.ready && mapSp.img) {
+      ctx.drawImage(mapSp.img, 0, 0, MAP_W, MAP_H);
+    } else {
+      drawFallbackMap(ctx, stage, time);
+    }
+
+    // 2. 動態行軍路徑指引（整備期更明顯，戰鬥期柔和）
+    drawPathOverlay(ctx, stage, state, time);
+
+    // 3. 汜水關專屬：泡泡滑道動態特效
+    if (stage.slipZones && stage.slipZones.length) {
+      drawSlipZones(ctx, stage.slipZones, time);
+    }
+
+    // 4. 鄰位三國犬絆連線（金色絲光）
+    drawAdjacencyLinks(ctx, state, time);
+
+    // 5. 選中／預覽射程圈與反隱八卦圈
+    drawRangeRings(ctx, state, time);
+
+    // 6. 翡翠石座（空座帶呼吸加號，已部署帶玉座光影）
+    drawPads(ctx, state, time);
+
+    // 7. Y 軸深度排序：把犬將與敵軍混合依腳底 y 座標從上到下繪製（真 2.5D 前後遮擋！）
+    const drawList = [];
+    for (const t of state.towers) {
+      drawList.push({ y: t.y, kind: "tower", obj: t });
+    }
+    for (const e of state.enemies) {
+      if (!e.dead) drawList.push({ y: e.y, kind: "enemy", obj: e });
+    }
+    drawList.sort((a, b) => a.y - b.y);
+
+    for (const item of drawList) {
+      if (item.kind === "tower") drawTower(ctx, item.obj, state, time);
+      else drawEnemy(ctx, item.obj, state, time);
+    }
+
+    // 8. 飛行彈道、雷電鏈、治療光束、刀氣衝擊波、粒子
+    drawProjectiles(ctx, state);
+    drawBeams(ctx, state);
+    drawParticles(ctx, state);
+
+    // 9. 環境生命力（燈籠微光、熱湯水蒸氣 / 飄浮金塵）
+    drawAtmosphere(ctx, stage, time);
+
+    // 10. 分色分級跳動傷害數字
+    drawFloatTexts(ctx, state);
+
+    ctx.restore();
+  }
+
+  function drawPathOverlay(ctx, stage, state, time) {
+    const pts = stage.path;
+    if (!pts || pts.length < 2) return;
+    const isPrep = state.phase === "prep";
+
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
+
+    ctx.strokeStyle = isPrep ? "rgba(255, 226, 128, 0.34)" : "rgba(255, 226, 128, 0.14)";
+    ctx.lineWidth = isPrep ? 10 : 6;
+    ctx.setLineDash([14, 14]);
+    ctx.lineDashOffset = -time * (isPrep ? 44 : 26);
+    ctx.stroke();
+
+    // 起點「入」與終點祭壇微光
+    if (isPrep) {
+      const p0 = pts[0];
+      ctx.setLineDash([]);
+      ctx.fillStyle = "rgba(184, 51, 42, 0.85)";
+      ctx.beginPath();
+      ctx.arc(p0.x, p0.y + 8, 16, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#fff4d8";
+      ctx.font = "900 13px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("敵", p0.x, p0.y + 9);
+    }
+    ctx.restore();
+  }
+
+  function drawSlipZones(ctx, zones, time) {
+    ctx.save();
+    for (let idx = 0; idx < zones.length; idx++) {
+      const z = zones[idx];
+      const pulse = 0.5 + 0.5 * Math.sin(time * 2.6 + idx * 1.4);
+      const grad = ctx.createRadialGradient(z.x, z.y, 6, z.x, z.y, z.r);
+      grad.addColorStop(0, `rgba(128, 232, 255, ${0.26 + pulse * 0.1})`);
+      grad.addColorStop(0.7, `rgba(182, 168, 255, ${0.18 + pulse * 0.08})`);
+      grad.addColorStop(1, "rgba(128, 232, 255, 0)");
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(z.x, z.y, z.r, z.r * 0.72, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = `rgba(150, 238, 255, ${0.42 + pulse * 0.28})`;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([7, 7]);
+      ctx.beginPath();
+      ctx.ellipse(z.x, z.y, z.r * 0.92, z.r * 0.65, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 飄浮小泡泡
+      for (let b = 0; b < 4; b++) {
+        const ang = time * 0.9 + b * 1.6 + idx;
+        const bx = z.x + Math.cos(ang) * (z.r * 0.52);
+        const by = z.y + Math.sin(ang * 1.2) * (z.r * 0.34) - ((time * 16 + b * 9) % 18);
+        const br = 3.5 + (b % 3) * 1.5;
+        ctx.fillStyle = "rgba(230, 250, 255, 0.55)";
+        ctx.strokeStyle = "rgba(120, 215, 255, 0.85)";
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.arc(bx, by, br, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+      }
+
+      // 清晰標籤
+      ctx.fillStyle = "rgba(18, 62, 86, 0.78)";
+      roundRect(ctx, z.x - 36, z.y - 10, 72, 20, 10);
+      ctx.fill();
+      ctx.fillStyle = "#d8f7ff";
+      ctx.font = "800 10.5px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText("🫧滑道 ⚡+30%", z.x, z.y);
+    }
+    ctx.restore();
+  }
+
+  function drawAdjacencyLinks(ctx, state, time) {
+    ctx.save();
+    // 1. 已生效的鄰位羈絆光絲
+    for (const link of state.bondLinks) {
+      const grad = ctx.createLinearGradient(link.x1, link.y1, link.x2, link.y2);
+      grad.addColorStop(0, link.color);
+      grad.addColorStop(0.5, "#fff2b3");
+      grad.addColorStop(1, link.color);
+      ctx.strokeStyle = grad;
+      ctx.lineWidth = 4;
+      ctx.globalAlpha = 0.68 + 0.22 * Math.sin(time * 4);
+      ctx.beginPath();
+      ctx.moveTo(link.x1, link.y1);
+      ctx.lineTo(link.x2, link.y2);
+      ctx.stroke();
+
+      // 流動光珠
+      const t = (time * 0.55) % 1;
+      const px = link.x1 + (link.x2 - link.x1) * t;
+      const py = link.y1 + (link.y2 - link.y1) * t;
+      ctx.fillStyle = "#fff8d6";
+      ctx.beginPath();
+      ctx.arc(px, py, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 2. 預選空石座時，顯示與周圍已有犬將的潛在鄰位虛線
+    if (state.selectedPadId !== null && state.previewHeroId) {
+      const pad = state.stage.pads[state.selectedPadId];
+      if (pad && !state.towers.find(t => t.padId === pad.id)) {
+        for (const t of state.towers) {
+          const d = Math.hypot(t.x - pad.x, t.y - pad.y);
+          if (d <= window.TD_DATA.ECON.adjDist) {
+            ctx.strokeStyle = "rgba(255, 222, 108, 0.85)";
+            ctx.lineWidth = 3;
+            ctx.setLineDash([8, 6]);
+            ctx.beginPath();
+            ctx.moveTo(pad.x, pad.y);
+            ctx.lineTo(t.x, t.y);
+            ctx.stroke();
+          }
+        }
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawRangeRings(ctx, state, time) {
+    ctx.save();
+    // 所有具反隱能力的犬將顯示淡藍偵測虛線
+    for (const t of state.towers) {
+      if (t.canSeeStealth) {
+        ctx.strokeStyle = "rgba(74, 185, 255, 0.28)";
+        ctx.lineWidth = 1.8;
+        ctx.setLineDash([6, 8]);
+        ctx.beginPath();
+        ctx.arc(t.x, t.y, t.effRange, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+    }
+    ctx.setLineDash([]);
+
+    // 選中塔座的射程圈
+    if (state.selectedPadId !== null) {
+      const pad = state.stage.pads[state.selectedPadId];
+      if (pad) {
+        const tower = state.towers.find(t => t.padId === pad.id);
+        let r = 0, isTrueSight = false;
+        if (tower) {
+          r = tower.effRange;
+          isTrueSight = tower.canSeeStealth;
+        } else if (state.previewHeroId) {
+          const h = HEROES[state.previewHeroId];
+          r = h.range;
+          isTrueSight = !!h.trueSight;
+        }
+        if (r > 0) {
+          ctx.fillStyle = isTrueSight ? "rgba(65, 175, 255, 0.14)" : "rgba(62, 184, 132, 0.14)";
+          ctx.strokeStyle = isTrueSight ? "rgba(92, 204, 255, 0.88)" : "rgba(246, 201, 91, 0.9)";
+          ctx.lineWidth = 2.6;
           ctx.beginPath();
-          const cx = x + 12 + rand() * 38, cy = y + 10 + rand() * 24;
-          ctx.moveTo(cx, cy); ctx.lineTo(cx + (rand() - 0.5) * 20, cy + (rand() - 0.5) * 15);
+          ctx.arc(pad.x, pad.y, r, 0, Math.PI * 2);
+          ctx.fill();
           ctx.stroke();
         }
       }
     }
+    ctx.restore();
+  }
 
-    // 青苔暈染
-    [[58,130,68],[735,165,72],[95,815,82],[715,790,68],[395,255,48],[412,620,62],[640,220,52],[150,460,56]].forEach(([mx,my,mr]) => {
-      const mg = ctx.createRadialGradient(mx, my, 4, mx, my, mr);
-      mg.addColorStop(0, 'rgba(76, 162, 102, 0.52)');
-      mg.addColorStop(0.65, 'rgba(54, 126, 78, 0.22)');
-      mg.addColorStop(1, 'rgba(38, 92, 60, 0)');
-      ctx.fillStyle = mg; ctx.beginPath(); ctx.arc(mx, my, mr, 0, Math.PI * 2); ctx.fill();
-    });
+  function drawPads(ctx, state, time) {
+    for (const pad of state.stage.pads) {
+      const hasTower = state.towers.some(t => t.padId === pad.id);
+      const isSel = state.selectedPadId === pad.id;
 
-    // S 型青石古道
-    ctx.save();
-    ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    const trace = () => {
+      ctx.save();
+      ctx.translate(pad.x, pad.y);
+
+      // 投影陰影
+      ctx.fillStyle = "rgba(15, 24, 18, 0.34)";
       ctx.beginPath();
-      ctx.moveTo(DG.PATH[0].x, DG.PATH[0].y);
-      for (let i = 1; i < DG.PATH.length; i++) ctx.lineTo(DG.PATH[i].x, DG.PATH[i].y);
-    };
-    ctx.strokeStyle = '#2d3730'; ctx.lineWidth = 74; trace(); ctx.stroke();
-    ctx.strokeStyle = '#8e9280'; ctx.lineWidth = 62; trace(); ctx.stroke();
-    ctx.strokeStyle = '#b4b29c'; ctx.lineWidth = 48; trace(); ctx.stroke();
-    ctx.strokeStyle = '#c8c4ad'; ctx.lineWidth = 34; trace(); ctx.stroke();
-    ctx.strokeStyle = 'rgba(255, 224, 130, 0.62)'; ctx.lineWidth = 2.6;
-    ctx.setLineDash([12, 16]); trace(); ctx.stroke(); ctx.setLineDash([]);
+      ctx.ellipse(0, 7, 36, 20, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 翡翠玉金底座
+      const grad = ctx.createRadialGradient(-6, -4, 4, 0, 0, 34);
+      if (isSel) {
+        grad.addColorStop(0, "#75e3b6");
+        grad.addColorStop(1, "#1e6e52");
+      } else if (hasTower) {
+        grad.addColorStop(0, "#50a884");
+        grad.addColorStop(1, "#205944");
+      } else {
+        grad.addColorStop(0, "#62c49c");
+        grad.addColorStop(1, "#266b51");
+      }
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 34, 19, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.strokeStyle = isSel ? "#ffe57a" : "#d9ab4e";
+      ctx.lineWidth = isSel ? 3.5 : 2.4;
+      ctx.stroke();
+
+      // 空石座呼吸「+」提示
+      if (!hasTower) {
+        const pulse = 0.72 + 0.28 * Math.sin(time * 3.5 + pad.id);
+        ctx.globalAlpha = pulse;
+        ctx.fillStyle = "#fff8dc";
+        ctx.font = "900 22px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("+", 0, -1);
+      }
+
+      // 選中旋轉金色準星
+      if (isSel) {
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = "#ffe57a";
+        ctx.lineWidth = 2.5;
+        ctx.setLineDash([8, 6]);
+        ctx.lineDashOffset = -time * 28;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 42, 25, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+  function drawTower(ctx, t, state, time) {
+    const hero = HEROES[t.heroId];
+    const sp = spriteCache[t.heroId];
+    // 角色比例放大 ~1.7 倍！依等級從 126px 成長到 150px
+    const baseSize = 124 + (t.level - 1) * 6.5;
+    const bob = Math.sin(time * 3.4 + t.padId) * 2.5;
+    const atkKick = t.atkAnim > 0 ? Math.sin(t.atkAnim * Math.PI) : 0;
+    const lungeX = atkKick * 12 * t.facing;
+    const stretchX = 1 + atkKick * 0.08;
+    const stretchY = 1 - atkKick * 0.06;
+
+    ctx.save();
+    ctx.translate(t.x + lungeX, t.y + 4);
+
+    // 劉備仁德光環 / 主公灑肉乾狂熱光圈
+    if (t.heroId === "liubei") {
+      ctx.strokeStyle = "rgba(246, 201, 91, 0.36)";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, t.effRange * 0.52, t.effRange * 0.3, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if (state.snackTimer > 0) {
+      ctx.strokeStyle = "rgba(255, 130, 68, 0.72)";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 42 + Math.sin(time * 12) * 3, 24, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Lv.3+ 專屬護身氣場
+    if (t.level >= 3) {
+      const aura = ctx.createRadialGradient(0, -32, 6, 0, -32, 54);
+      aura.addColorStop(0, t.level >= 5 ? "rgba(255, 224, 110, 0.34)" : "rgba(78, 212, 160, 0.25)");
+      aura.addColorStop(1, "rgba(255, 224, 110, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath();
+      ctx.arc(0, -32, 54, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // 腳底接觸陰影
+    ctx.fillStyle = "rgba(10, 18, 12, 0.38)";
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 30, 12, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 角色立繪（左右朝向 + 呼吸微晃 + 出招擠壓）
+    ctx.save();
+    ctx.translate(0, bob);
+    ctx.scale(t.facing * stretchX, stretchY);
+    if (sp && sp.ready && sp.img) {
+      const iw = sp.img.width;
+      const ih = sp.img.height;
+      const sc = baseSize / Math.max(iw, ih);
+      const dw = iw * sc;
+      const dh = ih * sc;
+      ctx.drawImage(sp.img, -dw / 2, -dh + 12, dw, dh);
+    } else {
+      drawFallbackHero(ctx, t.heroId, 0, 0, baseSize * 0.7, time);
+    }
     ctx.restore();
 
-    const tex = new THREE.CanvasTexture(c);
-    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
-    tex.anisotropy = 4;
-    tex.needsUpdate = true;
-    return tex;
-  }
-
-  // =========================================================
-  // 4. Three.js HD-2D 立體水墨庭院主引擎 (DG.Scene3D)
-  // =========================================================
-  const S = 0.1; // 2D 世界座標 10px = 3D 世界 1 單位
-  function w2x(x) { return (x - DG.WORLD_W / 2) * S; }
-  function w2z(y) { return (y - DG.WORLD_H / 2) * S; }
-
-  // 計算古道上某點的拱橋抬升高度（讓敵軍真的沿著 3D 朱紅拱橋走上走下！）
-  function getBridgeElevation(x, y) {
-    if (x < 342 || x > 458) return 0;
-    const onTop = Math.abs(y - 365) < 34;
-    const onBot = Math.abs(y - 515) < 34;
-    if (!onTop && !onBot) return 0;
-    const t = Math.max(0, Math.min(1, (x - 344) / 112));
-    return Math.sin(t * Math.PI) * 2.15;
-  }
-
-  function makeCircleTexture(colorInner, colorOuter, ringOnly) {
-    const c = document.createElement('canvas');
-    c.width = 128; c.height = 128;
-    const ctx = c.getContext('2d');
-    if (ringOnly) {
-      ctx.strokeStyle = colorInner;
-      ctx.lineWidth = 7;
-      ctx.setLineDash([14, 10]);
-      ctx.beginPath(); ctx.arc(64, 64, 56, 0, Math.PI * 2); ctx.stroke();
-    } else {
-      const g = ctx.createRadialGradient(64, 64, 6, 64, 64, 60);
-      g.addColorStop(0, colorInner);
-      g.addColorStop(1, colorOuter);
-      ctx.fillStyle = g;
-      ctx.beginPath(); ctx.arc(64, 64, 60, 0, Math.PI * 2); ctx.fill();
-    }
-    const tex = new THREE.CanvasTexture(c);
-    tex.needsUpdate = true;
-    return tex;
-  }
-
-  function makeBadgeTexture(text, bg, border, fg) {
-    const c = document.createElement('canvas');
-    c.width = 128; c.height = 48;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = bg;
-    rr(ctx, 8, 6, 112, 36, 16); ctx.fill();
-    ctx.strokeStyle = border; ctx.lineWidth = 3.5; ctx.stroke();
-    ctx.fillStyle = fg;
-    ctx.font = '900 22px "Noto Sans TC", sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(text, 64, 25);
-    const tex = new THREE.CanvasTexture(c);
-    tex.needsUpdate = true;
-    return tex;
-  }
-
-  function makePlaqueTexture(text) {
-    const c = document.createElement('canvas');
-    c.width = 256; c.height = 64;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#2e1810';
-    ctx.fillRect(0, 0, 256, 64);
-    ctx.strokeStyle = '#f5d078'; ctx.lineWidth = 6;
-    ctx.strokeRect(4, 4, 248, 56);
-    ctx.fillStyle = '#fce5a2';
-    ctx.font = '900 32px "Noto Sans TC", sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(text, 128, 34);
-    const tex = new THREE.CanvasTexture(c);
-    if (THREE.sRGBEncoding) tex.encoding = THREE.sRGBEncoding;
-    tex.needsUpdate = true;
-    return tex;
-  }
-
-  function makeIconTexture(emoji) {
-    const c = document.createElement('canvas');
-    c.width = 96; c.height = 96;
-    const ctx = c.getContext('2d');
-    ctx.font = '64px serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(emoji, 48, 52);
-    const tex = new THREE.CanvasTexture(c);
-    tex.needsUpdate = true;
-    return tex;
-  }
-
-  DG.Scene3D = {
-    ready: false,
-    renderer: null,
-    scene: null,
-    camera: null,
-    raycaster: null,
-    stageWrap: null,
-
-    // 攝影機球座標控制（含平滑阻尼）
-    camPreset: 0, // 0: 黃金立體 | 1: 戰術俯視 | 2: 低角鑑賞
-    yaw: 0,
-    targetYaw: 0,
-    pitch: 0.86,       // ~49° 經典 HD-2D 俯角
-    targetPitch: 0.86,
-    dist: 122,
-    targetDist: 122,
-    baseDist: 122,
-    focusX: 0,
-    focusZ: 1.5,
-    targetFocusX: 0,
-    targetFocusZ: 1.5,
-
-    // 場景動態元件參照
-    padGroups: [],
-    pickSpheres: [],
-    koiList: [],
-    lanternLights: [],
-    lanternCores: [],
-    bambooGroups: [],
-    dustPoints: null,
-    altarRing: null,
-    altarIcon: null,
-    waterRipple1: null,
-    waterRipple2: null,
-
-    // 選取預覽群組
-    selReticle: null,
-    rangeFillMesh: null,
-    rangeEdgeMesh: null,
-    bondLineGroup: null,
-
-    // 動態實體映射表
-    towerMap: new Map(),
-    enemyMap: new Map(),
-    projMap: new Map(),
-    effectMap: new Map(),
-    floatMap: new Map(),
-
-    // 共用資源
-    shared: {},
-
-    init(canvas, stageWrap) {
-      if (typeof THREE === 'undefined') {
-        throw new Error('Three.js 3D 引擎載入失敗，請檢查網路連線後重整網頁');
-      }
-      this.stageWrap = stageWrap;
-      this.raycaster = new THREE.Raycaster();
-
-      // WebGLRenderer
-      this.renderer = new THREE.WebGLRenderer({
-        canvas,
-        antialias: true,
-        powerPreference: 'high-performance',
-        alpha: false
-      });
-      this.renderer.shadowMap.enabled = true;
-      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-      if (THREE.sRGBEncoding) this.renderer.outputEncoding = THREE.sRGBEncoding;
-
-      // Scene ＋ 遠景水墨霧
-      this.scene = new THREE.Scene();
-      this.scene.background = new THREE.Color(0x273a34);
-      this.scene.fog = new THREE.FogExp2(0x273a34, 0.0022);
-
-      // PerspectiveCamera
-      this.camera = new THREE.PerspectiveCamera(40, 1, 1, 420);
-
-      // 共用材質與幾何體
-      this.shared.shadowTex = makeCircleTexture('rgba(0,0,0,0.58)', 'rgba(0,0,0,0)', false);
-      this.shared.sightRingTex = makeCircleTexture('#60a5fa', '#60a5fa', true);
-      this.shared.frenzyRingTex = makeCircleTexture('#facc15', '#facc15', true);
-      this.shared.bossAuraTex = makeCircleTexture('rgba(168,85,247,0.75)', 'rgba(168,85,247,0)', false);
-      this.shared.eyeTex = makeIconTexture('👁️');
-      this.shared.plusTex = makeBadgeTexture('＋', 'rgba(16,59,45,0.85)', '#6ee7b7', '#a7f3d0');
-      this.shared.bladeGeo = new THREE.ConeGeometry(0.42, 1.4, 4);
-      this.shared.bladeGeo.rotateX(Math.PI / 2);
-      this.shared.partGeo = new THREE.SphereGeometry(0.32, 6, 6);
-      this.shared.shieldGeo = new THREE.SphereGeometry(1, 16, 12);
-      this.shared.projOrbGeo = new THREE.SphereGeometry(0.6, 8, 8);
-      this.shared.projSpearGeo = new THREE.ConeGeometry(0.45, 2.4, 5);
-      this.shared.projSpearGeo.rotateX(Math.PI / 2);
-      this.shared.projCresGeo = new THREE.TorusGeometry(0.95, 0.24, 6, 12, Math.PI * 1.15);
-      this.shared.projCresGeo.rotateX(Math.PI / 2);
-      this.shared.lvBadgeCache = {};
-      this.shared.dogTexCache = {};
-      this.shared.enemyTexCache = {};
-
-      // 預載已完成的 PNG 轉為 Three Texture
-      SPRITE_KEYS.forEach(k => {
-        if (sprites[k] && !spriteTextures[k]) {
-          spriteTextures[k] = buildThreeTextureFromSource(sprites[k]);
-        }
-      });
-
-      this.buildLights();
-      this.buildWorld();
-      this.buildPads();
-      this.buildSelectionHelpers();
-
-      this.ready = true;
-      this.resize(60);
-    },
-
-    getDogTexture(type) {
-      if (spriteTextures[type]) return spriteTextures[type];
-      if (!this.shared.dogTexCache[type]) {
-        this.shared.dogTexCache[type] = buildThreeTextureFromSource(getFallbackDogCanvas(type));
-      }
-      return this.shared.dogTexCache[type];
-    },
-
-    getEnemyTexture(type) {
-      if (type === 'boss_vet' && spriteTextures.boss_vet) return spriteTextures.boss_vet;
-      if (!this.shared.enemyTexCache[type]) {
-        this.shared.enemyTexCache[type] = buildThreeTextureFromSource(getEnemyCanvas(type));
-      }
-      return this.shared.enemyTexCache[type];
-    },
-
-    getLvBadgeTex(lv) {
-      if (!this.shared.lvBadgeCache[lv]) {
-        const isMax = lv >= 5;
-        this.shared.lvBadgeCache[lv] = makeBadgeTexture(
-          `Lv.${lv}`, '#0e1714', isMax ? '#fef08a' : '#d4a64a', isMax ? '#fde047' : '#f8e6b8'
-        );
-      }
-      return this.shared.lvBadgeCache[lv];
-    },
-
-    refreshSpriteKey(key) {
-      if (!this.ready) return;
-      const tex = spriteTextures[key];
-      if (!tex) return;
-      this.towerMap.forEach((entry, tower) => {
-        if (tower.type === key && entry.sprite) {
-          entry.sprite.material.map = tex;
-          entry.sprite.material.needsUpdate = true;
-        }
-      });
-      if (key === 'boss_vet') {
-        this.enemyMap.forEach((entry, e) => {
-          if (e.type === 'boss_vet' && entry.sprite) {
-            entry.sprite.material.map = tex;
-            entry.sprite.material.needsUpdate = true;
-          }
-        });
-      }
-    },
-
-    buildLights() {
-      // 天地環境光（偏水墨青藍＋暖地反光）
-      const hemi = new THREE.HemisphereLight(0xf2fff8, 0x6c7a6b, 1.25);
-      this.scene.add(hemi);
-
-      // 主月光方向光（投射真實柔陰影）
-      const dir = new THREE.DirectionalLight(0xfff8e6, 1.25);
-      dir.position.set(36, 78, 32);
-      dir.castShadow = true;
-      dir.shadow.mapSize.width = 1024;
-      dir.shadow.mapSize.height = 1024;
-      dir.shadow.camera.near = 15;
-      dir.shadow.camera.far = 190;
-      const d = 62;
-      dir.shadow.camera.left = -d;
-      dir.shadow.camera.right = d;
-      dir.shadow.camera.top = d;
-      dir.shadow.camera.bottom = -d;
-      dir.shadow.bias = -0.0012;
-      this.scene.add(dir);
-    },
-
-    buildWorld() {
-      // 1. 庭院立體石台
-      const groundTex = buildGroundTexture();
-      const topMat = new THREE.MeshStandardMaterial({ map: groundTex, roughness: 0.88, metalness: 0.05 });
-      const sideMat = new THREE.MeshStandardMaterial({ color: 0x3b4941, roughness: 0.88 });
-      const baseGeo = new THREE.BoxGeometry(80, 6, 100);
-      const baseMesh = new THREE.Mesh(baseGeo, [sideMat, sideMat, topMat, sideMat, sideMat, sideMat]);
-      baseMesh.position.set(0, -3, 0);
-      baseMesh.receiveShadow = true;
-      this.scene.add(baseMesh);
-
-      // 外圍寬闊深色石坪襯底
-      const outerGeo = new THREE.PlaneGeometry(320, 320);
-      const outerMat = new THREE.MeshStandardMaterial({ color: 0x22332c, roughness: 0.95 });
-      const outer = new THREE.Mesh(outerGeo, outerMat);
-      outer.rotation.x = -Math.PI / 2;
-      outer.position.y = -6.02;
-      this.scene.add(outer);
-
-      // 2. 中央翡翠錦鯉荷花池 (x=400, y=442 => X=0, Z=-5.8)
-      const pondGroup = new THREE.Group();
-      pondGroup.position.set(0, 0.06, w2z(442));
-
-      // 碧水橢圓面
-      const waterGeo = new THREE.CircleGeometry(16.8, 36);
-      waterGeo.scale(1, 0.34, 1);
-      const waterMat = new THREE.MeshStandardMaterial({
-        color: 0x1e8a7a,
-        emissive: 0x0c423a,
-        roughness: 0.18,
-        metalness: 0.35
-      });
-      const water = new THREE.Mesh(waterGeo, waterMat);
-      water.rotation.x = -Math.PI / 2;
-      water.receiveShadow = true;
-      pondGroup.add(water);
-
-      // 水波紋擴散環
-      const ripMat = new THREE.MeshBasicMaterial({ color: 0x86efac, transparent: true, opacity: 0.25, side: THREE.DoubleSide });
-      this.waterRipple1 = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.0, 24), ripMat.clone());
-      this.waterRipple1.rotation.x = -Math.PI / 2;
-      this.waterRipple1.position.set(-4, 0.08, 0.4);
-      pondGroup.add(this.waterRipple1);
-
-      this.waterRipple2 = new THREE.Mesh(new THREE.RingGeometry(0.8, 1.0, 24), ripMat.clone());
-      this.waterRipple2.rotation.x = -Math.PI / 2;
-      this.waterRipple2.position.set(4.5, 0.08, -0.6);
-      pondGroup.add(this.waterRipple2);
-
-      // 26 顆立體池岸鵝卵石
-      const rockGeo = new THREE.DodecahedronGeometry(0.95, 0);
-      const rockMat1 = new THREE.MeshStandardMaterial({ color: 0x4b5852, roughness: 0.9 });
-      const rockMat2 = new THREE.MeshStandardMaterial({ color: 0x39443f, roughness: 0.92 });
-      for (let i = 0; i < 26; i++) {
-        const a = (i / 26) * Math.PI * 2;
-        const rock = new THREE.Mesh(rockGeo, i % 2 === 0 ? rockMat1 : rockMat2);
-        rock.position.set(Math.cos(a) * 17.0, 0.25, Math.sin(a) * 5.8);
-        rock.scale.set(1.2, 0.55, 0.9);
-        rock.rotation.y = a;
-        rock.castShadow = true;
-        rock.receiveShadow = true;
-        pondGroup.add(rock);
-      }
-
-      // 立體荷葉＋盛開粉荷花
-      const leafMat = new THREE.MeshStandardMaterial({ color: 0x247c53, roughness: 0.7 });
-      const petalMat = new THREE.MeshStandardMaterial({ color: 0xf9a8d4, emissive: 0x3b0a22, roughness: 0.5 });
-      const stamenMat = new THREE.MeshBasicMaterial({ color: 0xfde047 });
-      [[-11.2, -0.3, 1.8, true], [-8.2, 1.4, 1.3, false], [9.8, -1.1, 1.9, true], [12.4, 1.1, 1.3, false]].forEach(([lx, lz, lr, flower]) => {
-        const leaf = new THREE.Mesh(new THREE.CylinderGeometry(lr, lr, 0.14, 14, 1, false, 0.2, Math.PI * 1.82), leafMat);
-        leaf.position.set(lx, 0.12, lz);
-        pondGroup.add(leaf);
-        if (flower) {
-          const fg = new THREE.Group();
-          fg.position.set(lx, 0.35, lz);
-          for (let p = 0; p < 6; p++) {
-            const pt = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.75, 4), petalMat);
-            const pa = (p / 6) * Math.PI * 2;
-            pt.position.set(Math.cos(pa) * 0.42, 0.15, Math.sin(pa) * 0.42);
-            pt.rotation.z = -Math.cos(pa) * 0.6;
-            pt.rotation.x = Math.sin(pa) * 0.6;
-            fg.add(pt);
-          }
-          const core = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 8), stamenMat);
-          fg.add(core);
-          pondGroup.add(fg);
-        }
-      });
-
-      // 3 條真正 3D 游動錦鯉
-      const koiColors = [0xf97316, 0xfff7ed, 0xef4444];
-      for (let k = 0; k < 3; k++) {
-        const kg = new THREE.Group();
-        const kMat = new THREE.MeshStandardMaterial({ color: koiColors[k], roughness: 0.3 });
-        const body = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), kMat);
-        body.scale.set(2.2, 0.65, 0.9);
-        kg.add(body);
-        const tail = new THREE.Mesh(new THREE.ConeGeometry(0.42, 0.95, 4), kMat);
-        tail.rotation.z = Math.PI / 2;
-        tail.position.set(-1.15, 0, 0);
-        kg.add(tail);
-        kg.position.y = 0.22;
-        pondGroup.add(kg);
-        this.koiList.push({ group: kg, tail, rx: 7.4 + k * 2.5, rz: 1.9 + k * 0.75, speed: 0.45 + k * 0.11, phase: k * 2.1 });
-      }
-      this.scene.add(pondGroup);
-
-      // 3. 兩座真 3D 拱形朱紅木橋（橫跨錦鯉池上下古道）
-      this.buildBridge3D(0, w2z(365));
-      this.buildBridge3D(0, w2z(515));
-
-      // 4. 上方 3D 墨影山門與青瓦矮牆
-      this.buildGate3D();
-
-      // 5. 下方 3D 武聖肉乾八卦祭壇
-      this.buildAltar3D();
-
-      // 6. 四角 3D 古風石燈籠（內含真實暖黃 PointLight！）
-      [[64, 88], [736, 88], [64, 906], [736, 906]].forEach(([lx, ly]) => {
-        this.buildLantern3D(w2x(lx), w2z(ly));
-      });
-
-      // 7. 四周 3D 水墨搖曳竹林
-      const bambooPos = [
-        [36, -44], [38, -37], [34, -47],
-        [-36, -43], [-38, -36],
-        [37, 36], [35, 44],
-        [-37, 38], [-35, 45]
-      ];
-      bambooPos.forEach(([bx, bz], idx) => this.buildBamboo3D(bx, bz, idx));
-
-      // 8. 飄浮 3D 水墨金塵粒子
-      const count = 65;
-      const pos = new Float32Array(count * 3);
-      const cols = new Float32Array(count * 3);
-      const cGold = new THREE.Color(0xfde047);
-      const cJade = new THREE.Color(0x6ee7b7);
-      for (let i = 0; i < count; i++) {
-        pos[i * 3] = (Math.random() - 0.5) * 76;
-        pos[i * 3 + 1] = 1.2 + Math.random() * 14;
-        pos[i * 3 + 2] = (Math.random() - 0.5) * 94;
-        const c = i % 3 === 0 ? cJade : cGold;
-        cols[i * 3] = c.r; cols[i * 3 + 1] = c.g; cols[i * 3 + 2] = c.b;
-      }
-      const pGeo = new THREE.BufferGeometry();
-      pGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-      pGeo.setAttribute('color', new THREE.BufferAttribute(cols, 3));
-      const pMat = new THREE.PointsMaterial({ size: 0.85, vertexColors: true, transparent: true, opacity: 0.72 });
-      this.dustPoints = new THREE.Points(pGeo, pMat);
-      this.scene.add(this.dustPoints);
-    },
-
-    buildBridge3D(cx, cz) {
-      const g = new THREE.Group();
-      g.position.set(cx, 0, cz);
-      const woodMat = new THREE.MeshStandardMaterial({ color: 0x9c3b2c, roughness: 0.72 });
-      const railMat = new THREE.MeshStandardMaterial({ color: 0xd44d3b, roughness: 0.58 });
-      const goldMat = new THREE.MeshStandardMaterial({ color: 0xf5d078, roughness: 0.35, metalness: 0.65 });
-
-      const steps = 11;
-      const span = 11.4;
-      const plankW = span / steps + 0.14;
-      for (let i = 0; i < steps; i++) {
-        const t = (i + 0.5) / steps;
-        const px = -span / 2 + t * span;
-        const py = Math.sin(t * Math.PI) * 2.15;
-        const slope = Math.cos(t * Math.PI) * 0.42;
-        const plank = new THREE.Mesh(new THREE.BoxGeometry(plankW, 0.45, 6.2), woodMat);
-        plank.position.set(px, py + 0.15, 0);
-        plank.rotation.z = slope;
-        plank.castShadow = true;
-        plank.receiveShadow = true;
-        g.add(plank);
-      }
-
-      // 兩側立柱、金珠與弧形扶手
-      [-2.95, 2.95].forEach(rz => {
-        [0.04, 0.5, 0.96].forEach(t => {
-          const px = -span / 2 + t * span;
-          const py = Math.sin(t * Math.PI) * 2.15;
-          const post = new THREE.Mesh(new THREE.BoxGeometry(0.45, 2.3, 0.45), railMat);
-          post.position.set(px, py + 1.25, rz);
-          post.castShadow = true;
-          g.add(post);
-          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.36, 8, 8), goldMat);
-          orb.position.set(px, py + 2.55, rz);
-          g.add(orb);
-        });
-        // 兩段斜向欄杆
-        [-0.25, 0.25].forEach((side, idx) => {
-          const rail = new THREE.Mesh(new THREE.BoxGeometry(span * 0.52, 0.34, 0.34), railMat);
-          rail.position.set(side * span, 2.25, rz);
-          rail.rotation.z = idx === 0 ? 0.36 : -0.36;
-          rail.castShadow = true;
-          g.add(rail);
-        });
-      });
-
-      this.scene.add(g);
-    },
-
-    buildGate3D() {
-      const g = new THREE.Group();
-      g.position.set(0, 0, w2z(42));
-
-      const wallMat = new THREE.MeshStandardMaterial({ color: 0x2c3832, roughness: 0.9 });
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0x153e35, roughness: 0.65, metalness: 0.15 });
-      const colMat = new THREE.MeshStandardMaterial({ color: 0x56625a, roughness: 0.72 });
-      const goldMat = new THREE.MeshStandardMaterial({ color: 0xe5bc66, roughness: 0.35, metalness: 0.7 });
-
-      // 左右庭院圍牆與青瓦檐
-      [-24.5, 24.5].forEach(wx => {
-        const wall = new THREE.Mesh(new THREE.BoxGeometry(29, 4.4, 2.2), wallMat);
-        wall.position.set(wx, 2.2, -1);
-        wall.castShadow = true; wall.receiveShadow = true;
-        g.add(wall);
-        const cap = new THREE.Mesh(new THREE.BoxGeometry(29.8, 0.9, 3.0), roofMat);
-        cap.position.set(wx, 4.7, -1);
-        cap.castShadow = true;
-        g.add(cap);
-      });
-
-      // 山門石階
-      const step = new THREE.Mesh(new THREE.BoxGeometry(18, 0.7, 5.5), wallMat);
-      step.position.set(0, 0.35, 1.2);
-      step.receiveShadow = true;
-      g.add(step);
-
-      // 兩側盤龍大圓柱
-      [-7.4, 7.4].forEach(px => {
-        const col = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.2, 9.2, 12), colMat);
-        col.position.set(px, 4.6, 0);
-        col.castShadow = true;
-        g.add(col);
-        [2.2, 5.0, 7.6].forEach(ry => {
-          const ring = new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.16, 6, 16), goldMat);
-          ring.rotation.x = Math.PI / 2;
-          ring.position.set(px, ry, 0);
-          g.add(ring);
-        });
-      });
-
-      // 門楣與深墨幽影門洞
-      const beam = new THREE.Mesh(new THREE.BoxGeometry(17.5, 2.0, 2.6), new THREE.MeshStandardMaterial({ color: 0x3b1f18, roughness: 0.8 }));
-      beam.position.set(0, 8.6, 0);
-      beam.castShadow = true;
-      g.add(beam);
-
-      // 雙層青瓦飛簷大屋頂
-      const roof1 = new THREE.Mesh(new THREE.BoxGeometry(22.5, 1.4, 6.2), roofMat);
-      roof1.position.set(0, 10.2, 0);
-      roof1.castShadow = true;
-      g.add(roof1);
-
-      const roof2 = new THREE.Mesh(new THREE.ConeGeometry(11.5, 3.6, 4), roofMat);
-      roof2.rotation.y = Math.PI / 4;
-      roof2.scale.set(1.35, 1, 0.45);
-      roof2.position.set(0, 12.6, 0);
-      roof2.castShadow = true;
-      g.add(roof2);
-
-      // 屋脊金條
-      const ridge = new THREE.Mesh(new THREE.BoxGeometry(14, 0.45, 0.55), goldMat);
-      ridge.position.set(0, 14.35, 0);
-      g.add(ridge);
-
-      // 「墨影山門」金字立體牌匾
-      const plaqueTex = makePlaqueTexture('墨 影 山 門');
-      const plaque = new THREE.Mesh(
-        new THREE.BoxGeometry(10.5, 2.6, 0.45),
-        new THREE.MeshBasicMaterial({ map: plaqueTex })
-      );
-      plaque.position.set(0, 8.6, 1.5);
-      g.add(plaque);
-
-      this.scene.add(g);
-    },
-
-    buildAltar3D() {
-      const g = new THREE.Group();
-      g.position.set(0, 0, w2z(930));
-
-      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x21352d, roughness: 0.65 });
-      const goldMat = new THREE.MeshStandardMaterial({ color: 0xe5bc66, roughness: 0.3, metalness: 0.72 });
-
-      // 雙層八角玉金祭台
-      const base1 = new THREE.Mesh(new THREE.CylinderGeometry(5.0, 5.6, 0.9, 8), stoneMat);
-      base1.position.y = 0.45;
-      base1.castShadow = true; base1.receiveShadow = true;
-      g.add(base1);
-
-      const trim1 = new THREE.Mesh(new THREE.CylinderGeometry(5.15, 5.15, 0.22, 8), goldMat);
-      trim1.position.y = 0.85;
-      g.add(trim1);
-
-      const base2 = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 4.0, 0.7, 8), stoneMat);
-      base2.position.y = 1.25;
-      base2.castShadow = true;
-      g.add(base2);
-
-      // 發光旋轉翡翠符文陣
-      const ringMat = new THREE.MeshBasicMaterial({ map: makeCircleTexture('#34d399', '#34d399', true), transparent: true, opacity: 0.85, side: THREE.DoubleSide });
-      this.altarRing = new THREE.Mesh(new THREE.PlaneGeometry(11.5, 11.5), ringMat);
-      this.altarRing.rotation.x = -Math.PI / 2;
-      this.altarRing.position.y = 0.14;
-      g.add(this.altarRing);
-
-      // 柔和神光光柱
-      const beamMat = new THREE.MeshBasicMaterial({ color: 0xfde047, transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false });
-      const beam = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.0, 9.5, 16, 1, true), beamMat);
-      beam.position.y = 6.2;
-      g.add(beam);
-
-      // 漂浮發光肉乾聖物立牌
-      const meatMat = new THREE.SpriteMaterial({ map: makeIconTexture('🍖'), transparent: true });
-      this.altarIcon = new THREE.Sprite(meatMat);
-      this.altarIcon.scale.set(4.5, 4.5, 1);
-      this.altarIcon.position.y = 4.2;
-      g.add(this.altarIcon);
-
-      this.scene.add(g);
-    },
-
-    buildLantern3D(x, z) {
-      const g = new THREE.Group();
-      g.position.set(x, 0, z);
-      const stoneMat = new THREE.MeshStandardMaterial({ color: 0x45504a, roughness: 0.85 });
-      const roofMat = new THREE.MeshStandardMaterial({ color: 0x26352e, roughness: 0.7 });
-
-      const base = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.9, 2.6), stoneMat);
-      base.position.y = 0.45; base.castShadow = true; g.add(base);
-
-      const pillar = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.8, 3.4, 6), stoneMat);
-      pillar.position.y = 2.6; pillar.castShadow = true; g.add(pillar);
-
-      const coreMat = new THREE.MeshBasicMaterial({ color: 0xffe58f });
-      const core = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.6, 1.5), coreMat);
-      core.position.y = 5.0; g.add(core);
-
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(2.4, 1.6, 4), roofMat);
-      cap.rotation.y = Math.PI / 4;
-      cap.position.y = 6.5; cap.castShadow = true; g.add(cap);
-
-      // 真實暖黃點光源照亮周圍石磚與武將！
-      const light = new THREE.PointLight(0xffbe5c, 1.45, 34, 1.6);
-      light.position.set(0, 5.4, 0);
-      g.add(light);
-
-      this.lanternLights.push(light);
-      this.lanternCores.push(core);
-      this.scene.add(g);
-    },
-
-    buildBamboo3D(x, z, seed) {
-      const g = new THREE.Group();
-      g.position.set(x, 0, z);
-      const stalkMat = new THREE.MeshStandardMaterial({ color: 0x2c7858, roughness: 0.68 });
-      const leafMat = new THREE.MeshStandardMaterial({ color: 0x3ba072, roughness: 0.6, side: THREE.DoubleSide });
-
+    // Lv.5 環繞翡翠飛刃
+    if (t.level >= 5) {
       for (let i = 0; i < 3; i++) {
-        const h = 12 + ((seed + i) % 4) * 3.2;
-        const ox = (i - 1) * 1.4;
-        const oz = ((i % 2) - 0.5) * 1.3;
-        const stalk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, h, 6), stalkMat);
-        stalk.position.set(ox, h / 2, oz);
-        stalk.rotation.z = (i - 1) * 0.04;
-        stalk.castShadow = true;
-        g.add(stalk);
-
-        for (let l = 0; l < 4; l++) {
-          const leaf = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 0.85), leafMat);
-          const la = (l / 4) * Math.PI * 2 + seed;
-          leaf.position.set(ox + Math.cos(la) * 1.2, h - 1.5 - l * 1.4, oz + Math.sin(la) * 1.2);
-          leaf.rotation.y = -la;
-          leaf.rotation.x = 0.45;
-          g.add(leaf);
-        }
+        const ang = time * 3.2 + (i * Math.PI * 2) / 3;
+        const bx = Math.cos(ang) * 46;
+        const by = -46 + Math.sin(ang) * 18;
+        ctx.save();
+        ctx.translate(bx, by);
+        ctx.rotate(ang + Math.PI / 2);
+        ctx.fillStyle = "#7cf2c0";
+        ctx.strokeStyle = "#194a38";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(0, -10);
+        ctx.lineTo(5, 4);
+        ctx.lineTo(0, 10);
+        ctx.lineTo(-5, 4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+        ctx.restore();
       }
-      this.bambooGroups.push({ group: g, seed });
-      this.scene.add(g);
-    },
-
-    buildPads() {
-      const jadeMat = new THREE.MeshStandardMaterial({ color: 0x2b8565, roughness: 0.38, metalness: 0.12 });
-      const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4a64a, roughness: 0.32, metalness: 0.7 });
-      const pickMat = new THREE.MeshBasicMaterial({ visible: false });
-
-      DG.PADS.forEach(pad => {
-        const g = new THREE.Group();
-        g.position.set(w2x(pad.x), 0, w2z(pad.y));
-
-        const base = new THREE.Mesh(new THREE.CylinderGeometry(3.15, 3.55, 0.78, 8), jadeMat);
-        base.position.y = 0.39;
-        base.castShadow = true;
-        base.receiveShadow = true;
-        g.add(base);
-
-        const rim = new THREE.Mesh(new THREE.TorusGeometry(3.22, 0.15, 6, 8), goldMat);
-        rim.rotation.x = Math.PI / 2;
-        rim.rotation.z = Math.PI / 8;
-        rim.position.y = 0.78;
-        g.add(rim);
-
-        // 空石座發光「＋」漂浮標記
-        const plusSprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.shared.plusTex, transparent: true }));
-        plusSprite.scale.set(2.8, 1.15, 1);
-        plusSprite.position.y = 1.65;
-        g.add(plusSprite);
-
-        // 隱形加大點擊球（手機單手怎麼轉 3D 都超好點！）
-        const pickMesh = new THREE.Mesh(new THREE.SphereGeometry(4.3, 10, 8), pickMat);
-        pickMesh.position.y = 1.2;
-        pickMesh.userData.padId = pad.id;
-        g.add(pickMesh);
-
-        this.scene.add(g);
-        this.padGroups.push({ id: pad.id, group: g, plusSprite });
-        this.pickSpheres.push(pickMesh);
-      });
-    },
-
-    buildSelectionHelpers() {
-      // 3D 旋轉金準星環
-      const retMat = new THREE.MeshBasicMaterial({ map: this.shared.frenzyRingTex, transparent: true, opacity: 0.95, side: THREE.DoubleSide, depthWrite: false });
-      this.selReticle = new THREE.Mesh(new THREE.PlaneGeometry(8.8, 8.8), retMat);
-      this.selReticle.rotation.x = -Math.PI / 2;
-      this.selReticle.position.y = 0.86;
-      this.selReticle.visible = false;
-      this.scene.add(this.selReticle);
-
-      // 貼地射程光圈（填充＋虛線外邊）
-      this.rangeFillMesh = new THREE.Mesh(
-        new THREE.CircleGeometry(1, 48),
-        new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false })
-      );
-      this.rangeFillMesh.rotation.x = -Math.PI / 2;
-      this.rangeFillMesh.position.y = 0.24;
-      this.rangeFillMesh.visible = false;
-      this.scene.add(this.rangeFillMesh);
-
-      this.rangeEdgeMesh = new THREE.Mesh(
-        new THREE.RingGeometry(0.96, 1.0, 48),
-        new THREE.MeshBasicMaterial({ color: 0x34d399, transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false })
-      );
-      this.rangeEdgeMesh.rotation.x = -Math.PI / 2;
-      this.rangeEdgeMesh.position.y = 0.26;
-      this.rangeEdgeMesh.visible = false;
-      this.scene.add(this.rangeEdgeMesh);
-
-      // 3D 羈絆預覽空中拋物線群組
-      this.bondLineGroup = new THREE.Group();
-      this.scene.add(this.bondLineGroup);
-    },
-
-    // =========================================================
-    // 攝影機控制 API（支援 3 種電影視角、單指旋轉傾斜、雙指縮放）
-    // =========================================================
-    resize(fpsCap) {
-      if (!this.ready || !this.stageWrap) return;
-      const rect = this.stageWrap.getBoundingClientRect();
-      const w = Math.max(240, rect.width || window.innerWidth || 360);
-      const h = Math.max(220, rect.height || window.innerHeight * 0.72 || 480);
-
-      const maxDpr = fpsCap === 30 ? 1.25 : 2;
-      this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, maxDpr));
-      this.renderer.setSize(w, h, false);
-
-      const aspect = w / h;
-      this.camera.aspect = aspect;
-      this.camera.updateProjectionMatrix();
-
-      // 依直立／展開／橫向自動算出完美包覆 10 座石座的最佳鏡頭距離
-      const fitDist = aspect < 0.78 ? (98 / Math.max(0.58, aspect * 1.24))
-                    : aspect < 1.15 ? 104
-                    : 96;
-      const ratio = this.baseDist > 0 ? (this.targetDist / this.baseDist) : 1;
-      this.baseDist = fitDist;
-      this.targetDist = Math.max(52, Math.min(205, fitDist * ratio));
-      this.updateCameraTransform(1, 0);
-    },
-
-    orbit(dx, dy) {
-      this.targetYaw -= dx * 0.0068;
-      this.targetPitch = Math.max(0.42, Math.min(1.36, this.targetPitch + dy * 0.0052));
-    },
-
-    zoomByFactor(factor) {
-      this.targetDist = Math.max(48, Math.min(205, this.targetDist / factor));
-    },
-
-    setPreset(idx) {
-      this.camPreset = idx % 3;
-      this.targetFocusX = 0;
-      if (this.camPreset === 0) {
-        // 黃金 HD-2D 立體
-        this.targetYaw = 0;
-        this.targetPitch = 0.86;
-        this.targetDist = this.baseDist;
-        this.targetFocusZ = 1.5;
-      } else if (this.camPreset === 1) {
-        // 戰術鳥瞰俯視
-        this.targetYaw = 0;
-        this.targetPitch = 1.30;
-        this.targetDist = this.baseDist * 1.06;
-        this.targetFocusZ = 0.5;
-      } else {
-        // 電影低角斜視鑑賞
-        this.targetYaw = -0.36;
-        this.targetPitch = 0.54;
-        this.targetDist = this.baseDist * 0.78;
-        this.targetFocusZ = 4.0;
-      }
-      return this.camPreset;
-    },
-
-    resetCamera() {
-      this.setPreset(0);
-    },
-
-    isCameraModified() {
-      return Math.abs(this.targetYaw) > 0.06 ||
-             Math.abs(this.targetPitch - 0.86) > 0.08 ||
-             Math.abs(this.targetDist - this.baseDist) > 6;
-    },
-
-    updateCameraTransform(lerpAmt, shakeMag) {
-      this.yaw += (this.targetYaw - this.yaw) * lerpAmt;
-      this.pitch += (this.targetPitch - this.pitch) * lerpAmt;
-      this.dist += (this.targetDist - this.dist) * lerpAmt;
-      this.focusX += (this.targetFocusX - this.focusX) * lerpAmt;
-      this.focusZ += (this.targetFocusZ - this.focusZ) * lerpAmt;
-
-      const horiz = Math.cos(this.pitch) * this.dist;
-      const cx = this.focusX + Math.sin(this.yaw) * horiz;
-      const cy = Math.sin(this.pitch) * this.dist;
-      const cz = this.focusZ + Math.cos(this.yaw) * horiz;
-
-      const sx = shakeMag > 0 ? (Math.random() - 0.5) * shakeMag * 0.25 : 0;
-      const sy = shakeMag > 0 ? (Math.random() - 0.5) * shakeMag * 0.25 : 0;
-
-      this.camera.position.set(cx + sx, Math.max(8, cy + sy), cz);
-      this.camera.lookAt(this.focusX, 1.5, this.focusZ);
-    },
-
-    // Three.js Raycaster 3D 射線點選石座
-    pickPad(clientX, clientY) {
-      if (!this.ready) return null;
-      const rect = this.renderer.domElement.getBoundingClientRect();
-      const ndc = new THREE.Vector2(
-        ((clientX - rect.left) / rect.width) * 2 - 1,
-        -((clientY - rect.top) / rect.height) * 2 + 1
-      );
-      this.raycaster.setFromCamera(ndc, this.camera);
-      const hits = this.raycaster.intersectObjects(this.pickSpheres, false);
-      if (hits.length > 0) return hits[0].object.userData.padId;
-      return null;
-    },
-
-    // =========================================================
-    // 5. 每幀同步遊戲狀態至 3D 場景並渲染
-    // =========================================================
-    syncAndRender(state, helpers) {
-      if (!this.ready) return;
-      const time = state.time;
-
-      // 5.1 攝影機阻尼平滑與微震屏
-      this.updateCameraTransform(0.14, state.shakeMag);
-
-      // 5.2 動態環境動畫（錦鯉、水波、燈籠呼吸光、搖曳竹林、祭壇聖物、金塵）
-      this.koiList.forEach(k => {
-        const ang = time * k.speed + k.phase;
-        const kx = Math.cos(ang) * k.rx;
-        const kz = Math.sin(ang) * k.rz;
-        const dir = Math.atan2(-Math.cos(ang) * k.rz, -Math.sin(ang) * k.rx);
-        k.group.position.set(kx, 0.22, kz);
-        k.group.rotation.y = dir;
-        k.tail.rotation.y = Math.sin(time * 10 + k.phase) * 0.42;
-      });
-
-      const r1 = (time * 0.4) % 1;
-      const r2 = (time * 0.4 + 0.5) % 1;
-      this.waterRipple1.scale.setScalar(1 + r1 * 4.2);
-      this.waterRipple1.material.opacity = (1 - r1) * 0.34;
-      this.waterRipple2.scale.setScalar(1 + r2 * 4.2);
-      this.waterRipple2.material.opacity = (1 - r2) * 0.34;
-
-      this.lanternLights.forEach((lt, idx) => {
-        lt.intensity = 1.38 + Math.sin(time * 3.4 + idx * 1.3) * 0.24;
-      });
-
-      this.bambooGroups.forEach(b => {
-        b.group.rotation.z = Math.sin(time * 1.35 + b.seed) * 0.032;
-        b.group.rotation.x = Math.cos(time * 1.1 + b.seed) * 0.02;
-      });
-
-      if (this.altarRing) this.altarRing.rotation.z = time * 0.65;
-      if (this.altarIcon) this.altarIcon.position.y = 4.2 + Math.sin(time * 3.0) * 0.45;
-
-      if (this.dustPoints) {
-        this.dustPoints.rotation.y = time * 0.025;
-        this.dustPoints.position.y = Math.sin(time * 0.9) * 0.6;
-      }
-
-      // 5.3 同步 10 座翡翠石座空位「＋」標記
-      this.padGroups.forEach(pg => {
-        const occupied = !!helpers.getTowerAtPad(pg.id);
-        pg.plusSprite.visible = !occupied;
-        if (!occupied) {
-          pg.plusSprite.position.y = 1.65 + Math.sin(time * 3.2 + pg.id) * 0.25;
-          pg.plusSprite.material.opacity = 0.72 + Math.sin(time * 3.2 + pg.id) * 0.25;
-        }
-      });
-
-      // 5.4 選中石座預覽（3D 旋轉準星、貼地射程圈、3D 空中羈絆拋物線）
-      this.syncSelectionPreview(state, helpers, time);
-
-      // 5.5 同步犬將 3D 立牌
-      this.syncTowers(state, helpers, time);
-
-      // 5.6 同步敵軍 3D 立牌＋立體 3D 護盾球
-      this.syncEnemies(state, time);
-
-      // 5.7 同步 3D 飛行彈道
-      this.syncProjectiles(state);
-
-      // 5.8 同步 3D 光束、治療線、衝擊波、爆裂粒子
-      this.syncEffects(state);
-
-      // 5.9 同步 3D 空間彈跳傷害數字
-      this.syncFloats(state);
-
-      this.renderer.render(this.scene, this.camera);
-    },
-
-    syncSelectionPreview(state, helpers, time) {
-      // 清空上一幀羈絆弧線
-      while (this.bondLineGroup.children.length > 0) {
-        const ch = this.bondLineGroup.children.pop();
-        if (ch.geometry) ch.geometry.dispose();
-        if (ch.material) ch.material.dispose();
-      }
-
-      if (state.selectedPadId === null) {
-        this.selReticle.visible = false;
-        this.rangeFillMesh.visible = false;
-        this.rangeEdgeMesh.visible = false;
-        return;
-      }
-
-      const pad = DG.PADS[state.selectedPadId];
-      const existing = helpers.getTowerAtPad(pad.id);
-      const rng = (existing ? helpers.computeTowerStats(existing).range : DG.DOGS[state.previewDogType].range) * S;
-      const hasSight = existing ? helpers.towerHasTrueSight(existing) : !!DG.DOGS[state.previewDogType].trueSight;
-      const colHex = hasSight ? 0x60a5fa : new THREE.Color(existing ? DG.DOGS[existing.type].color : DG.DOGS[state.previewDogType].color).getHex();
-
-      const px = w2x(pad.x), pz = w2z(pad.y);
-      this.selReticle.visible = true;
-      this.selReticle.position.set(px, 0.86, pz);
-      this.selReticle.rotation.z = time * 1.4;
-
-      this.rangeFillMesh.visible = true;
-      this.rangeFillMesh.position.set(px, 0.24, pz);
-      this.rangeFillMesh.scale.set(rng, rng, 1);
-      this.rangeFillMesh.material.color.setHex(colHex);
-
-      this.rangeEdgeMesh.visible = true;
-      this.rangeEdgeMesh.position.set(px, 0.26, pz);
-      this.rangeEdgeMesh.scale.set(rng, rng, 1);
-      this.rangeEdgeMesh.material.color.setHex(colHex);
-
-      // 3D 空中羈絆與劉備光環弧線
-      const checkType = existing ? existing.type : state.previewDogType;
-      state.towers.forEach(other => {
-        if (other.padId === pad.id) return;
-        const d2d = Math.hypot(pad.x - other.x, pad.y - other.y);
-        const isNeighbor = d2d <= 245 && (checkType === 'liubei' || other.type === 'liubei');
-        const sharesBond = DG.BONDS.some(b => b.req.includes(checkType) && b.req.includes(other.type) && checkType !== other.type);
-        if (isNeighbor || sharesBond) {
-          const p0 = new THREE.Vector3(px, 2.2, pz);
-          const p2 = new THREE.Vector3(w2x(other.x), 2.2, w2z(other.y));
-          const mid = new THREE.Vector3((p0.x + p2.x) / 2, 7.2, (p0.z + p2.z) / 2);
-          const curve = new THREE.QuadraticBezierCurve3(p0, mid, p2);
-          const pts = curve.getPoints(18);
-          const geo = new THREE.BufferGeometry().setFromPoints(pts);
-          const mat = new THREE.LineBasicMaterial({ color: isNeighbor ? 0xfacc15 : 0x34d399 });
-          this.bondLineGroup.add(new THREE.Line(geo, mat));
-        }
-      });
-    },
-
-    syncTowers(state, helpers, time) {
-      const alive = new Set(state.towers);
-      this.towerMap.forEach((entry, tower) => {
-        if (!alive.has(tower)) {
-          this.scene.remove(entry.group);
-          entry.sprite.material.dispose();
-          entry.auraMat.dispose();
-          this.towerMap.delete(tower);
-        }
-      });
-
-      const frenzy = state.lordFrenzy > 0;
-      state.towers.forEach(t => {
-        let entry = this.towerMap.get(t);
-        if (!entry) {
-          const def = DG.DOGS[t.type];
-          const grp = new THREE.Group();
-          grp.position.set(w2x(t.x), 0.78, w2z(t.y));
-
-          // 接觸圓影
-          const sh = new THREE.Mesh(
-            new THREE.PlaneGeometry(5.6, 5.6),
-            new THREE.MeshBasicMaterial({ map: this.shared.shadowTex, transparent: true, depthWrite: false })
-          );
-          sh.rotation.x = -Math.PI / 2;
-          sh.position.y = 0.04;
-          grp.add(sh);
-
-          // Lv.3+ 護身光環
-          const auraMat = new THREE.MeshBasicMaterial({
-            map: makeCircleTexture(def.color, 'rgba(0,0,0,0)', false),
-            transparent: true, opacity: 0, depthWrite: false
-          });
-          const aura = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 7.6), auraMat);
-          aura.rotation.x = -Math.PI / 2;
-          aura.position.y = 0.06;
-          grp.add(aura);
-
-          // 反隱真視藍圈
-          const sightMesh = new THREE.Mesh(
-            new THREE.PlaneGeometry(7.6, 7.6),
-            new THREE.MeshBasicMaterial({ map: this.shared.sightRingTex, transparent: true, opacity: 0.78, depthWrite: false })
-          );
-          sightMesh.rotation.x = -Math.PI / 2;
-          sightMesh.position.y = 0.09;
-          sightMesh.visible = false;
-          grp.add(sightMesh);
-
-          // 主公灑肉乾狂熱金圈
-          const frenzyMesh = new THREE.Mesh(
-            new THREE.PlaneGeometry(8.4, 8.4),
-            new THREE.MeshBasicMaterial({ map: this.shared.frenzyRingTex, transparent: true, opacity: 0.9, depthWrite: false })
-          );
-          frenzyMesh.rotation.x = -Math.PI / 2;
-          frenzyMesh.position.y = 0.11;
-          frenzyMesh.visible = false;
-          grp.add(frenzyMesh);
-
-          // HD-2D 高清犬將立牌 Sprite
-          const sprMat = new THREE.SpriteMaterial({ map: this.getDogTexture(t.type), transparent: true });
-          const sprite = new THREE.Sprite(sprMat);
-          sprite.center.set(0.5, 0.08);
-          sprite.position.y = 0.1;
-          grp.add(sprite);
-
-          // 等級銘牌
-          const lvSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.getLvBadgeTex(t.lv), transparent: true }));
-          lvSpr.scale.set(3.2, 1.2, 1);
-          lvSpr.position.set(0, 0.95, 2.2);
-          grp.add(lvSpr);
-
-          // 反隱眼徽章
-          const eyeSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.shared.eyeTex, transparent: true }));
-          eyeSpr.scale.set(2.0, 2.0, 1);
-          eyeSpr.position.set(3.2, 10.2, 0);
-          eyeSpr.visible = false;
-          grp.add(eyeSpr);
-
-          // Lv.5 環繞 3D 飛刃群組
-          const bladeGrp = new THREE.Group();
-          const bCount = t.type === 'guanyu' ? 4 : 3;
-          const bMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(def.color) });
-          for (let i = 0; i < bCount; i++) {
-            const b = new THREE.Mesh(this.shared.bladeGeo, bMat);
-            const a = (i / bCount) * Math.PI * 2;
-            b.position.set(Math.cos(a) * 4.9, 5.2, Math.sin(a) * 4.9);
-            b.rotation.y = -a;
-            bladeGrp.add(b);
-          }
-          bladeGrp.visible = false;
-          grp.add(bladeGrp);
-
-          this.scene.add(grp);
-          entry = { group: grp, sprite, auraMat, sightMesh, frenzyMesh, lvSpr, eyeSpr, bladeGrp, lastLv: t.lv };
-          this.towerMap.set(t, entry);
-        }
-
-        // 動態更新：呼吸、攻擊前衝擠壓、朝向翻轉、等級進化
-        const seed = t.padId * 1.7;
-        const recoil = t.animRecoil || 0;
-        const bob = Math.sin(time * 3.5 + seed) * 0.24;
-        const baseSz = t.lv >= 5 ? 12.8 : t.lv >= 3 ? 11.8 : 10.8;
-
-        const facingRight = Math.cos(t.aimAngle || 0) > 0.18;
-        const flipX = (t.type === 'guanyu' || t.type === 'zhaoyun' || t.type === 'lubu' || t.type === 'zhuge')
-          ? (facingRight ? -1 : 1)
-          : (Math.cos(t.aimAngle || 0) < -0.18 ? -1 : 1);
-
-        const lungeX = recoil * Math.cos(t.aimAngle || 0) * 0.95;
-        const lungeZ = recoil * Math.sin(t.aimAngle || 0) * 0.95;
-        entry.sprite.position.set(lungeX, 0.12 + bob, lungeZ);
-        entry.sprite.scale.set(flipX * baseSz * (1 + recoil * 0.13), baseSz * (1 - recoil * 0.08), 1);
-
-        entry.auraMat.opacity = t.lv >= 5 ? 0.65 : t.lv >= 3 ? 0.38 : 0;
-        const hasSight = helpers.towerHasTrueSight(t);
-        entry.sightMesh.visible = hasSight;
-        if (hasSight) entry.sightMesh.rotation.z = time * 0.9;
-        entry.eyeSpr.visible = hasSight;
-
-        entry.frenzyMesh.visible = frenzy;
-        if (frenzy) {
-          entry.frenzyMesh.rotation.z = -time * 2.2;
-          const fs = 1 + Math.sin(time * 10) * 0.06;
-          entry.frenzyMesh.scale.set(fs, fs, 1);
-        }
-
-        entry.bladeGrp.visible = t.lv >= 5;
-        if (t.lv >= 5) {
-          entry.bladeGrp.rotation.y = time * 2.8;
-          entry.bladeGrp.position.y = Math.sin(time * 4) * 0.35;
-        }
-
-        if (entry.lastLv !== t.lv) {
-          entry.lastLv = t.lv;
-          entry.lvSpr.material.map = this.getLvBadgeTex(t.lv);
-          entry.lvSpr.material.needsUpdate = true;
-        }
-      });
-    },
-
-    updateHpCanvas(entry, e) {
-      const ratio = Math.max(0, Math.min(1, e.hp / e.maxHp));
-      const shRatio = e.maxShield > 0 ? Math.max(0, Math.min(1, e.shield / e.maxShield)) : 0;
-      const key = `${Math.round(ratio * 40)}_${Math.round(shRatio * 40)}`;
-      if (entry.lastHpKey === key) return;
-      entry.lastHpKey = key;
-
-      const c = entry.hpCanvas;
-      const ctx = c.getContext('2d');
-      ctx.clearRect(0, 0, c.width, c.height);
-
-      // 血條
-      ctx.fillStyle = 'rgba(0,0,0,0.82)';
-      ctx.fillRect(4, 14, 120, 14);
-      ctx.fillStyle = e.isBoss ? '#c084fc' : (ratio > 0.45 ? '#22c55e' : '#ef4444');
-      ctx.fillRect(6, 16, Math.round(116 * ratio), 10);
-
-      // 護盾條
-      if (shRatio > 0) {
-        ctx.fillStyle = 'rgba(0,0,0,0.82)';
-        ctx.fillRect(4, 2, 120, 10);
-        ctx.fillStyle = '#38bdf8';
-        ctx.fillRect(6, 4, Math.round(116 * shRatio), 6);
-      }
-      entry.hpTex.needsUpdate = true;
-    },
-
-    syncEnemies(state, time) {
-      const alive = new Set(state.enemies);
-      this.enemyMap.forEach((entry, e) => {
-        if (!alive.has(e)) {
-          this.scene.remove(entry.group);
-          entry.sprite.material.dispose();
-          entry.hpTex.dispose();
-          entry.hpSpr.material.dispose();
-          if (entry.shieldMesh) entry.shieldMesh.material.dispose();
-          this.enemyMap.delete(e);
-        }
-      });
-
-      state.enemies.forEach(e => {
-        let entry = this.enemyMap.get(e);
-        if (!entry) {
-          const grp = new THREE.Group();
-
-          // 接觸圓影
-          const shSize = e.isBoss ? 8.2 : 4.2;
-          const sh = new THREE.Mesh(
-            new THREE.PlaneGeometry(shSize, shSize),
-            new THREE.MeshBasicMaterial({ map: this.shared.shadowTex, transparent: true, depthWrite: false })
-          );
-          sh.rotation.x = -Math.PI / 2;
-          sh.position.y = 0.08;
-          grp.add(sh);
-
-          // Boss 專屬旋轉紫焰魔陣
-          let bossAura = null;
-          if (e.isBoss) {
-            bossAura = new THREE.Mesh(
-              new THREE.PlaneGeometry(12.5, 12.5),
-              new THREE.MeshBasicMaterial({ map: this.shared.bossAuraTex, transparent: true, opacity: 0.82, depthWrite: false })
-            );
-            bossAura.rotation.x = -Math.PI / 2;
-            bossAura.position.y = 0.12;
-            grp.add(bossAura);
-          }
-
-          // 高清敵軍立牌 Sprite
-          const sprMat = new THREE.SpriteMaterial({ map: this.getEnemyTexture(e.type), transparent: true, color: 0xffffff });
-          const sprite = new THREE.Sprite(sprMat);
-          sprite.center.set(0.5, 0.06);
-          grp.add(sprite);
-
-          // 真 3D 透明反光泡泡護盾球體！
-          let shieldMesh = null;
-          if (e.maxShield > 0) {
-            const sMat = new THREE.MeshPhongMaterial({
-              color: 0x7dd3fc,
-              emissive: 0x0c4a6e,
-              specular: 0xffffff,
-              shininess: 95,
-              transparent: true,
-              opacity: 0.42,
-              depthWrite: false
-            });
-            shieldMesh = new THREE.Mesh(this.shared.shieldGeo, sMat);
-            const sr = e.isBoss ? 6.8 : 3.9;
-            shieldMesh.scale.setScalar(sr);
-            shieldMesh.position.y = sr * 0.92;
-            grp.add(shieldMesh);
-          }
-
-          // 血條＋護盾條 Sprite
-          const hpCanvas = document.createElement('canvas');
-          hpCanvas.width = 128; hpCanvas.height = 32;
-          const hpTex = new THREE.CanvasTexture(hpCanvas);
-          const hpSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: hpTex, transparent: true }));
-          const hpW = e.isBoss ? 8.2 : 4.6;
-          hpSpr.scale.set(hpW, hpW * 0.25, 1);
-          hpSpr.position.y = e.isBoss ? 15.6 : 8.2;
-          grp.add(hpSpr);
-
-          // 顯形破隱標記 👁️
-          let eyeSpr = null;
-          if (e.stealth) {
-            eyeSpr = new THREE.Sprite(new THREE.SpriteMaterial({ map: this.shared.eyeTex, transparent: true }));
-            eyeSpr.scale.set(2.0, 2.0, 1);
-            eyeSpr.position.y = 9.8;
-            eyeSpr.visible = false;
-            grp.add(eyeSpr);
-          }
-
-          this.scene.add(grp);
-          entry = { group: grp, sprite, shieldMesh, bossAura, hpCanvas, hpTex, hpSpr, eyeSpr, lastHpKey: '' };
-          this.enemyMap.set(e, entry);
-        }
-
-        // 位置同步（上拱橋會自動沿橋拱抬升！）
-        const by = getBridgeElevation(e.x, e.y);
-        const hop = e.stunTimer > 0 ? 0 : Math.abs(Math.sin(time * 7.5 + e.prog * 0.08)) * 0.45;
-        entry.group.position.set(w2x(e.x), by, w2z(e.y));
-
-        const baseSz = e.type === 'boss_vet' ? 15.6 : e.isBoss ? 12.6 : (e.radius * 0.34);
-        const hitSq = e.hitFlash > 0 ? 1.16 : 1;
-        entry.sprite.position.y = 0.1 + hop;
-        entry.sprite.scale.set(baseSz * hitSq, baseSz * (2 - hitSq), 1);
-
-        // 受擊閃白 / 減速泛冰藍 / 潛行半透明
-        const isHidden = e.stealth && e.revealedTimer <= 0;
-        entry.sprite.material.opacity = isHidden ? (0.26 + Math.sin(time * 9) * 0.08) : 1.0;
-        if (e.hitFlash > 0) entry.sprite.material.color.setHex(0xffffff);
-        else if (e.slowTimer > 0) entry.sprite.material.color.setHex(0x93c5fd);
-        else if (e.stunTimer > 0) entry.sprite.material.color.setHex(0xfef08a);
-        else entry.sprite.material.color.setHex(0xffffff);
-
-        if (entry.shieldMesh) {
-          entry.shieldMesh.visible = e.shield > 0;
-          if (e.shield > 0) {
-            entry.shieldMesh.rotation.y = time * 1.4;
-            const pulse = 1 + Math.sin(time * 6) * 0.04;
-            const sr = (e.isBoss ? 6.8 : 3.9) * pulse;
-            entry.shieldMesh.scale.setScalar(sr);
-          }
-        }
-        if (entry.bossAura) entry.bossAura.rotation.z = -time * 1.1;
-        if (entry.eyeSpr) entry.eyeSpr.visible = e.stealth && e.revealedTimer > 0;
-
-        entry.hpSpr.material.opacity = isHidden ? 0.32 : 1.0;
-        this.updateHpCanvas(entry, e);
-      });
-    },
-
-    syncProjectiles(state) {
-      const alive = new Set(state.projs);
-      this.projMap.forEach((mesh, p) => {
-        if (!alive.has(p)) {
-          this.scene.remove(mesh);
-          mesh.material.dispose();
-          this.projMap.delete(p);
-        }
-      });
-
-      state.projs.forEach(p => {
-        let mesh = this.projMap.get(p);
-        if (!mesh) {
-          const geo = p.kind === 'crescent' ? this.shared.projCresGeo :
-                      p.kind === 'spear' ? this.shared.projSpearGeo : this.shared.projOrbGeo;
-          const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(p.color) });
-          mesh = new THREE.Mesh(geo, mat);
-          this.scene.add(mesh);
-          this.projMap.set(p, mesh);
-        }
-        const by = getBridgeElevation(p.x, p.y);
-        mesh.position.set(w2x(p.x), 2.8 + by, w2z(p.y));
-        mesh.rotation.y = -(p.angle || 0) + Math.PI / 2;
-      });
-    },
-
-    syncEffects(state) {
-      const alive = new Set(state.effects);
-      this.effectMap.forEach((obj, ef) => {
-        if (!alive.has(ef)) {
-          this.scene.remove(obj);
-          if (obj.geometry && obj.geometry !== this.shared.partGeo) obj.geometry.dispose();
-          if (obj.material) obj.material.dispose();
-          this.effectMap.delete(ef);
-        }
-      });
-
-      state.effects.forEach(ef => {
-        const alpha = Math.max(0, ef.life / ef.maxLife);
-        let obj = this.effectMap.get(ef);
-        if (!obj) {
-          if (ef.kind === 'beam' || ef.kind === 'heal') {
-            const p1 = new THREE.Vector3(w2x(ef.x1), 3.0, w2z(ef.y1));
-            const p2 = new THREE.Vector3(w2x(ef.x2), 2.6, w2z(ef.y2));
-            const dist3 = Math.max(0.2, p1.distanceTo(p2));
-            const rad = ef.kind === 'heal' ? 0.22 : Math.max(0.18, (ef.w || 3) * 0.085);
-            const geo = new THREE.CylinderGeometry(rad, rad, dist3, 6);
-            geo.translate(0, dist3 / 2, 0);
-            geo.rotateX(Math.PI / 2);
-            const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(ef.color), transparent: true, opacity: 0.92 });
-            obj = new THREE.Mesh(geo, mat);
-            obj.position.copy(p1);
-            obj.lookAt(p2);
-          } else if (ef.kind === 'ring') {
-            const geo = new THREE.RingGeometry(0.76, 1.0, 28);
-            const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(ef.color), transparent: true, opacity: 0.85, side: THREE.DoubleSide, depthWrite: false });
-            obj = new THREE.Mesh(geo, mat);
-            obj.rotation.x = -Math.PI / 2;
-            obj.position.set(w2x(ef.x), 0.5 + getBridgeElevation(ef.x, ef.y), w2z(ef.y));
-          } else {
-            const mat = new THREE.MeshBasicMaterial({ color: new THREE.Color(ef.color), transparent: true, opacity: 0.9 });
-            obj = new THREE.Mesh(this.shared.partGeo, mat);
-            obj.position.set(w2x(ef.x), 2.4 + Math.random() * 1.4, w2z(ef.y));
-          }
-          this.scene.add(obj);
-          this.effectMap.set(ef, obj);
-        }
-
-        if (ef.kind === 'ring') {
-          const r3 = ef.r * S * (1.15 - alpha * 0.45);
-          obj.scale.set(r3, r3, 1);
-          obj.material.opacity = alpha * 0.85;
-        } else if (ef.kind === 'part') {
-          obj.position.x = w2x(ef.x);
-          obj.position.z = w2z(ef.y);
-          obj.position.y += 0.05;
-          obj.material.opacity = alpha;
-          obj.scale.setScalar(Math.max(0.3, alpha * 1.2));
-        } else {
-          obj.material.opacity = alpha;
-        }
-      });
-    },
-
-    syncFloats(state) {
-      const alive = new Set(state.floats);
-      this.floatMap.forEach((spr, f) => {
-        if (!alive.has(f)) {
-          this.scene.remove(spr);
-          if (spr.material.map) spr.material.map.dispose();
-          spr.material.dispose();
-          this.floatMap.delete(f);
-        }
-      });
-
-      state.floats.forEach(f => {
-        let spr = this.floatMap.get(f);
-        if (!spr) {
-          const c = document.createElement('canvas');
-          c.width = 256; c.height = 64;
-          const ctx = c.getContext('2d');
-          const fSize = Math.min(36, Math.max(20, Math.round((f.size || 14) * 1.85)));
-          ctx.font = `900 ${fSize}px "Noto Sans TC", sans-serif`;
-          ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-          ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(10, 14, 12, 0.92)';
-          ctx.strokeText(f.text, 128, 34);
-          ctx.fillStyle = f.color;
-          ctx.fillText(f.text, 128, 34);
-          const tex = new THREE.CanvasTexture(c);
-          const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
-          spr = new THREE.Sprite(mat);
-          spr.scale.set(11.5, 2.9, 1);
-          spr.renderOrder = 999;
-          this.scene.add(spr);
-          this.floatMap.set(f, spr);
-        }
-        const progress = 1 - Math.max(0, f.life / f.maxLife);
-        spr.position.set(w2x(f.x), 5.6 + progress * 4.8, w2z(f.y));
-        spr.material.opacity = Math.min(1, f.life / 0.28);
-      });
     }
+
+    // 等級徽章 & 反隱眼睛標記
+    const badgeY = -baseSize + 14;
+    ctx.fillStyle = "rgba(22, 32, 25, 0.86)";
+    roundRect(ctx, -22, badgeY - 10, 44, 18, 9);
+    ctx.fill();
+    ctx.strokeStyle = t.level >= 5 ? "#ffe066" : "#d4a13e";
+    ctx.lineWidth = 1.4;
+    ctx.stroke();
+    ctx.fillStyle = t.level >= 5 ? "#ffe57a" : "#fff5db";
+    ctx.font = "900 10.5px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(`Lv.${t.level}`, 0, badgeY - 0.5);
+
+    if (t.canSeeStealth) {
+      ctx.font = "13px sans-serif";
+      ctx.fillText("👁️", 28, badgeY);
+    }
+
+    ctx.restore();
+  }
+
+  function drawEnemy(ctx, e, state, time) {
+    const def = ENEMIES[e.type];
+    const sp = spriteCache[def.sprite];
+    const baseSize = (def.boss ? 156 : 82) * (def.scale || 1);
+    const hop = Math.abs(Math.sin(time * (e.onSlip ? 12 : 7.5) + e.id)) * (def.boss ? 4 : 6);
+    const hitSquash = e.hitFlash > 0 ? 0.12 : 0;
+
+    ctx.save();
+    ctx.translate(e.x, e.y);
+
+    // 隱形跳蚤未破隱時半透明紫影
+    if (e.stealth && !e.revealed) {
+      ctx.globalAlpha = 0.28;
+    }
+
+    // Boss 紫焰魔陣
+    if (def.boss) {
+      ctx.save();
+      ctx.rotate(time * 1.1);
+      ctx.strokeStyle = e.type === "boss_vet" ? "rgba(182, 85, 255, 0.78)" : "rgba(245, 130, 56, 0.75)";
+      ctx.lineWidth = 3;
+      ctx.setLineDash([12, 8]);
+      ctx.beginPath();
+      ctx.arc(0, 0, 54, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // 腳底陰影
+    ctx.fillStyle = "rgba(12, 16, 14, 0.34)";
+    ctx.beginPath();
+    ctx.ellipse(0, 4, baseSize * 0.28, baseSize * 0.11, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // 怪物高清精靈
+    ctx.save();
+    ctx.translate(0, -hop);
+    ctx.scale((e.facing || 1) * (1 + hitSquash), 1 - hitSquash);
+    if (sp && sp.ready && sp.img) {
+      const iw = sp.img.width;
+      const ih = sp.img.height;
+      const sc = baseSize / Math.max(iw, ih);
+      const dw = iw * sc;
+      const dh = ih * sc;
+      if (e.hitFlash > 0) {
+        ctx.filter = "brightness(2.1) contrast(1.1)";
+      }
+      ctx.drawImage(sp.img, -dw / 2, -dh + 10, dw, dh);
+      ctx.filter = "none";
+    } else {
+      drawFallbackEnemy(ctx, def.sprite, 0, 0, baseSize * 0.72, time);
+    }
+    ctx.restore();
+
+    // Boss 頭頂金冠（第 5、10 波複用怪加強辨識度）
+    if (def.boss && e.type !== "boss_vet") {
+      ctx.font = "22px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("👑", 0, -baseSize + 10);
+    }
+
+    // 護盾泡泡球半透明光罩
+    if (e.shield > 0) {
+      const sr = baseSize * 0.48;
+      const sg = ctx.createRadialGradient(-sr * 0.25, -baseSize * 0.5, 4, 0, -baseSize * 0.42, sr);
+      sg.addColorStop(0, "rgba(255, 255, 255, 0.35)");
+      sg.addColorStop(0.7, "rgba(115, 215, 255, 0.22)");
+      sg.addColorStop(1, "rgba(170, 120, 255, 0.62)");
+      ctx.fillStyle = sg;
+      ctx.strokeStyle = "rgba(170, 238, 255, 0.88)";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.arc(0, -baseSize * 0.42, sr, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // 血條 & 護盾條
+    ctx.globalAlpha = 1;
+    const barW = def.boss ? 92 : 48;
+    const barH = def.boss ? 8 : 6;
+    const barY = -baseSize + 4;
+
+    ctx.fillStyle = "rgba(18, 22, 18, 0.82)";
+    roundRect(ctx, -barW / 2 - 1, barY - 1, barW + 2, barH + 2, 4);
+    ctx.fill();
+
+    const hpPct = Math.max(0, e.hp / e.maxHp);
+    ctx.fillStyle = def.boss ? "#e63946" : "#44c767";
+    roundRect(ctx, -barW / 2, barY, barW * hpPct, barH, 3);
+    ctx.fill();
+
+    if (e.maxShield > 0 && e.shield > 0) {
+      const shPct = Math.max(0, e.shield / e.maxShield);
+      ctx.fillStyle = "#5ad4ff";
+      roundRect(ctx, -barW / 2, barY - 5, barW * shPct, 4, 2);
+      ctx.fill();
+    }
+
+    // 狀態小標記（滑行 / 減速 / 暈眩 / 破隱 / 減療）
+    let iconStr = "";
+    if (e.stunTimer > 0) iconStr += "💫";
+    if (e.onSlip) iconStr += "🫧";
+    if (e.slowTimer > 0) iconStr += "❄️";
+    if (e.antiHealTimer > 0) iconStr += "💔";
+    if (e.stealth && e.revealed) iconStr += "👁️";
+    if (iconStr) {
+      ctx.font = "12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText(iconStr, 0, barY - 9);
+    }
+
+    ctx.restore();
+  }
+
+  function drawProjectiles(ctx, state) {
+    ctx.save();
+    for (const p of state.projectiles) {
+      // 殘影尾跡
+      if (p.trail && p.trail.length > 1) {
+        for (let i = 1; i < p.trail.length; i++) {
+          const a = p.trail[i - 1], b = p.trail[i];
+          ctx.strokeStyle = p.color;
+          ctx.globalAlpha = (i / p.trail.length) * 0.65;
+          ctx.lineWidth = (i / p.trail.length) * (p.size || 6);
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(a.x, a.y);
+          ctx.lineTo(b.x, b.y);
+          ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = "#fff9e6";
+      ctx.strokeStyle = p.color;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.size || 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawBeams(ctx, state) {
+    ctx.save();
+    for (const b of state.beams) {
+      ctx.globalAlpha = Math.max(0, b.life / b.maxLife);
+      ctx.strokeStyle = b.color;
+      ctx.lineWidth = b.width || 3.5;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(b.x1, b.y1);
+      if (b.jagged) {
+        const mx = (b.x1 + b.x2) / 2 + (Math.random() - 0.5) * 20;
+        const my = (b.y1 + b.y2) / 2 + (Math.random() - 0.5) * 20;
+        ctx.lineTo(mx, my);
+      }
+      ctx.lineTo(b.x2, b.y2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function drawParticles(ctx, state) {
+    ctx.save();
+    for (const pt of state.particles) {
+      const a = Math.max(0, pt.life / pt.maxLife);
+      ctx.globalAlpha = a;
+      if (pt.ring) {
+        ctx.strokeStyle = pt.color;
+        ctx.lineWidth = pt.lineWidth || 3;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r * (1.25 - a * 0.75), 0, Math.PI * 2);
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = pt.color;
+        ctx.beginPath();
+        ctx.arc(pt.x, pt.y, pt.r * a, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawAtmosphere(ctx, stage, time) {
+    ctx.save();
+    if (stage.id === "bathhouse") {
+      // 澡堂柔和上升溫泉蒸氣
+      for (let i = 0; i < 10; i++) {
+        const sx = 110 + ((i * 137) % 580) + Math.sin(time * 0.8 + i) * 16;
+        const sy = 760 - ((time * 24 + i * 75) % 520);
+        const r = 24 + (i % 3) * 12;
+        const g = ctx.createRadialGradient(sx, sy, 2, sx, sy, r);
+        g.addColorStop(0, "rgba(255, 255, 255, 0.13)");
+        g.addColorStop(1, "rgba(255, 255, 255, 0)");
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(sx, sy, r, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else {
+      // 古庭飄浮金塵微粒
+      for (let i = 0; i < 14; i++) {
+        const dx = ((i * 97 + time * 12) % MAP_W);
+        const dy = ((i * 131 + Math.sin(time + i) * 28 + time * 8) % MAP_H);
+        ctx.fillStyle = "rgba(255, 232, 152, 0.35)";
+        ctx.beginPath();
+        ctx.arc(dx, dy, 2.2 + (i % 2), 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    ctx.restore();
+  }
+
+  function drawFloatTexts(ctx, state) {
+    ctx.save();
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    for (const f of state.floatTexts) {
+      const a = Math.min(1, (f.life / f.maxLife) * 1.4);
+      ctx.globalAlpha = Math.max(0, a);
+      const sc = f.big ? 1 + Math.max(0, (f.life / f.maxLife - 0.65) * 0.9) : 1;
+      ctx.save();
+      ctx.translate(f.x, f.y);
+      ctx.scale(sc, sc);
+      ctx.font = `900 ${f.size || 15}px sans-serif`;
+      ctx.lineWidth = 3.5;
+      ctx.strokeStyle = "rgba(18, 20, 18, 0.92)";
+      ctx.strokeText(f.text, 0, 0);
+      ctx.fillStyle = f.color || "#fffdf5";
+      ctx.fillText(f.text, 0, 0);
+      ctx.restore();
+    }
+    ctx.restore();
+  }
+
+  return {
+    preloadAll,
+    getPortrait,
+    render
   };
-})(window.DG);
+})();

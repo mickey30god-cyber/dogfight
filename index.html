@@ -1,133 +1,124 @@
 <!DOCTYPE html>
 <html lang="zh-Hant">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="犬關羽塔防 3D" />
-  <meta name="format-detection" content="telephone=no" />
-  <meta name="theme-color" content="#111715" />
-  <title>犬關羽：墨影塔防・HD-2D 立體庭院 v1.5.5</title>
-  <link rel="stylesheet" href="style.css?v=1.5.5" />
-  <!-- Three.js r128 雙 CDN 備援載入 -->
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
-          onerror="var s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js';document.head.appendChild(s);"></script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#1e241d">
+<title>犬關羽：墨影塔防・武聖鍛煉錄 v1.6</title>
+<link rel="stylesheet" href="style.css?v=1.6">
 </head>
 <body>
-  <div id="errBanner" class="err-banner hidden"></div>
+<div id="errBanner" role="alert"></div>
 
-  <div id="app">
-    <!-- 頂部武聖軍情列 -->
+<div id="app">
+  <!-- 滿版 HD 2.5D 手繪戰場 -->
+  <div id="stageWrap">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- 頂部浮動資源與功能列 -->
     <header id="topBar">
-      <div class="res-group">
-        <div class="res-pill jerky" title="肉乾（軍餉）">
-          <span class="ico">🍖</span><span id="uiGold">180</span>
+      <div class="resGroup">
+        <button id="btnStage" class="resPill stagePill" title="切換戰役關卡">
+          <span class="ico">🗺️</span>
+          <span id="stageNameShort">東嶺關</span>
+        </button>
+        <div class="resPill gold" title="肉乾（經濟）">
+          <span class="ico">🍖</span><b id="valGold">190</b>
         </div>
-        <div class="res-pill hp" title="祭壇忠義值">
-          <span class="ico">❤️</span><span id="uiLives">20</span>
+        <div class="resPill hp" title="祭壇氣血">
+          <span class="ico">❤️</span><b id="valHp">20</b>
         </div>
-        <div class="res-pill wave" title="目前波次">
-          <span class="ico">🚩</span><span id="uiWave">1 / 15</span>
+        <div class="resPill wave" title="波次進度">
+          <span class="ico">🚩</span><b id="valWave">1/15</b>
         </div>
       </div>
 
-      <div class="ctrl-group">
-        <button id="btnSave" class="icon-btn" title="軍機存檔與單波重打">💾</button>
-        <button id="btnIntel" class="icon-btn" title="敵軍情報與反制指南">📖</button>
-        <button id="btnDps" class="icon-btn" title="即時戰報 (DPS)">📊</button>
-        <button id="btnSpeed" class="icon-btn text-pill" title="戰鬥倍速">1x</button>
-        <button id="btnFps" class="icon-btn text-pill" title="省電幀率切換">🔋60</button>
-        <button id="btnShake" class="icon-btn" title="畫面震動開關">📳</button>
-        <button id="btnMute" class="icon-btn" title="音效開關">🔊</button>
+      <div class="toolGroup">
+        <button id="btnSpeed" class="toolBtn" title="切換倍速">⏩1x</button>
+        <button id="btnPause" class="toolBtn" title="暫停/繼續">⏸</button>
+        <button id="btnDps" class="toolBtn" title="即時戰報 DPS">📊</button>
+        <button id="btnCodex" class="toolBtn" title="敵情與地形圖鑑">📖</button>
+        <button id="btnSave" class="toolBtn" title="存檔與跨端序號">💾</button>
+        <button id="btnSound" class="toolBtn" title="開關音效">🔊</button>
+        <button id="btnShake" class="toolBtn on" title="開關震屏">📳</button>
+        <button id="btnFps" class="toolBtn" title="60/30FPS 省電切換">🔋60</button>
       </div>
     </header>
 
-    <!-- 主內容區 -->
-    <main id="mainArea">
-      <!-- 3D HD-2D 戰場畫布區 -->
-      <section id="stageWrap">
-        <canvas id="gameCanvas"></canvas>
+    <!-- 左上狀態浮動列（羈絆 + 連勝利息 + 下波預警） -->
+    <div id="hudLeft">
+      <div id="bondBar"></div>
+      <div id="econPill" class="econPill">🔥 0連無傷 · 息 +🍖0/40</div>
+      <div id="warnRow"></div>
+    </div>
 
-        <!-- 戰場上方浮動：連勝利息、羈絆、下波預警、3D 視角切換 -->
-        <div id="stageHudTop">
-          <div class="hud-top-left">
-            <div id="ecoBar" class="eco-bar"></div>
-            <div id="bondBar" class="bond-bar"></div>
-            <div id="threatBar" class="threat-bar"></div>
-          </div>
-          <div class="hud-top-right">
-            <button id="btnCamPreset" class="pill-float" title="切換 3D 電影視角">🎥 立體</button>
-            <button id="btnToggleSide" class="pill-float side-toggle-btn" title="收合/展開右側軍帳">◧ 滿版</button>
-            <button id="btnResetZoom" class="pill-float hidden" title="重置 3D 視角">🔄 歸位</button>
-          </div>
-        </div>
+    <!-- 右上縮放與視野控制 -->
+    <div id="camCtrl">
+      <button id="btnZoomCycle" class="camBtn" title="切換視野倍率">🔍 1.0x</button>
+      <button id="btnCamReset" class="camBtn" title="視野歸位">🔄</button>
+    </div>
 
-        <!-- 即時經濟／存檔提示橫幅 -->
-        <div id="stageToast" class="stage-toast hidden"></div>
+    <!-- 底部浮動動作列 -->
+    <div id="bottomActions">
+      <button id="btnSnack" class="actBtn snack" title="主公灑肉乾：全軍振奮攻速爆發並強制破隱">
+        <span class="actMain">🥩 主公灑肉乾</span>
+        <span class="actSub" id="snackCdText">就緒 · 破隱爆發</span>
+      </button>
+      <button id="btnNextWave" class="actBtn start">
+        <span class="actMain" id="nextWaveMain">⚔️ 迎戰第 1 波</span>
+        <span class="actSub" id="nextWaveSub">整備中 · 點石座佈陣</span>
+      </button>
+    </div>
 
-        <!-- 3D 操控微提示（幾秒後自動淡出） -->
-        <div id="camHint" class="cam-hint">單指拖曳旋轉 3D 庭院 · 雙指縮放 · 點翡翠石座佈陣</div>
-
-        <!-- 戰場下方浮動：灑肉乾大招與開波（支援提前開波搶肉乾） -->
-        <div id="stageHudBottom">
-          <button id="btnLordSkill" class="lord-btn">
-            <span class="lord-ico">🍖</span>
-            <span class="lord-txt">主公灑肉乾</span>
-            <span id="lordCd" class="lord-cd">就緒</span>
-          </button>
-          <button id="btnNextWave" class="wave-btn">
-            <span id="waveBtnTxt">⚔️ 迎戰第 1 波</span>
-          </button>
-        </div>
-
-        <!-- Boss 登場水墨橫幅 -->
-        <div id="bossBanner" class="boss-banner hidden">
-          <div class="boss-sub">五關強敵現身</div>
-          <div id="bossTitle" class="boss-title">吹水機校尉</div>
-        </div>
-
-        <!-- 遊戲結算遮罩 -->
-        <div id="endOverlay" class="end-overlay hidden">
-          <div class="end-card">
-            <div id="endBadge" class="end-badge">武聖凱旋</div>
-            <h2 id="endTitle">過五關斬肉乾！</h2>
-            <p id="endDesc">全軍守護祭壇成功。</p>
-            <div id="endStats" class="end-stats"></div>
-            <div class="end-actions">
-              <button id="btnRetryWaveEnd" class="act-btn gold hidden">⏪ 重打本波</button>
-              <button id="btnEndless" class="act-btn gold hidden">🔥 挑戰無盡試煉</button>
-              <button id="btnRestart" class="act-btn jade">🔄 重新佈陣</button>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- RO 羊皮紙軍帳指揮面板 -->
-      <aside id="cmdPanel" class="cmd-panel closed">
-        <div id="drawerGrip" class="drawer-grip" title="點擊收合軍帳">
-          <span></span>
-        </div>
-        <div class="panel-header">
-          <div class="panel-title-wrap">
-            <span id="panelTag" class="panel-tag">軍帳</span>
-            <h3 id="panelTitle">點選翡翠石座佈陣</h3>
-          </div>
-          <div class="panel-nav">
-            <button id="btnPrevTower" class="nav-mini" title="上一塔位 (Q)">◀</button>
-            <button id="btnNextTower" class="nav-mini" title="下一塔位 (E)">▶</button>
-            <button id="btnClosePanel" class="nav-mini close-only-mobile" title="收合">✕</button>
-          </div>
-        </div>
-
-        <div id="panelBody" class="panel-body"></div>
-      </aside>
-    </main>
+    <!-- 輕量戰報 Toast -->
+    <div id="toastBox"></div>
   </div>
 
-  <script src="data.js?v=1.5.5"></script>
-  <script src="art.js?v=1.5.5"></script>
-  <script src="game.js?v=1.5.5"></script>
+  <!-- 懸浮軍帳抽屜（預設完全隱藏，不佔戰場空間） -->
+  <aside id="drawer" class="hidden" aria-label="軍帳介面">
+    <div id="drawerHandle" class="drawerHandle" title="點擊收合軍帳"><span></span></div>
+    <div class="drawerHead">
+      <div class="drawerTitleWrap">
+        <div id="drawerTitle" class="drawerTitle">軍帳整備</div>
+        <div id="drawerSub" class="drawerSub">點選翡翠石座部署犬將</div>
+      </div>
+      <div class="drawerNav">
+        <button id="btnPrevPad" class="navMini" title="上一塔位 (Q)">◀</button>
+        <button id="btnNextPad" class="navMini" title="下一塔位 (E)">▶</button>
+        <button id="btnCloseDrawer" class="navMini closeBtn" title="收合軍帳">✕</button>
+      </div>
+    </div>
+    <div id="drawerBody" class="drawerBody"></div>
+  </aside>
+
+  <!-- 通用彈窗（關卡選單 / 敵情圖鑑 / 軍機存檔） -->
+  <div id="modalOverlay" class="modalOverlay hidden">
+    <div class="modalCard">
+      <div class="modalHead">
+        <h2 id="modalTitle">戰役選單</h2>
+        <button id="btnCloseModal" class="navMini closeBtn">✕</button>
+      </div>
+      <div id="modalBody" class="modalBody"></div>
+    </div>
+  </div>
+
+  <!-- 勝利 / 敗北結算層 -->
+  <div id="endOverlay" class="modalOverlay hidden">
+    <div class="modalCard endCard">
+      <div id="endBadge" class="endBadge">🏆</div>
+      <h2 id="endTitle">大獲全勝！</h2>
+      <div id="endStars" class="endStars"></div>
+      <p id="endDesc" class="endDesc"></p>
+      <div id="endStats" class="endStats"></div>
+      <div id="endActions" class="endActions"></div>
+    </div>
+  </div>
+</div>
+
+<script src="data.js?v=1.6"></script>
+<script src="art.js?v=1.6"></script>
+<script src="game.js?v=1.6"></script>
 </body>
 </html>

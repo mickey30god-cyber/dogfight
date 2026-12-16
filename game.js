@@ -1,1983 +1,1964 @@
-/* 《犬關羽：墨影塔防・武聖鍛煉錄》 v1.5.5 — HD-2D 3D 庭院 × 經濟利息 × 提前開波 × 單波重打與跨端存檔 */
-(function(DG) {
-  'use strict';
-
-  const SAVE_KEY = 'dog_guanyu_td_save_v15';
-  const SAVE_PREFIX = 'DG15-';
-
-  if (typeof CanvasRenderingContext2D !== 'undefined' && !CanvasRenderingContext2D.prototype.roundRect) {
-    CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r) {
-      const rr = Math.min(typeof r === 'number' ? r : (r && r[0]) || 0, Math.abs(w) / 2, Math.abs(h) / 2);
-      this.beginPath();
-      this.moveTo(x + rr, y);
-      this.arcTo(x + w, y, x + w, y + h, rr);
-      this.arcTo(x + w, y + h, x, y + h, rr);
-      this.arcTo(x, y + h, x, y, rr);
-      this.arcTo(x, y, x + w, y, rr);
-      this.closePath();
-      return this;
-    };
-  }
-
-  function showErr(msg) {
-    const b = document.getElementById('errBanner');
-    if (b) { b.textContent = msg; b.classList.remove('hidden'); }
-  }
-  window.onerror = function(msg, src, line) {
-    showErr(`系統提醒：${msg} (行 ${line})`);
+/* =========================================================
+   犬關羽：墨影塔防 v1.6 — 核心引擎（滿版平移縮放 / 關卡選單 / 鄰位羈絆 / 經濟存檔）
+   ========================================================= */
+(function () {
+  window.onerror = function (msg, url, line) {
+    const b = document.getElementById("errBanner");
+    if (b) {
+      b.style.display = "block";
+      b.textContent = "遊戲發生錯誤：" + msg + " (行 " + line + ")";
+    }
   };
+
+  const DATA = window.TD_DATA;
+  const ART = window.TD_ART;
+  const { MAP_W, MAP_H, ECON, HEROES, FORGE_ITEMS, ENEMIES, STAGES } = DATA;
+
+  const SAVE_KEY = "dogGuanyu_run_v16";
+  const CAMP_KEY = "dogGuanyu_campaign_v16";
 
   // DOM 參照
-  const canvas = document.getElementById('gameCanvas');
-  const stageWrap = document.getElementById('stageWrap');
-  const uiGold = document.getElementById('uiGold');
-  const uiLives = document.getElementById('uiLives');
-  const uiWave = document.getElementById('uiWave');
-  const ecoBar = document.getElementById('ecoBar');
-  const bondBar = document.getElementById('bondBar');
-  const threatBar = document.getElementById('threatBar');
-  const stageToast = document.getElementById('stageToast');
-  const btnSave = document.getElementById('btnSave');
-  const btnIntel = document.getElementById('btnIntel');
-  const btnDps = document.getElementById('btnDps');
-  const btnSpeed = document.getElementById('btnSpeed');
-  const btnFps = document.getElementById('btnFps');
-  const btnShake = document.getElementById('btnShake');
-  const btnMute = document.getElementById('btnMute');
-  const mainArea = document.getElementById('mainArea');
-  const btnCamPreset = document.getElementById('btnCamPreset');
-  const btnToggleSide = document.getElementById('btnToggleSide');
-  const btnResetZoom = document.getElementById('btnResetZoom');
-  const camHint = document.getElementById('camHint');
-  const btnLordSkill = document.getElementById('btnLordSkill');
-  const lordCdEl = document.getElementById('lordCd');
-  const btnNextWave = document.getElementById('btnNextWave');
-  const waveBtnTxt = document.getElementById('waveBtnTxt');
-  const bossBanner = document.getElementById('bossBanner');
-  const bossTitle = document.getElementById('bossTitle');
-  const endOverlay = document.getElementById('endOverlay');
-  const endBadge = document.getElementById('endBadge');
-  const endTitle = document.getElementById('endTitle');
-  const endDesc = document.getElementById('endDesc');
-  const endStats = document.getElementById('endStats');
-  const btnRetryWaveEnd = document.getElementById('btnRetryWaveEnd');
-  const btnEndless = document.getElementById('btnEndless');
-  const btnRestart = document.getElementById('btnRestart');
-  const cmdPanel = document.getElementById('cmdPanel');
-  const drawerGrip = document.getElementById('drawerGrip');
-  const panelTag = document.getElementById('panelTag');
-  const panelTitle = document.getElementById('panelTitle');
-  const panelBody = document.getElementById('panelBody');
-  const btnPrevTower = document.getElementById('btnPrevTower');
-  const btnNextTower = document.getElementById('btnNextTower');
-  const btnClosePanel = document.getElementById('btnClosePanel');
+  const canvas = document.getElementById("gameCanvas");
+  const ctx = canvas.getContext("2d");
+  const drawer = document.getElementById("drawer");
+  const drawerTitle = document.getElementById("drawerTitle");
+  const drawerSub = document.getElementById("drawerSub");
+  const drawerBody = document.getElementById("drawerBody");
+  const modalOverlay = document.getElementById("modalOverlay");
+  const modalTitle = document.getElementById("modalTitle");
+  const modalBody = document.getElementById("modalBody");
+  const endOverlay = document.getElementById("endOverlay");
 
-  // 音效引擎
-  const AudioSys = {
-    ac: null,
-    muted: false,
-    unlock() {
-      if (!this.ac) {
-        const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) this.ac = new AC();
+  // 輕量 Web Audio 音效合成
+  let audioCtx = null;
+  function playSfx(type) {
+    if (!state.soundEnabled) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const now = audioCtx.currentTime;
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      if (type === "hit") {
+        osc.type = "triangle"; osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(90, now + 0.06);
+        gain.gain.setValueAtTime(0.06, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+        osc.start(now); osc.stop(now + 0.065);
+      } else if (type === "crit") {
+        osc.type = "sawtooth"; osc.frequency.setValueAtTime(520, now);
+        osc.frequency.exponentialRampToValueAtTime(160, now + 0.11);
+        gain.gain.setValueAtTime(0.09, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+        osc.start(now); osc.stop(now + 0.12);
+      } else if (type === "coin") {
+        osc.type = "sine"; osc.frequency.setValueAtTime(760, now);
+        osc.frequency.setValueAtTime(1040, now + 0.05);
+        gain.gain.setValueAtTime(0.07, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+        osc.start(now); osc.stop(now + 0.15);
+      } else if (type === "build") {
+        osc.type = "triangle"; osc.frequency.setValueAtTime(340, now);
+        osc.frequency.exponentialRampToValueAtTime(640, now + 0.12);
+        gain.gain.setValueAtTime(0.09, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+        osc.start(now); osc.stop(now + 0.14);
+      } else if (type === "wave") {
+        osc.type = "sawtooth"; osc.frequency.setValueAtTime(190, now);
+        osc.frequency.exponentialRampToValueAtTime(380, now + 0.22);
+        gain.gain.setValueAtTime(0.08, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.start(now); osc.stop(now + 0.25);
       }
-      if (this.ac && this.ac.state === 'suspended') this.ac.resume().catch(() => {});
-    },
-    beep(freq, dur, type = 'triangle', vol = 0.06) {
-      if (this.muted || !this.ac) return;
-      try {
-        const o = this.ac.createOscillator();
-        const g = this.ac.createGain();
-        o.type = type;
-        o.frequency.setValueAtTime(freq, this.ac.currentTime);
-        g.gain.setValueAtTime(vol, this.ac.currentTime);
-        g.gain.exponentialRampToValueAtTime(0.001, this.ac.currentTime + dur);
-        o.connect(g);
-        g.connect(this.ac.destination);
-        o.start();
-        o.stop(this.ac.currentTime + dur);
-      } catch (e) {}
-    },
-    hit(isCrit) { this.beep(isCrit ? 660 : 440, isCrit ? 0.11 : 0.06, isCrit ? 'sawtooth' : 'triangle', isCrit ? 0.07 : 0.035); },
-    shatter() { this.beep(880, 0.08, 'sine', 0.08); setTimeout(() => this.beep(1174, 0.14, 'triangle', 0.07), 50); },
-    heal() { this.beep(587, 0.12, 'sine', 0.045); },
-    coin() { this.beep(784, 0.07, 'sine', 0.06); setTimeout(() => this.beep(1046, 0.11, 'sine', 0.06), 60); },
-    build() { this.beep(523, 0.08); setTimeout(() => this.beep(659, 0.11), 65); },
-    skill() { [392, 523, 659, 784].forEach((f, i) => setTimeout(() => this.beep(f, 0.14, 'triangle', 0.07), i * 55)); }
-  };
-
-  // 遊戲狀態
-  const state = {
-    gold: 180,
-    lives: 20,
-    wave: 0,
-    maxWave: 15,
-    endless: false,
-    waveActive: false,
-    spawnQueue: [],
-    spawnTimer: 0,
-    towers: [],
-    enemies: [],
-    projs: [],
-    effects: [],
-    floats: [],
-    selectedPadId: null,
-    previewDogType: 'guanyu',
-    panelMode: 'idle', // 'idle' | 'pad' | 'dps' | 'intel' | 'save'
-    dpsTab: 'wave',
-    speed: 1,
-    fpsCap: 60,
-    shakeEnabled: true,
-    shakeMag: 0,
-    lordCd: 0,
-    lordFrenzy: 0,
-    time: 0,
-    totalKills: 0,
-    bossBannerTimer: 0,
-    gameOver: false,
-    victoryShown: false,
-    // v1.5 經濟連勝、提前開波與快照存檔狀態
-    perfectStreak: 0,
-    waveLeaked: false,
-    earlySendLock: 0,
-    earlySendCount: 0,
-    totalInterestEarned: 0,
-    waveSnapshot: null, // 開波前的乾淨快照，供「重打本波」與戰鬥中安全存檔使用
-    lastSaveTime: null,
-    toastTimer: 0
-  };
-
-  function dist(ax, ay, bx, by) { return Math.hypot(ax - bx, ay - by); }
-  function getTowerAtPad(padId) { return state.towers.find(t => t.padId === padId) || null; }
-  function towerHasTrueSight(t) { return !!DG.DOGS[t.type].trueSight || t.trainRng >= 2; }
-
-  function showToast(msg, dur = 3.2) {
-    if (!stageToast) return;
-    stageToast.textContent = msg;
-    stageToast.classList.remove('hidden');
-    state.toastTimer = dur;
+    } catch (e) {}
   }
 
-  // =========================================================
-  // v1.5 經濟精算：連勝利息、提前開波獎勵、智慧拆塔退費
-  // =========================================================
-  function getEconomyCfg() {
-    return DG.ECONOMY || {
-      interestRate: 0.10, leakedRate: 0.05, baseCap: 40, streakCapStep: 10,
-      maxCap: 100, leakedCap: 25, earlyBase: 14, earlyPerWave: 3, earlyPerEnemy: 3, earlyMax: 85
+  // 戰役星級紀錄
+  let campaign = { stars: {} };
+  try {
+    const raw = localStorage.getItem(CAMP_KEY);
+    if (raw) campaign = JSON.parse(raw);
+  } catch (e) {}
+  function saveCampaign() {
+    try { localStorage.setItem(CAMP_KEY, JSON.stringify(campaign)); } catch (e) {}
+  }
+
+  // 核心狀態
+  const state = {
+    stageId: "courtyard",
+    stage: DATA.getStage("courtyard"),
+    gold: ECON.startGold,
+    hp: ECON.startHp,
+    maxHp: ECON.startHp,
+    waveIdx: 0, // 0-based (0 = 第1波)
+    phase: "prep", // prep | battle | over
+    streak: 0,
+    leakedThisWave: false,
+    speed: 1,
+    paused: false,
+    soundEnabled: true,
+    shakeEnabled: true,
+    fps30: false,
+    time: 0,
+    shakeTime: 0,
+    shakePower: 0,
+    snackCd: 0,
+    snackTimer: 0,
+    selectedPadId: null,
+    previewHeroId: "guanyu",
+    drawerMode: "none", // none | pad | dps
+    dpsScope: "wave",
+    towers: [],
+    enemies: [],
+    projectiles: [],
+    beams: [],
+    particles: [],
+    floatTexts: [],
+    spawnQueue: [],
+    spawnTimer: 0,
+    bondLinks: [],
+    activeBonds: [],
+    waveSnapshot: null,
+    nextEntityId: 1,
+    totalKills: 0
+  };
+
+  // 攝影機（自由平移 + 定點無段縮放）
+  const cam = {
+    viewW: 400,
+    viewH: 700,
+    baseScale: 0.5,
+    zoom: 1.0,
+    scale: 0.5,
+    x: 0,
+    y: 0,
+    minZoom: 1.0,
+    maxZoom: 2.35
+  };
+
+  function resizeCanvas(resetView) {
+    const dpr = Math.min(window.devicePixelRatio || 1, state.fps30 ? 1.5 : 2);
+    const rect = document.getElementById("stageWrap").getBoundingClientRect();
+    cam.viewW = Math.max(240, rect.width || window.innerWidth);
+    cam.viewH = Math.max(300, rect.height || window.innerHeight);
+    canvas.width = Math.round(cam.viewW * dpr);
+    canvas.height = Math.round(cam.viewH * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+    // 計算智慧滿版基準倍率（盡量填滿螢幕、不留多餘黑邊，同時把主要戰區安全居中）
+    const topSafe = cam.viewW <= 460 ? 74 : 48;
+    const botSafe = 66;
+    const availH = Math.max(200, cam.viewH - topSafe - botSafe);
+    const fitW = cam.viewW / MAP_W;
+    const fitH = availH / (MAP_H * 0.88);
+    // 兼顧直立長螢幕與摺疊大螢幕：取讓地圖飽滿但不會裁掉兩翼塔座的倍率
+    cam.baseScale = Math.min(fitW * 1.06, Math.max(fitW * 0.94, fitH));
+    cam.scale = cam.baseScale * cam.zoom;
+
+    if (resetView) {
+      cam.zoom = 1.0;
+      cam.scale = cam.baseScale;
+      cam.x = (cam.viewW - MAP_W * cam.scale) / 2;
+      cam.y = topSafe + (availH - MAP_H * cam.scale) / 2;
+    }
+    clampCam();
+    updateZoomBtn();
+  }
+
+  function clampCam() {
+    cam.scale = cam.baseScale * cam.zoom;
+    const mw = MAP_W * cam.scale;
+    const mh = MAP_H * cam.scale;
+    const marginX = 36;
+    const marginY = 64;
+
+    if (mw <= cam.viewW) {
+      cam.x = (cam.viewW - mw) / 2;
+    } else {
+      cam.x = Math.min(marginX, Math.max(cam.viewW - mw - marginX, cam.x));
+    }
+    if (mh <= cam.viewH) {
+      cam.y = (cam.viewH - mh) / 2;
+    } else {
+      cam.y = Math.min(marginY, Math.max(cam.viewH - mh - marginY, cam.y));
+    }
+  }
+
+  function focusWorldPoint(wx, wy) {
+    if (cam.zoom <= 1.05) return;
+    cam.x = cam.viewW / 2 - wx * cam.scale;
+    cam.y = cam.viewH / 2 - wy * cam.scale;
+    clampCam();
+  }
+
+  function zoomAtScreenPoint(sx, sy, newZoom) {
+    const clamped = Math.max(cam.minZoom, Math.min(cam.maxZoom, newZoom));
+    const wx = (sx - cam.x) / cam.scale;
+    const wy = (sy - cam.y) / cam.scale;
+    cam.zoom = clamped;
+    cam.scale = cam.baseScale * cam.zoom;
+    cam.x = sx - wx * cam.scale;
+    cam.y = sy - wy * cam.scale;
+    clampCam();
+    updateZoomBtn();
+  }
+
+  function screenToWorld(sx, sy) {
+    return {
+      x: (sx - cam.x) / cam.scale,
+      y: (sy - cam.y) / cam.scale
     };
   }
 
-  function calcInterestPreview(gold, streak, leaked) {
-    const eco = getEconomyCfg();
-    if (leaked) {
-      const cap = eco.leakedCap;
-      return { amt: Math.min(cap, Math.floor(gold * eco.leakedRate)), cap, ratePct: Math.round(eco.leakedRate * 100) };
-    }
-    const cap = Math.min(eco.maxCap, eco.baseCap + streak * eco.streakCapStep);
-    return { amt: Math.min(cap, Math.floor(gold * eco.interestRate)), cap, ratePct: Math.round(eco.interestRate * 100) };
+  function updateZoomBtn() {
+    const btn = document.getElementById("btnZoomCycle");
+    if (btn) btn.textContent = `🔍 ${cam.zoom.toFixed(1)}x`;
   }
 
-  function canEarlySend() {
-    if (!state.waveActive || state.gameOver) return false;
-    if (state.earlySendLock > 0) return false;
-    if (!state.endless && state.wave >= state.maxWave) return false;
-    // 當本波剩餘待刷出怪 <= 3 隻且場上仍有敵軍時，開放提前放下一波搶肉乾！
-    return state.spawnQueue.length <= 3 && state.enemies.length > 0;
-  }
-
-  function calcEarlySendBonus() {
-    const eco = getEconomyCfg();
-    const raw = eco.earlyBase + state.wave * eco.earlyPerWave + state.enemies.length * eco.earlyPerEnemy;
-    return Math.min(eco.earlyMax, raw);
-  }
-
-  function getTowerSellRefund(tower) {
-    // 本波整備期剛蓋好且還沒開打過的塔：100% 全額退費（防擺錯位）
-    if (!tower.fought) return Math.round(tower.invested);
-    return Math.round(tower.invested * 0.8);
-  }
-
-  // 結算單波獎金＋利息＋無漏怪獎勵
-  function settleWaveEconomy(completedWave, isEarlyTransition) {
-    let baseBonus = 28 + completedWave * 6;
-    state.towers.forEach(t => { if (t.branch3 === 'jerky_trade') baseBonus += 25; });
-
-    const leaked = state.waveLeaked;
-    const prevStreak = state.perfectStreak;
-    const interestInfo = calcInterestPreview(state.gold, prevStreak, leaked);
-    let perfectBonus = 0;
-
-    if (leaked) {
-      state.perfectStreak = 0;
-    } else {
-      state.perfectStreak++;
-      perfectBonus = 8 + Math.min(24, state.perfectStreak * 4);
-    }
-
-    const totalGain = baseBonus + interestInfo.amt + perfectBonus;
-    state.gold += totalGain;
-    state.totalInterestEarned += interestInfo.amt;
-    state.waveLeaked = false;
-
-    const parts = [`軍餉 +${baseBonus}`];
-    if (interestInfo.amt > 0) parts.push(`利息 +${interestInfo.amt}`);
-    if (perfectBonus > 0) parts.push(`無傷${state.perfectStreak}連 +${perfectBonus}`);
-    else parts.push('漏怪斷連');
-
-    const title = isEarlyTransition ? `⚡ 第 ${completedWave} 波提早結算` : `🏆 第 ${completedWave} 波凱旋`;
-    showToast(`${title}（共 +🍖${totalGain}）：${parts.join(' · ')}`, 3.6);
-    spawnFloat(400, 480, `+🍖${totalGain}`, '#fde047', 18);
+  // Toast 提示
+  function showToast(msg) {
+    const box = document.getElementById("toastBox");
+    if (!box) return;
+    const el = document.createElement("div");
+    el.className = "toastItem";
+    el.textContent = msg;
+    box.appendChild(el);
+    setTimeout(() => el.remove(), 2200);
   }
 
   // =========================================================
-  // v1.5 快照、本波重打、LocalStorage 自動存檔、跨端序號匯出／匯入
+  // 關卡初始化與快照／存檔系統
   // =========================================================
-  function serializeCleanState(sourceObj) {
-    const src = sourceObj || state;
+  function startStage(stageId, silent) {
+    const st = DATA.getStage(stageId);
+    state.stageId = st.id;
+    state.stage = st;
+    state.gold = st.startGold || ECON.startGold;
+    state.hp = ECON.startHp;
+    state.maxHp = ECON.startHp;
+    state.waveIdx = 0;
+    state.phase = "prep";
+    state.streak = 0;
+    state.leakedThisWave = false;
+    state.paused = false;
+    state.snackCd = 0;
+    state.snackTimer = 0;
+    state.selectedPadId = null;
+    state.towers = [];
+    state.enemies = [];
+    state.projectiles = [];
+    state.beams = [];
+    state.particles = [];
+    state.floatTexts = [];
+    state.spawnQueue = [];
+    state.waveSnapshot = null;
+    state.totalKills = 0;
+
+    closeDrawer();
+    endOverlay.classList.add("hidden");
+    modalOverlay.classList.add("hidden");
+    recalcBondsAndStats();
+    resizeCanvas(true);
+    updateHud();
+    autoSave();
+    if (!silent) showToast(`🚩 進入【${st.name}】`);
+  }
+
+  function makeSerializableState() {
     return {
-      v: 15,
-      ts: Date.now(),
-      gold: Math.floor(src.gold),
-      lives: src.lives,
-      wave: src.wave,
-      endless: !!src.endless,
-      perfectStreak: src.perfectStreak || 0,
-      totalKills: src.totalKills || 0,
-      totalInterestEarned: src.totalInterestEarned || 0,
-      earlySendCount: src.earlySendCount || 0,
-      lordCd: Math.max(0, Math.round(src.lordCd || 0)),
-      victoryShown: !!src.victoryShown,
-      towers: (src.towers || []).map(t => ({
+      v: 16,
+      stageId: state.stageId,
+      gold: Math.floor(state.gold),
+      hp: state.hp,
+      waveIdx: state.waveIdx,
+      streak: state.streak,
+      totalKills: state.totalKills,
+      towers: state.towers.map(t => ({
         padId: t.padId,
-        type: t.type,
-        lv: t.lv,
-        invested: t.invested,
-        trainAtk: t.trainAtk || 0,
-        trainAspd: t.trainAspd || 0,
-        trainRng: t.trainRng || 0,
-        branch3: t.branch3 || null,
-        branch5: t.branch5 || null,
-        targetMode: t.targetMode || 'first',
-        totalDmg: Math.round(t.totalDmg || 0),
-        kills: t.kills || 0,
-        fought: !!t.fought
+        heroId: t.heroId,
+        level: t.level,
+        branch: t.branch,
+        targetMode: t.targetMode,
+        forge: { ...t.forge },
+        spent: t.spent,
+        fought: t.fought,
+        totalDmg: Math.round(t.totalDmg),
+        kills: t.kills
       }))
     };
   }
 
-  function takeWaveSnapshot() {
-    // 僅於整備狀態（場上無怪）開波前拍下乾淨快照
-    state.waveSnapshot = serializeCleanState(state);
-  }
+  function applySerializableState(obj) {
+    if (!obj || !obj.stageId) return false;
+    const st = DATA.getStage(obj.stageId);
+    state.stageId = st.id;
+    state.stage = st;
+    state.gold = Number(obj.gold) || st.startGold;
+    state.hp = Number(obj.hp) || ECON.startHp;
+    state.waveIdx = Math.max(0, Math.min(st.waves.length - 1, Number(obj.waveIdx) || 0));
+    state.streak = Number(obj.streak) || 0;
+    state.totalKills = Number(obj.totalKills) || 0;
+    state.phase = "prep";
+    state.leakedThisWave = false;
+    state.enemies = [];
+    state.projectiles = [];
+    state.beams = [];
+    state.particles = [];
+    state.floatTexts = [];
+    state.spawnQueue = [];
+    state.snackCd = 0;
+    state.snackTimer = 0;
+    state.towers = [];
 
-  function restoreFromSnapshot(snap, toastMsg) {
-    if (!snap || typeof snap !== 'object') return false;
-    const validTowers = [];
-    const usedPads = new Set();
-
-    if (Array.isArray(snap.towers)) {
-      for (const raw of snap.towers) {
-        if (!raw || typeof raw.padId !== 'number' || raw.padId < 0 || raw.padId >= DG.PADS.length) continue;
-        if (usedPads.has(raw.padId) || !DG.DOGS[raw.type]) continue;
-        usedPads.add(raw.padId);
-        const pad = DG.PADS[raw.padId];
-        validTowers.push({
-          padId: pad.id,
-          x: pad.x,
-          y: pad.y,
-          type: raw.type,
-          lv: Math.max(1, Math.min(5, Math.round(raw.lv || 1))),
-          invested: Math.max(DG.DOGS[raw.type].cost, Math.round(raw.invested || DG.DOGS[raw.type].cost)),
-          trainAtk: Math.max(0, Math.min(5, Math.round(raw.trainAtk || 0))),
-          trainAspd: Math.max(0, Math.min(5, Math.round(raw.trainAspd || 0))),
-          trainRng: Math.max(0, Math.min(5, Math.round(raw.trainRng || 0))),
-          branch3: raw.branch3 || null,
-          branch5: raw.branch5 || null,
-          targetMode: ['first', 'strong', 'weak', 'special'].includes(raw.targetMode) ? raw.targetMode : 'first',
-          cd: 0,
-          atkCount: 0,
-          rampStacks: 0,
-          aimAngle: 0,
-          animRecoil: 0,
-          waveDmg: 0,
-          totalDmg: Math.max(0, Math.round(raw.totalDmg || 0)),
-          kills: Math.max(0, Math.round(raw.kills || 0)),
-          recentHits: [],
-          fought: !!raw.fought
-        });
+    if (Array.isArray(obj.towers)) {
+      for (const td of obj.towers) {
+        const pad = st.pads[td.padId];
+        if (!pad || !HEROES[td.heroId]) continue;
+        state.towers.push(createTowerInstance(pad, td.heroId, td));
       }
     }
-
-    state.gold = Math.max(0, Math.round(Number(snap.gold) || 180));
-    state.lives = Math.max(1, Math.min(99, Math.round(Number(snap.lives) || 20)));
-    state.wave = Math.max(0, Math.round(Number(snap.wave) || 0));
-    state.endless = !!snap.endless;
-    state.perfectStreak = Math.max(0, Math.round(Number(snap.perfectStreak) || 0));
-    state.totalKills = Math.max(0, Math.round(Number(snap.totalKills) || 0));
-    state.totalInterestEarned = Math.max(0, Math.round(Number(snap.totalInterestEarned) || 0));
-    state.earlySendCount = Math.max(0, Math.round(Number(snap.earlySendCount) || 0));
-    state.lordCd = Math.max(0, Number(snap.lordCd) || 0);
-    state.lordFrenzy = 0;
-    state.victoryShown = !!snap.victoryShown;
-
-    state.waveActive = false;
-    state.waveLeaked = false;
-    state.earlySendLock = 0;
-    state.spawnQueue = [];
-    state.spawnTimer = 0;
-    state.enemies = [];
-    state.projs = [];
-    state.effects = [];
-    state.floats = [];
-    state.towers = validTowers;
-    state.bossBannerTimer = 0;
-    state.gameOver = false;
-
-    bossBanner.classList.add('hidden');
-    endOverlay.classList.add('hidden');
-    state.waveSnapshot = serializeCleanState(state);
-
-    syncHud();
-    renderPanel();
-    saveToLocal(false);
-    if (toastMsg) showToast(toastMsg, 3.2);
+    recalcBondsAndStats();
+    resizeCanvas(true);
+    updateHud();
+    closeDrawer();
+    endOverlay.classList.add("hidden");
     return true;
   }
 
-  function saveToLocal(showNotice = false) {
+  function autoSave() {
     try {
-      // 若正在激戰中，優先存下乾淨的「本波開戰前快照」，避免重載掉入半波混亂狀態
-      const payload = (state.waveActive && state.waveSnapshot)
-        ? Object.assign({}, state.waveSnapshot, { ts: Date.now() })
-        : serializeCleanState(state);
-      localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
-      state.lastSaveTime = payload.ts;
-      if (showNotice) showToast(`💾 已存檔（第 ${payload.wave + 1} 波整備狀態）`, 2.2);
+      const snap = state.phase === "battle" && state.waveSnapshot
+        ? state.waveSnapshot
+        : makeSerializableState();
+      localStorage.setItem(SAVE_KEY, JSON.stringify(snap));
     } catch (e) {}
   }
 
-  function loadFromLocal() {
-    try {
-      const raw = localStorage.getItem(SAVE_KEY);
-      if (!raw) return false;
-      const snap = JSON.parse(raw);
-      if (!snap || snap.v !== 15) return false;
-      // 若為全空初始狀態（第 0 波且無塔），直接開新局不跳提示
-      if ((snap.wave || 0) === 0 && (!snap.towers || snap.towers.length === 0)) return false;
-      state.lastSaveTime = snap.ts || Date.now();
-      return restoreFromSnapshot(snap, `💾 已自動還原上次進度（準備迎戰第 ${snap.wave + 1} 波）`);
-    } catch (e) {
-      return false;
-    }
-  }
-
-  function encodeSaveCode() {
-    const payload = (state.waveActive && state.waveSnapshot)
+  function exportSaveCode() {
+    const snap = state.phase === "battle" && state.waveSnapshot
       ? state.waveSnapshot
-      : serializeCleanState(state);
-    const json = JSON.stringify(payload);
-    const b64 = btoa(unescape(encodeURIComponent(json)))
-      .split('+').join('-').split('/').join('_').replace(/=+$/, '');
-    return SAVE_PREFIX + b64;
+      : makeSerializableState();
+    const json = JSON.stringify(snap);
+    return "DG16-" + btoa(unescape(encodeURIComponent(json)));
   }
 
-  function decodeSaveCode(codeStr) {
-    const trimmed = (codeStr || '').trim().replace(/\s+/g, '');
-    if (!trimmed.startsWith(SAVE_PREFIX)) throw new Error('序號格式錯誤（須以 DG15- 開頭）');
-    let b64 = trimmed.slice(SAVE_PREFIX.length).replace(/-/g, '+').replace(/_/g, '/');
-    while (b64.length % 4) b64 += '=';
-    const json = decodeURIComponent(escape(atob(b64)));
-    const obj = JSON.parse(json);
-    if (!obj || obj.v !== 15 || typeof obj.gold !== 'number') {
-      throw new Error('存檔內容損毀或版本不相容');
-    }
-    return obj;
+  function importSaveCode(code) {
+    try {
+      const clean = code.trim().replace(/^DG16-/, "");
+      const json = decodeURIComponent(escape(atob(clean)));
+      const obj = JSON.parse(json);
+      if (applySerializableState(obj)) {
+        autoSave();
+        showToast("💾 跨端存檔讀取成功！");
+        return true;
+      }
+    } catch (e) {}
+    showToast("❌ 序號格式無效，請確認完整複製");
+    return false;
   }
 
   function retryCurrentWave() {
     if (!state.waveSnapshot) {
-      showToast('目前尚無可重打的波次快照，請先開打第一波！', 2.4);
+      showToast("目前沒有可回溯的本波快照");
       return;
     }
-    const targetW = (state.waveSnapshot.wave || 0) + 1;
-    AudioSys.skill();
-    restoreFromSnapshot(state.waveSnapshot, `⏪ 已時光倒流回「第 ${targetW} 波」開戰前，可重新調整陣容！`);
+    applySerializableState(state.waveSnapshot);
+    showToast(`⏪ 已回溯至第 ${state.waveIdx + 1} 波開戰前`);
   }
 
-  function getActiveBonds(extraType = null) {
-    const present = new Set(state.towers.map(t => t.type));
-    if (extraType) present.add(extraType);
-    return DG.BONDS.filter(b => b.req.every(r => present.has(r)));
-  }
-
-  function computeTowerStats(t) {
-    const def = DG.DOGS[t.type];
-    const bonds = getActiveBonds();
-    let atkMult = 1 + (t.lv - 1) * 0.28 + t.trainAtk * 0.14;
-    let aspdMult = 1 + (t.lv - 1) * 0.08 + t.trainAspd * 0.12;
-    let rangeAdd = (t.lv - 1) * 8 + t.trainRng * 16;
-    let critAdd = t.trainRng * 0.03;
-    let critMult = def.critMult;
-
-    bonds.forEach(b => {
-      atkMult += b.atkBonus;
-      aspdMult += b.aspdBonus;
-      critAdd += b.critBonus;
-      if (b.id === 'musou') critMult += 0.35;
-    });
-
-    state.towers.forEach(other => {
-      if (other.type !== 'liubei' || other === t) return;
-      const oDef = DG.DOGS.liubei;
-      const d = dist(t.x, t.y, other.x, other.y);
-      const isGlobal = other.branch5 === 'han_emperor';
-      if (d <= 245 || isGlobal) {
-        const factor = d <= 245 ? 1 : 0.75;
-        const extra = other.branch3 === 'benevolence' ? 0.12 : 0;
-        atkMult += (oDef.auraAtk + extra) * factor;
-        aspdMult += (oDef.auraAspd + extra) * factor;
-      }
-      if (other.branch5 === 'golden_feast') critAdd += 0.10;
-    });
-
-    if (t.branch5 === 'loyal_aura') { critAdd += 0.18; critMult += 0.45; }
-    if (t.branch5 === 'furious_slam') aspdMult += 0.35;
-    if (t.branch5 === 'corgi_musou') critMult += 0.70;
-    if (t.branch5 === 'crimson_comet') aspdMult += 0.38;
-    if (t.branch3 === 'seven_in') aspdMult += Math.min(0.45, (t.rampStacks || 0) * 0.05);
-
-    if (state.lordFrenzy > 0) {
-      atkMult += 0.25;
-      aspdMult += 0.25;
-    }
-
+  // =========================================================
+  // 犬將建置、鍛煉、鄰位三國犬絆計算
+  // =========================================================
+  function createTowerInstance(pad, heroId, restore) {
+    const h = HEROES[heroId];
     return {
-      atk: Math.round(def.atk * atkMult),
-      aspd: +(def.aspd * aspdMult).toFixed(2),
-      range: Math.round(def.range + rangeAdd),
-      crit: Math.min(0.95, def.crit + critAdd),
-      critMult,
-      trueSight: towerHasTrueSight(t)
+      id: state.nextEntityId++,
+      padId: pad.id,
+      x: pad.x,
+      y: pad.y,
+      heroId,
+      level: restore ? restore.level : 1,
+      branch: restore ? restore.branch : null,
+      targetMode: restore ? (restore.targetMode || "first") : "first",
+      forge: restore ? { ...restore.forge } : { str: 0, agi: 0, luk: 0, eye: 0 },
+      spent: restore ? restore.spent : h.cost,
+      fought: restore ? !!restore.fought : false,
+      cd: 0,
+      atkCount: 0,
+      atkAnim: 0,
+      facing: 1,
+      waveDmg: 0,
+      totalDmg: restore ? (restore.totalDmg || 0) : 0,
+      kills: restore ? (restore.kills || 0) : 0,
+      recentHits: [], // { t, dmg } for 5s DPS
+      frenzyTimer: 0,
+      // 動態計算屬性
+      effDmg: h.dmg,
+      effRate: h.rate,
+      effRange: h.range,
+      effCrit: h.crit,
+      effCritMult: 1.85,
+      effArmorBreak: h.armorBreak || 1.0,
+      canSeeStealth: !!h.trueSight,
+      adjTaoyuan: false,
+      adjLubuExec: h.executePct || 0
     };
   }
 
-  const sceneHelpers = {
-    getTowerAtPad,
-    computeTowerStats,
-    towerHasTrueSight
-  };
+  function recalcBondsAndStats() {
+    const towers = state.towers;
+    const links = [];
+    const activeBadges = [];
 
-  function syncViewportHeight() {
-    const vh = (window.visualViewport && window.visualViewport.height) || window.innerHeight || document.documentElement.clientHeight;
-    if (vh > 180) document.documentElement.style.setProperty('--app-h', `${Math.round(vh)}px`);
-    if (DG.Scene3D && DG.Scene3D.ready) DG.Scene3D.resize(state.fpsCap);
-  }
-
-  function syncHud() {
-    uiGold.textContent = Math.floor(state.gold);
-    uiLives.textContent = state.lives;
-    uiWave.textContent = state.endless ? `無盡 ${state.wave}` : `${Math.max(1, state.wave)} / ${state.maxWave}`;
-
-    // 連勝與利息即時預估膠囊
-    if (ecoBar) {
-      const info = calcInterestPreview(state.gold, state.perfectStreak, state.waveLeaked);
-      const streakTxt = state.waveLeaked
-        ? '⚠️ 本波漏怪'
-        : state.perfectStreak > 0 ? `🔥 ${state.perfectStreak}連無傷` : '🛡️ 完美守備';
-      ecoBar.innerHTML = `<span class="eco-chip ${state.waveLeaked ? 'leaked' : ''}" id="ecoChipClick">${streakTxt} · 息 +🍖${info.amt}/${info.cap}</span>`;
-      const chip = document.getElementById('ecoChipClick');
-      if (chip) chip.onclick = () => showToast(`目前持有 🍖${Math.floor(state.gold)}，波末領 ${info.ratePct}% 利息（上限 ${info.cap}）。無漏怪每連勝 1 波利息上限 +10，最高 100！`, 4.0);
-    }
-
-    const bonds = getActiveBonds();
-    bondBar.innerHTML = bonds.map(b => `<span class="bond-chip" title="${b.desc}">✨ ${b.name}</span>`).join('');
-
-    const targetWave = state.waveActive ? state.wave : state.wave + 1;
-    const wCfg = DG.getWaveConfig(targetWave);
-    const prefix = state.waveActive ? `第${targetWave}波` : `下波預警`;
-    const threatMeta = {
-      shield: { cls: 'shield', txt: '🛡️ 護盾球' },
-      stealth: { cls: 'stealth', txt: '👻 隱形刺客' },
-      medic: { cls: 'medic', txt: '💉 醫療針筒' }
-    };
-    if (wCfg.threats && wCfg.threats.length) {
-      threatBar.innerHTML = wCfg.threats.map(tk => {
-        const m = threatMeta[tk];
-        return `<span class="threat-chip ${m.cls}" data-open-intel="${tk}">${prefix}：${m.txt}</span>`;
-      }).join('');
-      threatBar.querySelectorAll('[data-open-intel]').forEach(el => {
-        el.onclick = () => openIntelPanel(el.dataset.openIntel);
-      });
-    } else {
-      threatBar.innerHTML = '';
-    }
-
-    if (DG.Scene3D && DG.Scene3D.ready) {
-      btnResetZoom.classList.toggle('hidden', !DG.Scene3D.isCameraModified());
-    }
-
-    if (state.lordFrenzy > 0) {
-      btnLordSkill.classList.remove('cooldown');
-      lordCdEl.textContent = `狂熱 ${state.lordFrenzy.toFixed(0)}s`;
-    } else if (state.lordCd > 0) {
-      btnLordSkill.classList.add('cooldown');
-      lordCdEl.textContent = `${Math.ceil(state.lordCd)}s`;
-    } else {
-      btnLordSkill.classList.remove('cooldown');
-      lordCdEl.textContent = '就緒';
-    }
-
-    // 開波按鈕三態：整備迎戰 / 激戰中 / ⚡ 提前放下一波搶肉乾
-    if (!state.waveActive) {
-      btnNextWave.classList.remove('running', 'early');
-      waveBtnTxt.textContent = `⚔️ 迎戰第 ${state.wave + 1} 波`;
-    } else if (canEarlySend()) {
-      btnNextWave.classList.remove('running');
-      btnNextWave.classList.add('early');
-      waveBtnTxt.textContent = `⚡ 提前開第 ${state.wave + 1} 波 (+🍖${calcEarlySendBonus()})`;
-    } else {
-      btnNextWave.classList.remove('early');
-      btnNextWave.classList.add('running');
-      waveBtnTxt.textContent = `⚔️ 第 ${state.wave} 波 (${state.enemies.length + state.spawnQueue.length})`;
-    }
-  }
-
-  function clearTopActiveBtns() {
-    btnDps.classList.remove('active');
-    btnIntel.classList.remove('active');
-    if (btnSave) btnSave.classList.remove('active');
-  }
-
-  function openPanel() {
-    cmdPanel.classList.remove('closed');
-    if (mainArea && mainArea.classList.contains('side-collapsed')) {
-      mainArea.classList.remove('side-collapsed');
-      if (btnToggleSide) btnToggleSide.textContent = '◧ 滿版';
-      setTimeout(() => { if (DG.Scene3D && DG.Scene3D.ready) DG.Scene3D.resize(state.fpsCap); }, 60);
-    }
-  }
-  function closePanel() {
-    cmdPanel.classList.add('closed');
-    state.selectedPadId = null;
-    clearTopActiveBtns();
-    state.panelMode = 'idle';
-    renderPanel();
-  }
-
-  function openIntelPanel(highlightKey = null) {
-    state.panelMode = 'intel';
-    clearTopActiveBtns();
-    btnIntel.classList.add('active');
-    openPanel();
-    renderIntelPanel(highlightKey);
-  }
-
-  function openSavePanel() {
-    state.panelMode = 'save';
-    clearTopActiveBtns();
-    if (btnSave) btnSave.classList.add('active');
-    openPanel();
-    renderSavePanel();
-  }
-
-  function renderSavePanel() {
-    panelTag.textContent = '軍機存檔';
-    panelTitle.textContent = '單波重打與跨裝置序號';
-
-    const snapWave = state.waveSnapshot ? (state.waveSnapshot.wave + 1) : null;
-    const hasRetry = !!state.waveSnapshot && (state.waveActive || state.wave > 0);
-    const saveTimeTxt = state.lastSaveTime
-      ? new Date(state.lastSaveTime).toLocaleTimeString('zh-TW', { hour12: false })
-      : '尚未建立（開波或佈陣時自動儲存）';
-    const currentCode = encodeSaveCode();
-
-    panelBody.innerHTML = `
-      <div class="save-box">
-        <div class="sec-title" style="margin-top:0"><span>⏪ 本波重試（漏怪救星）</span><span>${snapWave ? `快照：第 ${snapWave} 波前` : '無快照'}</span></div>
-        <div class="save-meta">
-          每次開打新波次前都會自動拍下快照。不小心漏掉隱形刺客或擺錯位，按一下就能時光倒流重調陣容，不用整局重練。
-        </div>
-        <div class="save-btn-row">
-          <button id="btnRetryWavePanel" class="act-btn gold" ${hasRetry ? '' : 'disabled'}>⏪ 重打第 ${snapWave || 1} 波</button>
-          <button id="btnHardResetPanel" class="act-btn danger">🔄 整局重開</button>
-        </div>
-      </div>
-
-      <div class="save-box">
-        <div class="sec-title" style="margin-top:0"><span>💾 本機自動存檔</span><span>${saveTimeTxt}</span></div>
-        <div class="save-meta">
-          本機瀏覽器會自動保存進度（關分頁重開直接續玩）。累計已領利息 <strong>🍖${state.totalInterestEarned}</strong>、提前開波 <strong>${state.earlySendCount}</strong> 次。
-        </div>
-        <button id="btnManualSave" class="act-btn jade full">💾 立即寫入本機存檔</button>
-      </div>
-
-      <div class="save-box">
-        <div class="sec-title" style="margin-top:0"><span>🔁 跨裝置存檔序號（Z Fold / iPhone / 電腦）</span></div>
-        <div class="save-meta">複製下方序號傳給自己的另一台裝置，貼上即可無縫接手目前波次與所有犬將配置：</div>
-        <textarea id="saveCodeInput" class="save-textarea" spellcheck="false">${currentCode}</textarea>
-        <div class="save-btn-row">
-          <button id="btnCopyCode" class="act-btn parchment">📋 複製序號</button>
-          <button id="btnImportCode" class="act-btn jade">📥 匯入還原</button>
-        </div>
-        <div id="saveStatusMsg" class="save-status"></div>
-      </div>`;
-
-    const setStatus = (msg, isErr = false) => {
-      const el = document.getElementById('saveStatusMsg');
-      if (!el) return;
-      el.textContent = msg;
-      el.classList.toggle('err', isErr);
-    };
-
-    const btnR = document.getElementById('btnRetryWavePanel');
-    if (btnR) btnR.onclick = () => { retryCurrentWave(); closePanel(); };
-
-    const btnReset = document.getElementById('btnHardResetPanel');
-    if (btnReset) btnReset.onclick = () => {
-      if (confirm('確定要清空目前進度、從第 1 波重新開局嗎？')) {
-        try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
-        resetGame();
-        showToast('🔄 已清空存檔並重新佈陣', 2.4);
+    // 建鄰位圖
+    const adjMap = new Map();
+    for (const t of towers) adjMap.set(t.id, []);
+    for (let i = 0; i < towers.length; i++) {
+      for (let j = i + 1; j < towers.length; j++) {
+        const a = towers[i], b = towers[j];
+        if (Math.hypot(a.x - b.x, a.y - b.y) <= ECON.adjDist) {
+          adjMap.get(a.id).push(b);
+          adjMap.get(b.id).push(a);
+        }
       }
-    };
-
-    const btnManual = document.getElementById('btnManualSave');
-    if (btnManual) btnManual.onclick = () => { saveToLocal(true); renderSavePanel(); };
-
-    const btnCopy = document.getElementById('btnCopyCode');
-    const txtEl = document.getElementById('saveCodeInput');
-    if (btnCopy && txtEl) {
-      btnCopy.onclick = () => {
-        const val = encodeSaveCode();
-        txtEl.value = val;
-        txtEl.select();
-        if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(val).then(
-            () => { setStatus('✅ 已複製存檔序號！可直接貼到 LINE 傳給另一台手機。'); AudioSys.coin(); },
-            () => { document.execCommand('copy'); setStatus('✅ 已選取並複製序號！'); }
-          );
-        } else {
-          try { document.execCommand('copy'); setStatus('✅ 已複製存檔序號！'); }
-          catch (e) { setStatus('請長按上方文字框手動全選複製。'); }
-        }
-      };
     }
 
-    const btnImp = document.getElementById('btnImportCode');
-    if (btnImp && txtEl) {
-      btnImp.onclick = () => {
-        try {
-          const snap = decodeSaveCode(txtEl.value);
-          restoreFromSnapshot(snap, `📥 存檔序號匯入成功！（準備迎戰第 ${snap.wave + 1} 波）`);
-          AudioSys.skill();
-          closePanel();
-        } catch (err) {
-          setStatus(`❌ 匯入失敗：${err.message}`, true);
+    const hasHero = (id) => towers.some(t => t.heroId === id);
+    const taoyuanAll = hasHero("guanyu") && hasHero("zhangfei") && hasHero("liubei");
+
+    // 檢查桃園三結義是否有鄰位連接
+    let taoyuanGold = false;
+    if (taoyuanAll) {
+      for (const t of towers) {
+        if (["guanyu", "zhangfei", "liubei"].includes(t.heroId)) {
+          for (const nb of adjMap.get(t.id)) {
+            if (["guanyu", "zhangfei", "liubei"].includes(nb.heroId) && nb.heroId !== t.heroId) {
+              taoyuanGold = true;
+              if (t.id < nb.id) {
+                links.push({ x1: t.x, y1: t.y, x2: nb.x, y2: nb.y, color: "#f6c95b" });
+              }
+            }
+          }
         }
-      };
+      }
+      activeBadges.push({
+        text: taoyuanGold ? "🍑 桃園三結義·金絆(鄰位連攜)" : "🍑 桃園三結義(全體+12%攻)",
+        gold: taoyuanGold
+      });
+    }
+
+    // 檢查蜀漢虎將鄰位
+    const tigerIds = new Set();
+    const tigerSet = ["guanyu", "zhaoyun", "zhangfei"];
+    for (const t of towers) {
+      if (!tigerSet.includes(t.heroId)) continue;
+      for (const nb of adjMap.get(t.id)) {
+        if (tigerSet.includes(nb.heroId) && nb.heroId !== t.heroId) {
+          tigerIds.add(t.id);
+          tigerIds.add(nb.id);
+          if (t.id < nb.id) {
+            links.push({ x1: t.x, y1: t.y, x2: nb.x, y2: nb.y, color: "#4dd19c" });
+          }
+        }
+      }
+    }
+    if (tigerIds.size >= 2) {
+      activeBadges.push({ text: "🐯 蜀漢虎將·鄰位(速+15% 破盾+22%)", gold: true });
+    }
+
+    // 檢查臥龍神算鄰位
+    const wolongIds = new Set();
+    for (const t of towers) {
+      if (t.heroId !== "zhuge") continue;
+      const nbs = adjMap.get(t.id);
+      if (nbs.length > 0) {
+        wolongIds.add(t.id);
+        for (const nb of nbs) {
+          wolongIds.add(nb.id);
+          links.push({ x1: t.x, y1: t.y, x2: nb.x, y2: nb.y, color: "#5bc0ff" });
+        }
+      }
+    }
+    if (wolongIds.size >= 2) {
+      activeBadges.push({ text: "⚡ 臥龍神算·鄰位(雷傷+18% 友軍+12%速)", gold: false });
+    }
+
+    // 檢查呂布無雙（鄰近劉備 OR 孤立無雙）
+    let lubuBadge = null;
+    for (const t of towers) {
+      if (t.heroId !== "lubu") continue;
+      const nbs = adjMap.get(t.id);
+      if (nbs.some(nb => nb.heroId === "liubei")) {
+        lubuBadge = "⚔️ 奉先受鼓舞(斬殺線28%)";
+      } else if (nbs.length === 0) {
+        lubuBadge = "🔥 獨行無雙(攻速+20%)";
+      }
+    }
+    if (lubuBadge) activeBadges.push({ text: lubuBadge, gold: true });
+
+    state.bondLinks = links;
+    state.activeBonds = activeBadges;
+
+    // 計算每座塔的最終數值
+    for (const t of towers) {
+      const h = HEROES[t.heroId];
+      const lvMult = 1 + (t.level - 1) * 0.34;
+      let dmg = h.dmg * lvMult * (1 + t.forge.str * 0.16);
+      let rate = h.rate * (1 + (t.level - 1) * 0.08) * (1 + t.forge.agi * 0.13);
+      let range = h.range * (1 + (t.level - 1) * 0.04) * (1 + t.forge.eye * 0.10);
+      let crit = h.crit + t.forge.luk * 0.06;
+      let critMult = 1.85 + t.forge.luk * 0.15;
+      let armorBreak = h.armorBreak || 1.0;
+      let canSee = !!h.trueSight || t.forge.eye >= 2;
+      let execPct = h.executePct || 0;
+
+      // 分支專精加成
+      if (t.branch === "A") {
+        if (t.heroId === "guanyu") { crit += 0.16; armorBreak += 0.5; }
+        if (t.heroId === "zhaoyun") { rate *= 1.32; }
+        if (t.heroId === "zhuge") { dmg *= 1.30; }
+        if (t.heroId === "lubu") { execPct = 0.26; }
+      } else if (t.branch === "B") {
+        if (t.heroId === "zhaoyun") { range *= 1.20; }
+        if (t.heroId === "zhuge") { range *= 1.25; }
+        if (t.heroId === "lubu") { critMult += 0.45; }
+      }
+
+      // 劉備場上範圍光環
+      for (const lb of towers) {
+        if (lb.heroId === "liubei" && lb.id !== t.id) {
+          const lbR = HEROES.liubei.range * (lb.branch === "A" ? 1.25 : 1.0);
+          if (Math.hypot(lb.x - t.x, lb.y - t.y) <= lbR) {
+            dmg *= (lb.branch === "A" ? 1.26 : 1.16);
+            rate *= (lb.branch === "A" ? 1.18 : 1.12);
+          }
+        }
+      }
+
+      // 羈絆加成
+      if (taoyuanAll) {
+        dmg *= taoyuanGold ? 1.18 : 1.12;
+        if (taoyuanGold) crit += 0.10;
+      }
+      t.adjTaoyuan = taoyuanGold && (t.heroId === "guanyu" || t.heroId === "zhangfei");
+
+      if (tigerIds.has(t.id)) {
+        rate *= 1.15;
+        armorBreak += 0.22;
+      }
+      if (wolongIds.has(t.id)) {
+        if (t.heroId === "zhuge") dmg *= 1.18;
+        else rate *= 1.12;
+      }
+      if (t.heroId === "lubu") {
+        const nbs = adjMap.get(t.id);
+        if (nbs.some(nb => nb.heroId === "liubei")) execPct = Math.max(execPct, 0.28);
+        else if (nbs.length === 0) rate *= 1.20;
+      }
+
+      t.effDmg = dmg;
+      t.effRate = rate;
+      t.effRange = range;
+      t.effCrit = Math.min(0.85, crit);
+      t.effCritMult = critMult;
+      t.effArmorBreak = armorBreak;
+      t.canSeeStealth = canSee;
+      t.adjLubuExec = execPct;
+    }
+
+    renderBondBar();
+  }
+
+  // =========================================================
+  // 波次與經濟利息（含提前開波）
+  // =========================================================
+  function calcInterestPreview() {
+    const cap = state.leakedThisWave
+      ? ECON.leakInterestCap
+      : Math.min(ECON.maxInterestCap, ECON.baseInterestCap + state.streak * ECON.streakCapStep);
+    const rate = state.leakedThisWave ? ECON.leakInterestRate : ECON.baseInterestRate;
+    const gain = Math.min(cap, Math.floor(state.gold * rate));
+    return { gain, cap };
+  }
+
+  function calcEarlyBonus() {
+    if (state.phase !== "battle") return 0;
+    if (state.waveIdx >= state.stage.waves.length - 1) return 0;
+    if (state.spawnQueue.length > 3) return 0;
+    const alive = state.enemies.filter(e => !e.dead).length;
+    if (alive <= 0) return 0;
+    return Math.min(ECON.earlyMaxBonus, 18 + state.waveIdx * 3 + alive * 4);
+  }
+
+  function settleWaveReward(wasEarly) {
+    const { gain } = calcInterestPreview();
+    let perfect = 0;
+    if (!state.leakedThisWave) {
+      state.streak++;
+      perfect = ECON.perfectBonusBase + state.waveIdx * 2;
+    } else {
+      state.streak = 0;
+    }
+    let liubeiBonus = 0;
+    for (const t of state.towers) {
+      if (t.heroId === "liubei" && t.branch === "B") liubeiBonus += 15;
+    }
+    const total = gain + perfect + liubeiBonus;
+    if (total > 0) {
+      state.gold += total;
+      showToast(
+        `${wasEarly ? "⚡ 提早結算" : "💰 波次結算"}：利息 +🍖${gain}` +
+        (perfect ? ` · 無傷 +🍖${perfect}` : "") +
+        (liubeiBonus ? ` · 漢室財源 +🍖${liubeiBonus}` : "")
+      );
+      playSfx("coin");
+    }
+    state.leakedThisWave = false;
+  }
+
+  function launchWave(isEarly) {
+    if (state.phase === "over") return;
+    if (isEarly) {
+      const bonus = calcEarlyBonus();
+      if (bonus <= 0) return;
+      state.gold += bonus;
+      settleWaveReward(true);
+      state.waveIdx++;
+      showToast(`⚡ 提前迎戰第 ${state.waveIdx + 1} 波！搶得賞金 +🍖${bonus}`);
+    } else {
+      if (state.phase !== "prep") return;
+      // 整備期開戰前拍下快照供本波重打
+      state.waveSnapshot = makeSerializableState();
+      for (const t of state.towers) {
+        t.waveDmg = 0;
+        t.fought = true;
+      }
+      state.leakedThisWave = false;
+    }
+
+    const waveDef = state.stage.waves[state.waveIdx];
+    if (!waveDef) return;
+    for (const g of waveDef.groups) {
+      for (let i = 0; i < g.n; i++) {
+        state.spawnQueue.push({ type: g.t, delay: i === 0 ? 0.35 : g.iv });
+      }
+    }
+    state.phase = "battle";
+    state.spawnTimer = 0.25;
+    playSfx("wave");
+    updateHud();
+    autoSave();
+  }
+
+  function spawnEnemy(type) {
+    const def = ENEMIES[type];
+    const p0 = state.stage.path[0];
+    const waveScale = 1 + state.waveIdx * 0.14 + (state.stageId === "bathhouse" ? 0.12 : 0);
+    const maxHp = Math.round(def.hp * waveScale);
+    const maxShield = def.shield ? Math.round(def.shield * waveScale) : 0;
+    state.enemies.push({
+      id: state.nextEntityId++,
+      type,
+      x: p0.x,
+      y: p0.y,
+      wp: 1,
+      facing: 1,
+      hp: maxHp,
+      maxHp,
+      shield: maxShield,
+      maxShield,
+      speed: def.speed,
+      armor: def.armor || 0,
+      stealth: !!def.stealth,
+      revealed: false,
+      revealTimer: 0,
+      healer: !!def.healer,
+      healCd: 2.2,
+      slowTimer: 0,
+      slowFactor: 0,
+      stunTimer: 0,
+      antiHealTimer: 0,
+      vulnTimer: 0,
+      bleedTimer: 0,
+      bleedDps: 0,
+      hitFlash: 0,
+      onSlip: false,
+      progress: 0,
+      dead: false
+    });
+  }
+
+  // =========================================================
+  // 主公灑肉乾（破隱 + 攻速大爆發）
+  // =========================================================
+  function triggerSnack() {
+    if (state.snackCd > 0 || state.phase === "over") return;
+    state.snackCd = ECON.snackCooldown;
+    state.snackTimer = ECON.snackDuration;
+    for (const e of state.enemies) {
+      if (!e.dead && e.stealth) {
+        e.revealed = true;
+        e.revealTimer = Math.max(e.revealTimer, 5.5);
+        addFloatText(e.x, e.y - 54, "👁️ 破隱!", "#75d5ff", 14, true);
+      }
+    }
+    addRing(400, 500, 320, "#ffaa44", 5);
+    triggerShake(6);
+    playSfx("wave");
+    showToast("🥩 主公灑肉乾！全軍攻速 +55% 並炸出全場隱形刺客！");
+    updateHud();
+  }
+
+  // =========================================================
+  // 戰鬥運算主迴圈
+  // =========================================================
+  function triggerShake(power) {
+    if (!state.shakeEnabled) return;
+    state.shakeTime = 0.22;
+    state.shakePower = Math.max(state.shakePower, power);
+  }
+
+  function addFloatText(x, y, text, color, size, big) {
+    state.floatTexts.push({
+      x: x + (Math.random() - 0.5) * 22,
+      y,
+      vx: (Math.random() - 0.5) * 24,
+      vy: big ? -58 : -40,
+      text,
+      color,
+      size: size || 14,
+      big: !!big,
+      life: big ? 0.95 : 0.72,
+      maxLife: big ? 0.95 : 0.72
+    });
+  }
+
+  function addRing(x, y, r, color, lineWidth) {
+    state.particles.push({
+      x, y, r, color, lineWidth: lineWidth || 3,
+      ring: true, life: 0.34, maxLife: 0.34
+    });
+  }
+
+  function addSparks(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+      const ang = Math.random() * Math.PI * 2;
+      const spd = 40 + Math.random() * 95;
+      state.particles.push({
+        x, y,
+        vx: Math.cos(ang) * spd,
+        vy: Math.sin(ang) * spd - 20,
+        r: 3 + Math.random() * 3.5,
+        color,
+        life: 0.32 + Math.random() * 0.22,
+        maxLife: 0.54
+      });
     }
   }
 
-  function renderIntelPanel(highlightKey = null) {
-    panelTag.textContent = '敵情圖鑑';
-    panelTitle.textContent = '特種敵軍與反制生態';
+  function damageEnemy(e, rawDmg, dmgType, tower, isCrit, opts) {
+    if (e.dead) return;
+    opts = opts || {};
+    let dmg = rawDmg;
 
-    const keyMap = { shield: 'bubble_shield', stealth: 'flea_assassin', medic: 'medic_syringe' };
-    const hiId = keyMap[highlightKey] || null;
+    // 易傷與破甲
+    if (e.vulnTimer > 0) dmg *= 1.25;
 
-    panelBody.innerHTML = DG.ENEMY_INTEL.map(item => `
-      <div class="intel-card ${hiId === item.id ? 'highlight' : ''}">
-        <div class="intel-top">
-          <img class="enemy-avatar" src="${DG.getEnemyPortrait(item.id)}" alt="${item.name}" />
-          <div class="intel-head">
-            <span>${item.name}</span>
-            <span class="intel-tag ${item.tagCls}">${item.tag}</span>
-          </div>
-        </div>
-        <div class="intel-body">${item.mech}</div>
-        <div class="intel-counter">💡 ${item.counter}</div>
-      </div>
-    `).join('') + `
-      <div class="hint-box">
-        <strong>精算經濟小抄：</strong>波末可領持有肉乾 <strong>10% 利息</strong>（無漏怪連勝越多上限越高，最高每波躺領 🍖100）；戰鬥中右下按鈕亮金光時按下 <strong>⚡ 提前開波</strong> 可立刻搶賺額外肉乾！
-      </div>`;
+    // 汜水關泡泡滑道：雷電傷害 +30%！
+    if (e.onSlip && dmgType === "lightning") {
+      dmg *= 1.30;
+    }
+
+    // 護盾減傷 / 碎盾判定
+    if (e.shield > 0) {
+      let shieldDmg = dmg;
+      if (dmgType === "true" || isCrit || opts.breakMult) {
+        shieldDmg *= (opts.breakMult || (tower ? tower.effArmorBreak : 1.0)) * (isCrit ? 1.55 : 1.35);
+      } else if (dmgType === "phys") {
+        shieldDmg = Math.max(e.maxShield * 0.06, dmg * 0.52);
+      }
+      e.shield -= shieldDmg;
+      if (e.shield <= 0) {
+        const overflow = -e.shield;
+        e.shield = 0;
+        e.stunTimer = Math.max(e.stunTimer, 0.65);
+        addRing(e.x, e.y - 32, 54, "#7be0ff", 4);
+        addFloatText(e.x, e.y - 68, "💥 碎盾暈眩!", "#7be0ff", 16, true);
+        triggerShake(5);
+        if (overflow > 0) e.hp -= overflow * 0.5;
+      } else {
+        e.hitFlash = 0.08;
+        addFloatText(e.x, e.y - 54, `🛡️-${Math.round(shieldDmg)}`, "#7ce0ff", 13, false);
+        recordDamage(tower, shieldDmg);
+        return;
+      }
+    } else {
+      if (dmgType === "phys" && e.armor > 0) {
+        const effArmor = Math.max(0, e.armor - (tower && tower.branch === "B" && tower.heroId === "guanyu" ? 0.2 : 0));
+        dmg *= (1 - effArmor);
+      }
+      e.hp -= dmg;
+    }
+
+    e.hitFlash = 0.08;
+    recordDamage(tower, dmg);
+
+    // 呂布殘血斬殺判定
+    if (tower && tower.adjLubuExec > 0 && e.hp > 0 && !ENEMIES[e.type].boss) {
+      if (e.hp / e.maxHp <= tower.adjLubuExec) {
+        e.hp = 0;
+        addFloatText(e.x, e.y - 72, "⚔️ 斬殺!", "#ff4d5a", 18, true);
+        triggerShake(7);
+        if (tower.branch === "A") tower.frenzyTimer = 3.0;
+      }
+    }
+
+    // 分色傷害跳字
+    const col = isCrit ? "#ffd859"
+      : dmgType === "lightning" ? "#66d9ff"
+      : dmgType === "true" ? "#ff5c6a"
+      : dmgType === "bleed" ? "#d580ff"
+      : "#fff9ec";
+    addFloatText(
+      e.x,
+      e.y - 46,
+      (isCrit ? "暴 " : "") + Math.round(dmg),
+      col,
+      isCrit ? 18 : 13.5,
+      isCrit
+    );
+    if (isCrit) {
+      playSfx("crit");
+      triggerShake(4.2);
+    } else if (!opts.silent) {
+      playSfx("hit");
+    }
+
+    if (e.hp <= 0) {
+      killEnemy(e, tower);
+    }
   }
 
-  function renderPanel() {
-    if (state.panelMode === 'dps') { renderDpsPanel(); return; }
-    if (state.panelMode === 'intel') { renderIntelPanel(); return; }
-    if (state.panelMode === 'save') { renderSavePanel(); return; }
+  function recordDamage(tower, amount) {
+    if (!tower || amount <= 0) return;
+    tower.waveDmg += amount;
+    tower.totalDmg += amount;
+    tower.recentHits.push({ t: state.time, dmg: amount });
+  }
 
-    if (state.selectedPadId === null) {
-      panelTag.textContent = '3D 軍帳';
-      panelTitle.textContent = '點選立體翡翠石座佈陣';
-      const rosterIcons = DG.DOG_ORDER.map(id =>
-        `<img class="dog-avatar-sm" src="${DG.getDogPortrait(id, 1)}" title="${DG.DOGS[id].name}" alt="${DG.DOGS[id].name}" />`
-      ).join('');
-      panelBody.innerHTML = `
-        <div class="hint-box">
-          <div class="roster-strip">${rosterIcons}</div>
-          <strong>【v1.5 經濟精算 × 單波重試】</strong><br/>
-          單指拖曳旋轉 3D 庭院、點選 <strong>八角翡翠石座</strong> 佈陣（開打前撤防 <strong>100% 全額退費</strong>）。<br/><br/>
-          💰 留肉乾吃 <strong>10% 連勝利息</strong> · ⚡ 敢雙線接怪可<strong>提前開波搶肉乾</strong> · 💾 漏怪隨時點頂部重打本波！
-        </div>`;
+  function killEnemy(e, killer) {
+    if (e.dead) return;
+    e.dead = true;
+    state.totalKills++;
+    if (killer) killer.kills++;
+
+    let reward = ENEMIES[e.type].gold;
+    // 劉備招財光環額外肉乾
+    for (const lb of state.towers) {
+      if (lb.heroId === "liubei" && Math.hypot(lb.x - e.x, lb.y - e.y) <= lb.effRange * 1.1) {
+        reward += lb.branch === "B" ? 5 : 2;
+      }
+    }
+    state.gold += reward;
+    addFloatText(e.x, e.y - 30, `+🍖${reward}`, "#ffdf6e", 13, false);
+    addSparks(e.x, e.y - 28, ENEMIES[e.type].boss ? "#ff8844" : "#f6c95b", ENEMIES[e.type].boss ? 22 : 8);
+    if (ENEMIES[e.type].boss) {
+      triggerShake(11);
+      showToast(`🏆 擊敗【${ENEMIES[e.type].name}】！賞金 +🍖${reward}`);
+    }
+  }
+
+  function pickTarget(t) {
+    const cands = [];
+    for (const e of state.enemies) {
+      if (e.dead) continue;
+      if (e.stealth && !e.revealed && !t.canSeeStealth) continue;
+      if (Math.hypot(e.x - t.x, e.y - t.y) <= t.effRange) {
+        cands.push(e);
+      }
+    }
+    if (!cands.length) return null;
+
+    if (t.targetMode === "special") {
+      const specs = cands.filter(e => ENEMIES[e.type].special || ENEMIES[e.type].boss);
+      if (specs.length) {
+        specs.sort((a, b) => (ENEMIES[b.type].healer ? 1 : 0) - (ENEMIES[a.type].healer ? 1 : 0) || b.progress - a.progress);
+        return specs[0];
+      }
+    }
+    if (t.targetMode === "strong") {
+      cands.sort((a, b) => (b.hp + b.shield) - (a.hp + a.shield));
+      return cands[0];
+    }
+    if (t.targetMode === "weak") {
+      cands.sort((a, b) => (a.hp + a.shield) - (b.hp + b.shield));
+      return cands[0];
+    }
+    cands.sort((a, b) => b.progress - a.progress);
+    return cands[0];
+  }
+
+  function fireTower(t, target) {
+    const h = HEROES[t.heroId];
+    t.atkCount++;
+    t.atkAnim = 1.0;
+    t.facing = target.x >= t.x ? 1 : -1;
+
+    const isCrit = Math.random() < t.effCrit;
+    const baseDmg = t.effDmg * (isCrit ? t.effCritMult : 1);
+
+    // 諸葛亮：直接引動連鎖天雷
+    if (t.heroId === "zhuge") {
+      const maxChain = h.chain + (t.branch === "A" ? 2 : 0);
+      const hitSet = new Set();
+      let cur = target;
+      let prevX = t.x, prevY = t.y - 48;
+      for (let i = 0; i < maxChain && cur; i++) {
+        hitSet.add(cur.id);
+        state.beams.push({
+          x1: prevX, y1: prevY, x2: cur.x, y2: cur.y - 32,
+          color: cur.onSlip ? "#aef3ff" : "#56caff",
+          width: cur.onSlip ? 5 : 3.4, jagged: true, life: 0.22, maxLife: 0.22
+        });
+        cur.slowTimer = Math.max(cur.slowTimer, 2.4);
+        cur.slowFactor = Math.max(cur.slowFactor, t.branch === "B" ? 0.38 : 0.26);
+        cur.antiHealTimer = Math.max(cur.antiHealTimer, 3.5);
+        if (t.branch === "B") cur.vulnTimer = Math.max(cur.vulnTimer, 3.0);
+        if (cur.onSlip && t.branch === "A") cur.stunTimer = Math.max(cur.stunTimer, 0.35);
+        damageEnemy(cur, baseDmg * (i === 0 ? 1 : 0.78), "lightning", t, isCrit && i === 0, { silent: i > 0 });
+
+        prevX = cur.x; prevY = cur.y - 32;
+        let next = null, bestD = 170;
+        for (const e of state.enemies) {
+          if (e.dead || hitSet.has(e.id)) continue;
+          const d = Math.hypot(e.x - cur.x, e.y - cur.y);
+          if (d < bestD) { bestD = d; next = e; }
+        }
+        cur = next;
+      }
       return;
     }
 
-    const pad = DG.PADS[state.selectedPadId];
-    const tower = getTowerAtPad(pad.id);
+    // 桃園三結義·金絆連攜刀氣（每 3 擊）
+    if (t.adjTaoyuan && t.atkCount % 3 === 0) {
+      addRing(target.x, target.y - 24, 90, "#66f0b0", 4.5);
+      for (const e of state.enemies) {
+        if (!e.dead && Math.hypot(e.x - target.x, e.y - target.y) <= 95) {
+          damageEnemy(e, t.effDmg * 0.85, "true", t, false, { silent: true });
+        }
+      }
+      addFloatText(t.x, t.y - 110, "🍑 桃園連攜刀氣!", "#90ffca", 14, true);
+    }
+
+    // 發射帶粒子殘影的飛行彈道
+    state.projectiles.push({
+      x: t.x,
+      y: t.y - 46,
+      target,
+      tx: target.x,
+      ty: target.y - 28,
+      speed: t.heroId === "lubu" ? 680 : t.heroId === "zhaoyun" ? 620 : 520,
+      color: h.color,
+      size: t.heroId === "lubu" ? 7.5 : 5.5,
+      dmg: baseDmg,
+      dmgType: h.dmgType,
+      isCrit,
+      tower: t,
+      trail: [{ x: t.x, y: t.y - 46 }]
+    });
+  }
+
+  function onProjectileHit(p) {
+    const t = p.tower;
+    const h = HEROES[t.heroId];
+    const target = p.target;
+
+    // 關羽 / 張飛範圍濺射
+    const splashR = (h.splash || 0) * (t.heroId === "guanyu" && t.branch === "A" ? 1.28 : 1) + (t.heroId === "lubu" && t.branch === "B" ? 56 : 0);
+    if (splashR > 0) {
+      addRing(p.tx, p.ty, splashR, h.color, 3);
+      for (const e of state.enemies) {
+        if (e.dead) continue;
+        if (Math.hypot(e.x - p.tx, e.y - p.ty) <= splashR) {
+          const isMain = target && e.id === target.id;
+          damageEnemy(e, p.dmg * (isMain ? 1 : 0.65), p.dmgType, t, p.isCrit && isMain, { silent: !isMain });
+          if (t.heroId === "zhangfei") {
+            e.antiHealTimer = Math.max(e.antiHealTimer, 4.0);
+            const stunP = t.branch === "A" ? 0.36 : 0.22;
+            if (Math.random() < stunP) e.stunTimer = Math.max(e.stunTimer, 0.75);
+            if (t.branch === "B") { e.bleedTimer = 4.0; e.bleedDps = t.effDmg * 0.25; }
+          }
+          if (t.heroId === "guanyu" && t.branch === "B") {
+            e.slowTimer = Math.max(e.slowTimer, 2.0);
+            e.slowFactor = Math.max(e.slowFactor, 0.22);
+          }
+        }
+      }
+      // 張飛雷吼破隱（每 4 擊）
+      if (t.heroId === "zhangfei" && t.branch === "A" && t.atkCount % 4 === 0) {
+        addRing(t.x, t.y, t.effRange, "#ff8b4d", 4);
+        for (const e of state.enemies) {
+          if (!e.dead && e.stealth && Math.hypot(e.x - t.x, e.y - t.y) <= t.effRange) {
+            e.revealed = true;
+            e.revealTimer = Math.max(e.revealTimer, 4.0);
+          }
+        }
+      }
+    } else if (target && !target.dead) {
+      damageEnemy(target, p.dmg, p.dmgType, t, p.isCrit);
+      // 趙雲貫穿額外目標
+      if (t.heroId === "zhaoyun") {
+        let extra = (h.pierce || 1) + (t.branch === "A" ? 2 : 0) - 1;
+        for (const e of state.enemies) {
+          if (extra <= 0) break;
+          if (e.dead || e.id === target.id) continue;
+          if (Math.hypot(e.x - target.x, e.y - target.y) <= 78) {
+            damageEnemy(e, p.dmg * 0.72, "phys", t, false, { silent: true });
+            extra--;
+          }
+        }
+        if (t.branch === "B") target.vulnTimer = Math.max(target.vulnTimer, 2.5);
+      }
+    }
+    addSparks(p.tx, p.ty, p.color, 5);
+  }
+
+  function updateSimulation(dt) {
+    if (state.paused || state.phase === "over") return;
+    const step = dt * state.speed;
+    state.time += step;
+
+    if (state.shakeTime > 0) state.shakeTime = Math.max(0, state.shakeTime - dt);
+    if (state.snackCd > 0) state.snackCd = Math.max(0, state.snackCd - step);
+    if (state.snackTimer > 0) state.snackTimer = Math.max(0, state.snackTimer - step);
+
+    // 1. 出怪佇列
+    if (state.phase === "battle" && state.spawnQueue.length > 0) {
+      state.spawnTimer -= step;
+      if (state.spawnTimer <= 0) {
+        const nxt = state.spawnQueue.shift();
+        spawnEnemy(nxt.type);
+        state.spawnTimer = state.spawnQueue.length > 0 ? state.spawnQueue[0].delay : 0;
+      }
+    }
+
+    // 2. 更新敵軍（含汜水關泡泡滑道 + 反隱偵測 + 醫療補血）
+    const path = state.stage.path;
+    const slipZones = state.stage.slipZones || [];
+
+    for (const e of state.enemies) {
+      if (e.dead) continue;
+      if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
+      if (e.slowTimer > 0) { e.slowTimer -= step; if (e.slowTimer <= 0) e.slowFactor = 0; }
+      if (e.antiHealTimer > 0) e.antiHealTimer -= step;
+      if (e.vulnTimer > 0) e.vulnTimer -= step;
+      if (e.revealTimer > 0) {
+        e.revealTimer -= step;
+        if (e.revealTimer <= 0) e.revealed = false;
+      }
+
+      // 反隱光環即時偵測
+      if (e.stealth && !e.revealed) {
+        for (const t of state.towers) {
+          if (t.canSeeStealth && Math.hypot(e.x - t.x, e.y - t.y) <= t.effRange) {
+            e.revealed = true;
+            e.revealTimer = Math.max(e.revealTimer, 1.2);
+            break;
+          }
+        }
+      }
+
+      // 流血持續傷
+      if (e.bleedTimer > 0) {
+        e.bleedTimer -= step;
+        e.hp -= e.bleedDps * step;
+        if (e.hp <= 0) { killEnemy(e, null); continue; }
+      }
+
+      // 醫療針筒兵 / 墨影魔王補血
+      if (e.healer) {
+        e.healCd -= step;
+        if (e.healCd <= 0) {
+          e.healCd = 3.0;
+          let healedAny = false;
+          for (const ally of state.enemies) {
+            if (ally.dead || ally.hp >= ally.maxHp) continue;
+            if (Math.hypot(ally.x - e.x, ally.y - e.y) <= 165) {
+              const mult = ally.antiHealTimer > 0 ? 0.45 : 1.0;
+              const amt = ally.maxHp * 0.16 * mult;
+              ally.hp = Math.min(ally.maxHp, ally.hp + amt);
+              state.beams.push({
+                x1: e.x, y1: e.y - 30, x2: ally.x, y2: ally.y - 30,
+                color: "#52e396", width: 3, life: 0.35, maxLife: 0.35
+              });
+              addFloatText(ally.x, ally.y - 54, `+${Math.round(amt)}`, "#6effae", 12, false);
+              healedAny = true;
+            }
+          }
+          if (healedAny) addRing(e.x, e.y - 24, 52, "#52e396", 2.5);
+        }
+      }
+
+      // 檢查是否踩在汜水關泡泡滑道區
+      e.onSlip = false;
+      for (const z of slipZones) {
+        const dx = (e.x - z.x) / z.r;
+        const dy = (e.y - z.y) / (z.r * 0.72);
+        if (dx * dx + dy * dy <= 1) { e.onSlip = true; break; }
+      }
+
+      if (e.stunTimer > 0) {
+        e.stunTimer -= step;
+        continue;
+      }
+
+      // 沿路徑移動
+      const spd = e.speed * (1 - e.slowFactor) * (e.onSlip ? 1.40 : 1.0);
+      const tgt = path[e.wp];
+      if (!tgt) continue;
+      const dx = tgt.x - e.x;
+      const dy = tgt.y - e.y;
+      const dist = Math.hypot(dx, dy);
+      if (Math.abs(dx) > 1) e.facing = dx >= 0 ? 1 : -1;
+
+      const move = spd * step;
+      if (dist <= move) {
+        e.x = tgt.x;
+        e.y = tgt.y;
+        e.progress += dist;
+        e.wp++;
+        if (e.wp >= path.length) {
+          // 敵軍突破武聖祭壇！
+          e.dead = true;
+          state.leakedThisWave = true;
+          const loss = ENEMIES[e.type].dmg || 1;
+          state.hp = Math.max(0, state.hp - loss);
+          triggerShake(9);
+          addFloatText(400, 815, `💔 祭壇 -${loss}`, "#ff5252", 18, true);
+          if (state.hp <= 0) {
+            finishGame(false);
+            return;
+          }
+        }
+      } else {
+        e.x += (dx / dist) * move;
+        e.y += (dy / dist) * move;
+        e.progress += move;
+      }
+    }
+
+    // 清理已死亡敵軍
+    state.enemies = state.enemies.filter(e => !e.dead);
+
+    // 3. 犬將自動索敵攻擊
+    for (const t of state.towers) {
+      if (t.atkAnim > 0) t.atkAnim = Math.max(0, t.atkAnim - dt * 5);
+      if (t.frenzyTimer > 0) t.frenzyTimer = Math.max(0, t.frenzyTimer - step);
+      // 清除超過 5 秒的 DPS 紀錄
+      while (t.recentHits.length && state.time - t.recentHits[0].t > 5) {
+        t.recentHits.shift();
+      }
+
+      t.cd -= step;
+      if (t.cd <= 0) {
+        const tgt = pickTarget(t);
+        if (tgt) {
+          fireTower(t, tgt);
+          let effSpd = t.effRate;
+          if (state.snackTimer > 0) effSpd *= 1.55;
+          if (t.frenzyTimer > 0) effSpd *= 1.45;
+          t.cd = 1 / effSpd;
+        }
+      }
+    }
+
+    // 4. 更新飛行彈道
+    const aliveProj = [];
+    for (const p of state.projectiles) {
+      if (p.target && !p.target.dead) {
+        p.tx = p.target.x;
+        p.ty = p.target.y - 28;
+      }
+      const dx = p.tx - p.x;
+      const dy = p.ty - p.y;
+      const dist = Math.hypot(dx, dy);
+      const move = p.speed * step;
+      if (dist <= move) {
+        onProjectileHit(p);
+      } else {
+        p.x += (dx / dist) * move;
+        p.y += (dy / dist) * move;
+        p.trail.push({ x: p.x, y: p.y });
+        if (p.trail.length > 7) p.trail.shift();
+        aliveProj.push(p);
+      }
+    }
+    state.projectiles = aliveProj;
+
+    // 5. 更新光束、粒子、傷害跳字
+    state.beams = state.beams.filter(b => { b.life -= step; return b.life > 0; });
+    state.particles = state.particles.filter(pt => {
+      pt.life -= step;
+      if (!pt.ring) {
+        pt.x += (pt.vx || 0) * step;
+        pt.y += (pt.vy || 0) * step;
+        pt.vy = (pt.vy || 0) + 180 * step;
+      }
+      return pt.life > 0;
+    });
+    state.floatTexts = state.floatTexts.filter(f => {
+      f.life -= dt;
+      f.x += f.vx * dt;
+      f.y += f.vy * dt;
+      f.vy += 40 * dt;
+      return f.life > 0;
+    });
+
+    // 6. 檢查波次結束
+    if (state.phase === "battle" && state.spawnQueue.length === 0 && state.enemies.length === 0) {
+      if (state.waveIdx >= state.stage.waves.length - 1) {
+        finishGame(true);
+      } else {
+        settleWaveReward(false);
+        state.waveIdx++;
+        state.phase = "prep";
+        autoSave();
+      }
+    }
+  }
+
+  function finishGame(win) {
+    state.phase = "over";
+    closeDrawer();
+    endOverlay.classList.remove("hidden");
+
+    let stars = 0;
+    if (win) {
+      stars = state.hp >= 18 ? 3 : state.hp >= 10 ? 2 : 1;
+      if ((campaign.stars[state.stageId] || 0) < stars) {
+        campaign.stars[state.stageId] = stars;
+        saveCampaign();
+      }
+    }
+
+    document.getElementById("endBadge").textContent = win ? "🏆" : "💔";
+    document.getElementById("endTitle").textContent = win
+      ? `【${state.stage.shortName}】大獲全勝！`
+      : `第 ${state.waveIdx + 1} 波祭壇失守`;
+    document.getElementById("endStars").textContent = win ? "⭐".repeat(stars) + "☆".repeat(3 - stars) : "";
+    document.getElementById("endDesc").textContent = win
+      ? "犬關羽與三國眾犬完美守住武聖祭壇！你可以直接挑戰下一座關卡，或再衝三星滿血紀錄。"
+      : "別灰心！你可以直接點下方「重打本波」時光倒流回開戰前重新調陣與反制。";
+
+    document.getElementById("endStats").innerHTML = `
+      <div class="statCell"><span>剩餘氣血</span><b>❤️ ${state.hp}/${state.maxHp}</b></div>
+      <div class="statCell"><span>總計擊殺</span><b>⚔️ ${state.totalKills}</b></div>
+      <div class="statCell"><span>最高連無傷</span><b>🔥 ${state.streak}波</b></div>
+    `;
+
+    const actions = document.getElementById("endActions");
+    actions.innerHTML = "";
+    if (!win && state.waveSnapshot) {
+      const bRetry = document.createElement("button");
+      bRetry.className = "primaryBtn";
+      bRetry.textContent = `⏪ 重打第 ${state.waveIdx + 1} 波（調整陣容）`;
+      bRetry.onclick = retryCurrentWave;
+      actions.appendChild(bRetry);
+    }
+    if (win && state.stageId === "courtyard") {
+      const bNext = document.createElement("button");
+      bNext.className = "primaryBtn";
+      bNext.textContent = "🛁 前往第二關：汜水關濕滑澡堂";
+      bNext.onclick = () => startStage("bathhouse");
+      actions.appendChild(bNext);
+    }
+    const bStage = document.createElement("button");
+    bStage.className = "primaryBtn secondary";
+    bStage.textContent = "🗺️ 開啟戰役關卡選單";
+    bStage.onclick = () => { endOverlay.classList.add("hidden"); openStageModal(); };
+    actions.appendChild(bStage);
+
+    const bRestart = document.createElement("button");
+    bRestart.className = "primaryBtn secondary";
+    bRestart.textContent = "🔄 重新挑戰本關";
+    bRestart.onclick = () => startStage(state.stageId);
+    actions.appendChild(bRestart);
+  }
+
+  // =========================================================
+  // HUD 與懸浮軍帳 UI
+  // =========================================================
+  function renderBondBar() {
+    const bar = document.getElementById("bondBar");
+    if (!bar) return;
+    bar.innerHTML = state.activeBonds
+      .map(b => `<span class="bondBadge ${b.gold ? "goldLink" : ""}">${b.text}</span>`)
+      .join("");
+  }
+
+  function updateHud() {
+    document.getElementById("stageNameShort").textContent = state.stage.shortName;
+    document.getElementById("valGold").textContent = Math.floor(state.gold);
+    document.getElementById("valHp").textContent = state.hp;
+    document.getElementById("valWave").textContent = `${state.waveIdx + 1}/${state.stage.waves.length}`;
+
+    // 利息預估膠囊
+    const { gain, cap } = calcInterestPreview();
+    const ep = document.getElementById("econPill");
+    if (ep) {
+      ep.textContent = state.leakedThisWave
+        ? `⚠️ 本波漏怪 · 息 +🍖${gain}/${cap}`
+        : `🔥 ${state.streak}連無傷 · 息 +🍖${gain}/${cap}`;
+    }
+
+    // 左上特種預警 + 地形提示
+    const warnRow = document.getElementById("warnRow");
+    if (warnRow) {
+      const chips = [];
+      if (state.stageId === "bathhouse") {
+        chips.push(`<span class="warnChip terrain" onclick="window.__openCodex()">🫧 泡泡滑道：移速+40% ⚡雷傷+30%</span>`);
+      }
+      const nextWave = state.stage.waves[state.waveIdx];
+      if (nextWave) {
+        const types = new Set(nextWave.groups.map(g => g.t));
+        if (types.has("shield")) chips.push(`<span class="warnChip" onclick="window.__openCodex()">🛡️ 預警：護盾泡澡球</span>`);
+        if (types.has("assassin")) chips.push(`<span class="warnChip" onclick="window.__openCodex()">👻 預警：隱形跳蚤刺客</span>`);
+        if (types.has("medic")) chips.push(`<span class="warnChip" onclick="window.__openCodex()">💉 預警：醫療針筒兵</span>`);
+        if (types.has("boss_dryer") || types.has("boss_clipper") || types.has("boss_vet")) {
+          chips.push(`<span class="warnChip" onclick="window.__openCodex()">👑 頭目降臨！</span>`);
+        }
+      }
+      warnRow.innerHTML = chips.join("");
+    }
+
+    // 主公灑肉乾按鈕
+    const btnSnack = document.getElementById("btnSnack");
+    const snackSub = document.getElementById("snackCdText");
+    if (state.snackTimer > 0) {
+      btnSnack.disabled = true;
+      snackSub.textContent = `🔥 狂熱中 ${state.snackTimer.toFixed(1)}s`;
+    } else if (state.snackCd > 0) {
+      btnSnack.disabled = true;
+      snackSub.textContent = `冷卻 ${Math.ceil(state.snackCd)}s`;
+    } else {
+      btnSnack.disabled = false;
+      snackSub.textContent = "就緒 · 破隱爆發";
+    }
+
+    // 開波 / 提前放下一波按鈕
+    const btnWave = document.getElementById("btnNextWave");
+    const wMain = document.getElementById("nextWaveMain");
+    const wSub = document.getElementById("nextWaveSub");
+    const earlyBonus = calcEarlyBonus();
+
+    if (state.phase === "prep") {
+      btnWave.disabled = false;
+      btnWave.className = "actBtn start";
+      wMain.textContent = `⚔️ 迎戰第 ${state.waveIdx + 1} 波`;
+      wSub.textContent = state.towers.length ? "開戰前撤防 100% 退費" : "點地圖翡翠石座佈陣";
+    } else if (earlyBonus > 0) {
+      btnWave.disabled = false;
+      btnWave.className = "actBtn early";
+      wMain.textContent = `⚡ 提前開第 ${state.waveIdx + 2} 波`;
+      wSub.textContent = `現領賞金 +🍖${earlyBonus}`;
+    } else {
+      btnWave.disabled = true;
+      btnWave.className = "actBtn start";
+      const remain = state.spawnQueue.length + state.enemies.length;
+      wMain.textContent = `⚔️ 第 ${state.waveIdx + 1} 波激戰中`;
+      wSub.textContent = `剩餘敵軍 ${remain} 隻`;
+    }
+  }
+
+  function openPadDrawer(padId) {
+    state.selectedPadId = padId;
+    state.drawerMode = "pad";
+    drawer.classList.remove("hidden");
+    const pad = state.stage.pads[padId];
+    if (pad) focusWorldPoint(pad.x, pad.y);
+    renderDrawer();
+  }
+
+  function openDpsDrawer() {
+    state.drawerMode = "dps";
+    drawer.classList.remove("hidden");
+    renderDrawer();
+  }
+
+  function closeDrawer() {
+    state.drawerMode = "none";
+    state.selectedPadId = null;
+    drawer.classList.add("hidden");
+  }
+
+  function renderDrawer() {
+    if (state.drawerMode === "dps") {
+      renderDpsPanel();
+      return;
+    }
+    if (state.drawerMode !== "pad" || state.selectedPadId === null) return;
+
+    const pad = state.stage.pads[state.selectedPadId];
+    if (!pad) return;
+    const tower = state.towers.find(t => t.padId === pad.id);
 
     if (!tower) {
-      panelTag.textContent = `石座 #${pad.id + 1}`;
-      panelTitle.textContent = '選擇並部署三國犬將';
-      const selDef = DG.DOGS[state.previewDogType];
-      const canBuy = state.gold >= selDef.cost;
-      const cardsHtml = DG.DOG_ORDER.map(id => {
-        const d = DG.DOGS[id];
-        const sel = id === state.previewDogType ? 'selected' : '';
-        const dis = state.gold < d.cost ? 'cant-afford' : '';
-        return `
-          <button class="dog-card ${sel} ${dis}" data-preview="${id}">
-            <div class="dog-card-head">
-              <img class="dog-avatar-sm" src="${DG.getDogPortrait(id, 1)}" alt="${d.name}" />
-              <div class="dog-card-info">
-                <span class="dog-name">${d.name}</span>
-                <span class="dog-cost">🍖${d.cost}</span>
-              </div>
-            </div>
-            <div class="dog-role">${d.role}</div>
-          </button>`;
-      }).join('');
+      // 空翡翠石座：點座部署犬將（含高清武將頭像 + 射程與鄰位羈絆預覽）
+      drawerTitle.textContent = `部署犬將 · #${pad.id + 1} 號石座`;
+      drawerSub.textContent = "點選下方犬將預覽射程與鄰位羈絆，確認後部署";
 
-      panelBody.innerHTML = `
-        <div class="deploy-grid">${cardsHtml}</div>
-        <div class="preview-box">
-          <div class="preview-head">
-            <img class="dog-avatar-lg" src="${DG.getDogPortrait(selDef.id, 1)}" alt="${selDef.name}" />
-            <div class="preview-meta">
-              <div><strong>${selDef.name}</strong> · <small>${selDef.title}（${selDef.breed}）</small></div>
-              <div class="preview-stats">
-                <span class="stat-chip">⚔️ ${selDef.atk}</span>
-                <span class="stat-chip">⚡ ${selDef.aspd}/s</span>
-                <span class="stat-chip">🎯 ${selDef.range}</span>
-                <span class="stat-chip">💥 ${Math.round(selDef.crit * 100)}%</span>
-                ${selDef.trueSight ? '<span class="stat-chip sight">👁️ 破隱</span>' : ''}
+      const prevHero = HEROES[state.previewHeroId] || HEROES.guanyu;
+      const adjTowers = state.towers.filter(t => Math.hypot(t.x - pad.x, t.y - pad.y) <= ECON.adjDist);
+      const bondHint = adjTowers.length
+        ? `🔗 鄰近友軍：${adjTowers.map(t => HEROES[t.heroId].name).join("、")}（擺放可觸發三國鄰位羈絆！）`
+        : "💡 此位置目前無鄰近犬將（非常適合柯基呂布觸發「獨行無雙」攻速 +20%）";
+
+      drawerBody.innerHTML = `
+        <div class="heroGrid">
+          ${Object.values(HEROES).map(h => `
+            <button class="heroCard ${h.id === prevHero.id ? "selected" : ""} ${state.gold < h.cost ? "cantAfford" : ""}" data-hid="${h.id}">
+              <img class="heroThumb" src="${ART.getPortrait(h.id, "hero", 1)}" alt="${h.name}">
+              <div class="heroMeta">
+                <div class="heroName">${h.name}</div>
+                <div class="heroRole">${h.role}</div>
+                <div class="heroCost">🍖 ${h.cost}</div>
               </div>
+            </button>
+          `).join("")}
+        </div>
+        <div class="previewBox">
+          <div class="previewTop">
+            <img class="previewImg" src="${ART.getPortrait(prevHero.id, "hero", 1)}" alt="${prevHero.name}">
+            <div>
+              <div style="font-size:15px;font-weight:900">${prevHero.name} <span style="font-size:11px;color:#2b7a5e">【${prevHero.title}】</span></div>
+              <div class="previewDesc">${prevHero.desc}</div>
             </div>
           </div>
-          <button id="btnConfirmDeploy" class="act-btn jade full" ${canBuy ? '' : 'disabled'}>
-            ${canBuy ? `✅ 確認部署 ${selDef.name}（🍖${selDef.cost}）` : `肉乾不足（需 🍖${selDef.cost}）`}
+          <div class="previewBondNote">${bondHint}</div>
+          <button id="btnConfirmBuild" class="primaryBtn" ${state.gold < prevHero.cost ? "disabled" : ""}>
+            ✅ 確認部署 ${prevHero.name}（🍖 ${prevHero.cost}）
           </button>
-        </div>`;
+        </div>
+      `;
 
-      panelBody.querySelectorAll('[data-preview]').forEach(btn => {
-        btn.onclick = () => { state.previewDogType = btn.dataset.preview; renderPanel(); };
+      drawerBody.querySelectorAll(".heroCard").forEach(btn => {
+        btn.onclick = () => {
+          state.previewHeroId = btn.dataset.hid;
+          renderDrawer();
+        };
       });
-      const confirmBtn = document.getElementById('btnConfirmDeploy');
-      if (confirmBtn) confirmBtn.onclick = () => deployTower(pad, state.previewDogType);
+      const bConfirm = document.getElementById("btnConfirmBuild");
+      if (bConfirm) {
+        bConfirm.onclick = () => {
+          if (state.gold < prevHero.cost) return;
+          state.gold -= prevHero.cost;
+          state.towers.push(createTowerInstance(pad, prevHero.id));
+          recalcBondsAndStats();
+          playSfx("build");
+          addRing(pad.x, pad.y, 68, "#ffe28a", 4);
+          updateHud();
+          renderDrawer();
+          autoSave();
+        };
+      }
       return;
     }
 
-    const def = DG.DOGS[tower.type];
-    const st = computeTowerStats(tower);
-    const upCost = tower.lv < 5 ? Math.round(def.cost * (0.75 + tower.lv * 0.55)) : 0;
-    const trainCostAtk = 35 + tower.trainAtk * 25;
-    const trainCostAspd = 35 + tower.trainAspd * 25;
-    const trainCostRng = 35 + tower.trainRng * 25;
-    const sellRefund = getTowerSellRefund(tower);
-    const sellLabel = tower.fought ? `💰 撤防(80%) +🍖${sellRefund}` : `💰 全額退費 +🍖${sellRefund}`;
+    // 已有犬將：顯示升級、專精分支、RO 四項鍛煉、索敵模式與智慧退費
+    const h = HEROES[tower.heroId];
+    const upCost = tower.level < 5 ? Math.round(h.cost * (0.75 + tower.level * 0.45)) : 0;
+    const refundRate = !tower.fought ? 1.0 : 0.8;
+    const refundGold = Math.round(tower.spent * refundRate);
 
-    panelTag.textContent = `塔座 #${pad.id + 1}`;
-    panelTitle.textContent = `${def.name} Lv.${tower.lv}`;
+    drawerTitle.textContent = `${h.name} · Lv.${tower.level}`;
+    drawerSub.textContent = `#${pad.id + 1} 號石座${tower.canSeeStealth ? " · 👁️ 具反隱視野" : ""}`;
 
-    const renderBranchRow = (reqLv) => {
-      const pair = def.branches[reqLv];
-      const chosen = reqLv === 3 ? tower.branch3 : tower.branch5;
-      const unlocked = tower.lv >= reqLv;
-      return `
-        <div class="sec-title">
-          <span>Lv.${reqLv} 流派專精（二選一）</span>
-          <span>${unlocked ? (chosen ? '已啟用' : '請選擇！') : `Lv.${reqLv} 解鎖`}</span>
+    let branchHtml = "";
+    if (tower.level >= 3 && !tower.branch) {
+      branchHtml = `
+        <div class="secLabel"><span>🌟 Lv.3 流派覺醒（免費二選一）</span></div>
+        <div class="branchRow">
+          <button class="branchBtn" data-br="A"><b>${h.branches.A.name}</b><span>${h.branches.A.desc}</span></button>
+          <button class="branchBtn" data-br="B"><b>${h.branches.B.name}</b><span>${h.branches.B.desc}</span></button>
         </div>
-        <div class="branch-pair">
-          ${pair.map(b => `
-            <button class="branch-card ${chosen === b.id ? 'chosen' : ''} ${unlocked ? '' : 'locked'}"
-              data-branch-lv="${reqLv}" data-branch-id="${b.id}" ${unlocked ? '' : 'disabled'}>
-              <div class="b-name">${chosen === b.id ? '✅ ' : ''}${b.name}</div>
-              <div class="b-desc">${b.desc}</div>
-            </button>`).join('')}
-        </div>`;
-    };
+      `;
+    } else if (tower.branch) {
+      const bObj = h.branches[tower.branch];
+      branchHtml = `<div class="previewBondNote">🌟 已覺醒流派【${bObj.name}】：${bObj.desc}</div>`;
+    }
 
-    panelBody.innerHTML = `
-      <div class="tower-hero">
-        <div class="tower-hero-left">
-          <img class="dog-avatar-lg" src="${DG.getDogPortrait(tower.type, tower.lv)}" alt="${def.name}" />
-          <div class="tower-hero-txt">
-            <div><strong>${def.name}</strong> <small>Lv.${tower.lv}/5</small>${st.trueSight ? '<span class="sight-badge">👁️反隱</span>' : ''}</div>
-            <div class="tower-meta">⚔️${st.atk} · ⚡${st.aspd}/s<br/>🎯${st.range} · 💥${Math.round(st.crit * 100)}%</div>
-          </div>
+    const targets = [
+      ["first", "🎯 優先最前"],
+      ["strong", "🛡️ 優先最強"],
+      ["weak", "🩸 優先最弱"],
+      ["special", "💉 專切特種"]
+    ];
+
+    drawerBody.innerHTML = `
+      <div class="towerHeadCard">
+        <img class="previewImg" src="${ART.getPortrait(tower.heroId, "hero", tower.level)}" alt="${h.name}">
+        <div style="flex:1">
+          <div style="font-size:15px;font-weight:900">${h.name} <span style="color:#9c6208">Lv.${tower.level}</span></div>
+          <div class="previewDesc">${h.role} · 累計擊殺 ${tower.kills} 隻</div>
         </div>
-        <button id="btnUpgradeLv" class="act-btn gold" ${tower.lv >= 5 || state.gold < upCost ? 'disabled' : ''}>
-          ${tower.lv >= 5 ? '✨ 滿級' : `⬆️ 升等<br/>🍖${upCost}`}
-        </button>
       </div>
 
-      <div class="sec-title"><span>🎯 索敵策略（反制必切）</span><span>總傷 ${Math.round(tower.totalDmg).toLocaleString()}</span></div>
-      <div class="target-row">
-        ${[
-          ['first', '最前線'],
-          ['strong', '最高血'],
-          ['weak', '最殘血'],
-          ['special', '💉 專切特種']
-        ].map(([k, lbl]) => `
-          <button class="act-btn parchment ${tower.targetMode === k ? 'active' : ''}" data-tmode="${k}">${lbl}</button>
-        `).join('')}
+      <div class="statGrid">
+        <div class="statCell"><span>攻擊力</span><b>${Math.round(tower.effDmg)}</b></div>
+        <div class="statCell"><span>攻速/秒</span><b>${tower.effRate.toFixed(2)}</b></div>
+        <div class="statCell"><span>射程</span><b>${Math.round(tower.effRange)}</b></div>
+        <div class="statCell"><span>暴擊率</span><b>${Math.round(tower.effCrit * 100)}%</b></div>
       </div>
 
-      <div class="sec-title">
-        <span>⚒️ 個別武藝鍛煉（上限 +5）</span>
-        <span>${!def.trueSight && tower.trainRng < 2 ? '鷹眼 +2 解鎖反隱' : '👁️ 已具備破隱'}</span>
-      </div>
-      <div class="train-grid">
-        <button class="train-btn" data-train="atk" ${tower.trainAtk >= 5 || state.gold < trainCostAtk ? 'disabled' : ''}>
-          <span>鋒刃 +${tower.trainAtk}</span>
-          <small>${tower.trainAtk >= 5 ? 'MAX' : `🍖${trainCostAtk}`}</small>
+      ${tower.level < 5 ? `
+        <button id="btnUpgrade" class="primaryBtn" ${state.gold < upCost ? "disabled" : ""}>
+          ⬆️ 晉升 Lv.${tower.level + 1}（🍖 ${upCost}）${tower.level === 4 ? "· 解鎖環繞飛刃" : ""}
         </button>
-        <button class="train-btn" data-train="aspd" ${tower.trainAspd >= 5 || state.gold < trainCostAspd ? 'disabled' : ''}>
-          <span>疾風 +${tower.trainAspd}</span>
-          <small>${tower.trainAspd >= 5 ? 'MAX' : `🍖${trainCostAspd}`}</small>
-        </button>
-        <button class="train-btn ${tower.trainRng >= 2 ? 'sight-on' : ''}" data-train="rng" ${tower.trainRng >= 5 || state.gold < trainCostRng ? 'disabled' : ''}>
-          <span>鷹眼 +${tower.trainRng}${tower.trainRng >= 2 ? ' 👁' : ''}</span>
-          <small>${tower.trainRng >= 5 ? 'MAX' : `🍖${trainCostRng}`}</small>
-        </button>
+      ` : `<div class="previewBondNote" style="text-align:center">✨ 已達滿級武聖境界（環繞翡翠飛刃常駐）</div>`}
+
+      ${branchHtml}
+
+      <div class="secLabel"><span>🎯 索敵戰術策略</span></div>
+      <div class="targetGrid">
+        ${targets.map(([k, lbl]) => `
+          <button class="targetBtn ${tower.targetMode === k ? "active" : ""}" data-tm="${k}">${lbl}</button>
+        `).join("")}
       </div>
 
-      ${renderBranchRow(3)}
-      ${renderBranchRow(5)}
+      <div class="secLabel"><span>🔨 武聖鍛煉（RO 屬性強化）</span></div>
+      <div class="forgeGrid">
+        ${FORGE_ITEMS.map(f => {
+          const cur = tower.forge[f.id] || 0;
+          const cost = f.baseCost + cur * f.stepCost;
+          const maxed = cur >= f.max;
+          return `
+            <button class="forgeBtn" data-fid="${f.id}" ${(maxed || state.gold < cost) ? "disabled" : ""}>
+              <div class="ft"><span>${f.name} +${cur}</span><span>${maxed ? "MAX" : "🍖" + cost}</span></div>
+              <div class="fd">${f.desc}</div>
+            </button>
+          `;
+        }).join("")}
+      </div>
 
-      <div class="foot-actions">
-        <button id="btnResetBranch" class="act-btn parchment" style="flex:1">♻️ 免費洗點</button>
-        <button id="btnSellTower" class="act-btn danger" style="flex:1">${sellLabel}</button>
-      </div>`;
+      <button id="btnSell" class="primaryBtn danger" style="margin-top:12px">
+        ♻️ 撤防退費（+${refundGold} 🍖 · ${refundRate === 1 ? "未開戰100%全退" : "80%退費"}）
+      </button>
+    `;
 
-    document.getElementById('btnUpgradeLv').onclick = () => {
-      if (tower.lv >= 5 || state.gold < upCost) return;
-      state.gold -= upCost;
-      tower.invested += upCost;
-      tower.lv++;
-      AudioSys.build();
-      spawnBurst(tower.x, tower.y, '#facc15', 16);
-      if (!state.waveActive) saveToLocal(false);
-      syncHud();
-      renderPanel();
-    };
+    const bUp = document.getElementById("btnUpgrade");
+    if (bUp) {
+      bUp.onclick = () => {
+        if (state.gold < upCost || tower.level >= 5) return;
+        state.gold -= upCost;
+        tower.spent += upCost;
+        tower.level++;
+        recalcBondsAndStats();
+        playSfx("build");
+        addRing(tower.x, tower.y, 72, "#ffe066", 4);
+        updateHud();
+        renderDrawer();
+        autoSave();
+      };
+    }
 
-    panelBody.querySelectorAll('[data-tmode]').forEach(btn => {
+    drawerBody.querySelectorAll(".branchBtn").forEach(btn => {
       btn.onclick = () => {
-        tower.targetMode = btn.dataset.tmode;
-        if (!state.waveActive) saveToLocal(false);
-        renderPanel();
+        tower.branch = btn.dataset.br;
+        recalcBondsAndStats();
+        playSfx("build");
+        showToast(`🌟 ${h.name} 覺醒【${h.branches[tower.branch].name}】！`);
+        renderDrawer();
+        autoSave();
       };
     });
 
-    panelBody.querySelectorAll('[data-train]').forEach(btn => {
+    drawerBody.querySelectorAll(".targetBtn").forEach(btn => {
       btn.onclick = () => {
-        const k = btn.dataset.train;
-        const prop = k === 'atk' ? 'trainAtk' : k === 'aspd' ? 'trainAspd' : 'trainRng';
-        const cost = 35 + tower[prop] * 25;
-        if (tower[prop] >= 5 || state.gold < cost) return;
+        tower.targetMode = btn.dataset.tm;
+        renderDrawer();
+        autoSave();
+      };
+    });
+
+    drawerBody.querySelectorAll(".forgeBtn").forEach(btn => {
+      btn.onclick = () => {
+        const f = FORGE_ITEMS.find(x => x.id === btn.dataset.fid);
+        const cur = tower.forge[f.id] || 0;
+        const cost = f.baseCost + cur * f.stepCost;
+        if (cur >= f.max || state.gold < cost) return;
         state.gold -= cost;
-        tower.invested += cost;
-        tower[prop]++;
-        if (prop === 'trainRng' && tower.trainRng === 2 && !def.trueSight) {
-          spawnFloat(tower.x, tower.y - 16, '👁️ 鷹眼反隱覺醒!', '#60a5fa', 15);
-          AudioSys.skill();
-        } else {
-          AudioSys.beep(587, 0.08);
+        tower.spent += cost;
+        tower.forge[f.id] = cur + 1;
+        recalcBondsAndStats();
+        playSfx("coin");
+        if (f.id === "eye" && cur + 1 === 2) {
+          showToast(`👁️ ${h.name} 鷹眼 +2，覺醒反隱破潛行！`);
         }
-        spawnBurst(tower.x, tower.y, '#34d399', 8);
-        if (!state.waveActive) saveToLocal(false);
-        syncHud();
-        renderPanel();
+        updateHud();
+        renderDrawer();
+        autoSave();
       };
     });
 
-    panelBody.querySelectorAll('[data-branch-id]').forEach(btn => {
-      btn.onclick = () => {
-        const lv = Number(btn.dataset.branchLv);
-        if (tower.lv < lv) return;
-        if (lv === 3) tower.branch3 = btn.dataset.branchId;
-        if (lv === 5) tower.branch5 = btn.dataset.branchId;
-        AudioSys.skill();
-        if (!state.waveActive) saveToLocal(false);
-        renderPanel();
-      };
-    });
-
-    document.getElementById('btnResetBranch').onclick = () => {
-      tower.branch3 = null;
-      tower.branch5 = null;
-      AudioSys.beep(440, 0.08);
-      if (!state.waveActive) saveToLocal(false);
-      renderPanel();
-    };
-
-    document.getElementById('btnSellTower').onclick = () => {
-      state.gold += sellRefund;
-      state.towers = state.towers.filter(x => x !== tower);
-      AudioSys.beep(330, 0.1);
-      if (!state.waveActive) saveToLocal(false);
-      syncHud();
-      renderPanel();
+    document.getElementById("btnSell").onclick = () => {
+      state.gold += refundGold;
+      state.towers = state.towers.filter(x => x.id !== tower.id);
+      recalcBondsAndStats();
+      playSfx("coin");
+      showToast(`♻️ 已撤防並退回 +🍖${refundGold}`);
+      updateHud();
+      renderDrawer();
+      autoSave();
     };
   }
 
   function renderDpsPanel() {
-    panelTag.textContent = '即時戰報';
-    panelTitle.textContent = '全軍輸出與划水監控';
+    drawerTitle.textContent = "📊 即時戰報 (DPS)";
+    drawerSub.textContent = "點擊列表中的犬將可直接鎖定該塔座";
 
     const list = state.towers.map(t => {
-      const dmg = state.dpsTab === 'wave' ? t.waveDmg : t.totalDmg;
-      const now = state.time;
-      t.recentHits = t.recentHits.filter(h => now - h.t <= 5);
-      const dps5 = t.recentHits.reduce((s, h) => s + h.d, 0) / 5;
-      return { t, dmg, dps5 };
-    }).sort((a, b) => b.dmg - a.dmg);
+      const val = state.dpsScope === "wave" ? t.waveDmg : t.totalDmg;
+      const dps5 = t.recentHits.reduce((s, x) => s + x.dmg, 0) / 5;
+      return { t, val, dps5 };
+    }).sort((a, b) => b.val - a.val);
 
-    const sumDmg = list.reduce((s, x) => s + x.dmg, 0) || 1;
-    const avgNonSup = (() => {
-      const arr = list.filter(x => !DG.DOGS[x.t.type].isSupport);
-      return arr.length ? arr.reduce((s, x) => s + x.dmg, 0) / arr.length : 0;
-    })();
+    const sum = list.reduce((s, x) => s + x.val, 0) || 1;
+    const avg = sum / Math.max(1, list.length);
 
-    const rowsHtml = list.length ? list.map((item, idx) => {
-      const def = DG.DOGS[item.t.type];
-      const pct = Math.round((item.dmg / sumDmg) * 100);
-      const isMvp = idx === 0 && item.dmg > 0;
-      const isSlack = state.wave > 0 && !def.isSupport && avgNonSup > 120 && item.dmg < avgNonSup * 0.32;
-      return `
-        <div class="dps-row" data-focus-pad="${item.t.padId}">
-          <div class="dps-top">
-            <span class="dps-who">
-              <img class="dog-avatar-xs" src="${DG.getDogPortrait(item.t.type, item.t.lv)}" alt="${def.name}" />
-              <span>#${item.t.padId + 1} ${def.name} Lv.${item.t.lv}</span>
-            </span>
-            <span class="dps-badges">
-              ${isMvp ? '<span class="badge-mvp">👑 MVP</span>' : ''}
-              ${isSlack ? '<span class="badge-slack">🐟 划水中</span>' : ''}
-              <span>${Math.round(item.dmg).toLocaleString()}</span>
-            </span>
-          </div>
-          <div class="dps-bar-bg"><div class="dps-bar-fill" style="width:${Math.max(4, pct)}%"></div></div>
-          <div class="dps-sub">
-            <span>5秒 DPS：${Math.round(item.dps5)}</span>
-            <span>佔比 ${pct}% · 擊殺 ${item.t.kills}</span>
-          </div>
-        </div>`;
-    }).join('') : '<div class="hint-box">場上尚未部署犬將，請先點選翡翠石座！</div>';
-
-    panelBody.innerHTML = `
-      <div class="dps-tabs">
-        <button class="act-btn parchment ${state.dpsTab === 'wave' ? 'active' : ''}" style="flex:1" data-dpstab="wave">本波統計</button>
-        <button class="act-btn parchment ${state.dpsTab === 'total' ? 'active' : ''}" style="flex:1" data-dpstab="total">全場累計</button>
+    drawerBody.innerHTML = `
+      <div class="dpsTabs">
+        <button class="dpsTab ${state.dpsScope === "wave" ? "active" : ""}" data-sc="wave">本波傷害</button>
+        <button class="dpsTab ${state.dpsScope === "total" ? "active" : ""}" data-sc="total">整局總計</button>
       </div>
-      ${rowsHtml}`;
-
-    panelBody.querySelectorAll('[data-dpstab]').forEach(b => {
-      b.onclick = () => { state.dpsTab = b.dataset.dpstab; renderDpsPanel(); };
-    });
-    panelBody.querySelectorAll('[data-focus-pad]').forEach(row => {
-      row.onclick = () => {
-        state.selectedPadId = Number(row.dataset.focusPad);
-        state.panelMode = 'pad';
-        clearTopActiveBtns();
-        renderPanel();
-      };
-    });
-  }
-
-  function deployTower(pad, type) {
-    const def = DG.DOGS[type];
-    if (state.gold < def.cost || getTowerAtPad(pad.id)) return;
-    state.gold -= def.cost;
-    state.towers.push({
-      padId: pad.id,
-      x: pad.x,
-      y: pad.y,
-      type,
-      lv: 1,
-      invested: def.cost,
-      trainAtk: 0,
-      trainAspd: 0,
-      trainRng: 0,
-      branch3: null,
-      branch5: null,
-      targetMode: type === 'lubu' ? 'special' : 'first',
-      cd: 0,
-      atkCount: 0,
-      rampStacks: 0,
-      aimAngle: 0,
-      animRecoil: 0,
-      waveDmg: 0,
-      totalDmg: 0,
-      kills: 0,
-      recentHits: [],
-      fought: !!state.waveActive
-    });
-    AudioSys.build();
-    spawnBurst(pad.x, pad.y, def.color, 16);
-    if (!state.waveActive) saveToLocal(false);
-    syncHud();
-    renderPanel();
-  }
-
-  // 開啟下一波（支援整備期開波＋激戰中提前放下一波搶肉乾！）
-  function startNextWave() {
-    if (state.gameOver) return;
-    AudioSys.unlock();
-
-    if (state.waveActive) {
-      if (!canEarlySend()) return;
-      // 提前開波：立刻領取提前賞金＋上一波經濟利息結算，並把新波怪物接上佇列！
-      const bonus = calcEarlySendBonus();
-      state.gold += bonus;
-      state.earlySendCount++;
-      state.earlySendLock = 2.0;
-      spawnFloat(400, 360, `⚡ 提前迎戰 +🍖${bonus}`, '#facc15', 18);
-      AudioSys.coin();
-      settleWaveEconomy(state.wave, true);
-    } else {
-      // 正常整備期開波：拍下乾淨的「本波重打快照」並寫入本機存檔
-      takeWaveSnapshot();
-      saveToLocal(false);
-      state.waveLeaked = false;
-      state.earlySendLock = 1.5;
-    }
-
-    state.wave++;
-    state.waveActive = true;
-    state.towers.forEach(t => {
-      t.waveDmg = 0;
-      t.rampStacks = 0;
-      t.fought = true;
-    });
-
-    const cfg = DG.getWaveConfig(state.wave);
-    cfg.list.forEach(group => {
-      for (let i = 0; i < group.n; i++) {
-        state.spawnQueue.push({ type: group.t, gap: group.gap, scale: cfg.scale });
-      }
-    });
-    if (state.spawnTimer <= 0) state.spawnTimer = 0.2;
-
-    if (cfg.bossName) {
-      bossTitle.textContent = cfg.bossName;
-      bossBanner.classList.remove('hidden');
-      state.bossBannerTimer = 2.6;
-      triggerShake(9);
-      AudioSys.skill();
-    } else {
-      AudioSys.beep(440, 0.1);
-    }
-    syncHud();
-    if (state.panelMode === 'pad') renderPanel();
-  }
-
-  function spawnEnemy(type, scale) {
-    const def = DG.ENEMIES[type];
-    const start = DG.PATH[0];
-    const hp = Math.round(def.hp * scale);
-    const maxShield = def.shieldRatio ? Math.round(hp * def.shieldRatio) : 0;
-    state.enemies.push({
-      type,
-      isBoss: !!def.isBoss,
-      special: def.special || null,
-      x: start.x,
-      y: start.y,
-      seg: 0,
-      prog: 0,
-      hp,
-      maxHp: hp,
-      shield: maxShield,
-      maxShield,
-      stealth: !!def.stealth,
-      revealedTimer: 0,
-      healer: !!def.healer,
-      healCd: def.healCd ? def.healCd * 0.6 : 0,
-      healPulse: 0,
-      antiHealTimer: 0,
-      speed: def.speed,
-      armor: def.armor,
-      reward: def.reward,
-      radius: def.radius,
-      hitFlash: 0,
-      slowTimer: 0,
-      slowVal: 0,
-      stunTimer: 0,
-      bleedTimer: 0,
-      bleedDps: 0,
-      bleedSource: null,
-      armorBreak: 0,
-      hexMark: 0
-    });
-  }
-
-  function triggerShake(mag) {
-    if (!state.shakeEnabled) return;
-    state.shakeMag = Math.max(state.shakeMag, mag);
-  }
-
-  function spawnBurst(x, y, color, count) {
-    const maxParts = 80;
-    for (let i = 0; i < count && state.effects.length < maxParts; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const sp = 40 + Math.random() * 140;
-      state.effects.push({
-        kind: 'part',
-        x, y,
-        vx: Math.cos(a) * sp,
-        vy: Math.sin(a) * sp,
-        r: 2.5 + Math.random() * 3,
-        color,
-        life: 0.35 + Math.random() * 0.25,
-        maxLife: 0.6
-      });
-    }
-  }
-
-  function spawnFloat(x, y, text, color, size = 14) {
-    if (state.floats.length > 32) state.floats.shift();
-    state.floats.push({
-      x: x + (Math.random() - 0.5) * 18,
-      y: y - 10,
-      vx: (Math.random() - 0.5) * 24,
-      vy: -45 - Math.random() * 18,
-      text,
-      color,
-      size,
-      life: 0.78,
-      maxLife: 0.78
-    });
-  }
-
-  function revealEnemy(enemy, dur = 3.0, showText = false) {
-    if (!enemy || !enemy.stealth) return;
-    const wasHidden = enemy.revealedTimer <= 0;
-    enemy.revealedTimer = Math.max(enemy.revealedTimer, dur);
-    if (wasHidden && showText) spawnFloat(enemy.x, enemy.y - 12, '👁️ 破隱!', '#60a5fa', 14);
-  }
-
-  function dealDamage(tower, enemy, rawDmg, opts = {}) {
-    if (!enemy || enemy.hp <= 0) return;
-    const isTrue = !!opts.isTrue;
-    const isMagic = !!opts.isMagic;
-    const isDot = !!opts.isDot;
-    let dmg = rawDmg;
-
-    if (!isTrue) {
-      let effArmor = Math.max(0, enemy.armor * (1 - enemy.armorBreak));
-      dmg = Math.max(1, dmg * (100 / (100 + effArmor * 2.2)));
-    }
-    if (enemy.hexMark > 0) dmg *= 1.22;
-
-    const st = tower ? computeTowerStats(tower) : null;
-    let isCrit = false;
-    if (opts.canCrit !== false && st && !isDot && Math.random() < st.crit) {
-      isCrit = true;
-      dmg *= st.critMult;
-    }
-
-    dmg = Math.round(dmg);
-    enemy.hitFlash = 0.075;
-
-    let dealtTotal = dmg;
-    if (enemy.shield > 0) {
-      let shieldMult = opts.shieldMult || 0.52;
-      if (isTrue) shieldMult = Math.max(shieldMult, 2.3);
-      else if (isCrit) shieldMult = Math.max(shieldMult, 1.85);
-      else if (enemy.armorBreak > 0) shieldMult = Math.max(shieldMult, 1.75);
-      if (tower && getActiveBonds().some(b => b.id === 'five_tigers')) shieldMult += 0.35;
-
-      const minChip = isDot ? 0 : Math.ceil(enemy.maxShield * 0.06);
-      const shieldDmg = Math.max(minChip, Math.round(dmg * shieldMult));
-      const absorbed = Math.min(enemy.shield, shieldDmg);
-      enemy.shield -= absorbed;
-      dealtTotal = absorbed;
-
-      if (tower) {
-        tower.waveDmg += absorbed;
-        tower.totalDmg += absorbed;
-        tower.recentHits.push({ t: state.time, d: absorbed });
-      }
-
-      if (enemy.shield <= 0) {
-        enemy.shield = 0;
-        if (!enemy.isBoss) enemy.stunTimer = Math.max(enemy.stunTimer, 0.65);
-        state.effects.push({ kind: 'ring', x: enemy.x, y: enemy.y, r: enemy.radius + 28, color: '#38bdf8', life: 0.32, maxLife: 0.32 });
-        spawnBurst(enemy.x, enemy.y, '#7dd3fc', 14);
-        spawnFloat(enemy.x, enemy.y - 10, '💥 破盾!', '#38bdf8', 17);
-        triggerShake(4.5);
-        AudioSys.shatter();
-      } else {
-        spawnFloat(enemy.x, enemy.y, `🛡️-${absorbed}`, shieldMult >= 1.7 ? '#7dd3fc' : '#bae6fd', shieldMult >= 1.7 ? 14 : 12);
-        if (!isDot) AudioSys.beep(720, 0.045, 'sine', 0.035);
-      }
-      return;
-    }
-
-    enemy.hp -= dmg;
-    if (tower) {
-      tower.waveDmg += dealtTotal;
-      tower.totalDmg += dealtTotal;
-      tower.recentHits.push({ t: state.time, d: dealtTotal });
-    }
-
-    let color = '#f8f5ec', size = 13, label = `${dmg}`;
-    if (isTrue) { color = '#fb7185'; size = 16; label = `斬 ${dmg}`; }
-    else if (isDot) { color = '#c084fc'; size = 12; }
-    else if (isCrit) { color = '#facc15'; size = 17; label = `暴擊 ${dmg}!`; triggerShake(3.2); }
-    else if (isMagic) { color = '#38bdf8'; size = 14; }
-    spawnFloat(enemy.x, enemy.y, label, color, size);
-
-    if (!isDot) AudioSys.hit(isCrit);
-
-    if (enemy.hp <= 0) {
-      state.gold += enemy.reward;
-      state.totalKills++;
-      if (tower) tower.kills++;
-      spawnBurst(enemy.x, enemy.y, enemy.isBoss ? '#facc15' : '#a7f3d0', enemy.isBoss ? 22 : 9);
-      if (enemy.isBoss) triggerShake(11);
-      syncHud();
-    }
-  }
-
-  function findTarget(tower, range) {
-    const inRange = state.enemies.filter(e => {
-      if (e.hp <= 0) return false;
-      if (e.stealth && e.revealedTimer <= 0) return false;
-      return dist(tower.x, tower.y, e.x, e.y) <= range + e.radius;
-    });
-    if (!inRange.length) return null;
-
-    if (tower.targetMode === 'special') {
-      const prio = (e) => e.healer ? 4 : (e.stealth ? 3 : (e.shield > 0 ? 2 : (e.isBoss ? 1 : 0)));
-      inRange.sort((a, b) => (prio(b) - prio(a)) || (b.prog - a.prog));
-    } else if (tower.targetMode === 'strong') {
-      inRange.sort((a, b) => (b.isBoss - a.isBoss) || ((b.hp + b.shield) - (a.hp + a.shield)));
-    } else if (tower.targetMode === 'weak') {
-      inRange.sort((a, b) => (a.hp + a.shield) - (b.hp + b.shield));
-    } else {
-      inRange.sort((a, b) => b.prog - a.prog);
-    }
-    return inRange[0];
-  }
-
-  function fireTower(t, target) {
-    const def = DG.DOGS[t.type];
-    const st = computeTowerStats(t);
-    t.atkCount++;
-    t.animRecoil = 1;
-    t.aimAngle = Math.atan2(target.y - t.y, target.x - t.x);
-
-    if (t.type === 'liubei') {
-      state.gold += def.goldPerHit + (t.branch3 === 'jerky_trade' ? 3 : 0);
-      syncHud();
-    }
-
-    if (t.type === 'zhuge') {
-      const maxChain = def.chain + (t.branch3 === 'bagua_chain' ? 2 : 0);
-      const slowAmt = t.branch3 === 'frost_wind' ? 0.45 : def.slow;
-      const slowDur = t.branch3 === 'frost_wind' ? 2.5 : 1.6;
-      const hitSet = new Set();
-      let cur = target;
-      let prevX = t.x, prevY = t.y - 10;
-      const mult = t.branch3 === 'bagua_chain' ? 1.2 : 1;
-
-      for (let i = 0; i < maxChain && cur; i++) {
-        hitSet.add(cur);
-        state.effects.push({ kind: 'beam', x1: prevX, y1: prevY, x2: cur.x, y2: cur.y, color: '#60a5fa', w: 3, life: 0.16, maxLife: 0.16 });
-        revealEnemy(cur, t.branch3 === 'bagua_chain' ? 4.0 : 2.5, true);
-        dealDamage(t, cur, st.atk * mult, { isMagic: true, shieldMult: 1.15 });
-        cur.slowTimer = Math.max(cur.slowTimer, slowDur);
-        cur.slowVal = Math.max(cur.slowVal, slowAmt);
-        if (t.branch5 === 'hex_mark') {
-          cur.hexMark = 3.0;
-          cur.antiHealTimer = Math.max(cur.antiHealTimer, 3.0);
-        }
-        prevX = cur.x; prevY = cur.y;
-        cur = state.enemies.find(e => e.hp > 0 && !hitSet.has(e) && dist(prevX, prevY, e.x, e.y) <= 135);
-      }
-
-      if (t.branch5 === 'seven_stars' && t.atkCount % 4 === 0) {
-        state.effects.push({ kind: 'ring', x: target.x, y: target.y, r: 98, color: '#38bdf8', life: 0.32, maxLife: 0.32 });
-        state.enemies.forEach(e => {
-          if (e.hp > 0 && dist(e.x, e.y, target.x, target.y) <= 98) {
-            revealEnemy(e, 4.0, true);
-            dealDamage(t, e, st.atk * 2.6, { isMagic: true, shieldMult: 2.0 });
-          }
-        });
-        triggerShake(5);
-      }
-      return;
-    }
-
-    if (t.type === 'guanyu' && t.branch3 === 'side_eye') {
-      const ang = t.aimAngle;
-      const ex = t.x + Math.cos(ang) * st.range;
-      const ey = t.y + Math.sin(ang) * st.range;
-      state.effects.push({ kind: 'beam', x1: t.x, y1: t.y - 8, x2: ex, y2: ey, color: '#34d399', w: 5, life: 0.18, maxLife: 0.18 });
-      state.enemies.forEach(e => {
-        if (e.hp <= 0) return;
-        const dLine = pointToSegDist(e.x, e.y, t.x, t.y, ex, ey);
-        if (dLine <= e.radius + 18) {
-          dealDamage(t, e, st.atk * 1.15, { isMagic: true, shieldMult: 1.8 });
-          e.slowTimer = Math.max(e.slowTimer, 1.4);
-          e.slowVal = Math.max(e.slowVal, 0.22);
-        }
-      });
-      if (t.branch5 === 'azure_dragon' && t.atkCount % 5 === 0) triggerAzureDragon(t, target, st);
-      return;
-    }
-
-    const baseAngle = t.aimAngle;
-    const shots = (t.type === 'zhaoyun' && t.branch5 === 'dragon_flurry' && t.atkCount % 4 === 0)
-      ? [-0.22, 0, 0.22] : [0];
-
-    shots.forEach(offset => spawnProj(t, target, baseAngle + offset, st, 1));
-
-    if (t.type === 'guanyu' && t.branch3 === 'blade_double' && Math.random() < 0.35) {
-      spawnProj(t, target, baseAngle + 0.08, st, 0.7);
-    }
-    if (t.type === 'guanyu' && t.branch5 === 'azure_dragon' && t.atkCount % 5 === 0) {
-      triggerAzureDragon(t, target, st);
-    }
-    if (t.type === 'zhaoyun' && t.branch3 === 'seven_in') {
-      t.rampStacks = Math.min(9, (t.rampStacks || 0) + 1);
-    }
-  }
-
-  function triggerAzureDragon(t, target, st) {
-    state.effects.push({ kind: 'ring', x: target.x, y: target.y, r: 112, color: '#10b981', life: 0.4, maxLife: 0.4 });
-    spawnBurst(target.x, target.y, '#34d399', 16);
-    triggerShake(6);
-    state.enemies.forEach(e => {
-      if (e.hp > 0 && dist(e.x, e.y, target.x, target.y) <= 112) {
-        revealEnemy(e, 3.5, true);
-        dealDamage(t, e, st.atk * 2.4, { shieldMult: 2.0 });
-      }
-    });
-  }
-
-  function spawnProj(t, target, angle, st, dmgMult) {
-    const def = DG.DOGS[t.type];
-    const kind = t.type === 'guanyu' ? 'crescent' : t.type === 'zhaoyun' ? 'spear' : 'orb';
-    const pierce = (def.pierce || 1) + (t.branch3 === 'silver_pierce' ? 2 : 0);
-    state.projs.push({
-      tower: t,
-      x: t.x,
-      y: t.y - 6,
-      vx: Math.cos(angle) * def.projSpeed,
-      vy: Math.sin(angle) * def.projSpeed,
-      angle,
-      speed: def.projSpeed,
-      target: pierce <= 1 ? target : null,
-      dmg: st.atk * dmgMult,
-      color: def.color,
-      size: t.type === 'zhangfei' ? 7 : 5.5,
-      kind,
-      pierce,
-      hitIds: new Set(),
-      life: 1.5
-    });
-  }
-
-  function pointToSegDist(px, py, x1, y1, x2, y2) {
-    const dx = x2 - x1, dy = y2 - y1;
-    const l2 = dx * dx + dy * dy || 1;
-    let t = ((px - x1) * dx + (py - y1) * dy) / l2;
-    t = Math.max(0, Math.min(1, t));
-    return Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
-  }
-
-  function update(dt, rawDt) {
-    if (state.toastTimer > 0) {
-      state.toastTimer -= rawDt;
-      if (state.toastTimer <= 0 && stageToast) stageToast.classList.add('hidden');
-    }
-
-    if (state.gameOver) return;
-    state.time += dt;
-
-    if (state.earlySendLock > 0) state.earlySendLock = Math.max(0, state.earlySendLock - rawDt);
-    if (state.shakeMag > 0) state.shakeMag = Math.max(0, state.shakeMag - dt * 28);
-    if (state.bossBannerTimer > 0) {
-      state.bossBannerTimer -= dt;
-      if (state.bossBannerTimer <= 0) bossBanner.classList.add('hidden');
-    }
-
-    if (state.lordFrenzy > 0) state.lordFrenzy = Math.max(0, state.lordFrenzy - dt);
-    if (state.lordCd > 0) state.lordCd = Math.max(0, state.lordCd - dt);
-
-    if (state.waveActive && state.spawnQueue.length > 0) {
-      state.spawnTimer -= dt;
-      if (state.spawnTimer <= 0) {
-        const next = state.spawnQueue.shift();
-        spawnEnemy(next.type, next.scale);
-        state.spawnTimer = next.gap;
-      }
-    }
-
-    const sightTowers = state.towers.filter(towerHasTrueSight).map(t => ({ t, r: computeTowerStats(t).range }));
-    if (sightTowers.length) {
-      state.enemies.forEach(e => {
-        if (!e.stealth || e.hp <= 0) return;
-        for (const stw of sightTowers) {
-          if (dist(e.x, e.y, stw.t.x, stw.t.y) <= stw.r + e.radius) {
-            revealEnemy(e, 0.65, e.revealedTimer <= 0);
-            break;
-          }
-        }
-      });
-    }
-
-    for (let i = state.enemies.length - 1; i >= 0; i--) {
-      const e = state.enemies[i];
-      if (e.hp <= 0) { state.enemies.splice(i, 1); continue; }
-
-      if (e.hitFlash > 0) e.hitFlash -= dt;
-      if (e.slowTimer > 0) e.slowTimer -= dt;
-      if (e.hexMark > 0) e.hexMark -= dt;
-      if (e.revealedTimer > 0) e.revealedTimer = Math.max(0, e.revealedTimer - dt);
-      if (e.antiHealTimer > 0) e.antiHealTimer = Math.max(0, e.antiHealTimer - dt);
-      if (e.healPulse > 0) e.healPulse = Math.max(0, e.healPulse - dt * 2.2);
-
-      if (e.bleedTimer > 0) {
-        e.bleedTimer -= dt;
-        e._bleedAcc = (e._bleedAcc || 0) + dt;
-        if (e._bleedAcc >= 0.5) {
-          e._bleedAcc = 0;
-          dealDamage(e.bleedSource, e, e.bleedDps * 0.5, { isDot: true, canCrit: false });
-          if (e.hp <= 0) { state.enemies.splice(i, 1); continue; }
-        }
-      }
-
-      if (e.stunTimer > 0) { e.stunTimer -= dt; continue; }
-
-      if (e.healer) {
-        const def = DG.ENEMIES[e.type];
-        e.healCd -= dt;
-        if (e.healCd <= 0) {
-          const candidates = state.enemies
-            .filter(a => a.hp > 0 && a.hp < a.maxHp && dist(e.x, e.y, a.x, a.y) <= def.healRange)
-            .sort((a, b) => (a.hp / a.maxHp) - (b.hp / b.maxHp));
-          if (candidates.length > 0) {
-            candidates.slice(0, 2).forEach(ally => {
-              const pct = ally.isBoss ? Math.min(0.06, def.healPct) : def.healPct;
-              const antiMult = ally.antiHealTimer > 0 ? 0.5 : 1;
-              const healAmt = Math.max(12, Math.round(ally.maxHp * pct * antiMult));
-              ally.hp = Math.min(ally.maxHp, ally.hp + healAmt);
-              state.effects.push({ kind: 'heal', x1: e.x, y1: e.y, x2: ally.x, y2: ally.y, color: '#4ade80', w: 3, life: 0.35, maxLife: 0.35 });
-              spawnFloat(ally.x, ally.y - 8, `+${healAmt}${antiMult < 1 ? ' (減療)' : ''}`, '#4ade80', 13);
-            });
-            e.healPulse = 1;
-            AudioSys.heal();
-            e.healCd = def.healCd;
-          } else {
-            e.healCd = 0.5;
-          }
-        }
-      }
-
-      const slowFactor = e.slowTimer > 0 ? (1 - e.slowVal) : 1;
-      let move = e.speed * slowFactor * dt;
-      while (move > 0 && e.seg < DG.PATH.length - 1) {
-        const tgt = DG.PATH[e.seg + 1];
-        const d = dist(e.x, e.y, tgt.x, tgt.y);
-        if (d <= move) {
-          e.x = tgt.x; e.y = tgt.y;
-          e.seg++; e.prog += d; move -= d;
-        } else {
-          e.x += ((tgt.x - e.x) / d) * move;
-          e.y += ((tgt.y - e.y) / d) * move;
-          e.prog += move; move = 0;
-        }
-      }
-
-      if (e.seg >= DG.PATH.length - 1) {
-        const loss = e.isBoss ? 5 : 1;
-        state.lives = Math.max(0, state.lives - loss);
-        state.waveLeaked = true;
-        triggerShake(10);
-        spawnFloat(400, 900, `-${loss} ❤️`, '#ef4444', 18);
-        state.enemies.splice(i, 1);
-        syncHud();
-        if (state.lives <= 0) showEndScreen(false);
-      }
-    }
-
-    state.towers.forEach(t => {
-      if (t.animRecoil > 0) t.animRecoil = Math.max(0, t.animRecoil - dt * 5);
-      if (t.cd > 0) t.cd -= dt;
-      if (t.cd <= 0 && state.enemies.length > 0) {
-        const st = computeTowerStats(t);
-        const tgt = findTarget(t, st.range);
-        if (tgt) {
-          fireTower(t, tgt);
-          t.cd = 1 / st.aspd;
-        }
-      }
-    });
-
-    for (let i = state.projs.length - 1; i >= 0; i--) {
-      const p = state.projs[i];
-      p.life -= dt;
-      if (p.life <= 0) { state.projs.splice(i, 1); continue; }
-
-      if (p.target && p.target.hp > 0 && !(p.target.stealth && p.target.revealedTimer <= 0)) {
-        const ang = Math.atan2(p.target.y - p.y, p.target.x - p.x);
-        p.vx = Math.cos(ang) * p.speed;
-        p.vy = Math.sin(ang) * p.speed;
-        p.angle = ang;
-      }
-
-      p.x += p.vx * dt;
-      p.y += p.vy * dt;
-
-      for (let j = 0; j < state.enemies.length; j++) {
-        const e = state.enemies[j];
-        if (e.hp <= 0 || p.hitIds.has(e)) continue;
-        if (e.stealth && e.revealedTimer <= 0 && p.pierce <= 1) continue;
-        if (dist(p.x, p.y, e.x, e.y) <= e.radius + p.size + 6) {
-          p.hitIds.add(e);
-          applyProjHit(p, e);
-          p.pierce--;
-          if (p.pierce <= 0) { state.projs.splice(i, 1); break; }
-        }
-      }
-    }
-
-    for (let i = state.effects.length - 1; i >= 0; i--) {
-      const ef = state.effects[i];
-      ef.life -= dt;
-      if (ef.kind === 'part') { ef.x += ef.vx * dt; ef.y += ef.vy * dt; ef.vx *= 0.94; ef.vy *= 0.94; }
-      if (ef.life <= 0) state.effects.splice(i, 1);
-    }
-    for (let i = state.floats.length - 1; i >= 0; i--) {
-      const f = state.floats[i];
-      f.life -= dt;
-      f.x += f.vx * dt;
-      f.y += f.vy * dt;
-      if (f.life <= 0) state.floats.splice(i, 1);
-    }
-
-    // 波次清空結算（軍餉＋連勝利息＋完美無傷＋自動存檔）
-    if (state.waveActive && state.spawnQueue.length === 0 && state.enemies.length === 0) {
-      state.waveActive = false;
-      settleWaveEconomy(state.wave, false);
-      AudioSys.skill();
-      saveToLocal(false);
-      syncHud();
-      if (state.panelMode === 'pad' || state.panelMode === 'save') renderPanel();
-      if (state.wave === state.maxWave && !state.victoryShown) {
-        state.victoryShown = true;
-        saveToLocal(false);
-        showEndScreen(true);
-      }
-    }
-  }
-
-  function applyProjHit(p, e) {
-    const t = p.tower;
-    const def = DG.DOGS[t.type];
-    let dmg = p.dmg;
-    let shieldMult = 0.55;
-
-    if (t.type === 'lubu' && (e.isBoss || e.type === 'clipper' || e.healer)) {
-      dmg *= def.bossMult * (t.branch3 === 'boss_hunter' ? 1.45 : 1);
-    }
-    if (t.type === 'zhangfei' && t.branch5 === 'earth_shatter' && e.stunTimer > 0) dmg *= 1.5;
-    if (t.type === 'guanyu' && t.branch5 === 'loyal_aura') shieldMult = 2.4;
-    if (t.type === 'zhangfei' && t.branch3 === 'roar_stun') shieldMult = 2.2;
-    if (t.type === 'zhaoyun' && t.branch5 === 'armor_rend') shieldMult = 2.5;
-    if (t.type === 'lubu' && t.branch5 === 'corgi_musou') shieldMult = 2.5;
-
-    const ignoreArmor = t.type === 'lubu' && t.branch5 === 'corgi_musou';
-    dealDamage(t, e, dmg, { isTrue: ignoreArmor, shieldMult });
-
-    if (t.type === 'guanyu' && t.branch5 === 'loyal_aura') e.armorBreak = Math.max(e.armorBreak, 0.25);
-
-    if (t.type === 'zhaoyun' && t.branch5 === 'armor_rend' && Math.random() < 0.35) {
-      dealDamage(t, e, dmg * 0.65, { isTrue: true, canCrit: false, shieldMult: 2.5 });
-    }
-
-    if (t.type === 'lubu' && t.branch3 === 'sky_execute' && e.hp > 0 && e.shield <= 0 && e.hp / e.maxHp < 0.30) {
-      dealDamage(t, e, e.isBoss ? dmg * 1.4 : e.hp + 10, { isTrue: true, canCrit: false });
-    }
-
-    let splash = def.splash || 0;
-    if (t.type === 'zhangfei' && t.branch5 === 'earth_shatter') splash *= 1.35;
-    if (t.type === 'lubu' && t.branch5 === 'crimson_comet') splash = 66;
-    if (splash > 0) {
-      const revealSplash = (t.type === 'zhangfei' && t.branch5 === 'earth_shatter') || (t.type === 'lubu' && t.branch5 === 'crimson_comet');
-      state.effects.push({ kind: 'ring', x: e.x, y: e.y, r: splash, color: def.color, life: 0.2, maxLife: 0.2 });
-      state.enemies.forEach(o => {
-        if (o !== e && o.hp > 0 && dist(o.x, o.y, e.x, e.y) <= splash) {
-          if (revealSplash) revealEnemy(o, 3.5, true);
-          dealDamage(t, o, dmg * 0.6, { canCrit: false, shieldMult });
-        }
-      });
-    }
-
-    if (t.type === 'zhangfei') {
-      const stunP = t.branch3 === 'roar_stun' ? 0.45 : def.stunChance;
-      if (Math.random() < stunP && !e.isBoss) {
-        e.stunTimer = Math.max(e.stunTimer, def.stunDur);
-        if (t.branch3 === 'roar_stun') e.armorBreak = Math.max(e.armorBreak, 0.25);
-      }
-      if (t.branch3 === 'ink_bleed') {
-        e.bleedTimer = 3.0;
-        e.bleedDps = dmg * 0.35;
-        e.bleedSource = t;
-        e.antiHealTimer = Math.max(e.antiHealTimer, 3.0);
-      }
-    }
-  }
-
-  function showEndScreen(won) {
-    if (!won) state.gameOver = true;
-    endOverlay.classList.remove('hidden');
-    endBadge.textContent = won ? '武聖凱旋' : '祭壇失守';
-    endTitle.textContent = won ? '過五關斬肉乾！' : '肉乾被搶光了...';
-    endDesc.textContent = won
-      ? '你已成功守住十五波反制大軍，要繼續挑戰無盡試煉嗎？'
-      : `守到第 ${state.wave} 波！你可以直接「重打本波」微調站位，不用整局重練。`;
-    const mvp = [...state.towers].sort((a, b) => b.totalDmg - a.totalDmg)[0];
-    endStats.innerHTML = `
-      🚩 達成波次：第 ${state.wave} 波（提前開波 ${state.earlySendCount} 次）<br/>
-      ⚔️ 累計擊退：${state.totalKills} 隻 · 💰 累計利息：🍖${state.totalInterestEarned}<br/>
-      👑 全場 MVP：${mvp ? `${DG.DOGS[mvp.type].name}（${Math.round(mvp.totalDmg).toLocaleString()} 傷害）` : '無'}
+      ${list.length === 0 ? `<div style="text-align:center;padding:24px;color:#6a7064">尚未部署任何犬將</div>` : list.map((row, idx) => {
+        const h = HEROES[row.t.heroId];
+        const pct = Math.round((row.val / sum) * 100);
+        const isMvp = idx === 0 && row.val > 0;
+        const isSlack = row.t.heroId !== "liubei" && sum > 400 && row.val < avg * 0.32;
+        return `
+          <div class="dpsRow" data-pid="${row.t.padId}">
+            <img class="heroThumb" style="width:44px;height:44px" src="${ART.getPortrait(row.t.heroId, "hero", row.t.level)}" alt="${h.name}">
+            <div style="flex:1;min-width:0">
+              <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">
+                <b style="font-size:13px">${h.name} Lv.${row.t.level} ${isMvp ? '<span class="tagMvp">👑MVP</span>' : ""} ${isSlack ? '<span class="tagSlack">🐟划水中</span>' : ""}</b>
+                <span style="font-size:11.5px;font-weight:800;color:#8a5508">${Math.round(row.val)} (${pct}%)</span>
+              </div>
+              <div style="font-size:10.5px;color:#5d6558;margin-top:2px">5秒DPS: ${Math.round(row.dps5)} · 擊殺: ${row.t.kills}</div>
+              <div class="dpsBarTrack"><div class="dpsBarFill" style="width:${pct}%"></div></div>
+            </div>
+          </div>
+        `;
+      }).join("")}
     `;
-    btnEndless.classList.toggle('hidden', !won);
-    if (btnRetryWaveEnd) {
-      const showRetry = !won && !!state.waveSnapshot;
-      btnRetryWaveEnd.classList.toggle('hidden', !showRetry);
-      if (showRetry) btnRetryWaveEnd.textContent = `⏪ 重打第 ${state.waveSnapshot.wave + 1} 波`;
-    }
+
+    drawerBody.querySelectorAll(".dpsTab").forEach(btn => {
+      btn.onclick = () => { state.dpsScope = btn.dataset.sc; renderDpsPanel(); };
+    });
+    drawerBody.querySelectorAll(".dpsRow").forEach(el => {
+      el.onclick = () => openPadDrawer(Number(el.dataset.pid));
+    });
   }
 
-  function resetGame() {
-    state.gold = 180;
-    state.lives = 20;
-    state.wave = 0;
-    state.endless = false;
-    state.waveActive = false;
-    state.waveLeaked = false;
-    state.perfectStreak = 0;
-    state.earlySendLock = 0;
-    state.earlySendCount = 0;
-    state.totalInterestEarned = 0;
-    state.waveSnapshot = null;
-    state.spawnQueue = [];
-    state.towers = [];
-    state.enemies = [];
-    state.projs = [];
-    state.effects = [];
-    state.floats = [];
-    state.selectedPadId = null;
-    state.panelMode = 'idle';
-    state.lordCd = 0;
-    state.lordFrenzy = 0;
-    state.totalKills = 0;
-    state.gameOver = false;
-    state.victoryShown = false;
-    endOverlay.classList.add('hidden');
-    closePanel();
-    syncHud();
-    renderPanel();
+  // =========================================================
+  // 戰役關卡選單 / 敵情圖鑑 / 軍機存檔 Modal
+  // =========================================================
+  function openStageModal() {
+    modalTitle.textContent = "🗺️ 五關戰役選單";
+    modalBody.innerHTML = STAGES.map(st => {
+      const stars = campaign.stars[st.id] || 0;
+      const isCur = st.id === state.stageId;
+      const starStr = st.unlocked ? ("⭐".repeat(stars) + "☆".repeat(3 - stars)) : "🔒";
+      return `
+        <div class="stageCard ${isCur ? "current" : ""} ${!st.unlocked ? "locked" : ""}">
+          <div class="stageCardTop">
+            <div class="stageCardTitle">${st.name} ${isCur ? '<span class="tagMvp">目前戰場</span>' : ""}</div>
+            <div class="stageStars">${starStr}</div>
+          </div>
+          <div style="font-size:12px;color:#4f574b;margin-top:4px;line-height:1.45">${st.themeDesc}</div>
+          <div class="stageFeat ${st.mechanicType === "bath" ? "bath" : ""}">${st.mechanicLabel}</div>
+          ${st.unlocked ? `
+            <button class="primaryBtn" style="margin-top:8px;min-height:38px" data-sid="${st.id}">
+              ${isCur ? "🔄 重新開始本關" : `⚔️ 出征【${st.shortName}】`}
+            </button>
+          ` : ""}
+        </div>
+      `;
+    }).join("");
+
+    modalBody.querySelectorAll("[data-sid]").forEach(btn => {
+      btn.onclick = () => startStage(btn.dataset.sid);
+    });
+    modalOverlay.classList.remove("hidden");
   }
 
-  function cycleTower(dir) {
-    if (!state.towers.length) return;
-    const sorted = [...state.towers].sort((a, b) => a.padId - b.padId);
-    const curIdx = sorted.findIndex(t => t.padId === state.selectedPadId);
-    const nextIdx = curIdx === -1 ? 0 : (curIdx + dir + sorted.length) % sorted.length;
-    state.selectedPadId = sorted[nextIdx].padId;
-    state.panelMode = 'pad';
-    clearTopActiveBtns();
-    openPanel();
-    renderPanel();
+  function openCodexModal() {
+    modalTitle.textContent = "📖 敵情與地形反制圖鑑";
+    const list = ["shield", "assassin", "medic", "slime", "dryer", "clipper", "shadow", "boss_vet"];
+    modalBody.innerHTML = `
+      <div class="stageFeat bath" style="margin-bottom:10px">
+        <b>🛁 汜水關地形機關【泡泡滑道】：</b><br>
+        敵軍踩過三處發光泡泡積水時會打滑加速 <b>+40%</b>，但身體濕透導致承受<b>⚡ 雷電傷害 +30%</b>（邊牧・諸葛亮主場！）。
+      </div>
+      ${list.map(k => {
+        const e = ENEMIES[k];
+        return `
+          <div class="codexCard">
+            <img class="codexImg" src="${ART.getPortrait(e.sprite, "enemy")}" alt="${e.name}">
+            <div class="codexTxt">
+              <h4>${e.name} <span style="font-size:11px;color:#2b7a5e">【${e.tag}】</span></h4>
+              <p>${e.desc}</p>
+            </div>
+          </div>
+        `;
+      }).join("")}
+    `;
+    modalOverlay.classList.remove("hidden");
+  }
+  window.__openCodex = openCodexModal;
+
+  function openSaveModal() {
+    modalTitle.textContent = "💾 軍機存檔與跨端續戰";
+    const code = exportSaveCode();
+    modalBody.innerHTML = `
+      <div style="font-size:12.5px;color:#454d42;line-height:1.5;margin-bottom:8px">
+        遊戲會在佈陣與波次結束時自動存檔。若本波漏怪或翻車，也可隨時點下方按鈕時光倒流重打本波！
+      </div>
+      ${state.waveSnapshot ? `
+        <button id="btnModalRetry" class="primaryBtn" style="margin-bottom:10px">
+          ⏪ 時光倒流：重打第 ${state.waveIdx + 1} 波
+        </button>
+      ` : ""}
+      <div class="secLabel"><span>📤 跨裝置存檔序號（複製貼到別台手機／電腦）</span></div>
+      <textarea id="txtSaveCode" class="saveArea">${code}</textarea>
+      <div class="btnRow2">
+        <button id="btnCopyCode" class="primaryBtn" style="margin-top:0">📋 複製目前序號</button>
+        <button id="btnLoadCode" class="primaryBtn secondary" style="margin-top:0">📥 貼上並載入</button>
+      </div>
+    `;
+    const bRetry = document.getElementById("btnModalRetry");
+    if (bRetry) bRetry.onclick = () => { modalOverlay.classList.add("hidden"); retryCurrentWave(); };
+    document.getElementById("btnCopyCode").onclick = () => {
+      const ta = document.getElementById("txtSaveCode");
+      ta.select();
+      try { navigator.clipboard.writeText(ta.value); } catch (e) { document.execCommand("copy"); }
+      showToast("📋 已複製跨端存檔序號！");
+    };
+    document.getElementById("btnLoadCode").onclick = () => {
+      if (importSaveCode(document.getElementById("txtSaveCode").value)) {
+        modalOverlay.classList.add("hidden");
+      }
+    };
+    modalOverlay.classList.remove("hidden");
   }
 
-  document.addEventListener('gesturestart', (e) => e.preventDefault(), { passive: false });
-  document.addEventListener('gesturechange', (e) => e.preventDefault(), { passive: false });
-
-  // 3D 戰場觸控／滑鼠互動
+  // =========================================================
+  // 自由平移 + 雙指中點縮放 + 精準 2D 點座（零中心旋轉！）
+  // =========================================================
   const pointers = new Map();
-  let lastSingle = null;
-  let downPos = null;
-  let moved = false;
-  let pinchDist = 0;
+  let dragStart = null;
+  let movedDist = 0;
+  let pinchStartDist = 0;
+  let pinchStartZoom = 1;
 
-  function hideCamHint() {
-    if (camHint && !camHint.classList.contains('fade')) camHint.classList.add('fade');
-  }
-  setTimeout(hideCamHint, 5500);
+  canvas.addEventListener("pointerdown", (e) => {
+    canvas.setPointerCapture(e.pointerId);
+    const rect = canvas.getBoundingClientRect();
+    const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    pointers.set(e.pointerId, pt);
 
-  canvas.addEventListener('pointerdown', (e) => {
-    AudioSys.unlock();
-    hideCamHint();
-    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
     if (pointers.size === 1) {
-      moved = false;
-      downPos = { x: e.clientX, y: e.clientY };
-      lastSingle = { x: e.clientX, y: e.clientY };
+      dragStart = { x: pt.x, y: pt.y, camX: cam.x, camY: cam.y };
+      movedDist = 0;
     } else if (pointers.size === 2) {
-      moved = true;
-      const pts = [...pointers.values()];
-      pinchDist = dist(pts[0].x, pts[0].y, pts[1].x, pts[1].y);
+      const arr = Array.from(pointers.values());
+      pinchStartDist = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+      pinchStartZoom = cam.zoom;
+      movedDist = 999; // 防止雙指放開誤觸點擊
     }
   });
 
-  canvas.addEventListener('pointermove', (e) => {
+  canvas.addEventListener("pointermove", (e) => {
     if (!pointers.has(e.pointerId)) return;
-    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const rect = canvas.getBoundingClientRect();
+    const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top };
+    pointers.set(e.pointerId, pt);
 
-    if (pointers.size === 2) {
-      moved = true;
-      const pts = [...pointers.values()];
-      const d = dist(pts[0].x, pts[0].y, pts[1].x, pts[1].y);
-      if (pinchDist > 10 && d > 10) {
-        DG.Scene3D.zoomByFactor(d / pinchDist);
-        pinchDist = d;
-        syncHud();
+    if (pointers.size === 1 && dragStart) {
+      const dx = pt.x - dragStart.x;
+      const dy = pt.y - dragStart.y;
+      movedDist = Math.max(movedDist, Math.hypot(dx, dy));
+      if (movedDist > 6) {
+        cam.x = dragStart.camX + dx;
+        cam.y = dragStart.camY + dy;
+        clampCam();
       }
-    } else if (pointers.size === 1 && lastSingle) {
-      const dx = e.clientX - lastSingle.x;
-      const dy = e.clientY - lastSingle.y;
-      if (downPos && Math.hypot(e.clientX - downPos.x, e.clientY - downPos.y) > 9) moved = true;
-      if (moved) {
-        DG.Scene3D.orbit(dx, dy);
-        syncHud();
-      }
-      lastSingle = { x: e.clientX, y: e.clientY };
+    } else if (pointers.size === 2 && pinchStartDist > 10) {
+      const arr = Array.from(pointers.values());
+      const dist = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
+      const midX = (arr[0].x + arr[1].x) / 2;
+      const midY = (arr[0].y + arr[1].y) / 2;
+      zoomAtScreenPoint(midX, midY, pinchStartZoom * (dist / pinchStartDist));
     }
   });
 
-  canvas.addEventListener('pointerup', (e) => {
+  function onPointerUp(e) {
+    const pt = pointers.get(e.pointerId);
     pointers.delete(e.pointerId);
-    if (pointers.size === 0 && !moved) {
-      const hitPadId = DG.Scene3D.pickPad(e.clientX, e.clientY);
-      if (hitPadId !== null) {
-        state.selectedPadId = hitPadId;
-        state.panelMode = 'pad';
-        clearTopActiveBtns();
-        openPanel();
-        renderPanel();
-      } else {
-        closePanel();
-      }
+
+    if (pointers.size === 0 && pt && movedDist <= 10) {
+      handleMapTap(pt.x, pt.y);
     }
     if (pointers.size === 1) {
-      const rem = [...pointers.values()][0];
-      lastSingle = { x: rem.x, y: rem.y };
+      const rem = Array.from(pointers.values())[0];
+      dragStart = { x: rem.x, y: rem.y, camX: cam.x, camY: cam.y };
     } else {
-      lastSingle = null;
+      dragStart = null;
     }
-  });
-  canvas.addEventListener('pointercancel', (e) => pointers.delete(e.pointerId));
+  }
+  canvas.addEventListener("pointerup", onPointerUp);
+  canvas.addEventListener("pointercancel", onPointerUp);
 
-  canvas.addEventListener('wheel', (e) => {
+  // 滑鼠滾輪定點縮放（電腦端好操作）
+  canvas.addEventListener("wheel", (e) => {
     e.preventDefault();
-    DG.Scene3D.zoomByFactor(e.deltaY < 0 ? 1.09 : 0.92);
-    syncHud();
+    const rect = canvas.getBoundingClientRect();
+    const sx = e.clientX - rect.left;
+    const sy = e.clientY - rect.top;
+    const factor = e.deltaY < 0 ? 1.14 : 0.88;
+    zoomAtScreenPoint(sx, sy, cam.zoom * factor);
   }, { passive: false });
 
-  // 按鈕綁定
-  btnNextWave.onclick = startNextWave;
-
-  btnLordSkill.onclick = () => {
-    AudioSys.unlock();
-    if (state.lordCd > 0 || state.gameOver) return;
-    const hasFeast = state.towers.some(t => t.branch5 === 'golden_feast');
-    state.lordFrenzy = 8;
-    state.lordCd = hasFeast ? 21 : 30;
-    AudioSys.skill();
-    triggerShake(6);
-    state.enemies.forEach(e => {
-      if (e.hp > 0 && e.stealth) revealEnemy(e, 4.0, true);
-    });
-    for (let i = 0; i < 14; i++) {
-      spawnFloat(140 + Math.random() * 520, 180 + Math.random() * 640, '🍖', '#facc15', 20);
+  function handleMapTap(sx, sy) {
+    const w = screenToWorld(sx, sy);
+    // 動態觸控補償半徑（小螢幕至少給 30px CSS 點擊半徑）
+    const hitR = Math.max(46, 30 / cam.scale);
+    let best = null, bestD = hitR;
+    for (const pad of state.stage.pads) {
+      const d = Math.hypot(w.x - pad.x, w.y - pad.y);
+      if (d < bestD) { bestD = d; best = pad; }
     }
-    syncHud();
-  };
-
-  const PRESET_LABELS = ['🎥 立體', '📐 俯視', '🎬 鑑賞'];
-  if (btnCamPreset) {
-    btnCamPreset.onclick = () => {
-      const next = DG.Scene3D.setPreset((DG.Scene3D.camPreset + 1) % 3);
-      btnCamPreset.textContent = PRESET_LABELS[next];
-      syncHud();
-    };
-  }
-
-  if (btnToggleSide && mainArea) {
-    btnToggleSide.onclick = () => {
-      const collapsed = mainArea.classList.toggle('side-collapsed');
-      btnToggleSide.textContent = collapsed ? '◨ 軍帳' : '◧ 滿版';
-      setTimeout(() => { if (DG.Scene3D && DG.Scene3D.ready) DG.Scene3D.resize(state.fpsCap); }, 60);
-    };
-  }
-
-  btnResetZoom.onclick = () => {
-    DG.Scene3D.resetCamera();
-    if (btnCamPreset) btnCamPreset.textContent = PRESET_LABELS[0];
-    syncHud();
-  };
-
-  if (btnSave) {
-    btnSave.onclick = () => {
-      if (state.panelMode === 'save' && !cmdPanel.classList.contains('closed')) closePanel();
-      else openSavePanel();
-    };
-  }
-
-  btnIntel.onclick = () => {
-    if (state.panelMode === 'intel' && !cmdPanel.classList.contains('closed')) closePanel();
-    else openIntelPanel();
-  };
-
-  btnDps.onclick = () => {
-    if (state.panelMode === 'dps' && !cmdPanel.classList.contains('closed')) {
-      closePanel();
+    if (best) {
+      openPadDrawer(best.id);
     } else {
-      state.panelMode = 'dps';
-      clearTopActiveBtns();
-      btnDps.classList.add('active');
-      openPanel();
-      renderDpsPanel();
+      closeDrawer();
     }
-  };
+  }
 
-  btnSpeed.onclick = () => {
-    state.speed = state.speed === 1 ? 2 : 1;
-    btnSpeed.textContent = `${state.speed}x`;
-    btnSpeed.classList.toggle('active', state.speed === 2);
-  };
+  // =========================================================
+  // 按鈕事件與快捷鍵綁定
+  // =========================================================
+  document.getElementById("btnStage").onclick = openStageModal;
+  document.getElementById("btnCodex").onclick = openCodexModal;
+  document.getElementById("btnSave").onclick = openSaveModal;
+  document.getElementById("btnCloseModal").onclick = () => modalOverlay.classList.add("hidden");
+  modalOverlay.onclick = (e) => { if (e.target === modalOverlay) modalOverlay.classList.add("hidden"); };
 
-  btnFps.onclick = () => {
-    state.fpsCap = state.fpsCap === 60 ? 30 : 60;
-    btnFps.textContent = `🔋${state.fpsCap}`;
-    btnFps.classList.toggle('active', state.fpsCap === 30);
-    if (DG.Scene3D && DG.Scene3D.ready) DG.Scene3D.resize(state.fpsCap);
+  document.getElementById("btnSpeed").onclick = (e) => {
+    state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 3 : 1;
+    e.currentTarget.textContent = `⏩${state.speed}x`;
+    e.currentTarget.classList.toggle("on", state.speed > 1);
   };
-
-  btnShake.onclick = () => {
+  document.getElementById("btnPause").onclick = (e) => {
+    state.paused = !state.paused;
+    e.currentTarget.textContent = state.paused ? "▶" : "⏸";
+    e.currentTarget.classList.toggle("on", state.paused);
+  };
+  document.getElementById("btnDps").onclick = () => {
+    if (state.drawerMode === "dps") closeDrawer();
+    else openDpsDrawer();
+  };
+  document.getElementById("btnSound").onclick = (e) => {
+    state.soundEnabled = !state.soundEnabled;
+    e.currentTarget.textContent = state.soundEnabled ? "🔊" : "🔇";
+  };
+  document.getElementById("btnShake").onclick = (e) => {
     state.shakeEnabled = !state.shakeEnabled;
-    btnShake.classList.toggle('off', !state.shakeEnabled);
+    e.currentTarget.classList.toggle("on", state.shakeEnabled);
+  };
+  document.getElementById("btnFps").onclick = (e) => {
+    state.fps30 = !state.fps30;
+    e.currentTarget.textContent = state.fps30 ? "🔋30" : "🔋60";
+    e.currentTarget.classList.toggle("on", state.fps30);
+    resizeCanvas(false);
   };
 
-  btnMute.onclick = () => {
-    AudioSys.muted = !AudioSys.muted;
-    btnMute.textContent = AudioSys.muted ? '🔇' : '🔊';
-    btnMute.classList.toggle('off', AudioSys.muted);
+  document.getElementById("btnZoomCycle").onclick = () => {
+    const next = cam.zoom < 1.25 ? 1.45 : cam.zoom < 1.75 ? 1.9 : 1.0;
+    if (next === 1.0) resizeCanvas(true);
+    else zoomAtScreenPoint(cam.viewW / 2, cam.viewH / 2, next);
+  };
+  document.getElementById("btnCamReset").onclick = () => resizeCanvas(true);
+
+  document.getElementById("btnSnack").onclick = triggerSnack;
+  document.getElementById("btnNextWave").onclick = () => {
+    if (state.phase === "prep") launchWave(false);
+    else if (calcEarlyBonus() > 0) launchWave(true);
   };
 
-  btnPrevTower.onclick = () => cycleTower(-1);
-  btnNextTower.onclick = () => cycleTower(1);
-  btnClosePanel.onclick = closePanel;
-  if (drawerGrip) drawerGrip.onclick = closePanel;
+  document.getElementById("btnCloseDrawer").onclick = closeDrawer;
+  document.getElementById("drawerHandle").onclick = closeDrawer;
 
-  if (btnRetryWaveEnd) btnRetryWaveEnd.onclick = retryCurrentWave;
+  function cyclePad(dir) {
+    const n = state.stage.pads.length;
+    const cur = state.selectedPadId === null ? 0 : (state.selectedPadId + dir + n) % n;
+    openPadDrawer(cur);
+  }
+  document.getElementById("btnPrevPad").onclick = () => cyclePad(-1);
+  document.getElementById("btnNextPad").onclick = () => cyclePad(1);
 
-  btnEndless.onclick = () => {
-    state.endless = true;
-    endOverlay.classList.add('hidden');
-    saveToLocal(false);
-    syncHud();
-  };
-  btnRestart.onclick = () => {
-    try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
-    resetGame();
-  };
-
-  window.addEventListener('keydown', (e) => {
-    if (document.activeElement && document.activeElement.tagName === 'TEXTAREA') return;
-    if (e.key === 'q' || e.key === 'Q') cycleTower(-1);
-    if (e.key === 'e' || e.key === 'E') cycleTower(1);
-    if (e.key === ' ') { e.preventDefault(); startNextWave(); }
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "q" || e.key === "Q") cyclePad(-1);
+    if (e.key === "e" || e.key === "E") cyclePad(1);
+    if (e.key === "Escape") { closeDrawer(); modalOverlay.classList.add("hidden"); }
   });
 
-  // 頁面切背景或離開前自動寫入最後一次安全存檔
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'hidden') saveToLocal(false);
+  // 摺疊機展開/收合與瀏覽器網址列動態適配
+  let resizeTimer = null;
+  function scheduleResize() {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => resizeCanvas(cam.zoom <= 1.02), 80);
+  }
+  window.addEventListener("resize", scheduleResize);
+  if (window.visualViewport) window.visualViewport.addEventListener("resize", scheduleResize);
+  document.addEventListener("visibilitychange", () => { if (document.hidden) autoSave(); });
+
+  // =========================================================
+  // 啟動與主迴圈
+  // =========================================================
+  ART.preloadAll(() => {
+    if (state.drawerMode !== "none") renderDrawer();
   });
 
-  function scheduleViewportSync() {
-    syncViewportHeight();
-    setTimeout(syncViewportHeight, 140);
-    setTimeout(syncViewportHeight, 360);
-  }
-  window.addEventListener('resize', scheduleViewportSync);
-  window.addEventListener('orientationchange', scheduleViewportSync);
-  if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', syncViewportHeight);
-    window.visualViewport.addEventListener('scroll', syncViewportHeight);
-  }
-  if (typeof ResizeObserver !== 'undefined') {
-    new ResizeObserver(() => {
-      if (DG.Scene3D && DG.Scene3D.ready) DG.Scene3D.resize(state.fpsCap);
-    }).observe(stageWrap);
-  }
-
-  function boot3D(attempt) {
-    if (typeof THREE === 'undefined') {
-      if (attempt < 15) { setTimeout(() => boot3D(attempt + 1), 200); return; }
-      showErr('Three.js 3D 引擎未能載入，請確認網路連線後重新整理頁面。');
-      return;
+  // 嘗試自動讀取上次本機存檔
+  let loaded = false;
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (raw) {
+      const obj = JSON.parse(raw);
+      if (obj && obj.v === 16) loaded = applySerializableState(obj);
     }
-    try {
-      DG.Scene3D.init(canvas, stageWrap);
-    } catch (err) {
-      showErr('3D 場景初始化失敗：' + (err && err.message ? err.message : err));
-      return;
+  } catch (e) {}
+  if (!loaded) startStage("courtyard", true);
+
+  let lastTs = performance.now();
+  let hudTick = 0;
+
+  function frame(ts) {
+    requestAnimationFrame(frame);
+    const rawDt = (ts - lastTs) / 1000;
+    if (state.fps30 && rawDt < 0.031) return;
+    lastTs = ts;
+    const dt = Math.min(0.05, rawDt);
+
+    updateSimulation(dt);
+    ART.render(ctx, state, cam, cam.viewW, cam.viewH);
+
+    hudTick += dt;
+    if (hudTick >= 0.2) {
+      hudTick = 0;
+      updateHud();
+      if (state.drawerMode === "dps") renderDpsPanel();
     }
-
-    // 嘗試自動還原上次本機存檔
-    loadFromLocal();
-
-    let lastTs = performance.now();
-    let hudTick = 0;
-    function loop(ts) {
-      requestAnimationFrame(loop);
-      const minDelta = 1000 / state.fpsCap;
-      if (ts - lastTs < minDelta * 0.85) return;
-      const rawDt = Math.min(0.05, (ts - lastTs) / 1000);
-      lastTs = ts;
-
-      update(rawDt * state.speed, rawDt);
-      DG.Scene3D.syncAndRender(state, sceneHelpers);
-
-      hudTick += rawDt;
-      if (hudTick >= 0.3) {
-        hudTick = 0;
-        syncHud();
-        if (state.panelMode === 'dps' && !cmdPanel.classList.contains('closed')) {
-          renderDpsPanel();
-        }
-      }
-    }
-
-    window.addEventListener('dg-sprites-updated', () => { renderPanel(); });
-    syncHud();
-    renderPanel();
-    scheduleViewportSync();
-    requestAnimationFrame(loop);
   }
 
-  boot3D(0);
-})(window.DG);
+  // 立即繪製首幀防止白屏
+  ART.render(ctx, state, cam, cam.viewW, cam.viewH);
+  requestAnimationFrame(frame);
+})();
