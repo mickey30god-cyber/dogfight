@@ -3,17 +3,20 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#141816" />
-  <title>犬關羽：墨影塔防・武聖鍛煉錄 v1.2</title>
-  <link rel="stylesheet" href="style.css?v=1.2" />
+  <meta name="apple-mobile-web-app-title" content="犬關羽塔防" />
+  <meta name="format-detection" content="telephone=no" />
+  <meta name="theme-color" content="#111715" />
+  <title>犬關羽：墨影塔防・武聖鍛煉錄 v1.2.1</title>
+  <link rel="stylesheet" href="style.css?v=1.2.1" />
 </head>
 <body>
   <div id="errBanner" class="err-banner hidden"></div>
 
   <div id="app">
-    <!-- 頂部武聖軍情列 -->
+    <!-- 頂部武聖軍情列（超窄螢幕自動雙列分排，標準／寬螢幕單列顯示） -->
     <header id="topBar">
       <div class="res-group">
         <div class="res-pill jerky" title="肉乾（軍餉）">
@@ -31,23 +34,24 @@
         <button id="btnDps" class="icon-btn" title="即時戰報 (DPS)">📊</button>
         <button id="btnSpeed" class="icon-btn text-pill" title="戰鬥倍速">1x</button>
         <button id="btnFps" class="icon-btn text-pill" title="省電幀率切換">🔋60</button>
-        <button id="btnShake" class="icon-btn" title="震屏開關">📳</button>
+        <button id="btnShake" class="icon-btn" title="畫面震動開關">📳</button>
         <button id="btnMute" class="icon-btn" title="音效開關">🔊</button>
       </div>
     </header>
 
-    <!-- 主內容區：寬螢幕/Z Fold 展開為左右雙欄，直立手機為全螢幕戰場＋底部抽屜 -->
+    <!-- 主內容區：Z Fold 展開／平板／手機橫向為左右雙欄；手機直立為全螢幕戰場＋底部抽屜 -->
     <main id="mainArea">
       <!-- 戰場畫布區 -->
       <section id="stageWrap">
         <canvas id="gameCanvas"></canvas>
 
-        <!-- 戰場浮動按鈕：開波、灑肉乾大招、重置縮放 -->
+        <!-- 戰場上方浮動：羈絆與重置縮放 -->
         <div id="stageHudTop">
           <div id="bondBar" class="bond-bar"></div>
           <button id="btnResetZoom" class="pill-float hidden">🔍 重置視角</button>
         </div>
 
+        <!-- 戰場下方浮動：灑肉乾大招與開波 -->
         <div id="stageHudBottom">
           <button id="btnLordSkill" class="lord-btn">
             <span class="lord-ico">🍖</span>
@@ -80,8 +84,11 @@
         </div>
       </section>
 
-      <!-- RO 羊皮紙軍帳指揮面板（寬螢幕常駐右側；直立手機由底部滑出） -->
+      <!-- RO 羊皮紙軍帳指揮面板（寬螢幕／橫向常駐右側；直立手機由底部滑出） -->
       <aside id="cmdPanel" class="cmd-panel closed">
+        <div id="drawerGrip" class="drawer-grip" title="點擊收合軍帳">
+          <span></span>
+        </div>
         <div class="panel-header">
           <div class="panel-title-wrap">
             <span id="panelTag" class="panel-tag">軍帳</span>
@@ -95,14 +102,14 @@
         </div>
 
         <div id="panelBody" class="panel-body">
-          <!-- 內容由 game.js 動態渲染：空石座部署 / 已部署鍛煉與技能樹 / 即時戰報 -->
+          <!-- 內容由 game.js 動態渲染 -->
         </div>
       </aside>
     </main>
   </div>
 
-  <script src="data.js?v=1.2"></script>
-  <script src="art.js?v=1.2"></script>
-  <script src="game.js?v=1.2"></script>
+  <script src="data.js?v=1.2.1"></script>
+  <script src="art.js?v=1.2.1"></script>
+  <script src="game.js?v=1.2.1"></script>
 </body>
 </html>
