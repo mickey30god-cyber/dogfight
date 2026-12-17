@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v1.8 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v1.9 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -641,6 +641,12 @@ window.TD_ART = (function () {
     if (t.buffs && t.buffs.length > 0) {
       ctx.fillStyle = "#ffd954"; ctx.font = "900 10.5px sans-serif";
       ctx.fillText(`▲${t.buffs.length}`, -31, badgeY);
+    }
+    if (t.cards && (t.cards[0] || t.cards[1])) {
+      const CARDS = window.TD_DATA.CARDS;
+      const icons = t.cards.filter(Boolean).map(cid => (CARDS[cid] ? CARDS[cid].icon : "🃏")).join("");
+      ctx.font = "12px sans-serif";
+      ctx.fillText(icons, 0, badgeY - 17);
     }
     ctx.restore();
   }

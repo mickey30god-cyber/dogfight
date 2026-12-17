@@ -1,22 +1,21 @@
 /* =========================================================
-   犬關羽：墨影塔防 v1.8.1 — 核心引擎
-   單一清晰長道 / 9座符文戰術位 / 跨角招式連攜(破甲+引雷+碎盾追擊) / 移動互換
+   犬關羽：墨影塔防 v1.9 — 極簡清晰介面 × RO 怪物掉卡雙卡槽
    ========================================================= */
 (function () {
   window.onerror = function (msg, url, line) {
     const b = document.getElementById("errBanner");
     if (b) {
       b.style.display = "block";
-      b.textContent = "遊戲發生錯誤：" + msg + " (行 " + line + ")";
+      b.textContent = "遊戲錯誤：" + msg + " (行 " + line + ")";
     }
   };
 
   const DATA = window.TD_DATA;
   const ART = window.TD_ART;
-  const { MAP_W, MAP_H, ECON, RUNES, HEROES, FORGE_ITEMS, ENEMIES, STAGES } = DATA;
+  const { MAP_W, MAP_H, ECON, RUNES, CARDS, HEROES, FORGE_ITEMS, ENEMIES, STAGES } = DATA;
 
-  const SAVE_KEY = "dogGuanyu_run_v18";
-  const CAMP_KEY = "dogGuanyu_campaign_v18";
+  const SAVE_KEY = "dogGuanyu_run_v19";
+  const CAMP_KEY = "dogGuanyu_campaign_v19";
 
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
@@ -51,6 +50,14 @@
         osc.frequency.exponentialRampToValueAtTime(170, now + 0.13);
         gain.gain.setValueAtTime(0.09, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
         osc.start(now); osc.stop(now + 0.14);
+      } else if (type === "card") {
+        // RO 掉卡清脆雙和弦！
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.setValueAtTime(1174, now + 0.07);
+        osc.frequency.setValueAtTime(1568, now + 0.14);
+        gain.gain.setValueAtTime(0.09, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
+        osc.start(now); osc.stop(now + 0.31);
       } else if (type === "coin") {
         osc.type = "sine"; osc.frequency.setValueAtTime(780, now);
         osc.frequency.setValueAtTime(1060, now + 0.05);
@@ -102,6 +109,8 @@
     selectedPadId: null,
     previewHeroId: "guanyu",
     movingTowerId: null,
+    pickingSlotIdx: null, // 正在挑選卡片的槽位 (0 或 1)
+    cardBag: [],          // 背包中尚未裝備的卡片 ID 陣列
     drawerMode: "none",
     dpsScope: "wave",
     towers: [],
@@ -135,8 +144,8 @@
     canvas.height = Math.round(cam.viewH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const topSafe = cam.viewW <= 520 ? 102 : 78;
-    const botSafe = 64;
+    const topSafe = cam.viewW <= 520 ? 98 : 74;
+    const botSafe = 58;
     const availH = Math.max(200, cam.viewH - topSafe - botSafe);
     const fitW = cam.viewW / MAP_W;
     const fitH = availH / (MAP_H * 0.90);
@@ -180,28 +189,29 @@
 
   function updateZoomBtn() {
     const btn = document.getElementById("btnZoomCycle");
-    if (btn) btn.textContent = `🔍 ${cam.zoom.toFixed(1)}x`;
+    if (btn) btn.textContent = `🔍${cam.zoom.toFixed(1)}x`;
   }
 
-  function showToast(msg) {
+  function showToast(msg, cls) {
     const box = document.getElementById("toastBox");
     if (!box) return;
     const el = document.createElement("div");
-    el.className = "toastItem"; el.textContent = msg;
+    el.className = "toastItem" + (cls ? " " + cls : "");
+    el.textContent = msg;
     box.appendChild(el);
     setTimeout(() => el.remove(), 2400);
   }
 
   // =========================================================
-  // 移動／調度角色（整備期免費、戰鬥中 20 肉乾緊急換位＆雙將互換）
+  // 移動／調度角色
   // =========================================================
   function enterMoveMode(towerId) {
     const t = state.towers.find(x => x.id === towerId);
     if (!t) return;
     state.movingTowerId = t.id;
     closeDrawer(true);
-    const costNote = state.phase === "prep" ? "（整備期免費）" : `（戰鬥中調度需 🍖${ECON.moveCostBattle}）`;
-    moveBannerText.textContent = `🔄 調度【${HEROES[t.heroId].name}】：點目標石座移動或互換 ${costNote}`;
+    const fee = state.phase === "prep" ? "免費" : `🍖${ECON.moveCostBattle}`;
+    moveBannerText.textContent = `🔄 移防【${HEROES[t.heroId].name}】(${fee})：點目標石座`;
     moveBanner.classList.remove("hidden");
   }
 
@@ -216,7 +226,7 @@
 
     const isBattle = state.phase === "battle";
     if (isBattle && state.gold < ECON.moveCostBattle) {
-      showToast(`肉乾不足！戰鬥中緊急調度需 🍖${ECON.moveCostBattle}`);
+      showToast(`肉乾不足（需 🍖${ECON.moveCostBattle}）`);
       cancelMoveMode(); return;
     }
 
@@ -242,13 +252,13 @@
     updateHud();
     autoSave();
     showToast(other
-      ? `⇄ 【${HEROES[mover.heroId].name}】與【${HEROES[other.heroId].name}】互換完成！`
-      : `🔄 【${HEROES[mover.heroId].name}】移防至【${newPad.tag}】`
+      ? `⇄ ${HEROES[mover.heroId].name} ⇄ ${HEROES[other.heroId].name}`
+      : `🔄 ${HEROES[mover.heroId].name} → ${newPad.tag}`
     );
   }
 
   // =========================================================
-  // 關卡初始化與快照／存檔
+  // 關卡初始化與快照／存檔（含卡片背包）
   // =========================================================
   function startStage(stageId, silent) {
     const st = DATA.getStage(stageId);
@@ -258,7 +268,8 @@
     state.waveIdx = 0; state.phase = "prep";
     state.streak = 0; state.leakedThisWave = false;
     state.paused = false; state.snackCd = 0; state.snackTimer = 0;
-    state.selectedPadId = null; state.movingTowerId = null;
+    state.selectedPadId = null; state.movingTowerId = null; state.pickingSlotIdx = null;
+    state.cardBag = [];
     moveBanner.classList.add("hidden");
     state.towers = []; state.enemies = []; state.projectiles = [];
     state.beams = []; state.skillFx = []; state.particles = [];
@@ -272,22 +283,23 @@
     resizeCanvas(true);
     updateHud();
     autoSave();
-    if (!silent) showToast(`🚩 出征【${st.name}】`);
+    if (!silent) showToast(`🚩 ${st.name}`);
   }
 
   function makeSerializableState() {
     return {
-      v: 18,
+      v: 19,
       stageId: state.stageId,
       gold: Math.floor(state.gold),
       hp: state.hp,
       waveIdx: state.waveIdx,
       streak: state.streak,
       totalKills: state.totalKills,
+      cardBag: [...state.cardBag],
       towers: state.towers.map(t => ({
         padId: t.padId, heroId: t.heroId, level: t.level, branch: t.branch,
-        targetMode: t.targetMode, forge: { ...t.forge }, spent: t.spent,
-        fought: t.fought, totalDmg: Math.round(t.totalDmg), kills: t.kills
+        targetMode: t.targetMode, forge: { ...t.forge }, cards: [...t.cards],
+        spent: t.spent, fought: t.fought, totalDmg: Math.round(t.totalDmg), kills: t.kills
       }))
     };
   }
@@ -301,8 +313,10 @@
     state.waveIdx = Math.max(0, Math.min(st.waves.length - 1, Number(obj.waveIdx) || 0));
     state.streak = Number(obj.streak) || 0;
     state.totalKills = Number(obj.totalKills) || 0;
+    state.cardBag = Array.isArray(obj.cardBag) ? obj.cardBag.filter(c => CARDS[c]) : [];
     state.phase = "prep"; state.leakedThisWave = false;
-    state.movingTowerId = null; moveBanner.classList.add("hidden");
+    state.movingTowerId = null; state.pickingSlotIdx = null;
+    moveBanner.classList.add("hidden");
     state.enemies = []; state.projectiles = []; state.beams = [];
     state.skillFx = []; state.particles = []; state.floatTexts = [];
     state.spawnQueue = []; state.snackCd = 0; state.snackTimer = 0;
@@ -332,32 +346,36 @@
 
   function exportSaveCode() {
     const snap = state.phase === "battle" && state.waveSnapshot ? state.waveSnapshot : makeSerializableState();
-    return "DG18-" + btoa(unescape(encodeURIComponent(JSON.stringify(snap))));
+    return "DG19-" + btoa(unescape(encodeURIComponent(JSON.stringify(snap))));
   }
 
   function importSaveCode(code) {
     try {
-      const clean = code.trim().replace(/^DG1[678]-/, "");
+      const clean = code.trim().replace(/^DG1[6-9]-/, "");
       const obj = JSON.parse(decodeURIComponent(escape(atob(clean))));
       if (applySerializableState(obj)) {
-        autoSave(); showToast("💾 跨端存檔讀取成功！"); return true;
+        autoSave(); showToast("💾 存檔讀取成功！"); return true;
       }
     } catch (e) {}
-    showToast("❌ 序號格式無效，請確認完整複製");
+    showToast("❌ 序號無效");
     return false;
   }
 
   function retryCurrentWave() {
-    if (!state.waveSnapshot) { showToast("目前沒有可回溯的本波快照"); return; }
+    if (!state.waveSnapshot) { showToast("尚無本波快照"); return; }
     applySerializableState(state.waveSnapshot);
-    showToast(`⏪ 已回溯至第 ${state.waveIdx + 1} 波開戰前`);
+    showToast(`⏪ 已回溯第 ${state.waveIdx + 1} 波`);
   }
 
   // =========================================================
-  // 犬將建置、符文石座加成、鄰位羈絆與明確輔助連線
+  // 犬將建置、RO 卡片雙槽插拔、符文與輔助計算
   // =========================================================
   function createTowerInstance(pad, heroId, restore) {
     const h = HEROES[heroId];
+    const restoredCards = restore && Array.isArray(restore.cards)
+      ? [restore.cards[0] && CARDS[restore.cards[0]] ? restore.cards[0] : null,
+         restore.cards[1] && CARDS[restore.cards[1]] ? restore.cards[1] : null]
+      : [null, null];
     return {
       id: state.nextEntityId++,
       padId: pad.id, x: pad.x, y: pad.y, heroId,
@@ -365,6 +383,7 @@
       branch: restore ? restore.branch : null,
       targetMode: restore ? (restore.targetMode || "first") : (heroId === "lubu" ? "special" : "first"),
       forge: restore ? { ...restore.forge } : { str: 0, agi: 0, luk: 0, eye: 0 },
+      cards: restoredCards,
       spent: restore ? restore.spent : h.cost,
       fought: restore ? !!restore.fought : false,
       cd: 0, atkCount: 0, atkAnim: 0, facing: 1,
@@ -375,9 +394,39 @@
       buffs: [],
       effDmg: h.dmg, effRate: h.rate, effRange: h.range, effAuraRange: h.range,
       effCrit: h.crit, effCritMult: 1.9, effArmorBreak: h.armorBreak || 0,
+      cardArmorPen: 0, cardSlow: 0, cardAntiHeal: 0,
       canSeeStealth: !!h.trueSight, adjTaoyuan: false, adjLubuExec: h.executePct || 0,
       shieldBonusMult: 1.0, chokeMult: 1.0
     };
+  }
+
+  function equipCardToTower(tower, slotIdx, cardId) {
+    const bagIdx = state.cardBag.indexOf(cardId);
+    if (bagIdx === -1) return;
+    // 若該槽原本有卡，先退回背包
+    if (tower.cards[slotIdx]) state.cardBag.push(tower.cards[slotIdx]);
+    state.cardBag.splice(bagIdx, 1);
+    tower.cards[slotIdx] = cardId;
+    state.pickingSlotIdx = null;
+    recalcBondsAndStats();
+    playSfx("card");
+    addRing(tower.x, tower.y, 64, "#d69bff", 4);
+    updateHud();
+    renderDrawer();
+    autoSave();
+  }
+
+  function unequipCardFromTower(tower, slotIdx) {
+    const cid = tower.cards[slotIdx];
+    if (!cid) return;
+    tower.cards[slotIdx] = null;
+    state.cardBag.push(cid);
+    state.pickingSlotIdx = null;
+    recalcBondsAndStats();
+    playSfx("coin");
+    updateHud();
+    renderDrawer();
+    autoSave();
   }
 
   function recalcBondsAndStats() {
@@ -396,7 +445,6 @@
       }
     }
 
-    // 預先算好劉備光環半徑（站 ✨ 聚靈台直接擴大 25%！）
     for (const t of towers) {
       if (t.heroId === "liubei") {
         const pad = state.stage.pads[t.padId];
@@ -422,7 +470,7 @@
         }
       }
       activeBadges.push({
-        text: taoyuanGold ? "🍑 桃園金絆(+24%攻/+12%暴+連攜)" : "🍑 桃園結義(全體+14%攻)",
+        text: taoyuanGold ? "🍑 桃園金絆｜攻+24% 暴+12%" : "🍑 桃園結義｜攻+14%",
         gold: taoyuanGold
       });
     }
@@ -438,9 +486,7 @@
         }
       }
     }
-    if (tigerIds.size >= 2) {
-      activeBadges.push({ text: "🐯 蜀漢虎將·鄰位(速+18% 破盾+30%)", gold: true });
-    }
+    if (tigerIds.size >= 2) activeBadges.push({ text: "🐯 蜀漢虎將｜速+18% 破盾+30%", gold: true });
 
     const wolongIds = new Set();
     for (const t of towers) {
@@ -454,20 +500,17 @@
         }
       }
     }
-    if (wolongIds.size >= 2) {
-      activeBadges.push({ text: "⚡ 臥龍神算·鄰位(雷+22% 共享反隱)", gold: false });
-    }
+    if (wolongIds.size >= 2) activeBadges.push({ text: "⚡ 臥龍神算｜雷+22% 共享反隱", gold: false });
 
     let lubuBadge = null;
     for (const t of towers) {
       if (t.heroId !== "lubu") continue;
       const nbs = adjMap.get(t.id);
-      if (nbs.some(nb => nb.heroId === "liubei")) lubuBadge = "⚔️ 奉先受鼓舞(斬殺28%)";
-      else if (nbs.length === 0) lubuBadge = "🔥 獨行無雙(呂布+30%速)";
+      if (nbs.some(nb => nb.heroId === "liubei")) lubuBadge = "⚔️ 奉先鼓舞｜斬殺28%";
+      else if (nbs.length === 0) lubuBadge = "🔥 獨行無雙｜呂布速+30%";
     }
     if (lubuBadge) activeBadges.push({ text: lubuBadge, gold: true });
 
-    // 計算每座塔的最終數值、符文地形加成與明確 Buff 列表
     for (const t of towers) {
       const h = HEROES[t.heroId];
       const pad = state.stage.pads[t.padId];
@@ -485,42 +528,46 @@
       let execPct = h.executePct || 0;
       let shieldBonusMult = 1.0;
       let chokeMult = 1.0;
+      let cardArmorPen = 0, cardSlow = 0, cardAntiHeal = 0;
 
-      // 符文戰術石座地形加成！
-      if (runeId === "vanguard") {
-        shieldBonusMult += 0.35;
-        armorBreak = Math.min(0.85, armorBreak + 0.15);
-        buffs.push({ cls: "", text: "⚔️ 破陣地形 碎盾＆破甲+35%" });
-      } else if (runeId === "watch") {
-        range *= 1.22;
-        buffs.push({ cls: "blue", text: "👁️ 瞭望高台 射程+22%" });
-      } else if (runeId === "swift") {
-        rate *= 1.18;
-        buffs.push({ cls: "jade", text: "💨 疾風地形 攻速+18%" });
-      } else if (runeId === "nexus") {
-        rate *= 1.12;
-        buffs.push({ cls: "", text: "✨ 聚靈中樞 光環+25%/速+12%" });
-      } else if (runeId === "lone") {
-        critMult += 0.35;
-        buffs.push({ cls: "red", text: "🔥 孤峰地形 暴傷+35%" });
-      } else if (runeId === "choke") {
-        chokeMult = 1.25;
-        buffs.push({ cls: "red", text: "💥 咽喉地形 暈眩＆減療+25%" });
+      // 符文加成（簡短標籤）
+      if (runeId === "vanguard") { shieldBonusMult += 0.35; armorBreak = Math.min(0.85, armorBreak + 0.15); buffs.push({ cls: "", text: "⚔️破陣+35%" }); }
+      else if (runeId === "watch") { range *= 1.22; buffs.push({ cls: "blue", text: "👁️程+22%" }); }
+      else if (runeId === "swift") { rate *= 1.18; buffs.push({ cls: "jade", text: "💨速+18%" }); }
+      else if (runeId === "nexus") { rate *= 1.12; buffs.push({ cls: "", text: "✨聚靈" }); }
+      else if (runeId === "lone") { critMult += 0.35; buffs.push({ cls: "red", text: "🔥暴傷+35%" }); }
+      else if (runeId === "choke") { chokeMult = 1.25; buffs.push({ cls: "red", text: "💥咽喉+25%" }); }
+
+      // RO 雙卡槽裝備加成！
+      for (const cid of t.cards) {
+        if (!cid || !CARDS[cid]) continue;
+        const ce = CARDS[cid].eff;
+        if (ce.dmg) dmg *= (1 + ce.dmg);
+        if (ce.rate) rate *= (1 + ce.rate);
+        if (ce.range) range *= (1 + ce.range);
+        if (ce.crit) crit += ce.crit;
+        if (ce.critMult) critMult += ce.critMult;
+        if (ce.shieldMult) shieldBonusMult += ce.shieldMult;
+        if (ce.armorPen) cardArmorPen = Math.min(0.95, cardArmorPen + ce.armorPen);
+        if (ce.slow) cardSlow = Math.max(cardSlow, ce.slow);
+        if (ce.antiHeal) cardAntiHeal = Math.max(cardAntiHeal, ce.antiHeal);
+        if (ce.trueSight) canSee = true;
+        buffs.push({ cls: "purple", text: `${CARDS[cid].icon}${CARDS[cid].name.replace("卡","")}` });
       }
 
       if (t.branch === "A") {
         if (t.heroId === "guanyu") { crit += 0.18; critMult += 0.40; }
-        if (t.heroId === "zhaoyun") { rate *= 1.30; }
-        if (t.heroId === "zhuge") { dmg *= 1.35; }
-        if (t.heroId === "lubu") { execPct = 0.28; }
+        if (t.heroId === "zhaoyun") rate *= 1.30;
+        if (t.heroId === "zhuge") dmg *= 1.35;
+        if (t.heroId === "lubu") execPct = 0.28;
       } else if (t.branch === "B") {
-        if (t.heroId === "guanyu") { armorBreak = Math.min(0.85, armorBreak + 0.20); }
-        if (t.heroId === "zhaoyun") { range *= 1.22; }
-        if (t.heroId === "zhuge") { range *= 1.25; }
+        if (t.heroId === "guanyu") armorBreak = Math.min(0.85, armorBreak + 0.20);
+        if (t.heroId === "zhaoyun") range *= 1.22;
+        if (t.heroId === "zhuge") range *= 1.25;
         if (t.heroId === "lubu") { critMult += 0.60; shieldBonusMult += 0.8; }
       }
 
-      // 劉備仁德光環（加上明確金色輔助線！）
+      // 劉備仁德光環
       let bestLbAtk = 0, bestLbSpd = 0, bestLbCrit = 0;
       for (const lb of towers) {
         if (lb.heroId === "liubei" && lb.id !== t.id) {
@@ -533,46 +580,26 @@
         }
       }
       if (bestLbAtk > 0) {
-        dmg *= (1 + bestLbAtk);
-        rate *= (1 + bestLbSpd);
-        crit += bestLbCrit;
-        buffs.push({
-          cls: "",
-          text: `✨ 劉備仁德 +${Math.round(bestLbAtk * 100)}%攻/+${Math.round(bestLbSpd * 100)}%速` + (bestLbCrit ? `/+${Math.round(bestLbCrit * 100)}%暴` : "")
-        });
+        dmg *= (1 + bestLbAtk); rate *= (1 + bestLbSpd); crit += bestLbCrit;
+        buffs.push({ cls: "", text: `✨劉備+${Math.round(bestLbAtk*100)}%攻` });
       }
 
       if (taoyuanAll) {
         dmg *= taoyuanGold ? 1.24 : 1.14;
         if (taoyuanGold) crit += 0.12;
-        buffs.push({ cls: "", text: taoyuanGold ? "🍑 桃園金絆 +24%攻/+12%暴" : "🍑 桃園結義 +14%攻" });
+        buffs.push({ cls: "", text: taoyuanGold ? "🍑桃園金絆" : "🍑桃園+14%" });
       }
       t.adjTaoyuan = taoyuanGold && (t.heroId === "guanyu" || t.heroId === "zhangfei");
 
-      if (tigerIds.has(t.id)) {
-        rate *= 1.18; shieldBonusMult += 0.30;
-        buffs.push({ cls: "jade", text: "🐯 蜀漢虎將 +18%速/+30%破盾" });
-      }
-
+      if (tigerIds.has(t.id)) { rate *= 1.18; shieldBonusMult += 0.30; buffs.push({ cls: "jade", text: "🐯虎將+18%速" }); }
       if (wolongIds.has(t.id)) {
-        if (t.heroId === "zhuge") {
-          dmg *= 1.22;
-          buffs.push({ cls: "blue", text: "⚡ 臥龍神算 雷傷+22%" });
-        } else {
-          rate *= 1.15; canSee = true;
-          buffs.push({ cls: "blue", text: "⚡ 臥龍輔助 +15%速/共享反隱" });
-        }
+        if (t.heroId === "zhuge") { dmg *= 1.22; buffs.push({ cls: "blue", text: "⚡臥龍+22%" }); }
+        else { rate *= 1.15; canSee = true; buffs.push({ cls: "blue", text: "⚡臥龍反隱" }); }
       }
-
       if (t.heroId === "lubu") {
         const nbs = adjMap.get(t.id);
-        if (nbs.some(nb => nb.heroId === "liubei")) {
-          execPct = Math.max(execPct, 0.28);
-          buffs.push({ cls: "red", text: "⚔️ 奉先受鼓舞 斬殺28%" });
-        } else if (nbs.length === 0) {
-          rate *= 1.30;
-          buffs.push({ cls: "red", text: "🔥 獨行無雙 +30%攻速" });
-        }
+        if (nbs.some(nb => nb.heroId === "liubei")) { execPct = Math.max(execPct, 0.28); buffs.push({ cls: "red", text: "⚔️斬殺28%" }); }
+        else if (nbs.length === 0) { rate *= 1.30; buffs.push({ cls: "red", text: "🔥獨行+30%速" }); }
       }
 
       t.buffs = buffs;
@@ -581,6 +608,7 @@
       t.effArmorBreak = armorBreak; t.canSeeStealth = canSee;
       t.adjLubuExec = execPct; t.shieldBonusMult = shieldBonusMult;
       t.chokeMult = chokeMult;
+      t.cardArmorPen = cardArmorPen; t.cardSlow = cardSlow; t.cardAntiHeal = cardAntiHeal;
     }
 
     state.bondLinks = links;
@@ -600,33 +628,22 @@
   }
 
   function calcEarlyBonus() {
-    if (state.phase !== "battle") return 0;
-    if (state.waveIdx >= state.stage.waves.length - 1) return 0;
-    if (state.spawnQueue.length > 4) return 0;
+    if (state.phase !== "battle" || state.waveIdx >= state.stage.waves.length - 1 || state.spawnQueue.length > 4) return 0;
     const alive = state.enemies.filter(e => !e.dead).length;
-    if (alive <= 0) return 0;
-    return Math.min(ECON.earlyMaxBonus, 20 + state.waveIdx * 3 + alive * 4);
+    return alive > 0 ? Math.min(ECON.earlyMaxBonus, 20 + state.waveIdx * 3 + alive * 4) : 0;
   }
 
   function settleWaveReward(wasEarly) {
     const { gain } = calcInterestPreview();
     let perfect = 0;
-    if (!state.leakedThisWave) {
-      state.streak++;
-      perfect = ECON.perfectBonusBase + state.waveIdx * 2;
-    } else {
-      state.streak = 0;
-    }
+    if (!state.leakedThisWave) { state.streak++; perfect = ECON.perfectBonusBase + state.waveIdx * 2; }
+    else state.streak = 0;
     let liubeiBonus = 0;
     for (const t of state.towers) if (t.heroId === "liubei" && t.branch === "B") liubeiBonus += 30;
     const total = gain + perfect + liubeiBonus;
     if (total > 0) {
       state.gold += total;
-      showToast(
-        `${wasEarly ? "⚡ 提早結算" : "💰 波次結算"}：利息 +🍖${gain}` +
-        (perfect ? ` · 無傷 +🍖${perfect}` : "") +
-        (liubeiBonus ? ` · 漢室財源 +🍖${liubeiBonus}` : "")
-      );
+      showToast(`${wasEarly ? "⚡提早" : "💰結算"} +🍖${total}（息${gain}${perfect ? "・無傷" + perfect : ""}）`);
       playSfx("coin");
     }
     state.leakedThisWave = false;
@@ -641,7 +658,7 @@
       state.gold += bonus;
       settleWaveReward(true);
       state.waveIdx++;
-      showToast(`⚡ 提前迎戰第 ${state.waveIdx + 1} 波！搶得賞金 +🍖${bonus}`);
+      showToast(`⚡ 提前第 ${state.waveIdx + 1} 波 +🍖${bonus}`);
     } else {
       if (state.phase !== "prep") return;
       state.waveSnapshot = makeSerializableState();
@@ -652,9 +669,7 @@
     const waveDef = state.stage.waves[state.waveIdx];
     if (!waveDef) return;
     for (const g of waveDef.groups) {
-      for (let i = 0; i < g.n; i++) {
-        state.spawnQueue.push({ type: g.t, delay: i === 0 ? 0.32 : g.iv });
-      }
+      for (let i = 0; i < g.n; i++) state.spawnQueue.push({ type: g.t, delay: i === 0 ? 0.32 : g.iv });
     }
     state.phase = "battle";
     state.spawnTimer = 0.25;
@@ -675,7 +690,7 @@
       hp: maxHp, maxHp, shield: maxShield, maxShield,
       speed: def.speed, armor: def.armor || 0, magRes: def.magRes || 0,
       armorBrokenTimer: 0, armorBreakVal: 0,
-      shockTimer: 0, shockSource: null, // 諸葛亮【感電】連攜標記！
+      shockTimer: 0, shockSource: null,
       stealth: !!def.stealth, revealed: false, revealTimer: 0,
       healer: !!def.healer, healCd: 2.0,
       slowTimer: 0, slowFactor: 0,
@@ -700,17 +715,16 @@
     addRing(400, 500, 340, "#ffaa44", 5);
     triggerShake(6);
     playSfx("wave");
-    showToast("🥩 主公灑肉乾！全軍攻速 +55% 並炸出全場隱形刺客！");
+    showToast("🥩 全軍攻速 +55% · 全場破隱！");
     updateHud();
   }
 
   // =========================================================
-  // 戰鬥運算＋跨角招式連攜（破甲痛擊 / 感電引雷 / 碎盾呂布追擊）
+  // 戰鬥運算 + RO 掉卡掉落判定
   // =========================================================
   function triggerShake(power) {
     if (!state.shakeEnabled) return;
-    state.shakeTime = 0.22;
-    state.shakePower = Math.max(state.shakePower, power);
+    state.shakeTime = 0.22; state.shakePower = Math.max(state.shakePower, power);
   }
 
   function addFloatText(x, y, text, color, size, big) {
@@ -737,20 +751,13 @@
     }
   }
 
-  // 連攜 3：任何友軍敲爆護盾瞬間，場上呂布跨場免費補落「無雙追擊戟」！
   function triggerLubuShieldFollowup(enemy) {
     if (enemy.dead) return;
     const lubu = state.towers.find(t => t.heroId === "lubu");
     if (!lubu) return;
-    state.beams.push({
-      x1: enemy.x, y1: enemy.y - 210, x2: enemy.x, y2: enemy.y - 20,
-      color: "#ff3355", width: 7, jagged: false, life: 0.28, maxLife: 0.28
-    });
-    state.skillFx.push({
-      kind: "halberdCross", x: enemy.x, y: enemy.y - 28,
-      radius: 58, life: 0.35, maxLife: 0.35
-    });
-    addFloatText(enemy.x, enemy.y - 88, "⚔️ 破盾連攜・呂布追擊!", "#ff5c72", 15.5, true);
+    state.beams.push({ x1: enemy.x, y1: enemy.y - 210, x2: enemy.x, y2: enemy.y - 20, color: "#ff3355", width: 7, jagged: false, life: 0.28, maxLife: 0.28 });
+    state.skillFx.push({ kind: "halberdCross", x: enemy.x, y: enemy.y - 28, radius: 58, life: 0.35, maxLife: 0.35 });
+    addFloatText(enemy.x, enemy.y - 88, "⚔️ 破盾追擊!", "#ff5c72", 15, true);
     playSfx("combo");
     damageEnemy(enemy, lubu.effDmg * 0.95, "true", lubu, true, { noCombo: true });
   }
@@ -760,17 +767,21 @@
     opts = opts || {};
     let dmg = rawDmg;
 
-    // 連攜 1：趙雲／張飛命中「關羽破甲」目標觸發 +25% 碎甲痛擊！
-    if (tower && (tower.heroId === "zhaoyun" || tower.heroId === "zhangfei") && e.armorBrokenTimer > 0) {
-      dmg *= 1.25;
-    }
+    if (tower && (tower.heroId === "zhaoyun" || tower.heroId === "zhangfei") && e.armorBrokenTimer > 0) dmg *= 1.25;
     if (e.vulnTimer > 0) dmg *= e.vulnMult;
     if (e.onSlip && dmgType === "lightning") dmg *= 1.45;
-    if (tower && tower.heroId === "lubu" && (ENEMIES[e.type].boss || ENEMIES[e.type].special)) {
-      dmg *= 1.35;
+    if (tower && tower.heroId === "lubu" && (ENEMIES[e.type].boss || ENEMIES[e.type].special)) dmg *= 1.35;
+
+    // 卡片附加特效（泡泡卡緩速 / 針筒卡減療）
+    if (tower && tower.cardSlow > 0) {
+      e.slowTimer = Math.max(e.slowTimer, 2.0);
+      e.slowFactor = Math.max(e.slowFactor, tower.cardSlow);
+    }
+    if (tower && tower.cardAntiHeal > 0) {
+      e.antiHealTimer = Math.max(e.antiHealTimer, 4.0);
+      e.antiHealPct = Math.max(e.antiHealPct, tower.cardAntiHeal);
     }
 
-    // 護盾判定
     if (e.shield > 0) {
       let shieldDmg = dmg * (tower ? tower.shieldBonusMult : 1.0);
       if (dmgType === "true" || isCrit || opts.shredShield) {
@@ -782,16 +793,12 @@
       e.shield -= shieldDmg;
       if (e.shield <= 0) {
         const overflow = -e.shield;
-        e.shield = 0;
-        e.stunTimer = Math.max(e.stunTimer, 0.72);
+        e.shield = 0; e.stunTimer = Math.max(e.stunTimer, 0.72);
         addRing(e.x, e.y - 32, 58, "#7be0ff", 4.5);
-        addFloatText(e.x, e.y - 68, "💥 碎盾暈眩!", "#7be0ff", 16, true);
+        addFloatText(e.x, e.y - 68, "💥 碎盾!", "#7be0ff", 16, true);
         triggerShake(5.5);
         if (overflow > 0) e.hp -= overflow * 0.5;
-        // 觸發呂布跨場追擊連攜！
-        if (!opts.noCombo && tower && tower.heroId !== "lubu") {
-          triggerLubuShieldFollowup(e);
-        }
+        if (!opts.noCombo && tower && tower.heroId !== "lubu") triggerLubuShieldFollowup(e);
       } else {
         e.hitFlash = 0.08;
         addFloatText(e.x, e.y - 54, `🛡️-${Math.round(shieldDmg)}`, "#7ce0ff", 13, false);
@@ -800,7 +807,9 @@
       }
     } else {
       if (dmgType === "phys" && e.armor > 0) {
-        const effArmor = Math.max(0, e.armor * (1 - (e.armorBrokenTimer > 0 ? e.armorBreakVal : 0)));
+        const breakP = e.armorBrokenTimer > 0 ? e.armorBreakVal : 0;
+        const penP = tower ? tower.cardArmorPen : 0;
+        const effArmor = Math.max(0, e.armor * (1 - Math.min(0.95, breakP + penP)));
         dmg *= (1 - effArmor);
       } else if (dmgType === "lightning" && e.magRes > 0) {
         dmg *= (1 - e.magRes);
@@ -811,13 +820,12 @@
     e.hitFlash = 0.08;
     recordDamage(tower, dmg);
 
-    // 連攜 2：物理犬將擊中「諸葛亮感電」敵軍 → 引爆範圍⚡引雷炸裂！
     if (!opts.noCombo && dmgType === "phys" && e.shockTimer > 0 && !e.dead) {
-      e.shockTimer = 0; // 消耗感電引爆
+      e.shockTimer = 0;
       const src = e.shockSource || tower;
       const burstDmg = (src ? src.effDmg : 36) * (e.onSlip ? 1.45 : 1.0) * 1.15;
       state.skillFx.push({ kind: "shockBurst", x: e.x, y: e.y - 24, radius: 74, life: 0.28, maxLife: 0.28 });
-      addFloatText(e.x, e.y - 74, "⚡ 引雷連攜!", "#7be8ff", 15, true);
+      addFloatText(e.x, e.y - 74, "⚡ 引雷!", "#7be8ff", 15, true);
       playSfx("combo");
       for (const oe of state.enemies) {
         if (!oe.dead && Math.hypot(oe.x - e.x, oe.y - e.y) <= 74) {
@@ -826,30 +834,22 @@
       }
     }
 
-    // Boss 半血狂暴階段
     if (ENEMIES[e.type].boss && !e.enraged && e.hp > 0 && e.hp <= e.maxHp * 0.5) {
-      e.enraged = true;
-      e.speed *= 1.28;
+      e.enraged = true; e.speed *= 1.28;
       e.shield += Math.round(e.maxShield * 0.35);
       addRing(e.x, e.y - 30, 88, "#ff3b5c", 5);
-      addFloatText(e.x, e.y - 90, "🔥 頭目狂暴！再生護盾", "#ff5268", 16, true);
+      addFloatText(e.x, e.y - 90, "🔥 頭目狂暴!", "#ff5268", 16, true);
       triggerShake(8);
     }
 
-    // 呂布殘血斬殺
-    if (tower && tower.adjLubuExec > 0 && e.hp > 0) {
-      if (!ENEMIES[e.type].boss && e.hp / e.maxHp <= tower.adjLubuExec) {
-        e.hp = 0;
-        addFloatText(e.x, e.y - 72, "⚔️ 斬殺!", "#ff4d5a", 18, true);
-        triggerShake(7);
-        if (tower.branch === "A") tower.frenzyTimer = 3.5;
-      }
+    if (tower && tower.adjLubuExec > 0 && e.hp > 0 && !ENEMIES[e.type].boss && e.hp / e.maxHp <= tower.adjLubuExec) {
+      e.hp = 0;
+      addFloatText(e.x, e.y - 72, "⚔️ 斬殺!", "#ff4d5a", 18, true);
+      triggerShake(7);
+      if (tower.branch === "A") tower.frenzyTimer = 3.5;
     }
 
-    const col = isCrit ? "#ffd859"
-      : dmgType === "lightning" ? "#66d9ff"
-      : dmgType === "true" ? "#ff5c6a"
-      : dmgType === "bleed" ? "#d580ff" : "#fff9ec";
+    const col = isCrit ? "#ffd859" : dmgType === "lightning" ? "#66d9ff" : dmgType === "true" ? "#ff5c6a" : dmgType === "bleed" ? "#d580ff" : "#fff9ec";
     addFloatText(e.x, e.y - 46, (isCrit ? "暴 " : "") + Math.round(dmg), col, isCrit ? 18 : 13.5, isCrit);
     if (isCrit) { playSfx("crit"); triggerShake(4.2); }
     else if (!opts.silent) playSfx("hit");
@@ -869,7 +869,8 @@
     state.totalKills++;
     if (killer) killer.kills++;
 
-    let reward = ENEMIES[e.type].gold;
+    const def = ENEMIES[e.type];
+    let reward = def.gold;
     for (const lb of state.towers) {
       if (lb.heroId === "liubei" && Math.hypot(lb.x - e.x, lb.y - e.y) <= lb.effAuraRange) {
         reward += lb.branch === "B" ? 8 : 4;
@@ -877,10 +878,20 @@
     }
     state.gold += reward;
     addFloatText(e.x, e.y - 30, `+🍖${reward}`, "#ffdf6e", 13, false);
-    addSparks(e.x, e.y - 28, ENEMIES[e.type].boss ? "#ff8844" : "#f6c95b", ENEMIES[e.type].boss ? 24 : 8);
-    if (ENEMIES[e.type].boss) {
+    addSparks(e.x, e.y - 28, def.boss ? "#ff8844" : "#f6c95b", def.boss ? 24 : 8);
+
+    // v1.9 RO 怪物掉卡判定！
+    if (def.dropCard && CARDS[def.dropCard] && Math.random() < (def.dropRate || 0)) {
+      const card = CARDS[def.dropCard];
+      state.cardBag.push(card.id);
+      playSfx("card");
+      addRing(e.x, e.y - 26, 76, "#e09cff", 4.5);
+      addFloatText(e.x, e.y - 84, `🃏 掉卡！${card.icon}${card.name}`, "#f5c2ff", 16, true);
+      showToast(`🃏 掉寶！【${card.name}】${card.stat}`, "cardDrop");
+      updateHud();
+    } else if (def.boss) {
       triggerShake(11);
-      showToast(`🏆 擊敗【${ENEMIES[e.type].name}】！賞金 +🍖${reward}`);
+      showToast(`🏆 擊敗 ${def.name} +🍖${reward}`);
     }
   }
 
@@ -892,7 +903,6 @@
       if (Math.hypot(e.x - t.x, e.y - t.y) <= t.effRange) cands.push(e);
     }
     if (!cands.length) return null;
-
     if (t.targetMode === "special") {
       const specs = cands.filter(e => ENEMIES[e.type].special || ENEMIES[e.type].boss);
       if (specs.length) {
@@ -918,10 +928,7 @@
     if (t.heroId === "guanyu") {
       const isDragon = t.atkCount % 3 === 0;
       const rad = (h.splash + (t.branch === "B" ? 22 : 0)) * (isDragon ? 1.32 : 1.0);
-      state.skillFx.push({
-        kind: "crescent", x: target.x, y: target.y - 26, angle: aimAngle,
-        radius: rad * 0.72, dragon: isDragon, life: 0.30, maxLife: 0.30
-      });
+      state.skillFx.push({ kind: "crescent", x: target.x, y: target.y - 26, angle: aimAngle, radius: rad * 0.72, dragon: isDragon, life: 0.30, maxLife: 0.30 });
       for (const e of state.enemies) {
         if (e.dead) continue;
         if (Math.hypot(e.x - target.x, e.y - target.y) <= rad) {
@@ -930,13 +937,12 @@
           e.armorBreakVal = Math.max(e.armorBreakVal, t.effArmorBreak || 0.50);
           if (t.branch === "B") { e.slowTimer = Math.max(e.slowTimer, 2.4); e.slowFactor = Math.max(e.slowFactor, 0.28); }
           const dtype = (isDragon && t.branch === "A") ? "true" : "phys";
-          const mult = isDragon ? (isMain ? 1.45 : 1.0) : (isMain ? 1.0 : 0.70);
-          damageEnemy(e, baseDmg * mult, dtype, t, isCrit && isMain, { silent: !isMain, shredShield: isDragon });
+          damageEnemy(e, baseDmg * (isDragon ? (isMain ? 1.45 : 1.0) : (isMain ? 1.0 : 0.70)), dtype, t, isCrit && isMain, { silent: !isMain, shredShield: isDragon });
         }
       }
       if (isDragon) {
         addRing(target.x, target.y - 24, rad, "#4dffaa", 4);
-        if (t.adjTaoyuan) addFloatText(t.x, t.y - 110, "🐉 桃園青龍連攜!", "#90ffca", 14, true);
+        if (t.adjTaoyuan) addFloatText(t.x, t.y - 110, "🐉 青龍連攜!", "#90ffca", 14, true);
       }
       return;
     }
@@ -944,21 +950,15 @@
     if (t.heroId === "zhaoyun") {
       if (t.rampTargetId === target.id) t.rampStacks = Math.min(8, t.rampStacks + 1);
       else { t.rampTargetId = target.id; t.rampStacks = 0; }
-
       const distToTgt = Math.hypot(target.x - t.x, (target.y - 28) - (t.y - 44));
-      state.skillFx.push({
-        kind: "spearThrust", x: t.x, y: t.y - 44, angle: aimAngle,
-        len: Math.max(90, distToTgt + 48), life: 0.18, maxLife: 0.18
-      });
-
+      state.skillFx.push({ kind: "spearThrust", x: t.x, y: t.y - 44, angle: aimAngle, len: Math.max(90, distToTgt + 48), life: 0.18, maxLife: 0.18 });
       const maxPierce = (h.pierce || 3) + (t.branch === "A" ? 2 : 0);
       let hitCount = 0;
       const ux = Math.cos(aimAngle), uy = Math.sin(aimAngle);
       for (const e of state.enemies) {
         if (e.dead || hitCount >= maxPierce) continue;
         const rx = e.x - t.x, ry = (e.y - 28) - (t.y - 44);
-        const proj = rx * ux + ry * uy;
-        const perp = Math.abs(rx * (-uy) + ry * ux);
+        const proj = rx * ux + ry * uy, perp = Math.abs(rx * (-uy) + ry * ux);
         if (e.id === target.id || (proj > 0 && proj <= distToTgt + 85 && perp <= 40)) {
           if (t.branch === "B") { e.vulnTimer = Math.max(e.vulnTimer, 2.8); e.vulnMult = Math.max(e.vulnMult, 1.35); }
           damageEnemy(e, baseDmg * (hitCount === 0 ? 1 : 0.78), "phys", t, isCrit && hitCount === 0, { silent: hitCount > 0 });
@@ -970,10 +970,7 @@
 
     if (t.heroId === "zhangfei") {
       const rad = h.splash * (t.branch === "B" ? 1.30 : 1.0);
-      state.skillFx.push({
-        kind: "groundSlam", x: target.x, y: target.y - 8, radius: rad,
-        seed: Math.random() * 3, life: 0.36, maxLife: 0.36
-      });
+      state.skillFx.push({ kind: "groundSlam", x: target.x, y: target.y - 8, radius: rad, seed: Math.random() * 3, life: 0.36, maxLife: 0.36 });
       triggerShake(4.8);
       for (const e of state.enemies) {
         if (e.dead) continue;
@@ -1003,20 +1000,14 @@
       let cur = target, prevX = t.x, prevY = t.y - 48;
       for (let i = 0; i < maxChain && cur; i++) {
         hitSet.add(cur.id);
-        state.beams.push({
-          x1: prevX, y1: prevY, x2: cur.x, y2: cur.y - 32,
-          color: cur.onSlip ? "#aef6ff" : "#52c7ff",
-          width: cur.onSlip ? 5.5 : 3.8, jagged: true, life: 0.24, maxLife: 0.24
-        });
+        state.beams.push({ x1: prevX, y1: prevY, x2: cur.x, y2: cur.y - 32, color: cur.onSlip ? "#aef6ff" : "#52c7ff", width: cur.onSlip ? 5.5 : 3.8, jagged: true, life: 0.24, maxLife: 0.24 });
         cur.slowTimer = Math.max(cur.slowTimer, 2.8);
         cur.slowFactor = Math.max(cur.slowFactor, t.branch === "B" ? 0.42 : 0.34);
-        // 掛上【感電】連攜標記，讓任何物理隊友命中時引爆引雷炸裂！
         cur.shockTimer = Math.max(cur.shockTimer, 4.0);
         cur.shockSource = t;
         if (t.branch === "B") { cur.vulnTimer = Math.max(cur.vulnTimer, 3.4); cur.vulnMult = Math.max(cur.vulnMult, 1.30); }
         if (cur.onSlip && t.branch === "A") cur.stunTimer = Math.max(cur.stunTimer, 0.48);
         damageEnemy(cur, baseDmg * (i === 0 ? 1 : 0.80), "lightning", t, isCrit && i === 0, { silent: i > 0 });
-
         prevX = cur.x; prevY = cur.y - 32;
         let next = null, bestD = 185;
         for (const e of state.enemies) {
@@ -1030,14 +1021,8 @@
     }
 
     if (t.heroId === "lubu") {
-      state.beams.push({
-        x1: target.x, y1: target.y - 190, x2: target.x, y2: target.y - 20,
-        color: "#ff3355", width: 6, jagged: false, life: 0.22, maxLife: 0.22
-      });
-      state.skillFx.push({
-        kind: "halberdCross", x: target.x, y: target.y - 28,
-        radius: t.branch === "B" ? 68 : 48, life: 0.32, maxLife: 0.32
-      });
+      state.beams.push({ x1: target.x, y1: target.y - 190, x2: target.x, y2: target.y - 20, color: "#ff3355", width: 6, jagged: false, life: 0.22, maxLife: 0.22 });
+      state.skillFx.push({ kind: "halberdCross", x: target.x, y: target.y - 28, radius: t.branch === "B" ? 68 : 48, life: 0.32, maxLife: 0.32 });
       damageEnemy(target, baseDmg, "true", t, isCrit, { shredShield: true });
       if (t.branch === "B") {
         addRing(target.x, target.y - 24, 66, "#ff3b5c", 4);
@@ -1051,10 +1036,7 @@
     }
 
     if (t.atkCount % 3 === 0) {
-      state.skillFx.push({
-        kind: "benevolenceWave", x: t.x, y: t.y,
-        radius: t.effAuraRange * 0.92, life: 0.55, maxLife: 0.55
-      });
+      state.skillFx.push({ kind: "benevolenceWave", x: t.x, y: t.y, radius: t.effAuraRange * 0.92, life: 0.55, maxLife: 0.55 });
     }
     state.projectiles.push({
       x: t.x, y: t.y - 44, target, tx: target.x, ty: target.y - 28,
@@ -1103,8 +1085,7 @@
       }
 
       if (e.bleedTimer > 0) {
-        e.bleedTimer -= step;
-        e.hp -= e.bleedDps * step;
+        e.bleedTimer -= step; e.hp -= e.bleedDps * step;
         if (e.hp <= 0) { killEnemy(e, null); continue; }
       }
 
@@ -1154,7 +1135,7 @@
           const loss = ENEMIES[e.type].dmg || 1;
           state.hp = Math.max(0, state.hp - loss);
           triggerShake(9);
-          addFloatText(400, 815, `💔 祭壇 -${loss}`, "#ff5252", 18, true);
+          addFloatText(400, 815, `💔 -${loss}`, "#ff5252", 18, true);
           if (state.hp <= 0) { finishGame(false); return; }
         }
       } else {
@@ -1212,9 +1193,8 @@
     });
 
     if (state.phase === "battle" && state.spawnQueue.length === 0 && state.enemies.length === 0) {
-      if (state.waveIdx >= state.stage.waves.length - 1) {
-        finishGame(true);
-      } else {
+      if (state.waveIdx >= state.stage.waves.length - 1) finishGame(true);
+      else {
         settleWaveReward(false);
         state.waveIdx++;
         state.phase = "prep";
@@ -1231,22 +1211,18 @@
     let stars = 0;
     if (win) {
       stars = state.hp >= 18 ? 3 : state.hp >= 10 ? 2 : 1;
-      if ((campaign.stars[state.stageId] || 0) < stars) {
-        campaign.stars[state.stageId] = stars; saveCampaign();
-      }
+      if ((campaign.stars[state.stageId] || 0) < stars) { campaign.stars[state.stageId] = stars; saveCampaign(); }
     }
 
     document.getElementById("endBadge").textContent = win ? "🏆" : "💔";
-    document.getElementById("endTitle").textContent = win ? `【${state.stage.shortName}】大獲全勝！` : `第 ${state.waveIdx + 1} 波祭壇失守`;
+    document.getElementById("endTitle").textContent = win ? `${state.stage.shortName} 通關！` : `第 ${state.waveIdx + 1} 波失守`;
     document.getElementById("endStars").textContent = win ? "⭐".repeat(stars) + "☆".repeat(3 - stars) : "";
-    document.getElementById("endDesc").textContent = win
-      ? "你完美運用了符文石座定位、聚靈光環與跨角連攜，成功守護武聖祭壇！"
-      : "點下方「重打本波」就能免費重新移動陣容：試試前段趙雲破盾＋關羽破甲、中段劉備站聚靈台、孤峰放呂布再戰！";
 
+    const totalCards = state.cardBag.length + state.towers.reduce((s, t) => s + t.cards.filter(Boolean).length, 0);
     document.getElementById("endStats").innerHTML = `
-      <div class="statCell"><span>剩餘氣血</span><b>❤️ ${state.hp}/${state.maxHp}</b></div>
-      <div class="statCell"><span>總計擊殺</span><b>⚔️ ${state.totalKills}</b></div>
-      <div class="statCell"><span>最高連無傷</span><b>🔥 ${state.streak}波</b></div>
+      <div class="statPill"><span>氣血</span>❤️ ${state.hp}</div>
+      <div class="statPill"><span>擊殺</span>⚔️ ${state.totalKills}</div>
+      <div class="statPill"><span>獲卡</span>🃏 ${totalCards}</div>
     `;
 
     const actions = document.getElementById("endActions");
@@ -1254,46 +1230,42 @@
     if (!win && state.waveSnapshot) {
       const bRetry = document.createElement("button");
       bRetry.className = "primaryBtn";
-      bRetry.textContent = `⏪ 重打第 ${state.waveIdx + 1} 波（調整符文站位）`;
+      bRetry.textContent = `⏪ 重打第 ${state.waveIdx + 1} 波`;
       bRetry.onclick = retryCurrentWave;
       actions.appendChild(bRetry);
     }
     if (win && state.stageId === "courtyard") {
       const bNext = document.createElement("button");
       bNext.className = "primaryBtn";
-      bNext.textContent = "🛁 挑戰第二關：汜水關濕滑澡堂";
+      bNext.textContent = "🛁 下一關：汜水關澡堂";
       bNext.onclick = () => startStage("bathhouse");
       actions.appendChild(bNext);
     }
     const bStage = document.createElement("button");
     bStage.className = "primaryBtn secondary";
-    bStage.textContent = "🗺️ 開啟戰役關卡選單";
+    bStage.textContent = "🗺️ 關卡選單";
     bStage.onclick = () => { endOverlay.classList.add("hidden"); openStageModal(); };
     actions.appendChild(bStage);
 
     const bRestart = document.createElement("button");
     bRestart.className = "primaryBtn secondary";
-    bRestart.textContent = "🔄 重新挑戰本關";
+    bRestart.textContent = "🔄 重玩本關";
     bRestart.onclick = () => startStage(state.stageId);
     actions.appendChild(bRestart);
   }
 
   // =========================================================
-  // HUD 與懸浮軍帳 UI
+  // HUD 與極簡軍帳 UI
   // =========================================================
   function renderBondBar() {
     const btn = document.getElementById("btnBondSummary");
     const pop = document.getElementById("bondPopover");
     if (!btn || !pop) return;
     const n = state.activeBonds.length;
-    if (n === 0) {
-      btn.classList.add("hidden");
-      pop.classList.add("hidden");
-      return;
-    }
+    if (n === 0) { btn.classList.add("hidden"); pop.classList.add("hidden"); return; }
     btn.classList.remove("hidden");
     const open = !pop.classList.contains("hidden");
-    btn.textContent = `✨ ${n}羈絆 ${open ? "▴" : "▾"}`;
+    btn.textContent = `✨${n}羈絆 ${open ? "▴" : "▾"}`;
     pop.innerHTML = state.activeBonds
       .map(b => `<div class="popBondItem ${b.gold ? "goldLink" : ""}">${b.text}</div>`).join("");
   }
@@ -1304,14 +1276,20 @@
     document.getElementById("valHp").textContent = state.hp;
     document.getElementById("valWave").textContent = `${state.waveIdx + 1}/${state.stage.waves.length}`;
 
-    const { gain, cap } = calcInterestPreview();
+    const { gain } = calcInterestPreview();
     const ep = document.getElementById("econPill");
-    if (ep) {
-      ep.textContent = state.leakedThisWave
-        ? `⚠️ 漏怪 +🍖${gain}`
-        : `🔥${state.streak}連 +🍖${gain}`;
-      ep.dataset.cap = String(cap);
-      ep.dataset.gain = String(gain);
+    if (ep) ep.textContent = state.leakedThisWave ? `⚠️+🍖${gain}` : `🔥${state.streak} +🍖${gain}`;
+
+    // 卡片背包快捷鈕
+    const bagBtn = document.getElementById("btnCardBag");
+    const eqCount = state.towers.reduce((s, t) => s + t.cards.filter(Boolean).length, 0);
+    if (bagBtn) {
+      if (state.cardBag.length > 0 || eqCount > 0) {
+        bagBtn.classList.remove("hidden");
+        bagBtn.textContent = `🃏${state.cardBag.length}`;
+      } else {
+        bagBtn.classList.add("hidden");
+      }
     }
 
     const wBtn = document.getElementById("btnWarnSummary");
@@ -1330,17 +1308,20 @@
       if (icons.length) {
         wBtn.classList.remove("hidden");
         wBtn.classList.toggle("bath", state.stageId === "bathhouse");
-        wBtn.textContent = `⚠️ ${icons.join("")}`;
-      } else {
-        wBtn.classList.add("hidden");
-      }
+        wBtn.textContent = `⚠️${icons.join("")}`;
+      } else wBtn.classList.add("hidden");
     }
 
     const btnSnack = document.getElementById("btnSnack");
+    const snackMain = document.getElementById("snackMain");
     const snackSub = document.getElementById("snackCdText");
-    if (state.snackTimer > 0) { btnSnack.disabled = true; snackSub.textContent = `🔥 狂熱中 ${state.snackTimer.toFixed(1)}s`; }
-    else if (state.snackCd > 0) { btnSnack.disabled = true; snackSub.textContent = `冷卻 ${Math.ceil(state.snackCd)}s`; }
-    else { btnSnack.disabled = false; snackSub.textContent = "就緒 · 破隱爆發"; }
+    if (state.snackTimer > 0) {
+      btnSnack.disabled = true; snackMain.textContent = `🔥 ${state.snackTimer.toFixed(1)}s`; snackSub.textContent = "狂熱中";
+    } else if (state.snackCd > 0) {
+      btnSnack.disabled = true; snackMain.textContent = `🥩 ${Math.ceil(state.snackCd)}s`; snackSub.textContent = "冷卻中";
+    } else {
+      btnSnack.disabled = false; snackMain.textContent = "🥩 灑肉乾"; snackSub.textContent = "破隱+55%速";
+    }
 
     const btnWave = document.getElementById("btnNextWave");
     const wMain = document.getElementById("nextWaveMain");
@@ -1349,21 +1330,23 @@
 
     if (state.phase === "prep") {
       btnWave.disabled = false; btnWave.className = "actBtn start";
-      wMain.textContent = `⚔️ 迎戰第 ${state.waveIdx + 1} 波`;
-      wSub.textContent = state.towers.length ? "整備期移動＆撤防全免費" : "點地圖符文石座佈陣";
+      wMain.textContent = `⚔️ 第 ${state.waveIdx + 1} 波`;
+      wSub.classList.add("hidden");
     } else if (earlyBonus > 0) {
       btnWave.disabled = false; btnWave.className = "actBtn early";
-      wMain.textContent = `⚡ 提前開第 ${state.waveIdx + 2} 波`;
-      wSub.textContent = `現領賞金 +🍖${earlyBonus}`;
+      wMain.textContent = `⚡ 提前第 ${state.waveIdx + 2} 波`;
+      wSub.textContent = `+🍖${earlyBonus}`;
+      wSub.classList.remove("hidden");
     } else {
       btnWave.disabled = true; btnWave.className = "actBtn start";
-      wMain.textContent = `⚔️ 第 ${state.waveIdx + 1} 波激戰中`;
-      wSub.textContent = `剩餘敵軍 ${state.spawnQueue.length + state.enemies.length} 隻`;
+      wMain.textContent = `⚔️ 剩 ${state.spawnQueue.length + state.enemies.length} 敵`;
+      wSub.classList.add("hidden");
     }
   }
 
   function openPadDrawer(padId) {
     state.selectedPadId = padId;
+    state.pickingSlotIdx = null;
     state.drawerMode = "pad";
     drawer.classList.remove("hidden");
     const pad = state.stage.pads[padId];
@@ -1380,6 +1363,7 @@
   function closeDrawer(keepMove) {
     state.drawerMode = "none";
     state.selectedPadId = null;
+    state.pickingSlotIdx = null;
     drawer.classList.add("hidden");
     if (!keepMove) cancelMoveMode();
   }
@@ -1393,42 +1377,37 @@
     const rune = RUNES[pad.rune] || RUNES.normal;
     const tower = state.towers.find(t => t.padId === pad.id);
 
+    // 1. 空石座：極簡選角（零廢話，只有數值＋1行連攜）
     if (!tower) {
-      drawerTitle.textContent = `${rune.icon} ${pad.tag}（#${pad.id + 1}）`;
-      drawerSub.textContent = "點選犬將預覽射程、地形印記與鄰位連線";
+      drawerTitle.textContent = `${rune.icon} ${pad.tag}`;
+      drawerSub.textContent = rune.stat;
 
       const prevHero = HEROES[state.previewHeroId] || HEROES.guanyu;
-      const adjTowers = state.towers.filter(t => Math.hypot(t.x - pad.x, t.y - pad.y) <= ECON.adjDist);
-      const bondHint = adjTowers.length
-        ? `🔗 鄰近友軍：${adjTowers.map(t => HEROES[t.heroId].name).join("、")}（相鄰可觸發羈絆或共享反隱！）`
-        : "🔥 獨立點位（旁無鄰居）：擺柯基・呂布直接啟動【獨行無雙 +30% 攻速】！";
-
       drawerBody.innerHTML = `
-        <div class="runeBanner">${rune.icon} ${rune.desc}</div>
         <div class="heroGrid">
           ${Object.values(HEROES).map(h => `
             <button class="heroCard ${h.id === prevHero.id ? "selected" : ""} ${state.gold < h.cost ? "cantAfford" : ""}" data-hid="${h.id}">
               <img class="heroThumb" src="${ART.getPortrait(h.id, "hero", 1)}" alt="${h.name}">
               <div class="heroMeta">
-                <div class="heroName">${h.name}</div>
-                <div class="heroRole">${h.role}</div>
-                <div class="heroCost">🍖 ${h.cost}</div>
+                <div class="heroTopLine">
+                  <span class="heroName">${h.name}</span>
+                  <span class="heroCost">🍖${h.cost}</span>
+                </div>
+                <div class="heroTag">${h.tag}</div>
               </div>
             </button>
           `).join("")}
         </div>
-        <div class="previewBox">
-          <div class="previewTop">
-            <img class="previewImg" src="${ART.getPortrait(prevHero.id, "hero", 1)}" alt="${prevHero.name}">
-            <div>
-              <div style="font-size:15px;font-weight:900">${prevHero.name} <span style="font-size:11px;color:#2b7a5e">【${prevHero.title}】</span></div>
-              <div class="previewDesc">${prevHero.desc}</div>
-            </div>
+        <div class="compactPreview">
+          <div class="statStrip">
+            <div class="statPill"><span>攻擊</span>⚔️${prevHero.dmg}</div>
+            <div class="statPill"><span>攻速</span>⚡${prevHero.rate}</div>
+            <div class="statPill"><span>射程</span>🎯${prevHero.range}</div>
+            <div class="statPill"><span>暴擊</span>💥${Math.round(prevHero.crit * 100)}%</div>
           </div>
-          <div class="comboBox">${prevHero.skillTag}</div>
-          <div class="previewBondNote">${bondHint}</div>
+          <div class="comboLine">${prevHero.combo}</div>
           <button id="btnConfirmBuild" class="primaryBtn" ${state.gold < prevHero.cost ? "disabled" : ""}>
-            ✅ 確認部署 ${prevHero.name}（🍖 ${prevHero.cost}）
+            ✅ 部署 ${prevHero.fullName}（🍖${prevHero.cost}）
           </button>
         </div>
       `;
@@ -1442,8 +1421,7 @@
           if (state.gold < prevHero.cost) return;
           state.gold -= prevHero.cost;
           state.towers.push(createTowerInstance(pad, prevHero.id));
-          recalcBondsAndStats();
-          playSfx("build");
+          recalcBondsAndStats(); playSfx("build");
           addRing(pad.x, pad.y, 68, "#ffe28a", 4);
           updateHud(); renderDrawer(); autoSave();
         };
@@ -1451,88 +1429,132 @@
       return;
     }
 
+    // 2. 已部署犬將：極簡總覽 + RO 武器雙卡槽 + 單行索敵 + 單行鍛煉
     const h = HEROES[tower.heroId];
     const upCost = tower.level < 5 ? Math.round(h.cost * (0.85 + tower.level * 0.52)) : 0;
-    const refundRate = !tower.fought ? 1.0 : 0.8;
-    const refundGold = Math.round(tower.spent * refundRate);
-    const moveLabel = state.phase === "prep" ? "🔄 移動位置 (免費)" : `🔄 緊急移防 (🍖${ECON.moveCostBattle})`;
+    const refundGold = Math.round(tower.spent * (!tower.fought ? 1.0 : 0.8));
+    const moveText = state.phase === "prep" ? "🔄 移位" : `🔄 🍖${ECON.moveCostBattle}`;
 
-    drawerTitle.textContent = `${h.name} · Lv.${tower.level}`;
-    drawerSub.textContent = `${rune.icon} ${pad.tag}${tower.canSeeStealth ? " · 👁️ 反隱生效" : ""}`;
+    drawerTitle.textContent = `${h.fullName} Lv.${tower.level}`;
+    drawerSub.textContent = `${rune.icon} ${pad.tag} · ${h.combo}`;
+
+    const buffsHtml = tower.buffs.length
+      ? `<div class="buffList">${tower.buffs.map(b => `<span class="buffChip ${b.cls}">${b.text}</span>`).join("")}</div>`
+      : "";
 
     let branchHtml = "";
     if (tower.level >= 3 && !tower.branch) {
       branchHtml = `
-        <div class="secLabel"><span>🌟 Lv.3 流派覺醒（免費二選一）</span></div>
+        <div class="secLabel"><span>🌟 Lv.3 流派覺醒</span></div>
         <div class="branchRow">
-          <button class="branchBtn" data-br="A"><b>${h.branches.A.name}</b><span>${h.branches.A.desc}</span></button>
-          <button class="branchBtn" data-br="B"><b>${h.branches.B.name}</b><span>${h.branches.B.desc}</span></button>
+          <button class="branchBtn" data-br="A"><b>${h.branches.A.name}</b><span>${h.branches.A.stat}</span></button>
+          <button class="branchBtn" data-br="B"><b>${h.branches.B.name}</b><span>${h.branches.B.stat}</span></button>
         </div>
       `;
     } else if (tower.branch) {
       const bObj = h.branches[tower.branch];
-      branchHtml = `<div class="previewBondNote">🌟 已覺醒【${bObj.name}】：${bObj.desc}</div>`;
+      branchHtml = `<div class="comboLine" style="margin-top:6px;background:#fff4d4;border-color:#e2b857;color:#7a4906">🌟 ${bObj.name}｜${bObj.stat}</div>`;
     }
 
-    const buffsHtml = tower.buffs && tower.buffs.length
-      ? `<div class="buffList">${tower.buffs.map(b => `<span class="buffChip ${b.cls}">${b.text}</span>`).join("")}</div>`
-      : `<div class="buffList"><span class="buffChip" style="opacity:0.65">尚未吃到任何地形／輔助加成（試著移動至符文石座或劉備旁！）</span></div>`;
+    // 武器雙卡槽 HTML
+    const renderSlot = (idx) => {
+      const cid = tower.cards[idx];
+      if (!cid || !CARDS[cid]) {
+        const hint = state.cardBag.length > 0 ? `+ 插卡 (${state.cardBag.length})` : "+ 空卡槽";
+        return `<button class="cardSlot" data-slot="${idx}"><span class="slotEmpty">${hint}</span></button>`;
+      }
+      const c = CARDS[cid];
+      return `
+        <div class="cardSlot filled r-${c.rarity}" data-slot="${idx}">
+          <div class="slotMain">
+            <div class="slotName">${c.icon} ${c.name}</div>
+            <div class="slotStat">${c.stat}</div>
+          </div>
+          <button class="slotRemove" data-rm-slot="${idx}" title="卸下">✕</button>
+        </div>
+      `;
+    };
 
-    const targets = [
-      ["first", "🎯 優先最前"],
-      ["strong", "🛡️ 優先最強"],
-      ["weak", "🩸 優先最弱"],
-      ["special", "💉 專切特種"]
-    ];
+    // 內嵌卡片選擇器（點擊卡槽時展開）
+    let cardPickerHtml = "";
+    if (state.pickingSlotIdx !== null) {
+      if (state.cardBag.length === 0) {
+        cardPickerHtml = `<div class="cardPickBox" style="text-align:center;font-size:11.5px;font-weight:700;color:#6b5c42">背包目前無卡片（擊殺特種怪／頭目掉落）</div>`;
+      } else {
+        // 統計背包內同種卡數量
+        const counts = {};
+        state.cardBag.forEach(cid => { counts[cid] = (counts[cid] || 0) + 1; });
+        cardPickerHtml = `
+          <div class="cardPickBox">
+            <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:900;color:#5b1d8f">
+              <span>🃏 選擇卡片插入【槽位 ${state.pickingSlotIdx + 1}】</span>
+              <button id="btnClosePick" style="border:none;background:none;font-weight:900;color:#a3251e;cursor:pointer">✕</button>
+            </div>
+            <div class="cardPickGrid">
+              ${Object.entries(counts).map(([cid, cnt]) => {
+                const c = CARDS[cid];
+                return `
+                  <button class="cardPickItem r-${c.rarity}" data-pick-cid="${cid}">
+                    <div class="slotName">${c.icon} ${c.name} ×${cnt}</div>
+                    <div class="slotStat">${c.stat}</div>
+                  </button>
+                `;
+              }).join("")}
+            </div>
+          </div>
+        `;
+      }
+    }
+
+    const targets = [["first", "最前"], ["strong", "最強"], ["weak", "最弱"], ["special", "特種"]];
 
     drawerBody.innerHTML = `
-      <div class="towerHeadCard">
-        <img class="previewImg" src="${ART.getPortrait(tower.heroId, "hero", tower.level)}" alt="${h.name}">
-        <div style="flex:1">
-          <div style="font-size:15px;font-weight:900">${h.name} <span style="color:#9c6208">Lv.${tower.level}</span></div>
-          <div class="previewDesc">${h.skillTag}</div>
+      <div class="towerTopRow">
+        <img class="towerAvatar" src="${ART.getPortrait(tower.heroId, "hero", tower.level)}" alt="${h.name}">
+        <div style="flex:1;min-width:0">
+          <div class="statStrip">
+            <div class="statPill"><span>攻擊</span>⚔️${Math.round(tower.effDmg)}</div>
+            <div class="statPill"><span>攻速</span>⚡${tower.effRate.toFixed(2)}</div>
+            <div class="statPill"><span>射程</span>🎯${Math.round(tower.effRange)}</div>
+            <div class="statPill"><span>暴擊</span>💥${Math.round(tower.effCrit * 100)}%</div>
+          </div>
+          ${buffsHtml}
         </div>
       </div>
 
-      ${buffsHtml}
-
-      <div class="statGrid">
-        <div class="statCell"><span>最終攻擊</span><b>${Math.round(tower.effDmg)}</b></div>
-        <div class="statCell"><span>攻速/秒</span><b>${tower.effRate.toFixed(2)}</b></div>
-        <div class="statCell"><span>射程</span><b>${Math.round(tower.effRange)}</b></div>
-        <div class="statCell"><span>暴擊率</span><b>${Math.round(tower.effCrit * 100)}%</b></div>
+      <div class="actionRow3">
+        ${tower.level < 5
+          ? `<button id="btnUpgrade" class="primaryBtn" ${state.gold < upCost ? "disabled" : ""}>⬆️ Lv.${tower.level + 1} 🍖${upCost}</button>`
+          : `<button class="primaryBtn" disabled>✨ 滿級</button>`}
+        <button id="btnMoveTower" class="primaryBtn moveBtn">${moveText}</button>
+        <button id="btnSell" class="primaryBtn danger">♻️ +🍖${refundGold}</button>
       </div>
 
-      ${tower.level < 5 ? `
-        <button id="btnUpgrade" class="primaryBtn" ${state.gold < upCost ? "disabled" : ""}>
-          ⬆️ 晉升 Lv.${tower.level + 1}（🍖 ${upCost}）${tower.level === 4 ? "· 解鎖環繞飛刃" : ""}
-        </button>
-      ` : `<div class="previewBondNote" style="text-align:center">✨ 已達滿級武聖境界（環繞翡翠飛刃常駐）</div>`}
-
-      <div class="actionRow2">
-        <button id="btnMoveTower" class="primaryBtn moveBtn">${moveLabel}</button>
-        <button id="btnSell" class="primaryBtn danger" style="margin-top:0">♻️ 撤防 +🍖${refundGold}</button>
+      <div class="secLabel"><span>🃏 武器雙卡槽（免費插拔）</span><span>背包 ${state.cardBag.length} 張</span></div>
+      <div class="cardSlotRow">
+        ${renderSlot(0)}
+        ${renderSlot(1)}
       </div>
+      ${cardPickerHtml}
 
       ${branchHtml}
 
-      <div class="secLabel"><span>🎯 索敵戰術策略</span></div>
-      <div class="targetGrid">
-        ${targets.map(([k, lbl]) => `
-          <button class="targetBtn ${tower.targetMode === k ? "active" : ""}" data-tm="${k}">${lbl}</button>
-        `).join("")}
+      <div class="secLabel"><span>🎯 索敵</span></div>
+      <div class="targetRow4">
+        ${targets.map(([k, lbl]) => `<button class="targetBtn ${tower.targetMode === k ? "active" : ""}" data-tm="${k}">${lbl}</button>`).join("")}
       </div>
 
-      <div class="secLabel"><span>🔨 武聖鍛煉（RO 屬性強化）</span></div>
-      <div class="forgeGrid">
+      <div class="secLabel"><span>🔨 鍛煉</span></div>
+      <div class="forgeRow4">
         ${FORGE_ITEMS.map(f => {
           const cur = tower.forge[f.id] || 0;
           const cost = f.baseCost + cur * f.stepCost;
           const maxed = cur >= f.max;
           return `
             <button class="forgeBtn" data-fid="${f.id}" ${(maxed || state.gold < cost) ? "disabled" : ""}>
-              <div class="ft"><span>${f.name} +${cur}</span><span>${maxed ? "MAX" : "🍖" + cost}</span></div>
-              <div class="fd">${f.desc}</div>
+              <div class="ft">${f.icon}${f.short}+${cur}</div>
+              <div class="fc">${maxed ? "MAX" : "🍖" + cost}</div>
+              <div class="fd">${f.stat}</div>
             </button>
           `;
         }).join("")}
@@ -1552,11 +1574,31 @@
 
     document.getElementById("btnMoveTower").onclick = () => enterMoveMode(tower.id);
 
+    // 卡片槽位事件
+    drawerBody.querySelectorAll("[data-rm-slot]").forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        unequipCardFromTower(tower, Number(btn.dataset.rmSlot));
+      };
+    });
+    drawerBody.querySelectorAll("[data-slot]").forEach(el => {
+      el.onclick = () => {
+        const idx = Number(el.dataset.slot);
+        state.pickingSlotIdx = state.pickingSlotIdx === idx ? null : idx;
+        renderDrawer();
+      };
+    });
+    const bClosePick = document.getElementById("btnClosePick");
+    if (bClosePick) bClosePick.onclick = () => { state.pickingSlotIdx = null; renderDrawer(); };
+    drawerBody.querySelectorAll("[data-pick-cid]").forEach(btn => {
+      btn.onclick = () => equipCardToTower(tower, state.pickingSlotIdx, btn.dataset.pickCid);
+    });
+
     drawerBody.querySelectorAll(".branchBtn").forEach(btn => {
       btn.onclick = () => {
         tower.branch = btn.dataset.br;
         recalcBondsAndStats(); playSfx("build");
-        showToast(`🌟 ${h.name} 覺醒【${h.branches[tower.branch].name}】！`);
+        showToast(`🌟 ${h.name} → ${h.branches[tower.branch].name}`);
         renderDrawer(); autoSave();
       };
     });
@@ -1573,23 +1615,28 @@
         if (cur >= f.max || state.gold < cost) return;
         state.gold -= cost; tower.spent += cost; tower.forge[f.id] = cur + 1;
         recalcBondsAndStats(); playSfx("coin");
-        if (f.id === "eye" && cur + 1 === 2) showToast(`👁️ ${h.name} 鷹眼 +2，覺醒反隱破潛行！`);
+        if (f.id === "eye" && cur + 1 === 2) showToast(`👁️ ${h.name} 覺醒反隱！`);
         updateHud(); renderDrawer(); autoSave();
       };
     });
 
     document.getElementById("btnSell").onclick = () => {
+      // 撤防自動退回所有已裝備卡片到背包！
+      let returned = 0;
+      for (let i = 0; i < 2; i++) {
+        if (tower.cards[i]) { state.cardBag.push(tower.cards[i]); returned++; }
+      }
       state.gold += refundGold;
       state.towers = state.towers.filter(x => x.id !== tower.id);
       recalcBondsAndStats(); playSfx("coin");
-      showToast(`♻️ 已撤防並退回 +🍖${refundGold}`);
+      showToast(`♻️ +🍖${refundGold}` + (returned ? `（退回 ${returned} 張卡）` : ""));
       updateHud(); renderDrawer(); autoSave();
     };
   }
 
   function renderDpsPanel() {
-    drawerTitle.textContent = "📊 即時戰報 (DPS)";
-    drawerSub.textContent = "點擊列表中的犬將可直接鎖定該塔座";
+    drawerTitle.textContent = "📊 戰報 DPS";
+    drawerSub.textContent = "點列表鎖定塔座";
 
     const list = state.towers.map(t => {
       const val = state.dpsScope === "wave" ? t.waveDmg : t.totalDmg;
@@ -1602,23 +1649,23 @@
 
     drawerBody.innerHTML = `
       <div class="dpsTabs">
-        <button class="dpsTab ${state.dpsScope === "wave" ? "active" : ""}" data-sc="wave">本波傷害</button>
-        <button class="dpsTab ${state.dpsScope === "total" ? "active" : ""}" data-sc="total">整局總計</button>
+        <button class="dpsTab ${state.dpsScope === "wave" ? "active" : ""}" data-sc="wave">本波</button>
+        <button class="dpsTab ${state.dpsScope === "total" ? "active" : ""}" data-sc="total">整局</button>
       </div>
-      ${list.length === 0 ? `<div style="text-align:center;padding:24px;color:#6a7064">尚未部署任何犬將</div>` : list.map((row, idx) => {
+      ${list.length === 0 ? `<div style="text-align:center;padding:18px;color:#6a7064;font-size:12px">尚未部署犬將</div>` : list.map((row, idx) => {
         const h = HEROES[row.t.heroId];
         const pct = Math.round((row.val / sum) * 100);
         const isMvp = idx === 0 && row.val > 0;
         const isSlack = row.t.heroId !== "liubei" && sum > 450 && row.val < avg * 0.30;
         return `
           <div class="dpsRow" data-pid="${row.t.padId}">
-            <img class="heroThumb" style="width:44px;height:44px" src="${ART.getPortrait(row.t.heroId, "hero", row.t.level)}" alt="${h.name}">
+            <img class="heroThumb" style="width:38px;height:38px" src="${ART.getPortrait(row.t.heroId, "hero", row.t.level)}" alt="${h.name}">
             <div style="flex:1;min-width:0">
               <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">
-                <b style="font-size:13px">${h.name} Lv.${row.t.level} ${isMvp ? '<span class="tagMvp">👑MVP</span>' : ""} ${isSlack ? '<span class="tagSlack">🐟划水中</span>' : ""}</b>
-                <span style="font-size:11.5px;font-weight:800;color:#8a5508">${Math.round(row.val)} (${pct}%)</span>
+                <b style="font-size:12.5px">${h.name} Lv.${row.t.level} ${isMvp ? '<span class="tagMvp">MVP</span>' : ""} ${isSlack ? '<span class="tagSlack">划水</span>' : ""}</b>
+                <span style="font-size:11px;font-weight:900;color:#8a5508">${Math.round(row.val)} (${pct}%)</span>
               </div>
-              <div style="font-size:10.5px;color:#5d6558;margin-top:2px">5秒DPS: ${Math.round(row.dps5)} · 擊殺: ${row.t.kills} · 輔助數: ${row.t.buffs.length}</div>
+              <div style="font-size:10px;color:#5d6558">DPS:${Math.round(row.dps5)} · 殺:${row.t.kills}</div>
               <div class="dpsBarTrack"><div class="dpsBarFill" style="width:${pct}%"></div></div>
             </div>
           </div>
@@ -1626,16 +1673,15 @@
       }).join("")}
     `;
 
-    drawerBody.querySelectorAll(".dpsTab").forEach(btn => {
-      btn.onclick = () => { state.dpsScope = btn.dataset.sc; renderDpsPanel(); };
-    });
-    drawerBody.querySelectorAll(".dpsRow").forEach(el => {
-      el.onclick = () => openPadDrawer(Number(el.dataset.pid));
-    });
+    drawerBody.querySelectorAll(".dpsTab").forEach(btn => { btn.onclick = () => { state.dpsScope = btn.dataset.sc; renderDpsPanel(); }; });
+    drawerBody.querySelectorAll(".dpsRow").forEach(el => { el.onclick = () => openPadDrawer(Number(el.dataset.pid)); });
   }
 
+  // =========================================================
+  // 極簡彈窗（關卡 / 卡片背包 / 圖鑑 / 存檔）
+  // =========================================================
   function openStageModal() {
-    modalTitle.textContent = "🗺️ 五關戰役選單";
+    modalTitle.textContent = "🗺️ 選擇關卡";
     modalBody.innerHTML = STAGES.map(st => {
       const stars = campaign.stars[st.id] || 0;
       const isCur = st.id === state.stageId;
@@ -1643,80 +1689,95 @@
       return `
         <div class="stageCard ${isCur ? "current" : ""} ${!st.unlocked ? "locked" : ""}">
           <div class="stageCardTop">
-            <div class="stageCardTitle">${st.name} ${isCur ? '<span class="tagMvp">目前戰場</span>' : ""}</div>
-            <div class="stageStars">${starStr}</div>
+            <div class="stageCardTitle">${st.name}</div>
+            <div style="font-size:13px">${starStr}</div>
           </div>
-          <div style="font-size:12px;color:#4f574b;margin-top:4px;line-height:1.45">${st.themeDesc}</div>
           <div class="stageFeat ${st.mechanicType === "bath" ? "bath" : ""}">${st.mechanicLabel}</div>
-          ${st.unlocked ? `
-            <button class="primaryBtn" style="margin-top:8px;min-height:38px" data-sid="${st.id}">
-              ${isCur ? "🔄 重新開始本關" : `⚔️ 出征【${st.shortName}】`}
-            </button>
-          ` : ""}
+          ${st.unlocked ? `<button class="primaryBtn" style="min-height:36px" data-sid="${st.id}">${isCur ? "🔄 重開本關" : "⚔️ 出征"}</button>` : ""}
         </div>
       `;
     }).join("");
+    modalBody.querySelectorAll("[data-sid]").forEach(btn => { btn.onclick = () => startStage(btn.dataset.sid); });
+    modalOverlay.classList.remove("hidden");
+  }
 
-    modalBody.querySelectorAll("[data-sid]").forEach(btn => {
-      btn.onclick = () => startStage(btn.dataset.sid);
-    });
+  function openCardBagModal() {
+    modalTitle.textContent = `🃏 怪物卡片背包（${state.cardBag.length}）`;
+    const counts = {};
+    state.cardBag.forEach(cid => { counts[cid] = (counts[cid] || 0) + 1; });
+    const entries = Object.entries(counts);
+
+    modalBody.innerHTML = `
+      <div class="stageFeat" style="margin-top:0;margin-bottom:8px">點戰場犬將 → 點【武器雙卡槽】即可自由插拔！</div>
+      ${entries.length === 0
+        ? `<div style="text-align:center;padding:18px;font-size:12.5px;color:#686f62">背包已空（擊殺特種怪或第 5/10/15 波頭目掉落）</div>`
+        : `<div class="bagGrid">${entries.map(([cid, cnt]) => {
+            const c = CARDS[cid];
+            return `
+              <div class="bagCard r-${c.rarity}">
+                <div class="slotName">${c.icon} ${c.name} ×${cnt}</div>
+                <div class="slotStat" style="margin-top:3px">${c.stat}</div>
+              </div>
+            `;
+          }).join("")}</div>`}
+      <div class="secLabel" style="margin-top:12px"><span>📖 全部可掉落卡片一覽</span></div>
+      <div class="bagGrid">
+        ${Object.values(CARDS).map(c => `
+          <div class="bagCard r-${c.rarity}" style="opacity:0.88">
+            <div class="slotName">${c.icon} ${c.name}</div>
+            <div class="slotStat" style="margin-top:2px">${c.stat}</div>
+          </div>
+        `).join("")}
+      </div>
+    `;
     modalOverlay.classList.remove("hidden");
   }
 
   function openCodexModal() {
-    modalTitle.textContent = "📖 跨角連攜與敵情反制圖鑑";
-    const list = ["clipper", "shield", "assassin", "medic", "slime", "dryer", "shadow", "boss_vet"];
+    modalTitle.textContent = "📖 連攜與敵情速查";
+    const list = ["clipper", "shield", "assassin", "medic", "boss_dryer", "boss_clipper", "boss_vet"];
     modalBody.innerHTML = `
-      <div class="stageFeat bath" style="margin-bottom:10px">
-        <b>🤝 四大相輔相成連攜系統：</b><br>
-        1. <b>關羽破甲 → 趙雲／張飛</b>：命中破甲目標觸發 +25% 碎甲痛擊！<br>
-        2. <b>諸葛亮感電 → 物理全軍</b>：物理命中感電目標引爆範圍⚡引雷炸裂！<br>
-        3. <b>趙雲碎盾 → 柯基呂布</b>：敲爆護盾瞬間，呂布自動跨場落戟免費追擊！<br>
-        4. <b>劉備聚靈台</b>：站 ✨ 聚靈位光環再擴大 25%，直接替周圍友軍拉金線增傷加速！
+      <div class="stageFeat bath" style="margin-top:0;margin-bottom:8px;line-height:1.6">
+        🐉 關羽破甲 → ⚡趙雲／💥張飛 +25%傷<br>
+        👁️ 諸葛感電 → 物理命中引爆⚡引雷<br>
+        🛡️ 任一碎盾 → ⚔️呂布跨場落戟追擊<br>
+        ✨ 劉備聚靈 → 周圍 +30%~45%攻 / 掉肉乾
       </div>
-      ${list.map(k => {
-        const e = ENEMIES[k];
-        return `
-          <div class="codexCard">
-            <img class="codexImg" src="${ART.getPortrait(e.sprite, "enemy")}" alt="${e.name}">
-            <div class="codexTxt">
-              <h4>${e.name} <span style="font-size:11px;color:#2b7a5e">【${e.tag}】</span></h4>
-              <p>${e.desc}</p>
+      <div class="codexGrid">
+        ${list.map(k => {
+          const e = ENEMIES[k];
+          return `
+            <div class="codexCard">
+              <img class="codexImg" src="${ART.getPortrait(e.sprite, "enemy")}" alt="${e.name}">
+              <div class="codexTxt">
+                <h4>${e.name} <span style="font-size:10.5px;color:#8a5508">【${e.tag}】</span></h4>
+                <div class="cTag">${e.counter}</div>
+              </div>
             </div>
-          </div>
-        `;
-      }).join("")}
+          `;
+        }).join("")}
+      </div>
     `;
     modalOverlay.classList.remove("hidden");
   }
-  window.__openCodex = openCodexModal;
 
   function openSaveModal() {
-    modalTitle.textContent = "💾 軍機存檔與跨端續戰";
+    modalTitle.textContent = "💾 存檔與重打";
     const code = exportSaveCode();
     modalBody.innerHTML = `
-      <div style="font-size:12.5px;color:#454d42;line-height:1.5;margin-bottom:8px">
-        遊戲會在佈陣、移動調度與波次結束時自動存檔。若本波漏怪或翻車，隨時點下方按鈕時光倒流重打本波！
-      </div>
-      ${state.waveSnapshot ? `
-        <button id="btnModalRetry" class="primaryBtn" style="margin-bottom:10px">
-          ⏪ 時光倒流：重打第 ${state.waveIdx + 1} 波
-        </button>
-      ` : ""}
-      <div class="secLabel"><span>📤 跨裝置存檔序號</span></div>
+      ${state.waveSnapshot ? `<button id="btnModalRetry" class="primaryBtn" style="margin-top:0;margin-bottom:9px">⏪ 重打第 ${state.waveIdx + 1} 波</button>` : ""}
       <textarea id="txtSaveCode" class="saveArea">${code}</textarea>
       <div class="btnRow2">
-        <button id="btnCopyCode" class="primaryBtn" style="margin-top:0">📋 複製目前序號</button>
-        <button id="btnLoadCode" class="primaryBtn secondary" style="margin-top:0">📥 貼上並載入</button>
+        <button id="btnCopyCode" class="primaryBtn" style="margin-top:0">📋 複製序號</button>
+        <button id="btnLoadCode" class="primaryBtn secondary" style="margin-top:0">📥 貼上載入</button>
       </div>
     `;
     const bRetry = document.getElementById("btnModalRetry");
     if (bRetry) bRetry.onclick = () => { modalOverlay.classList.add("hidden"); retryCurrentWave(); };
     document.getElementById("btnCopyCode").onclick = () => {
-      const ta = document.getElementById("txtSaveCode");
-      ta.select();
+      const ta = document.getElementById("txtSaveCode"); ta.select();
       try { navigator.clipboard.writeText(ta.value); } catch (e) { document.execCommand("copy"); }
-      showToast("📋 已複製跨端存檔序號！");
+      showToast("📋 已複製存檔序號");
     };
     document.getElementById("btnLoadCode").onclick = () => {
       if (importSaveCode(document.getElementById("txtSaveCode").value)) modalOverlay.classList.add("hidden");
@@ -1725,7 +1786,7 @@
   }
 
   // =========================================================
-  // 自由平移 + 雙指中點縮放 + 點座／移動調度
+  // 觸控平移、縮放、點座與按鍵綁定
   // =========================================================
   const pointers = new Map();
   let dragStart = null, movedDist = 0, pinchStartDist = 0, pinchStartZoom = 1;
@@ -1735,14 +1796,11 @@
     const rect = canvas.getBoundingClientRect();
     const pt = { x: e.clientX - rect.left, y: e.clientY - rect.top };
     pointers.set(e.pointerId, pt);
-    if (pointers.size === 1) {
-      dragStart = { x: pt.x, y: pt.y, camX: cam.x, camY: cam.y };
-      movedDist = 0;
-    } else if (pointers.size === 2) {
+    if (pointers.size === 1) { dragStart = { x: pt.x, y: pt.y, camX: cam.x, camY: cam.y }; movedDist = 0; }
+    else if (pointers.size === 2) {
       const arr = Array.from(pointers.values());
       pinchStartDist = Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y);
-      pinchStartZoom = cam.zoom;
-      movedDist = 999;
+      pinchStartZoom = cam.zoom; movedDist = 999;
     }
   });
 
@@ -1780,6 +1838,14 @@
     zoomAtScreenPoint(e.clientX - rect.left, e.clientY - rect.top, cam.zoom * (e.deltaY < 0 ? 1.14 : 0.88));
   }, { passive: false });
 
+  const bondPopover = document.getElementById("bondPopover");
+  const settingsPopover = document.getElementById("settingsPopover");
+  function closePopovers() {
+    if (bondPopover) bondPopover.classList.add("hidden");
+    if (settingsPopover) settingsPopover.classList.add("hidden");
+    renderBondBar();
+  }
+
   function handleMapTap(sx, sy) {
     closePopovers();
     const w = screenToWorld(sx, sy);
@@ -1799,15 +1865,16 @@
   }
 
   document.getElementById("btnCancelMove").onclick = cancelMoveMode;
-  document.getElementById("btnStage").onclick = openStageModal;
-  document.getElementById("btnCodex").onclick = openCodexModal;
-  document.getElementById("btnSave").onclick = openSaveModal;
+  document.getElementById("btnStage").onclick = () => { closePopovers(); openStageModal(); };
+  document.getElementById("btnCodex").onclick = () => { closePopovers(); openCodexModal(); };
+  document.getElementById("btnSave").onclick = () => { closePopovers(); openSaveModal(); };
+  document.getElementById("btnCardBag").onclick = () => { closePopovers(); openCardBagModal(); };
   document.getElementById("btnCloseModal").onclick = () => modalOverlay.classList.add("hidden");
   modalOverlay.onclick = (e) => { if (e.target === modalOverlay) modalOverlay.classList.add("hidden"); };
 
   document.getElementById("btnSpeed").onclick = (e) => {
     state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 3 : 1;
-    e.currentTarget.textContent = `⏩${state.speed}x`;
+    e.currentTarget.textContent = `${state.speed}x`;
     e.currentTarget.classList.toggle("on", state.speed > 1);
   };
   document.getElementById("btnPause").onclick = (e) => {
@@ -1816,20 +1883,14 @@
     e.currentTarget.classList.toggle("on", state.paused);
   };
   document.getElementById("btnDps").onclick = () => {
+    closePopovers();
     if (state.drawerMode === "dps") closeDrawer();
     else openDpsDrawer();
   };
-  const bondPopover = document.getElementById("bondPopover");
-  const settingsPopover = document.getElementById("settingsPopover");
-  function closePopovers() {
-    if (bondPopover) bondPopover.classList.add("hidden");
-    if (settingsPopover) settingsPopover.classList.add("hidden");
-    renderBondBar();
-  }
 
   document.getElementById("econPill").onclick = () => {
     const { gain, cap } = calcInterestPreview();
-    showToast(`💰 本波結算利息 +🍖${gain}（上限 ${cap}，無傷連勝可提高上限至 100）`);
+    showToast(`💰 本波利息 +🍖${gain}（上限 ${cap}）`);
   };
   document.getElementById("btnBondSummary").onclick = (e) => {
     e.stopPropagation();
@@ -1837,10 +1898,7 @@
     if (bondPopover) bondPopover.classList.toggle("hidden");
     renderBondBar();
   };
-  document.getElementById("btnWarnSummary").onclick = () => {
-    closePopovers();
-    openCodexModal();
-  };
+  document.getElementById("btnWarnSummary").onclick = () => { closePopovers(); openCodexModal(); };
   document.getElementById("btnSettings").onclick = (e) => {
     e.stopPropagation();
     if (bondPopover) bondPopover.classList.add("hidden");
@@ -1850,17 +1908,17 @@
 
   document.getElementById("btnSound").onclick = (e) => {
     state.soundEnabled = !state.soundEnabled;
-    e.currentTarget.textContent = state.soundEnabled ? "🔊 音效：開啟" : "🔇 音效：靜音";
+    e.currentTarget.textContent = state.soundEnabled ? "🔊 音效：開" : "🔇 音效：關";
     e.currentTarget.classList.toggle("on", state.soundEnabled);
   };
   document.getElementById("btnShake").onclick = (e) => {
     state.shakeEnabled = !state.shakeEnabled;
-    e.currentTarget.textContent = state.shakeEnabled ? "📳 震屏：開啟" : "📳 震屏：關閉";
+    e.currentTarget.textContent = state.shakeEnabled ? "📳 震屏：開" : "📳 震屏：關";
     e.currentTarget.classList.toggle("on", state.shakeEnabled);
   };
   document.getElementById("btnFps").onclick = (e) => {
     state.fps30 = !state.fps30;
-    e.currentTarget.textContent = state.fps30 ? "🔋 幀率：30 FPS (省電)" : "🔋 幀率：60 FPS";
+    e.currentTarget.textContent = state.fps30 ? "🔋 30 FPS" : "🔋 60 FPS";
     e.currentTarget.classList.toggle("on", state.fps30);
     resizeCanvas(false);
   };
@@ -1883,8 +1941,7 @@
 
   function cyclePad(dir) {
     const n = state.stage.pads.length;
-    const cur = state.selectedPadId === null ? 0 : (state.selectedPadId + dir + n) % n;
-    openPadDrawer(cur);
+    openPadDrawer(state.selectedPadId === null ? 0 : (state.selectedPadId + dir + n) % n);
   }
   document.getElementById("btnPrevPad").onclick = () => cyclePad(-1);
   document.getElementById("btnNextPad").onclick = () => cyclePad(1);
@@ -1892,7 +1949,7 @@
   window.addEventListener("keydown", (e) => {
     if (e.key === "q" || e.key === "Q") cyclePad(-1);
     if (e.key === "e" || e.key === "E") cyclePad(1);
-    if (e.key === "Escape") { cancelMoveMode(); closeDrawer(); modalOverlay.classList.add("hidden"); }
+    if (e.key === "Escape") { cancelMoveMode(); closePopovers(); closeDrawer(); modalOverlay.classList.add("hidden"); }
   });
 
   let resizeTimer = null;
@@ -1911,7 +1968,7 @@
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
       const obj = JSON.parse(raw);
-      if (obj && obj.v === 18) loaded = applySerializableState(obj);
+      if (obj && obj.v === 19) loaded = applySerializableState(obj);
     }
   } catch (e) {}
   if (!loaded) startStage("courtyard", true);

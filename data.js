@@ -1,6 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v1.8.1 — 戰術資料庫
-   單一清晰九彎長道 / 9座符文戰術位(杜絕底部聚堆) / 招式連攜相輔相成
+   犬關羽：墨影塔防 v1.9 — 精簡數據與 RO 怪物卡片資料庫
    ========================================================= */
 window.TD_DATA = (function () {
   const MAP_W = 800;
@@ -23,227 +22,191 @@ window.TD_DATA = (function () {
     moveCostBattle: 20
   };
 
-  // 戰術石座地形印記（讓前、中、後段各司其職，絕不能全塞底部！）
+  // 戰術石座符文（極簡 1 行能力）
   const RUNES = {
-    vanguard: {
-      id: "vanguard", icon: "⚔️", short: "破陣", color: "#e68a2e",
-      desc: "【前鋒破陣位】破甲與碎盾效率 +35%！放趙雲／關羽先手開甲破盾，替後方鋪路"
+    vanguard: { id: "vanguard", icon: "⚔️", short: "破陣", color: "#e68a2e", stat: "碎盾・破甲 +35%" },
+    watch:    { id: "watch",    icon: "👁️", short: "瞭望", color: "#3b9eff", stat: "射程 +22%" },
+    swift:    { id: "swift",    icon: "💨", short: "疾風", color: "#2bc48a", stat: "攻速 +18%" },
+    nexus:    { id: "nexus",    icon: "✨", short: "聚靈", color: "#f5c43d", stat: "光環 +25% · 攻速 +12%" },
+    lone:     { id: "lone",     icon: "🔥", short: "孤峰", color: "#e84855", stat: "暴傷 +35%（呂布獨行位）" },
+    choke:    { id: "choke",    icon: "💥", short: "咽喉", color: "#c95b3c", stat: "暈眩・減療 +25%" },
+    normal:   { id: "normal",   icon: "◆",  short: "主力", color: "#d4a64a", stat: "彎道主力輸出位" }
+  };
+
+  // v1.9 RO 怪物卡片資料庫（每隻犬將 2 格武器卡槽自由插拔！）
+  const CARDS = {
+    card_slime: {
+      id: "card_slime", name: "泡泡史萊姆卡", icon: "🫧", rarity: "common",
+      stat: "射程 +16% · 緩速 18%",
+      eff: { range: 0.16, slow: 0.18 }
     },
-    watch: {
-      id: "watch", icon: "👁️", short: "瞭望", color: "#3b9eff",
-      desc: "【瞭望高台位】攻擊射程 +22%！放諸葛亮／呂布跨區覆蓋兩段長路"
+    card_clipper: {
+      id: "card_clipper", name: "機械指甲剪卡", icon: "✂️", rarity: "rare",
+      stat: "無視物防 +35%",
+      eff: { armorPen: 0.35 }
     },
-    swift: {
-      id: "swift", icon: "💨", short: "疾風", color: "#2bc48a",
-      desc: "【疾風連擊位】攻擊速度 +18%！與鄰位結成高速傾瀉火力網"
+    card_shield: {
+      id: "card_shield", name: "護盾泡澡球卡", icon: "🛡️", rarity: "rare",
+      stat: "碎盾傷害 +50%",
+      eff: { shieldMult: 0.50 }
     },
-    nexus: {
-      id: "nexus", icon: "✨", short: "聚靈", color: "#f5c43d",
-      desc: "【聚靈中樞位】輔助光環範圍 +25%、攻速 +12%！劉備／諸葛亮唯一核心神位"
+    card_assassin: {
+      id: "card_assassin", name: "隱形跳蚤卡", icon: "👻", rarity: "rare",
+      stat: "攻速 +22% · 暴率 +8%",
+      eff: { rate: 0.22, crit: 0.08 }
     },
-    lone: {
-      id: "lone", icon: "🔥", short: "孤峰", color: "#e84855",
-      desc: "【孤峰無雙位】旁無鄰居！放柯基呂布同時觸發「獨行無雙 +30%速」與地形「暴傷 +35%」"
+    card_medic: {
+      id: "card_medic", name: "醫療針筒兵卡", icon: "💉", rarity: "rare",
+      stat: "攻擊 +15% · 減療 60%",
+      eff: { dmg: 0.15, antiHeal: 0.60 }
     },
-    choke: {
-      id: "choke", icon: "💥", short: "咽喉", color: "#c95b3c",
-      desc: "【咽喉斷後位】暈眩時間與減療壓制 +25%！張飛卡死終段彎道最佳點位"
+    card_boss_dryer: {
+      id: "card_boss_dryer", name: "吹水機校尉卡", icon: "🔥", rarity: "epic",
+      stat: "攻擊 +28% · 暴傷 +55%",
+      eff: { dmg: 0.28, critMult: 0.55 }
     },
-    normal: {
-      id: "normal", icon: "◆", short: "主力", color: "#d4a64a",
-      desc: "【主力要衝位】緊鄰聚靈中樞與大彎道，吃滿輔助光環打核心輸出"
+    card_boss_clipper: {
+      id: "card_boss_clipper", name: "剪指甲將軍卡", icon: "⚔️", rarity: "epic",
+      stat: "無視防禦 50% · 攻 +25%",
+      eff: { armorPen: 0.50, dmg: 0.25 }
+    },
+    card_boss_vet: {
+      id: "card_boss_vet", name: "墨影魔王卡", icon: "👑", rarity: "legend",
+      stat: "攻速 +25% · 攻 +25% · 👁️反隱",
+      eff: { dmg: 0.25, rate: 0.25, trueSight: true }
     }
   };
 
-  // 六大三國犬將（強調跨角招式連攜：破甲→痛擊 / 感電→引雷 / 碎盾→呂布追擊 / 封療→斷奶）
+  // 六大三國犬將（極簡能力標籤，拒絕小作文）
   const HEROES = {
     guanyu: {
-      id: "guanyu",
-      name: "貴賓・關羽",
-      title: "武聖破甲",
-      role: "大月牙清群 / 先手掛50%破甲",
-      cost: 80,
-      color: "#22a86e",
-      dmg: 48,
-      range: 175,
-      rate: 0.94,
-      crit: 0.20,
-      splash: 74,
-      armorBreak: 0.50,
-      dmgType: "phys",
-      skillTag: "🐉 連攜【破甲】：命中掛 50% 破甲，趙雲／張飛打上去額外觸發 +25% 碎甲痛擊！",
-      desc: "【定位：前中段破甲開路】翡翠大月牙橫掃群敵並削掉 50% 物防，每 3 擊爆發青龍無雙衝擊波。專剋高物防機械指甲剪，替全隊打開輸出缺口。",
+      id: "guanyu", name: "關羽", fullName: "貴賓・關羽",
+      tag: "🐉 破甲・大刀氣", combo: "掛50%破甲 → 趙雲/張飛 +25%傷",
+      cost: 80, color: "#22a86e",
+      dmg: 48, range: 175, rate: 0.94, crit: 0.20, splash: 74, armorBreak: 0.50, dmgType: "phys",
       branches: {
-        A: { name: "青龍無雙斬", desc: "暴擊率 +18%、暴傷 +40%，每 3 擊青龍波改為無視護甲真傷並碎盾。" },
-        B: { name: "武聖威壓陣", desc: "刀氣半徑 +30%、破甲強化至 70% 並附加 28% 緩速，極大放大全隊傷害。" }
+        A: { name: "青龍無雙", stat: "暴+18% · 暴傷+40% · 3擊真傷" },
+        B: { name: "武聖威壓", stat: "範圍+30% · 破甲70% · 緩28%" }
       }
     },
     zhaoyun: {
-      id: "zhaoyun",
-      name: "黃金獵犬・趙雲",
-      title: "七進碎盾",
-      role: "極速銀槍貫穿 / 碎盾觸發呂布追擊",
-      cost: 75,
-      color: "#3888db",
-      dmg: 21,
-      range: 215,
-      rate: 2.38,
-      crit: 0.14,
-      pierce: 3,
-      dmgType: "phys",
-      skillTag: "⚡ 連攜【碎盾】：極速敲爆護盾瞬間，場上呂布自動遠程補落一記免費追擊戟！",
-      desc: "【定位：前鋒極速破盾】攻速全場最快，銀槍直線貫穿 3 敵，連刺同一目標最高疊 +60% 攻速；敲破護盾能直接喚動呂布跨場補刀！",
+      id: "zhaoyun", name: "趙雲", fullName: "黃金獵犬・趙雲",
+      tag: "⚡ 極速・碎盾", combo: "碎盾 → 呂布自動跨場追擊",
+      cost: 75, color: "#3888db",
+      dmg: 21, range: 215, rate: 2.38, crit: 0.14, pierce: 3, dmgType: "phys",
       branches: {
-        A: { name: "百鳥朝鳳槍", desc: "攻速再 +30%、直線貫穿增至 5 敵，瞬間蒸發整排泡澡球護盾。" },
-        B: { name: "龍膽穿雲刺", desc: "射程 +22%、對單體連刺附加易傷 +35%，專殺高速敵軍。" }
+        A: { name: "百鳥朝鳳", stat: "速+30% · 貫穿5敵" },
+        B: { name: "龍膽穿雲", stat: "程+22% · 單體易傷+35%" }
       }
     },
     zhangfei: {
-      id: "zhangfei",
-      name: "柴犬・張飛",
-      title: "裂地斷療",
-      role: "咽喉重擊暈眩 / 80%重度封療",
-      cost: 80,
-      color: "#d94b2b",
-      dmg: 54,
-      range: 150,
-      rate: 0.80,
-      crit: 0.12,
-      splash: 86,
-      stunChance: 0.36,
-      antiHeal: 0.80,
-      dmgType: "phys",
-      skillTag: "💥 連攜【封療＆卡線】：把怪釘在彎道讓遠程狂打，打破甲敵軍觸發 +25% 碎甲重擊！",
-      desc: "【定位：終段咽喉卡線＆封療】赤墨裂地重錘範圍暈眩，附加 80% 重度減療讓醫療針筒兵與魔王完全奶不動，放「💥 咽喉位」效果再 +25%。",
+      id: "zhangfei", name: "張飛", fullName: "柴犬・張飛",
+      tag: "💥 暈眩・封療", combo: "80%封療 · 打破甲 +25%傷",
+      cost: 80, color: "#d94b2b",
+      dmg: 54, range: 150, rate: 0.80, crit: 0.12, splash: 86, stunChance: 0.36, antiHeal: 0.80, dmgType: "phys",
       branches: {
-        A: { name: "當陽震天吼", desc: "暈眩機率升至 48% 且延長至 1.0 秒，每 3 擊怒吼震出全範圍隱形刺客。" },
-        B: { name: "丈八裂地矛", desc: "重錘半徑 +30%、附加 5 秒高傷流血真傷，期間敵軍受療歸零！" }
+        A: { name: "當陽雷吼", stat: "暈48%/1秒 · 3擊破隱" },
+        B: { name: "丈八裂矛", stat: "範圍+30% · 100%封療流血" }
       }
     },
     zhuge: {
-      id: "zhuge",
-      name: "邊牧・諸葛亮",
-      title: "臥龍引雷",
-      role: "天生反隱 / 掛感電引爆連攜雷",
-      cost: 90,
-      color: "#228be6",
-      dmg: 32,
-      range: 245,
-      rate: 1.08,
-      crit: 0.12,
-      chain: 4,
-      trueSight: true,
-      slow: 0.34,
-      dmgType: "lightning",
-      skillTag: "🌩️ 連攜【感電引雷】：掛上感電標記後，友軍物理攻擊命中會引爆額外⚡引雷炸裂！",
-      desc: "【定位：高台／中樞控場＆全隊增傷】全場唯一天生反隱，4 段連鎖天雷無視物防並緩速 34%，還替敵人掛上「感電」讓物理隊友刀刀引爆額外雷傷！",
+      id: "zhuge", name: "諸葛亮", fullName: "邊牧・諸葛亮",
+      tag: "👁️ 反隱・引雷", combo: "掛感電 → 物理命中引雷爆",
+      cost: 90, color: "#228be6",
+      dmg: 32, range: 245, rate: 1.08, crit: 0.12, chain: 4, trueSight: true, slow: 0.34, dmgType: "lightning",
       branches: {
-        A: { name: "九霄狂雷陣", desc: "連鎖增至 6 目標、雷傷 +35%，踩在澡堂滑道直接觸發麻痺定身。" },
-        B: { name: "奇門八卦陣", desc: "射程與反隱 +25%，天雷附加「奇門易傷 +30%」全面放大友軍輸出！" }
+        A: { name: "九霄狂雷", stat: "6連鎖 · 雷+35% · 滑道麻痺" },
+        B: { name: "奇門八卦", stat: "程+25% · 掛易傷+30%" }
       }
     },
     lubu: {
-      id: "lubu",
-      name: "柯基・呂布",
-      title: "無雙斬殺",
-      role: "孤峰超遠真傷 / 殘血處決＆碎盾追擊",
-      cost: 105,
-      color: "#b0253f",
-      dmg: 96,
-      range: 280,
-      rate: 0.58,
-      crit: 0.28,
-      executePct: 0.20,
-      dmgType: "true",
-      skillTag: "⚔️ 連攜【破盾追擊】：任何友軍敲爆敵方護盾時，呂布自動跨場落戟免費追擊！",
-      desc: "【定位：孤峰超遠真傷處決】無視一切物防魔抗、對頭目與特種傷害 +35% 並斬殺殘血！擺在「🔥 孤峰位（無鄰居）」同時享獨行 +30% 攻速與 +35% 暴傷。",
+      id: "lubu", name: "呂布", fullName: "柯基・呂布",
+      tag: "⚔️ 真傷・斬殺", combo: "孤峰速+30% · 碎盾自動落戟",
+      cost: 105, color: "#b0253f",
+      dmg: 96, range: 280, rate: 0.58, crit: 0.28, executePct: 0.20, dmgType: "true",
       branches: {
-        A: { name: "鬼神連斬", desc: "斬殺門檻拉高至 28%，擊殺後 3.5 秒攻速暴漲 +60%！" },
-        B: { name: "方天滅世戟", desc: "暴傷 +60%、畫戟落地爆出猩紅十字衝擊波，碎盾效率翻倍。" }
+        A: { name: "鬼神連斬", stat: "28%斬殺 · 殺敵速+60%" },
+        B: { name: "方天滅世", stat: "暴傷+60% · 十字濺射碎盾" }
       }
     },
     liubei: {
-      id: "liubei",
-      name: "薩摩耶・劉備",
-      title: "仁德中樞",
-      role: "巨額範圍輔助 / 經濟紅利引擎",
-      cost: 70,
-      color: "#e09f24",
-      dmg: 14,
-      range: 225,
-      rate: 0.95,
-      crit: 0.08,
-      auraAtk: 0.30,
-      auraSpd: 0.22,
-      goldBonus: 4,
-      dmgType: "phys",
-      skillTag: "✨ 連攜【聚靈光環】：站「✨ 聚靈位」光環擴大 25%，直接替周圍友軍拉出金線 +30%攻/+22%速！",
-      desc: "【定位：絕對核心輔助＆經濟引擎】本身幾乎不打輸出，但站在中段「聚靈台」能讓周圍主力犬將火力翻倍，每次擊殺再額外掉肉乾養全隊！",
+      id: "liubei", name: "劉備", fullName: "薩摩耶・劉備",
+      tag: "✨ 光環・招財", combo: "周圍+30%攻/+22%速 · 殺敵+🍖4",
+      cost: 70, color: "#e09f24",
+      dmg: 14, range: 225, rate: 0.95, crit: 0.08, auraAtk: 0.30, auraSpd: 0.22, goldBonus: 4, dmgType: "phys",
       branches: {
-        A: { name: "仁德盛世", desc: "光環強化至 +45% 攻擊、+32% 攻速、+12% 暴擊！主公灑肉乾冷卻 -25%。" },
-        B: { name: "漢室財源", desc: "光環內敵軍陣亡額外掉落 +8 肉乾，波末追加 +30 肉乾軍餉。" }
+        A: { name: "仁德盛世", stat: "光環+45%攻/+32%速/+12%暴" },
+        B: { name: "漢室財源", stat: "殺敵+🍖8 · 波末+🍖30" }
       }
     }
   };
 
   const FORGE_ITEMS = [
-    { id: "str", name: "💪 剛力鍛煉", max: 5, baseCost: 35, stepCost: 22, desc: "每階攻擊力 +18%" },
-    { id: "agi", name: "💨 疾風鍛煉", max: 5, baseCost: 35, stepCost: 22, desc: "每階攻速 +14%" },
-    { id: "luk", name: "✨ 破陣鍛煉", max: 5, baseCost: 38, stepCost: 24, desc: "每階暴擊率 +7%、暴傷 +18%" },
-    { id: "eye", name: "👁️ 鷹眼鍛煉", max: 4, baseCost: 35, stepCost: 24, desc: "射程 +11%；達 +2 覺醒反隱" }
+    { id: "str", icon: "💪", short: "剛力", max: 5, baseCost: 35, stepCost: 22, stat: "攻+18%" },
+    { id: "agi", icon: "💨", short: "疾風", max: 5, baseCost: 35, stepCost: 22, stat: "速+14%" },
+    { id: "luk", icon: "✨", short: "破陣", max: 5, baseCost: 38, stepCost: 24, stat: "暴+7%" },
+    { id: "eye", icon: "👁️", short: "鷹眼", max: 4, baseCost: 35, stepCost: 24, stat: "程+11%/+2反隱" }
   ];
 
   const ENEMIES = {
     slime: {
       id: "slime", name: "泡泡史萊姆", sprite: "enemy_slime",
       hp: 95, speed: 66, gold: 10, dmg: 1, scale: 0.92,
-      tag: "人海前排", desc: "成群湧入的沐浴泡，靠關羽月牙刀氣或張飛重錘清場最快。"
+      dropCard: "card_slime", dropRate: 0.04,
+      tag: "人海前排", counter: "剋星：🐉關羽 / 💥張飛"
     },
     dryer: {
       id: "dryer", name: "憤怒吹風機", sprite: "enemy_dryer",
       hp: 155, speed: 86, gold: 14, dmg: 1, scale: 1.0, magRes: 0.25,
-      tag: "高速突進", desc: "移速極快且帶 25% 雷抗，需要諸葛亮緩速或張飛卡線震暈。"
+      tag: "高速・25%雷抗", counter: "剋星：💥張飛暈眩 / 👁️諸葛緩速"
     },
     clipper: {
       id: "clipper", name: "機械指甲剪", sprite: "enemy_clipper",
       hp: 315, speed: 50, gold: 20, dmg: 2, armor: 0.48, scale: 1.1,
-      tag: "48%高物防", desc: "【反制】48% 物理減傷！務必讓關羽在前段先掛 50% 破甲，或靠諸葛亮天雷／呂布真傷擊穿。"
+      dropCard: "card_clipper", dropRate: 0.16,
+      tag: "48%高物防", counter: "剋星：🐉關羽破甲 / 👁️天雷 / ⚔️呂布"
     },
     shadow: {
       id: "shadow", name: "墨影兵卒", sprite: "enemy_shadow",
       hp: 250, speed: 70, gold: 16, dmg: 1, armor: 0.22, magRes: 0.20, scale: 1.05,
-      tag: "雙抗精銳", desc: "雙抗精銳步兵，考驗劉備聚靈光環＋諸葛亮感電引雷的連攜傷害。"
+      tag: "雙抗精銳", counter: "剋星：✨劉備光環＋⚡感電引雷"
     },
     shield: {
       id: "shield", name: "🛡️ 護盾泡澡球", sprite: "enemy_shield",
       hp: 215, shield: 240, speed: 54, gold: 23, dmg: 2, scale: 1.08, special: "shield",
-      tag: "特種・厚盾", desc: "【反制】放趙雲在「⚔️ 破陣位」極速敲爆護盾，還會直接觸發呂布跨場落戟追擊！"
+      dropCard: "card_shield", dropRate: 0.20,
+      tag: "厚盾減傷", counter: "剋星：⚡趙雲碎盾 → ⚔️呂布追擊"
     },
     assassin: {
       id: "assassin", name: "👻 隱形跳蚤刺客", sprite: "enemy_assassin",
       hp: 180, speed: 102, gold: 24, dmg: 2, stealth: true, scale: 0.96, special: "assassin",
-      tag: "特種・極速潛行", desc: "【反制】把諸葛亮放高台或聚靈台照出（鄰位友軍亦共享反隱！），或點鷹眼 +2。"
+      dropCard: "card_assassin", dropRate: 0.20,
+      tag: "高速隱形", counter: "剋星：👁️諸葛亮 / 鷹眼+2 / 🥩灑肉乾"
     },
     medic: {
       id: "medic", name: "💉 醫療針筒兵", sprite: "enemy_medic",
       hp: 225, speed: 56, gold: 25, dmg: 2, healer: true, scale: 1.06, special: "medic",
-      tag: "特種・群體強奶", desc: "【反制】張飛坐鎮咽喉掛 80%～100% 封療，搭配孤峰呂布【專切特種】點殺！"
+      dropCard: "card_medic", dropRate: 0.22,
+      tag: "群體強奶22%", counter: "剋星：💥張飛封療 / ⚔️呂布【特種】"
     },
     boss_dryer: {
-      id: "boss_dryer", name: "🔥 吹水機校尉（第5波頭目）", sprite: "enemy_dryer",
+      id: "boss_dryer", name: "🔥 吹水機校尉", sprite: "enemy_dryer",
       hp: 2050, shield: 820, speed: 46, gold: 135, dmg: 5, boss: true, scale: 1.65,
-      tag: "五關守將", desc: "50% 血量進入狂暴加速並再生小盾！前段破盾＋中段聚靈集火＋灑肉乾爆發收頭。"
+      dropCard: "card_boss_dryer", dropRate: 1.0,
+      tag: "第5波頭目・必掉紫卡", counter: "半血狂暴再盾｜開🥩灑肉乾集火"
     },
     boss_clipper: {
-      id: "boss_clipper", name: "⚔️ 剪指甲將軍（第10波頭目）", sprite: "enemy_clipper",
+      id: "boss_clipper", name: "⚔️ 剪指甲將軍", sprite: "enemy_clipper",
       hp: 4900, shield: 1650, speed: 40, gold: 190, dmg: 7, armor: 0.50, boss: true, scale: 1.75,
-      tag: "十關重甲頭目", desc: "50% 超厚物防配 1650 護盾！必須靠關羽破甲＋感電引雷＋呂布真傷才啃得動。"
+      dropCard: "card_boss_clipper", dropRate: 1.0,
+      tag: "第10波頭目・必掉紫卡", counter: "50%重甲｜須🐉關羽破甲＋⚔️呂布真傷"
     },
     boss_vet: {
-      id: "boss_vet", name: "👑 終極・墨影魔王（第15波頭目）", sprite: "boss_vet",
+      id: "boss_vet", name: "👑 墨影魔王", sprite: "boss_vet",
       hp: 10200, shield: 3400, speed: 37, gold: 320, dmg: 12, armor: 0.30, magRes: 0.25,
       healer: true, boss: true, scale: 1.9,
-      tag: "終極雙抗魔王", desc: "半血紫焰狂暴＋自體強奶＋再生護盾！善用前中後段連攜，魔王走過前線後還能花 20 肉乾把前排調度下來追擊！"
+      dropCard: "card_boss_vet", dropRate: 1.0,
+      tag: "第15波魔王・必掉金卡", counter: "半血強奶再盾｜💥張飛封療＋🔄移位追擊"
     }
   };
 
@@ -268,18 +231,11 @@ window.TD_DATA = (function () {
     ];
   }
 
-  // 兩大關卡：單一清晰長路線 + 9座符文戰術石座（前/中/後分散，絕不能全塞底部！）
   const STAGES = [
     {
-      id: "courtyard",
-      index: 1,
-      name: "第一關・東嶺關竹林古庭",
-      shortName: "東嶺關",
-      mapSprite: "map_courtyard",
-      unlocked: true,
-      startGold: 200,
-      themeDesc: "單一繞池九曲古道，9 座特色符文石座分佈於前鋒、孤峰、聚靈中樞與咽喉！善用前段破甲破盾、中段聚靈引雷與後段斷後斬殺。",
-      mechanicLabel: "✨ 符文石座戰陣：破陣→聚靈→孤峰→咽喉相輔相成",
+      id: "courtyard", index: 1, name: "第一關・東嶺關古庭", shortName: "東嶺關",
+      mapSprite: "map_courtyard", unlocked: true, startGold: 200,
+      mechanicLabel: "✨ 9座符文石座｜前破陣・中聚靈・孤峰・後咽喉",
       mechanicType: "classic",
       path: [
         { x: 400, y: 210 }, { x: 400, y: 315 }, { x: 148, y: 332 },
@@ -287,29 +243,23 @@ window.TD_DATA = (function () {
         { x: 555, y: 846 }, { x: 400, y: 846 }
       ],
       pads: [
-        { id: 0, x: 272, y: 262, rune: "vanguard", tag: "門左破陣位" },
-        { id: 1, x: 405, y: 382, rune: "watch",    tag: "池北瞭望台" },
-        { id: 2, x: 234, y: 486, rune: "swift",    tag: "池西疾風位" },
-        { id: 3, x: 76,  y: 360, rune: "lone",     tag: "西竹孤峰台" },
-        { id: 4, x: 238, y: 604, rune: "normal",   tag: "西南彎道樞" },
-        { id: 5, x: 400, y: 616, rune: "nexus",    tag: "荷池聚靈台" },
-        { id: 6, x: 564, y: 606, rune: "swift",    tag: "池東疾風位" },
-        { id: 7, x: 386, y: 746, rune: "normal",   tag: "祭壇北衛位" },
-        { id: 8, x: 572, y: 756, rune: "choke",    tag: "東南斷後位" }
+        { id: 0, x: 272, y: 262, rune: "vanguard", tag: "門左破陣" },
+        { id: 1, x: 405, y: 382, rune: "watch",    tag: "池北瞭望" },
+        { id: 2, x: 234, y: 486, rune: "swift",    tag: "池西疾風" },
+        { id: 3, x: 76,  y: 360, rune: "lone",     tag: "西竹孤峰" },
+        { id: 4, x: 238, y: 604, rune: "normal",   tag: "西南彎道" },
+        { id: 5, x: 400, y: 616, rune: "nexus",    tag: "荷池聚靈" },
+        { id: 6, x: 564, y: 606, rune: "swift",    tag: "池東疾風" },
+        { id: 7, x: 386, y: 746, rune: "normal",   tag: "祭壇北衛" },
+        { id: 8, x: 572, y: 756, rune: "choke",    tag: "東南咽喉" }
       ],
       slipZones: [],
       waves: makeWaves("courtyard")
     },
     {
-      id: "bathhouse",
-      index: 2,
-      name: "第二關・汜水關濕滑澡堂",
-      shortName: "汜水關",
-      mapSprite: "map_bathhouse",
-      unlocked: true,
-      startGold: 225,
-      themeDesc: "單一穿泡九曲澡堂！敵軍沿石板依序踩過三處泡泡滑道（加速 +40%、受⚡雷傷 +45%），讓諸葛亮站聚靈台引雷、張飛守泡口卡死暴衝敵軍！",
-      mechanicLabel: "🫧 泡泡滑道：移速 +40% · ⚡雷傷＆引雷炸裂 +45%",
+      id: "bathhouse", index: 2, name: "第二關・汜水關澡堂", shortName: "汜水關",
+      mapSprite: "map_bathhouse", unlocked: true, startGold: 225,
+      mechanicLabel: "🫧 泡泡滑道｜敵速 +40% · ⚡雷傷 +45%",
       mechanicType: "bath",
       path: [
         { x: 400, y: 235 }, { x: 400, y: 348 }, { x: 288, y: 395 },
@@ -318,15 +268,15 @@ window.TD_DATA = (function () {
         { x: 276, y: 838 }, { x: 400, y: 846 }
       ],
       pads: [
-        { id: 0, x: 282, y: 302, rune: "vanguard", tag: "門左破盾位" },
-        { id: 1, x: 495, y: 368, rune: "swift",    tag: "門右疾風位" },
-        { id: 2, x: 210, y: 484, rune: "watch",    tag: "西廊瞭望台" },
-        { id: 3, x: 374, y: 548, rune: "nexus",    tag: "泉畔聚靈台" },
-        { id: 4, x: 548, y: 536, rune: "normal",   tag: "東廊轉角樞" },
-        { id: 5, x: 728, y: 448, rune: "lone",     tag: "東竹孤峰台" },
-        { id: 6, x: 344, y: 732, rune: "choke",    tag: "泡口斷後位" },
-        { id: 7, x: 564, y: 744, rune: "watch",    tag: "東南瞭望台" },
-        { id: 8, x: 124, y: 782, rune: "normal",   tag: "西南守壇位" }
+        { id: 0, x: 282, y: 302, rune: "vanguard", tag: "門左破陣" },
+        { id: 1, x: 495, y: 368, rune: "swift",    tag: "門右疾風" },
+        { id: 2, x: 210, y: 484, rune: "watch",    tag: "西廊瞭望" },
+        { id: 3, x: 374, y: 548, rune: "nexus",    tag: "泉畔聚靈" },
+        { id: 4, x: 548, y: 536, rune: "normal",   tag: "東廊彎道" },
+        { id: 5, x: 728, y: 448, rune: "lone",     tag: "東竹孤峰" },
+        { id: 6, x: 344, y: 732, rune: "choke",    tag: "泡口咽喉" },
+        { id: 7, x: 564, y: 744, rune: "watch",    tag: "東南瞭望" },
+        { id: 8, x: 124, y: 782, rune: "normal",   tag: "西南守衛" }
       ],
       slipZones: [
         { x: 288, y: 395, r: 54 },
@@ -335,35 +285,12 @@ window.TD_DATA = (function () {
       ],
       waves: makeWaves("bathhouse")
     },
-    {
-      id: "xingyang",
-      index: 3,
-      name: "第三關・滎陽城長橋關隘",
-      shortName: "滎陽城",
-      unlocked: false,
-      themeDesc: "跨河長橋與高台箭樓陣（籌備中）。",
-      mechanicLabel: "🌉 籌備中：新戰場地形"
-    },
-    {
-      id: "luoyang",
-      index: 4,
-      name: "第四關・洛陽夜燈機關街",
-      shortName: "洛陽街",
-      unlocked: false,
-      themeDesc: "夜市花燈長街內建可手動觸發的「滾木礌石」互動機關（籌備中）。",
-      mechanicLabel: "🏮 籌備中：主動環境機關"
-    }
-  ];
-
-  const BONDS = [
-    { id: "taoyuan", name: "桃園三結義", desc: "關羽＋張飛＋劉備同場：全體攻 +14%；鄰位升級金絆：全體攻 +24%、暴擊 +12%，關羽與張飛每 3 擊爆發青龍連攜！" },
-    { id: "tigers",  name: "蜀漢虎將",   desc: "關羽／趙雲／張飛任 2 位以上相鄰：攻速 +18%、對護盾傷害 +30%。" },
-    { id: "wolong",  name: "臥龍神算",   desc: "諸葛亮與任一友軍相鄰：諸葛亮雷傷 +22%，鄰位友軍攻速 +15% 並共享反隱！" },
-    { id: "wushuang",name: "無雙鬼神",   desc: "呂布放孤峰無鄰居時【獨行無雙】攻速 +30%（疊加孤峰暴傷 +35%）；與劉備相鄰則斬殺線升至 28%。" }
+    { id: "xingyang", index: 3, name: "第三關・滎陽城長橋", shortName: "滎陽城", unlocked: false, mechanicLabel: "🌉 籌備中" },
+    { id: "luoyang",  index: 4, name: "第四關・洛陽夜燈街", shortName: "洛陽街", unlocked: false, mechanicLabel: "🏮 籌備中" }
   ];
 
   return {
-    MAP_W, MAP_H, ECON, RUNES, HEROES, FORGE_ITEMS, ENEMIES, STAGES, BONDS,
+    MAP_W, MAP_H, ECON, RUNES, CARDS, HEROES, FORGE_ITEMS, ENEMIES, STAGES,
     getStage: (id) => STAGES.find(s => s.id === id) || STAGES[0]
   };
 })();
