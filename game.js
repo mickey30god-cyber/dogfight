@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v3.1 — 極簡清晰介面 × RO 怪物掉卡雙卡槽
+   犬關羽：墨影塔防 v3.2 — 極簡清晰介面 × RO 怪物掉卡雙卡槽
    ========================================================= */
 (function () {
   window.onerror = function (msg, url, line) {
@@ -14,8 +14,8 @@
   const ART = window.TD_ART;
   const { MAP_W, MAP_H, ECON, EXP_TABLE, WEAPON_TIERS, RELICS, CARDS, HEROES, ENEMIES, STAGES, makeEndlessWave } = DATA;
 
-  const SAVE_KEY = "dogGuanyu_run_v31";
-  const CAMP_KEY = "dogGuanyu_campaign_v31";
+  const SAVE_KEY = "dogGuanyu_run_v32";
+  const CAMP_KEY = "dogGuanyu_campaign_v32";
   const LB_KEY = "dogGuanyu_lb_v30";
   const NICK_KEY = "dogGuanyu_nick_v30";
 
@@ -149,7 +149,7 @@
     speed: 1,
     paused: false,
     soundEnabled: true,
-    shakeEnabled: true,
+    shakeEnabled: false,
     fps30: false,
     time: 0,
     shakeTime: 0,
@@ -376,7 +376,7 @@
 
   function makeSerializableState() {
     return {
-      v: 31,
+      v: 32,
       stageId: state.stageId,
       gold: Math.floor(state.gold),
       hp: state.hp,
@@ -388,7 +388,7 @@
       relics: [...state.relics],
       endlessMode: !!state.endlessMode,
       towers: state.towers.map(t => ({
-        padId: t.padId, heroId: t.heroId, level: t.level, weaponTier: t.weaponTier || 0, skills: { ...t.skills },
+        padId: t.padId, heroId: t.heroId, level: t.level, weaponTier: t.weaponTier || 0, skills: { ...t.skills }, ultChoice: t.ultChoice || null,
         cards: [...t.cards], rage: Math.round(t.rage || 0),
         exp: Math.round(t.exp || 0), spent: t.spent, fought: t.fought, totalDmg: Math.round(t.totalDmg), kills: t.kills
       }))
@@ -445,12 +445,12 @@
 
   function exportSaveCode() {
     const snap = state.phase === "battle" && state.waveSnapshot ? state.waveSnapshot : makeSerializableState();
-    return "DG31-" + btoa(unescape(encodeURIComponent(JSON.stringify(snap))));
+    return "DG32-" + btoa(unescape(encodeURIComponent(JSON.stringify(snap))));
   }
 
   function importSaveCode(code) {
     try {
-      const clean = code.trim().replace(/^DG(?:1[6-9]|2[0-9]|3[01])-/, "");
+      const clean = code.trim().replace(/^DG(?:1[6-9]|2[0-9]|3[0-2])-/, "");
       const obj = JSON.parse(decodeURIComponent(escape(atob(clean))));
       if (applySerializableState(obj)) {
         autoSave(); showToast("💾 存檔讀取成功！"); return true;
@@ -482,6 +482,7 @@
       exp: restore ? (restore.exp || 0) : 0,
       weaponTier: restore ? (restore.weaponTier || 0) : 0,
       skills: restore && restore.skills ? { ...restore.skills } : { 3: null, 6: null, 9: null },
+      ultChoice: restore ? (restore.ultChoice || null) : null,
       hasPendingSkill: false,
       rage: restore ? (restore.rage || 0) : 0,
       ultFrenzyTimer: 0,
@@ -522,56 +523,109 @@
     return idx < state.stage.waves.length ? state.stage.waves[idx] : makeEndlessWave(idx);
   }
 
-  // v3.1 六大犬將專屬【無雙奧義】釋放引擎
+  // v3.2 六大犬將專屬【無雙奧義】釋放引擎
   function castUltimate(t) {
     if (!t || (t.rage || 0) < 100 || state.phase === "over") return false;
     const h = HEROES[t.heroId];
+    const ch = t.ultChoice || "A";
+    const uInfo = (h.ults && h.ults[ch]) ? h.ults[ch] : h.ult;
     t.rage = Math.min(80, t.cardUltRefund || 0);
     t.atkAnim = 1.0;
     playSfx("combo");
-    triggerShake(7.5);
     addRing(t.x, t.y - 20, 110, "#ffe46b", 5);
-    addFloatText(t.x, t.y - 122, `⚡ ${h.ult.name}!`, "#ffe66d", 17, true);
+    addFloatText(t.x, t.y - 122, `⚡ ${uInfo.name}!`, "#ffe66d", 17, true);
 
-    const alive = state.enemies.filter(e => !e.dead);
+    const alive = state.enemies.filter(e => !e.dead && e.spawnInvuln <= 0);
+    const pickBossOrStrong = () => {
+      if (!alive.length) return null;
+      const bosses = alive.filter(e => ENEMIES[e.type].boss);
+      const pool = bosses.length ? bosses : alive;
+      return [...pool].sort((a, b) => (b.hp + b.shield) - (a.hp + a.shield))[0];
+    };
 
     if (t.heroId === "guanyu") {
-      // 青龍偃月破：超大範圍 420% 真傷 + 破甲 70%
-      const rad = 360;
-      addRing(t.x, t.y, rad, "#4dffaa", 6);
-      state.skillFx.push({ kind: "crescent", x: t.x, y: t.y - 20, angle: t.facing > 0 ? 0 : Math.PI, radius: 190, dragon: true, life: 0.45, maxLife: 0.45 });
-      let ultHit = 0;
-      for (const e of alive) {
-        if (ultHit >= 14) break;
-        if (Math.hypot(e.x - t.x, e.y - t.y) <= rad) { ultHit++;
-          e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 6.0);
-          e.armorBreakVal = Math.max(e.armorBreakVal, 0.70);
-          damageEnemy(e, t.effDmg * 3.8, "true", t, true, { silent: true, shredShield: true });
+      if (ch === "B") {
+        // 單騎武聖斬：鎖王重劈 900% 真傷 + 碎盾 + 暈 1.8 秒
+        const boss = pickBossOrStrong();
+        if (boss) {
+          state.skillFx.push({ kind: "crescent", x: boss.x, y: boss.y - 20, angle: 0, radius: 120, dragon: true, life: 0.42, maxLife: 0.42 });
+          boss.stunTimer = Math.max(boss.stunTimer, 1.8);
+          boss.armorBrokenTimer = Math.max(boss.armorBrokenTimer, 8.0);
+          boss.armorBreakVal = Math.max(boss.armorBreakVal, 0.75);
+          damageEnemy(boss, t.effDmg * 9.0, "true", t, true, { shredShield: true });
+        }
+      } else {
+        const rad = 360;
+        addRing(t.x, t.y, rad, "#4dffaa", 6);
+        state.skillFx.push({ kind: "crescent", x: t.x, y: t.y - 20, angle: t.facing > 0 ? 0 : Math.PI, radius: 190, dragon: true, life: 0.45, maxLife: 0.45 });
+        let ultHit = 0;
+        for (const e of alive) {
+          if (ultHit >= 14) break;
+          if (Math.hypot(e.x - t.x, e.y - t.y) <= rad) {
+            ultHit++;
+            e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 6.0);
+            e.armorBreakVal = Math.max(e.armorBreakVal, 0.70);
+            damageEnemy(e, t.effDmg * 3.8, "true", t, true, { silent: true, shredShield: true });
+          }
         }
       }
     } else if (t.heroId === "zhaoyun") {
-      // 七進七出：6 秒極速爆發 + 立刻貫穿全屏銀槍斬
-      t.ultFrenzyTimer = 6.0;
-      addRing(t.x, t.y, 180, "#66ccff", 5);
-      for (const e of alive.slice(0, 8)) {
-        const ang = Math.atan2(e.y - t.y, e.x - t.x);
-        state.skillFx.push({ kind: "spearThrust", x: t.x, y: t.y - 44, angle: ang, len: Math.hypot(e.x - t.x, e.y - t.y) + 30, life: 0.24, maxLife: 0.24 });
-        damageEnemy(e, t.effDmg * 2.2, "phys", t, true, { silent: true, shredShield: true });
+      if (ch === "B") {
+        // 龍膽破王槍：鎖王連刺 5 槍共 820% 傷 + 超強碎盾
+        const boss = pickBossOrStrong();
+        if (boss) {
+          for (let i = 0; i < 5; i++) {
+            const ang = Math.atan2(boss.y - t.y, boss.x - t.x) + (i - 2) * 0.08;
+            state.skillFx.push({ kind: "spearThrust", x: t.x, y: t.y - 44, angle: ang, len: Math.hypot(boss.x - t.x, boss.y - t.y) + 40, life: 0.25, maxLife: 0.25 });
+            damageEnemy(boss, t.effDmg * 1.64, "phys", t, i === 0, { silent: i > 0, shredShield: true });
+          }
+        }
+      } else {
+        t.ultFrenzyTimer = 5.5;
+        addRing(t.x, t.y, 180, "#66ccff", 5);
+        for (const e of alive.slice(0, 8)) {
+          const ang = Math.atan2(e.y - t.y, e.x - t.x);
+          state.skillFx.push({ kind: "spearThrust", x: t.x, y: t.y - 44, angle: ang, len: Math.hypot(e.x - t.x, e.y - t.y) + 30, life: 0.24, maxLife: 0.24 });
+          damageEnemy(e, t.effDmg * 2.2, "phys", t, true, { silent: true, shredShield: true });
+        }
       }
     } else if (t.heroId === "zhangfei") {
-      // 長坂斷橋吼：全場震暈 2 秒 + 100% 封療 + 破隱 + 重擊
-      addRing(400, 500, 420, "#ff7844", 6);
-      state.skillFx.push({ kind: "groundSlam", x: t.x, y: t.y, radius: 260, seed: 1.2, life: 0.48, maxLife: 0.48 });
-      for (const e of alive) {
-        e.stunTimer = Math.max(e.stunTimer, 2.0);
-        e.antiHealTimer = Math.max(e.antiHealTimer, 6.0);
-        e.antiHealPct = 1.0;
-        if (e.stealth) { e.revealed = true; e.revealTimer = Math.max(e.revealTimer, 6.0); }
-        damageEnemy(e, t.effDmg * 2.4, "phys", t, false, { silent: true });
+      if (ch === "B") {
+        // 萬夫裂地吼：重鎚王 720% 真傷 + 暈 3 秒 + 100% 封療 8 秒
+        const boss = pickBossOrStrong();
+        if (boss) {
+          state.skillFx.push({ kind: "groundSlam", x: boss.x, y: boss.y, radius: 165, seed: 2.1, life: 0.45, maxLife: 0.45 });
+          boss.stunTimer = Math.max(boss.stunTimer, 3.0);
+          boss.antiHealTimer = Math.max(boss.antiHealTimer, 8.0);
+          boss.antiHealPct = 1.0;
+          damageEnemy(boss, t.effDmg * 7.2, "true", t, true, { shredShield: true });
+        }
+      } else {
+        addRing(400, 720, 420, "#ff7844", 6);
+        state.skillFx.push({ kind: "groundSlam", x: t.x, y: t.y, radius: 260, seed: 1.2, life: 0.48, maxLife: 0.48 });
+        for (const e of alive) {
+          e.stunTimer = Math.max(e.stunTimer, 2.0);
+          e.antiHealTimer = Math.max(e.antiHealTimer, 6.0);
+          e.antiHealPct = 1.0;
+          if (e.stealth) { e.revealed = true; e.revealTimer = Math.max(e.revealTimer, 6.0); }
+          damageEnemy(e, t.effDmg * 2.4, "phys", t, false, { silent: true });
+        }
       }
     } else if (t.heroId === "zhuge") {
-      // 七星落雷陣：全場 10 道天雷 + 全體感電緩速
-      if (alive.length > 0) {
+      if (ch === "B") {
+        // 八陣天牢雷：鎖王連轟 5 道天雷共 780% 傷 + 易傷 +50% 6 秒
+        const boss = pickBossOrStrong();
+        if (boss) {
+          boss.vulnTimer = Math.max(boss.vulnTimer, 6.0);
+          boss.vulnMult = Math.max(boss.vulnMult, 1.50);
+          boss.shockTimer = Math.max(boss.shockTimer, 6.0);
+          boss.shockSource = t;
+          for (let i = 0; i < 5; i++) {
+            state.beams.push({ x1: boss.x + (i - 2) * 18, y1: boss.y - 240, x2: boss.x, y2: boss.y - 24, color: "#7ce8ff", width: 6.5, jagged: true, life: 0.34, maxLife: 0.34 });
+            damageEnemy(boss, t.effDmg * 1.56, "lightning", t, i === 0, { silent: i > 0 });
+          }
+        }
+      } else if (alive.length > 0) {
         for (let i = 0; i < 10; i++) {
           const e = alive[i % alive.length];
           if (e.dead) continue;
@@ -584,24 +638,48 @@
         }
       }
     } else if (t.heroId === "lubu") {
-      // 無雙天下：鎖定最強／頭目連降 3 記超巨真傷畫戟
-      const sorted = [...alive].sort((a, b) => (b.hp + b.shield) - (a.hp + a.shield));
-      for (let i = 0; i < 3 && sorted.length > 0; i++) {
-        const tgt = sorted[0].dead ? sorted.find(x => !x.dead) : sorted[0];
-        if (!tgt) break;
-        state.beams.push({ x1: tgt.x + (i - 1) * 18, y1: tgt.y - 250, x2: tgt.x, y2: tgt.y - 20, color: "#ff2a4b", width: 8, jagged: false, life: 0.32, maxLife: 0.32 });
-        state.skillFx.push({ kind: "halberdCross", x: tgt.x, y: tgt.y - 28, radius: 85, life: 0.40, maxLife: 0.40 });
-        damageEnemy(tgt, t.effDmg * 3.1, "true", t, true, { silent: i > 0, shredShield: true });
+      if (ch === "B") {
+        // 鬼神滅世戟：大範圍 6 道猩紅真傷戟
+        const targets = alive.slice(0, 10);
+        for (let i = 0; i < Math.min(6, targets.length); i++) {
+          const tgt = targets[i];
+          state.beams.push({ x1: tgt.x, y1: tgt.y - 240, x2: tgt.x, y2: tgt.y - 20, color: "#ff2a4b", width: 6.5, jagged: false, life: 0.30, maxLife: 0.30 });
+          state.skillFx.push({ kind: "halberdCross", x: tgt.x, y: tgt.y - 28, radius: 75, life: 0.36, maxLife: 0.36 });
+          damageEnemy(tgt, t.effDmg * 2.9, "true", t, true, { silent: i > 0, shredShield: true });
+        }
+      } else {
+        const sorted = [...alive].sort((a, b) => (b.hp + b.shield) - (a.hp + a.shield));
+        for (let i = 0; i < 3 && sorted.length > 0; i++) {
+          const tgt = sorted[0].dead ? sorted.find(x => !x.dead) : sorted[0];
+          if (!tgt) break;
+          state.beams.push({ x1: tgt.x + (i - 1) * 18, y1: tgt.y - 250, x2: tgt.x, y2: tgt.y - 20, color: "#ff2a4b", width: 8, jagged: false, life: 0.32, maxLife: 0.32 });
+          state.skillFx.push({ kind: "halberdCross", x: tgt.x, y: tgt.y - 28, radius: 85, life: 0.40, maxLife: 0.40 });
+          damageEnemy(tgt, t.effDmg * 3.1, "true", t, true, { silent: i > 0, shredShield: true });
+        }
       }
     } else if (t.heroId === "liubei") {
-      // 仁德天降：+🍖45 + 全軍 6 秒 +35% 攻 + 周圍補 30% 怒氣
-      state.gold += 45;
-      state.teamAtkBuffTimer = Math.max(state.teamAtkBuffTimer, 6.0);
-      addFloatText(t.x, t.y - 80, "+🍖45 全軍振奮!", "#ffe46b", 15, true);
-      state.skillFx.push({ kind: "benevolenceWave", x: t.x, y: t.y, radius: 320, life: 0.65, maxLife: 0.65 });
-      for (const ally of state.towers) {
-        if (ally.id !== t.id && Math.hypot(ally.x - t.x, ally.y - t.y) <= t.effAuraRange + 60) {
-          ally.rage = Math.min(100, (ally.rage || 0) + 30);
+      if (ch === "B") {
+        // 漢帝討逆令：全軍攻+45% & 速+25%(7秒)・鄰位補50%怒
+        state.teamAtkBuffTimer = Math.max(state.teamAtkBuffTimer, 7.0);
+        addFloatText(t.x, t.y - 80, "全軍討逆狂熱!", "#ffe46b", 15, true);
+        state.skillFx.push({ kind: "benevolenceWave", x: t.x, y: t.y, radius: 360, life: 0.65, maxLife: 0.65 });
+        for (const ally of state.towers) {
+          if (ally.id !== t.id) {
+            ally.moveBoostTimer = Math.max(ally.moveBoostTimer || 0, 7.0);
+            if (Math.hypot(ally.x - t.x, ally.y - t.y) <= t.effAuraRange + 80) {
+              ally.rage = Math.min(100, (ally.rage || 0) + 50);
+            }
+          }
+        }
+      } else {
+        state.gold += 45;
+        state.teamAtkBuffTimer = Math.max(state.teamAtkBuffTimer, 6.0);
+        addFloatText(t.x, t.y - 80, "+🍖45 全軍振奮!", "#ffe46b", 15, true);
+        state.skillFx.push({ kind: "benevolenceWave", x: t.x, y: t.y, radius: 320, life: 0.65, maxLife: 0.65 });
+        for (const ally of state.towers) {
+          if (ally.id !== t.id && Math.hypot(ally.x - t.x, ally.y - t.y) <= t.effAuraRange + 60) {
+            ally.rage = Math.min(100, (ally.rage || 0) + 30);
+          }
         }
       }
     }
@@ -698,7 +776,7 @@
     }
     if (tigerIds.size >= 2) activeBadges.push({ text: "🐯 蜀漢虎將｜速+14% 破盾+25%", gold: true });
 
-    // v3.1 修正：臥龍神算不再免費讓全隊反隱（防止 1 隻物理將包辦全場），改為大幅強化引雷連攜 +35%！
+    // v3.2 修正：臥龍神算不再免費讓全隊反隱（防止 1 隻物理將包辦全場），改為大幅強化引雷連攜 +35%！
     const wolongIds = new Set();
     for (const t of towers) {
       if (t.heroId !== "zhuge") continue;
@@ -722,7 +800,7 @@
     }
     if (lubuBadge) activeBadges.push({ text: lubuBadge, gold: true });
 
-    // v3.1 平衡核心：採用「加法分桶＋攻速合理上限」，杜絕 1 隻趙雲攻速 14.2/s 堵門秒殺！
+    // v3.2 平衡核心：採用「加法分桶＋攻速合理上限」，杜絕 1 隻趙雲攻速 14.2/s 堵門秒殺！
     for (const t of towers) {
       const h = HEROES[t.heroId];
       const buffs = [];
@@ -958,7 +1036,7 @@
   function spawnEnemy(type) {
     const def = ENEMIES[type];
     const p0 = state.stage.path[0];
-    // v3.1 曲線：確保中後期必須鋪 8~15 隻犬將協同作戰！
+    // v3.2 曲線：確保中後期必須鋪 8~15 隻犬將協同作戰！
     const lateBoost = state.waveIdx >= 8 ? 1.18 : 1.0;
     const waveScale = Math.pow(1.23, state.waveIdx) * lateBoost * (state.stage.hpScale || 1.0);
     const maxHp = Math.round(def.hp * waveScale);
@@ -1005,10 +1083,7 @@
   // =========================================================
   // 戰鬥運算 + RO 掉卡掉落判定
   // =========================================================
-  function triggerShake(power) {
-    if (!state.shakeEnabled) return;
-    state.shakeTime = 0.22; state.shakePower = Math.max(state.shakePower, power);
-  }
+  function triggerShake() { /* 螢幕震動已依玩家要求取消 */ }
 
   function addFloatText(x, y, text, color, size, big) {
     state.floatTexts.push({
@@ -1059,7 +1134,7 @@
 
     if (e.spawnInvuln > 0) return;
 
-    // v3.1 RO 靈魂卡片質變觸發（僅限普攻/非連鎖遞迴觸發）
+    // v3.2 RO 靈魂卡片質變觸發（僅限普攻/非連鎖遞迴觸發）
     const cp = tower ? tower.cardPassives : null;
     if (cp) {
       // 🐱 影爪黑貓卡：對潛行或高速怪 +65% 傷害
@@ -1275,7 +1350,7 @@
     addFloatText(e.x, e.y - 30, `+🍖${reward}`, "#ffdf6e", 13, false);
     addSparks(e.x, e.y - 28, def.boss ? "#ff8844" : "#f6c95b", def.boss ? 24 : 8);
 
-    // v3.1 RO 怪物掉卡判定！
+    // v3.2 RO 怪物掉卡判定！
     if (killer) {
       const rGain = (def.boss ? 28 : 5.5) * (hasRelic("r_rage") ? 1.45 : 1.0) * (1 + (killer.cardRageBonus || 0));
       killer.rage = Math.min(100, (killer.rage || 0) + rGain);
@@ -1685,8 +1760,8 @@
       }
     }
 
-    // v3.1 波次連續開關：整備期自動倒數開下一波（彈窗打開時自動暫停不干擾選錦囊！）
-    if (state.phase === "prep" && state.autoWave && modalOverlay.classList.contains("hidden") && endOverlay.classList.contains("hidden")) {
+    // v3.2 波次連續開關：整備期自動倒數開下一波（彈窗打開時自動暫停不干擾選錦囊！）
+    if (state.phase === "prep" && state.autoWave && state.waveIdx > 0 && modalOverlay.classList.contains("hidden") && endOverlay.classList.contains("hidden")) {
       if (state.autoWaveTimer <= 0) state.autoWaveTimer = ECON.autoWaveDelay;
       state.autoWaveTimer -= dt;
       if (state.autoWaveTimer <= 0) {
@@ -2163,17 +2238,30 @@
         <button id="btnSell" class="primaryBtn danger">♻️ +🍖${refundGold}</button>
       </div>
 
-      <div class="ultBox">
-        <div class="ultTop">
-          <span>⚡ 奧義【${h.ult.name}】</span>
-          <button id="btnToggleAutoUlt" class="ultAutoBtn ${state.autoUlt ? "on" : ""}">自動：${state.autoUlt ? "開" : "關"}</button>
+      ${(!tower.ultChoice && h.ults) ? `
+        <div class="ultPickCard">
+          <div class="ultPickTitle">⚡ 選擇無雙技能（2 選 1・遇王必備）</div>
+          <div class="ultPickRow">
+            <button class="ultPickBtn" data-ult-ch="A"><b>${h.ults.A.name}</b><span>${h.ults.A.stat}</span></button>
+            <button class="ultPickBtn" data-ult-ch="B"><b>${h.ults.B.name}</b><span>${h.ults.B.stat}</span></button>
+          </div>
         </div>
-        <div class="ultDesc">${h.ult.stat}</div>
-        <div class="ultRow">
-          <div class="ultBarTrack"><div class="ultBarFill ${ultReady ? "ready" : ""}" style="width:${rageVal}%"></div></div>
-          <button id="btnCastUlt" class="ultCastBtn" ${ultReady ? "" : "disabled"}>${ultReady ? "⚡ 釋放!" : rageVal + "%"}</button>
+      ` : `
+        <div class="ultBox">
+          <div class="ultTop">
+            <span>⚡ 無雙【${(h.ults && h.ults[tower.ultChoice || "A"] ? h.ults[tower.ultChoice || "A"] : h.ult).name}】</span>
+            <div style="display:flex;gap:4px">
+              ${h.ults ? `<button id="btnSwitchUlt" class="ultSwitchBtn">切換</button>` : ""}
+              <button id="btnToggleAutoUlt" class="ultAutoBtn ${state.autoUlt ? "on" : ""}">自動：${state.autoUlt ? "開" : "關"}</button>
+            </div>
+          </div>
+          <div class="ultDesc">${(h.ults && h.ults[tower.ultChoice || "A"] ? h.ults[tower.ultChoice || "A"] : h.ult).stat}</div>
+          <div class="ultRow">
+            <div class="ultBarTrack"><div class="ultBarFill ${ultReady ? "ready" : ""}" style="width:${rageVal}%"></div></div>
+            <button id="btnCastUlt" class="ultCastBtn" ${ultReady ? "" : "disabled"}>${ultReady ? "⚡ 釋放!" : rageVal + "%"}</button>
+          </div>
         </div>
-      </div>
+      `}
 
       <div class="secLabel"><span>🃏 武器雙卡槽</span><span>背包 ${state.cardBag.length}</span></div>
       <div class="cardSlotRow">
@@ -2202,6 +2290,17 @@
     // 奧義施放 & 自動開關
     const bCast = document.getElementById("btnCastUlt");
     if (bCast) bCast.onclick = () => { if (castUltimate(tower)) closeDrawer(); };
+    drawerBody.querySelectorAll("[data-ult-ch]").forEach(btn => {
+      btn.onclick = () => {
+        tower.ultChoice = btn.dataset.ultCh;
+        playSfx("card");
+        const chosen = h.ults[tower.ultChoice];
+        showToast(`⚡ ${h.name} 裝備無雙【${chosen.name}】！`);
+        renderDrawer(); autoSave();
+      };
+    });
+    const bSwUlt = document.getElementById("btnSwitchUlt");
+    if (bSwUlt) bSwUlt.onclick = () => { tower.ultChoice = null; renderDrawer(); autoSave(); };
     const bAutoU = document.getElementById("btnToggleAutoUlt");
     if (bAutoU) bAutoU.onclick = () => {
       state.autoUlt = !state.autoUlt;
@@ -2594,9 +2693,12 @@
       bMenu.textContent = state.autoWave ? "🔁 連續出波：開" : "🔁 連續出波：關";
       bMenu.classList.toggle("on", state.autoWave);
     }
-    if (state.autoWave && state.phase === "prep") {
+    if (state.autoWave && state.phase === "prep" && state.waveIdx > 0) {
       state.autoWaveTimer = 0.6;
       showToast("🔁 連續出波已開啟！清場後自動接戰");
+    } else if (state.autoWave && state.waveIdx === 0) {
+      state.autoWaveTimer = 0;
+      showToast("🔁 連續出波已開啟！第一波請先佈陣後手動開戰");
     } else {
       state.autoWaveTimer = 0;
       showToast(state.autoWave ? "🔁 連續出波：開啟" : "⏸ 連續出波：關閉");
@@ -2652,11 +2754,6 @@
     state.soundEnabled = !state.soundEnabled;
     e.currentTarget.textContent = state.soundEnabled ? "🔊 音效開" : "🔇 靜音";
     e.currentTarget.classList.toggle("on", state.soundEnabled);
-  };
-  document.getElementById("btnShake").onclick = (e) => {
-    state.shakeEnabled = !state.shakeEnabled;
-    e.currentTarget.textContent = state.shakeEnabled ? "📳 震屏開" : "📳 震屏關";
-    e.currentTarget.classList.toggle("on", state.shakeEnabled);
   };
   document.getElementById("btnFps").onclick = (e) => {
     state.fps30 = !state.fps30;
@@ -2717,7 +2814,7 @@
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
       const obj = JSON.parse(raw);
-      if (obj && obj.v === 31) loaded = applySerializableState(obj);
+      if (obj && obj.v === 32) loaded = applySerializableState(obj);
     }
   } catch (e) {}
   if (!loaded) startStage("bamboo_zig", true);

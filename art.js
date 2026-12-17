@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v3.12 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v3.2 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -425,12 +425,7 @@ window.TD_ART = (function () {
     ctx.fillStyle = stage.mechanicType === "snow" ? "#1e2a34" : (stage.mechanicType === "maple" ? "#261b15" : "#1c251d");
     ctx.fillRect(0, 0, viewW, viewH);
 
-    let sx = 0, sy = 0;
-    if (state.shakeTime > 0 && state.shakeEnabled) {
-      const mag = state.shakePower * (state.shakeTime / 0.22);
-      sx = (Math.random() - 0.5) * 2 * mag;
-      sy = (Math.random() - 0.5) * 2 * mag;
-    }
+    const sx = 0, sy = 0;
 
     ctx.translate(cam.x + sx, cam.y + sy);
     ctx.scale(cam.scale, cam.scale);
@@ -774,7 +769,7 @@ window.TD_ART = (function () {
 
   function drawTower(ctx, t, state, time) {
     const sp = spriteCache[t.heroId];
-    const baseSize = 98 + Math.min(9, t.level - 1) * 3.8;
+    const baseSize = 82 + Math.min(9, t.level - 1) * 5.6;
     const bob = Math.sin(time * 3.4 + t.padId) * 2.5;
     const atkKick = t.atkAnim > 0 ? Math.sin(t.atkAnim * Math.PI) : 0;
     const lungeX = atkKick * 14 * t.facing;
@@ -795,11 +790,41 @@ window.TD_ART = (function () {
       ctx.beginPath(); ctx.ellipse(0, 0, 44 + Math.sin(time * 12) * 3, 25, 0, 0, Math.PI * 2); ctx.stroke();
     }
 
-    if (t.level >= 3) {
-      const aura = ctx.createRadialGradient(0, -32, 6, 0, -32, 54);
-      aura.addColorStop(0, t.level >= 5 ? "rgba(255, 224, 110, 0.36)" : "rgba(78, 212, 160, 0.26)");
-      aura.addColorStop(1, "rgba(255, 224, 110, 0)");
-      ctx.fillStyle = aura; ctx.beginPath(); ctx.arc(0, -32, 54, 0, Math.PI * 2); ctx.fill();
+    // v3.2 等級進化光環：Lv.2翠綠 / Lv.4碧青雙環 / Lv.7輝金陣法 / Lv.10無雙赤金神環
+    if (t.level >= 2) {
+      const lv = t.level;
+      const haloR = 36 + Math.min(9, lv - 1) * 3.2;
+      const pulse = 0.5 + 0.5 * Math.sin(time * (lv >= 7 ? 5 : 3.2) + t.padId);
+      const colMain = lv >= 10 ? "rgba(255, 92, 108, 0.42)"
+        : lv >= 7 ? "rgba(255, 216, 88, 0.40)"
+        : lv >= 4 ? "rgba(72, 208, 255, 0.34)"
+        : "rgba(78, 222, 152, 0.28)";
+      const colRing = lv >= 10 ? "#ff808e"
+        : lv >= 7 ? "#ffe066"
+        : lv >= 4 ? "#6ee2ff"
+        : "#68f0aa";
+      const aura = ctx.createRadialGradient(0, -28, 6, 0, -28, haloR + 18);
+      aura.addColorStop(0, colMain);
+      aura.addColorStop(1, "rgba(0, 0, 0, 0)");
+      ctx.fillStyle = aura;
+      ctx.beginPath(); ctx.arc(0, -28, haloR + 18, 0, Math.PI * 2); ctx.fill();
+
+      // 腳底旋轉等級光環
+      ctx.save();
+      ctx.scale(1, 0.56);
+      ctx.rotate(time * (lv >= 10 ? 2.2 : 1.2) + t.padId);
+      ctx.strokeStyle = colRing;
+      ctx.globalAlpha = 0.65 + pulse * 0.3;
+      ctx.lineWidth = lv >= 7 ? 3.2 : 2.2;
+      ctx.setLineDash(lv >= 7 ? [14, 8] : [10, 8]);
+      ctx.beginPath(); ctx.arc(0, 0, haloR, 0, Math.PI * 2); ctx.stroke();
+      if (lv >= 4) {
+        ctx.lineWidth = 1.6;
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 0.42 + pulse * 0.25;
+        ctx.beginPath(); ctx.arc(0, 0, haloR - 7, 0, Math.PI * 2); ctx.stroke();
+      }
+      ctx.restore();
     }
 
     ctx.fillStyle = "rgba(10, 18, 12, 0.38)";

@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v3.1 — 連續開波 × 大軍平衡重構 × 質變 RO 靈魂卡
+   犬關羽：墨影塔防 v3.2 — 連續開波 × 大軍平衡重構 × 質變 RO 靈魂卡
    ========================================================= */
 window.TD_DATA = (function () {
   const MAP_W = 800;
@@ -50,7 +50,7 @@ window.TD_DATA = (function () {
     { id: "r_crit",    icon: "👑", name: "無雙暴走", stat: "全軍暴擊率 +12%・暴擊傷害 +35%" }
   ];
 
-  // v3.1 RO 靈魂質變卡片（超稀有掉落，每張直接改變該犬將的戰鬥機制！）
+  // v3.2 RO 靈魂質變卡片（超稀有掉落，每張直接改變該犬將的戰鬥機制！）
   const CARDS = {
     card_rat: {
       id: "card_rat", name: "黃巾鼠兵卡", icon: "🐭", rarity: "common",
@@ -131,6 +131,10 @@ window.TD_DATA = (function () {
       tag: "🐉 破甲・5敵刀氣", combo: "掛50%破甲 → 趙雲/張飛 +25%傷",
       weapons: ["木柄刀", "精鋼刀", "秘銀偃月", "翡翠青龍刀", "無雙青龍戟"],
       ult: { name: "青龍偃月破", stat: "大範圍 380% 真傷・破甲 70%（最多14敵）" },
+      ults: {
+        A: { name: "青龍偃月破", stat: "範圍 380% 真傷・破甲 70%（清場破陣）" },
+        B: { name: "單騎武聖斬", stat: "鎖王重劈 900% 真傷＋碎盾＋暈 1.8 秒（斬王專武）" }
+      },
       cost: 65, color: "#22a86e",
       dmg: 46, range: 168, rate: 0.90, crit: 0.16, splash: 74, maxTargets: 5, armorBreak: 0.50, dmgType: "phys",
       skills: {
@@ -144,6 +148,10 @@ window.TD_DATA = (function () {
       tag: "⚡ 極速・3敵貫穿", combo: "碎盾 → 呂布自動跨場追擊",
       weapons: ["鐵頭槍", "精鋼長槍", "秘銀亮槍", "翡翠龍膽槍", "無雙涯角槍"],
       ult: { name: "七進七出", stat: "5.5秒攻速爆發・銀槍貫穿連斬碎盾" },
+      ults: {
+        A: { name: "七進七出", stat: "5.5秒攻速爆發・銀槍貫穿連斬碎盾" },
+        B: { name: "龍膽破王槍", stat: "鎖王連刺 5 槍共 820% 傷・額外碎盾 200%" }
+      },
       cost: 60, color: "#3888db",
       dmg: 20, range: 188, rate: 2.05, crit: 0.12, pierce: 3, dmgType: "phys",
       skills: {
@@ -157,6 +165,10 @@ window.TD_DATA = (function () {
       tag: "💥 暈眩・封療6敵", combo: "80%封療 · 打破甲 +25%傷",
       weapons: ["粗鐵矛", "精鋼蛇矛", "秘銀蛇矛", "翡翠丈八矛", "無雙破軍矛"],
       ult: { name: "長坂斷橋吼", stat: "全場震暈 2 秒・100%封療・破隱" },
+      ults: {
+        A: { name: "長坂斷橋吼", stat: "全場震暈 2 秒・100%封療・破隱" },
+        B: { name: "萬夫裂地吼", stat: "重鎚王 720% 真傷・暈 3 秒・100%封療 8 秒" }
+      },
       cost: 65, color: "#d94b2b",
       dmg: 50, range: 155, rate: 0.78, crit: 0.10, splash: 82, maxTargets: 6, stunChance: 0.34, antiHeal: 0.80, dmgType: "phys",
       skills: {
@@ -170,6 +182,10 @@ window.TD_DATA = (function () {
       tag: "👁️ 唯一天生反隱・感電", combo: "掛感電 → 物理命中引雷爆",
       weapons: ["竹紙扇", "白鶴羽扇", "秘銀羽扇", "翡翠八卦扇", "無雙七星扇"],
       ult: { name: "七星落雷陣", stat: "全場狂劈 10 道天雷・全體感電緩速" },
+      ults: {
+        A: { name: "七星落雷陣", stat: "全場狂劈 10 道天雷・全體感電緩速" },
+        B: { name: "八陣天牢雷", stat: "鎖王連轟 5 道天雷共 780% 傷・易傷+50% 6秒" }
+      },
       cost: 75, color: "#228be6",
       dmg: 31, range: 215, rate: 1.00, crit: 0.10, chain: 4, trueSight: true, slow: 0.34, dmgType: "lightning",
       skills: {
@@ -183,6 +199,10 @@ window.TD_DATA = (function () {
       tag: "⚔️ 真傷・斬殺特種", combo: "獨行速+25% · 碎盾自動落戟",
       weapons: ["短鐵戟", "精鋼月戟", "秘銀畫戟", "翡翠方天戟", "無雙鬼神戟"],
       ult: { name: "無雙天下", stat: "鎖定最強／頭目連降 3 記超巨真傷戟" },
+      ults: {
+        A: { name: "無雙天下", stat: "鎖王連降 3 記超巨真傷戟（共 930% 真傷）" },
+        B: { name: "鬼神滅世戟", stat: "大範圍 6 道猩紅真傷戟（最多10敵・破盾）" }
+      },
       cost: 85, color: "#b0253f",
       dmg: 92, range: 240, rate: 0.56, crit: 0.24, executePct: 0.18, dmgType: "true",
       skills: {
@@ -196,6 +216,10 @@ window.TD_DATA = (function () {
       tag: "✨ 光環・招財增援", combo: "周圍+22%攻/+16%速 · 殺敵+🍖1",
       weapons: ["木雙劍", "精鋼雙劍", "秘銀雌雄劍", "翡翠仁德劍", "無雙漢帝劍"],
       ult: { name: "仁德天降", stat: "+🍖45 · 全軍攻+30%(6秒)・鄰位補30%怒" },
+      ults: {
+        A: { name: "仁德天降", stat: "+🍖45 · 全軍攻+30%(6秒)・鄰位補30%怒" },
+        B: { name: "漢帝討逆令", stat: "全軍攻+45% & 速+25%(7秒)・鄰位補50%怒" }
+      },
       cost: 60, color: "#e09f24",
       dmg: 14, range: 215, rate: 0.90, crit: 0.08, auraAtk: 0.22, auraSpd: 0.16, goldBonus: 1, dmgType: "phys",
       skills: {
