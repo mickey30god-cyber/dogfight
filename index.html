@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1e241d">
-<title>犬關羽：墨影塔防・武聖鍛煉錄 v1.6</title>
-<link rel="stylesheet" href="style.css?v=1.6">
+<title>犬關羽：墨影塔防・武聖鍛煉錄 v1.7</title>
+<link rel="stylesheet" href="style.css?v=1.7">
 </head>
 <body>
 <div id="errBanner" role="alert"></div>
@@ -25,7 +25,7 @@
           <span id="stageNameShort">東嶺關</span>
         </button>
         <div class="resPill gold" title="肉乾（經濟）">
-          <span class="ico">🍖</span><b id="valGold">190</b>
+          <span class="ico">🍖</span><b id="valGold">200</b>
         </div>
         <div class="resPill hp" title="祭壇氣血">
           <span class="ico">❤️</span><b id="valHp">20</b>
@@ -47,7 +47,7 @@
       </div>
     </header>
 
-    <!-- 左上狀態浮動列（羈絆 + 連勝利息 + 下波預警） -->
+    <!-- 左上狀態浮動列（羈絆 + 連勝利息 + 下波路線預警） -->
     <div id="hudLeft">
       <div id="bondBar"></div>
       <div id="econPill" class="econPill">🔥 0連無傷 · 息 +🍖0/40</div>
@@ -58,6 +58,12 @@
     <div id="camCtrl">
       <button id="btnZoomCycle" class="camBtn" title="切換視野倍率">🔍 1.0x</button>
       <button id="btnCamReset" class="camBtn" title="視野歸位">🔄</button>
+    </div>
+
+    <!-- 移動／調度模式提示條 -->
+    <div id="moveBanner" class="moveBanner hidden">
+      <span id="moveBannerText">🔄 請點選要移動或互換的目標翡翠石座</span>
+      <button id="btnCancelMove" class="cancelMoveBtn">取消</button>
     </div>
 
     <!-- 底部浮動動作列 -->
@@ -117,8 +123,8 @@
   </div>
 </div>
 
-<script src="data.js?v=1.6"></script>
-<script src="art.js?v=1.6"></script>
-<script src="game.js?v=1.6"></script>
+<script src="data.js?v=1.7"></script>
+<script src="art.js?v=1.7"></script>
+<script src="game.js?v=1.7"></script>
 </body>
 </html>
