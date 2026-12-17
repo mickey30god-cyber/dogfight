@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v3.5 — 極簡清晰介面 × RO 怪物掉卡雙卡槽
+   犬關羽：墨影塔防 v3.6 — 極簡清晰介面 × RO 怪物掉卡雙卡槽
    ========================================================= */
 (function () {
   window.onerror = function (msg, url, line) {
@@ -14,6 +14,7 @@
   const ART = window.TD_ART;
   const { MAP_W, MAP_H, ECON, EXP_TABLE, WEAPON_TIERS, RELICS, CARDS, HEROES, ENEMIES, STAGES, makeEndlessWave } = DATA;
 
+  const APP_VERSION = window.TD_APP_VERSION || "v3.6";
   const SAVE_KEY = "dogGuanyu_run_v32";
   const CAMP_KEY = "dogGuanyu_campaign_v32";
   const LB_KEY = "dogGuanyu_lb_v30";
@@ -108,6 +109,7 @@
   const endOverlay = document.getElementById("endOverlay");
   const moveBanner = document.getElementById("moveBanner");
   const moveBannerText = document.getElementById("moveBannerText");
+  const titleScreen = document.getElementById("titleScreen");
 
   let audioCtx = null;
   function playSfx(type) {
@@ -176,6 +178,7 @@
     streak: 0,
     leakedThisWave: false,
     speed: 1,
+    inTitle: true,
     paused: false,
     soundEnabled: true,
     shakeEnabled: false,
@@ -311,6 +314,54 @@
     el.textContent = msg;
     box.appendChild(el);
     setTimeout(() => el.remove(), 2400);
+  }
+
+  function unlockAudio() {
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    } catch (e) {}
+  }
+
+  function updateTitleScreenUI() {
+    const totalStars = STAGES.reduce((s, st) => s + (campaign.stars[st.id] || 0), 0);
+    const starEl = document.getElementById("titleStarBadge");
+    if (starEl) {
+      const endTxt = campaign.bestEndless ? ` · ♾️W${campaign.bestEndless}` : "";
+      starEl.textContent = `⭐ ${totalStars}/${STAGES.length * 3}${endTxt}`;
+    }
+    const hasProgress = state.towers.length > 0 || state.waveIdx > 0;
+    const playMain = document.getElementById("titlePlayMain");
+    const playSub = document.getElementById("titlePlaySub");
+    const stagesBtn = document.getElementById("btnTitleStages");
+    if (hasProgress) {
+      if (playMain) playMain.textContent = "⚔️ 繼續征戰";
+      if (playSub) playSub.textContent = `${state.stage.shortName}・第 ${state.waveIdx + 1} 波（已派 ${state.towers.length} 將）`;
+      if (stagesBtn) stagesBtn.textContent = "🗺️ 選擇關卡 / 新開一局";
+    } else {
+      if (playMain) playMain.textContent = "⚔️ 開始征戰";
+      if (playSub) playSub.textContent = `${state.stage.name}`;
+      if (stagesBtn) stagesBtn.textContent = "🗺️ 選擇關卡（共 5 關）";
+    }
+  }
+
+  function dismissTitleScreen() {
+    if (!state.inTitle) return;
+    unlockAudio();
+    state.inTitle = false;
+    if (titleScreen) titleScreen.classList.add("hidden");
+    resizeCanvas(true);
+    updateHud();
+    playSfx("wave");
+  }
+
+  function openTitleScreen() {
+    cancelMoveMode();
+    closePopovers();
+    autoSave();
+    state.inTitle = true;
+    updateTitleScreenUI();
+    if (titleScreen) titleScreen.classList.remove("hidden");
   }
 
   // =========================================================
@@ -1627,7 +1678,7 @@
   }
 
   function updateSimulation(dt) {
-    if (state.paused || state.phase === "over") return;
+    if (state.inTitle || state.paused || state.phase === "over") return;
     const step = dt * state.speed;
     state.time += step;
 
@@ -1980,8 +2031,24 @@
       if (state.cardBag.length > 0 || eqCount > 0) {
         bagBtn.classList.remove("hidden");
         bagBtn.textContent = `🃏${state.cardBag.length}`;
+        const hasOpenSlot = state.cardBag.length > 0 && state.towers.some(t => !t.cards[0] || !t.cards[1]);
+        bagBtn.classList.toggle("hasEmptySlot", hasOpenSlot);
       } else {
         bagBtn.classList.add("hidden");
+      }
+    }
+
+    // 🔥 一鍵全軍齊放鈕：當場上有敵人且至少 1 位犬將滿怒時亮起！
+    const ultAllBtn = document.getElementById("btnUltAll");
+    if (ultAllBtn) {
+      const readyCnt = state.enemies.length > 0
+        ? state.towers.filter(t => (t.rage || 0) >= 100).length
+        : 0;
+      if (readyCnt > 0 && state.phase === "battle") {
+        ultAllBtn.classList.remove("hidden");
+        ultAllBtn.textContent = `🔥 全軍齊放(${readyCnt})`;
+      } else {
+        ultAllBtn.classList.add("hidden");
       }
     }
 
@@ -2516,7 +2583,7 @@
         </div>
       `;
     }).join("");
-    modalBody.querySelectorAll("[data-sid]").forEach(btn => { btn.onclick = () => startStage(btn.dataset.sid); });
+    modalBody.querySelectorAll("[data-sid]").forEach(btn => { btn.onclick = () => { startStage(btn.dataset.sid); dismissTitleScreen(); }; });
     modalOverlay.classList.remove("hidden");
   }
 
@@ -2652,7 +2719,7 @@
       showToast("📋 已複製存檔序號");
     };
     document.getElementById("btnLoadCode").onclick = () => {
-      if (importSaveCode(document.getElementById("txtSaveCode").value)) modalOverlay.classList.add("hidden");
+      if (importSaveCode(document.getElementById("txtSaveCode").value)) { modalOverlay.classList.add("hidden"); dismissTitleScreen(); }
     };
     modalOverlay.classList.remove("hidden");
   }
@@ -2849,6 +2916,24 @@
       else location.reload();
     }, 350);
   };
+  document.getElementById("btnBackTitle").onclick = openTitleScreen;
+  document.getElementById("btnUltAll").onclick = () => {
+    const ready = state.towers.filter(t => (t.rage || 0) >= 100);
+    if (!ready.length || !state.enemies.length) return;
+    let castCnt = 0;
+    for (const t of ready) {
+      if (castUltimate(t)) castCnt++;
+    }
+    if (castCnt > 1) showToast(`🔥 全軍 ${castCnt} 將齊發無雙！`);
+  };
+  document.getElementById("btnTitlePlay").onclick = () => {
+    dismissTitleScreen();
+    showToast(`⚔️ ${state.stage.name}・準備佈陣！`);
+  };
+  document.getElementById("btnTitleStages").onclick = () => { unlockAudio(); openStageModal(); };
+  document.getElementById("btnTitleLb").onclick = () => { unlockAudio(); openLeaderboardModal(); };
+  document.getElementById("btnTitleCodex").onclick = () => { unlockAudio(); openCodexModal(); };
+  document.getElementById("btnTitleSave").onclick = () => { unlockAudio(); openSaveModal(); };
 
   document.getElementById("btnZoomCycle").onclick = () => {
     const next = cam.zoom < 1.25 ? 1.45 : cam.zoom < 1.75 ? 1.9 : 1.0;
@@ -2906,6 +2991,7 @@
     }
   } catch (e) {}
   if (!loaded) startStage("bamboo_zig", true);
+  updateTitleScreenUI();
 
   ART.preloadStageCore(state.stage, onArtLoaded, null, state.waveIdx);
 
