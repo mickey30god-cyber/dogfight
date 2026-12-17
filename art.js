@@ -95,25 +95,47 @@ window.TD_ART = (function () {
     return out;
   }
 
-  function loadSprite(key, isMap) {
-    if (spriteCache[key]) return;
-    spriteCache[key] = { img: null, rawSrc: null, ready: false, isMap: !!isMap };
-    const exts = isMap ? [".jpg", ".png", ".webp"] : [".png", ".jpg", ".webp"];
+  const IMG_CACHE_VER = "3";
+  let onSpriteErrorCb = null;
+
+  function loadSprite(key, isMap, onDone) {
+    if (spriteCache[key]) {
+      if (spriteCache[key].ready && onDone) onDone(true);
+      return;
+    }
+    spriteCache[key] = { img: null, rawSrc: null, ready: false, failed: false, isMap: !!isMap };
+    const exts = isMap ? [".jpg", ".jpeg", ".png", ".webp"] : [".png", ".jpg", ".jpeg", ".webp"];
     let attempt = 0;
+    let retried = false;
+
     function tryNext() {
-      if (attempt >= exts.length) return;
-      const src = `${key}${exts[attempt++]}?v=3.1`;
+      if (attempt >= exts.length) {
+        // 若全部副檔名都失敗，隔 1.2 秒自動重試一次（防 GitHub Pages 剛部署或手機瞬斷）
+        if (!retried) {
+          retried = true;
+          attempt = 0;
+          setTimeout(tryNext, 1200);
+          return;
+        }
+        spriteCache[key].failed = true;
+        if (onSpriteErrorCb) onSpriteErrorCb(key, isMap);
+        if (onDone) onDone(false);
+        return;
+      }
+      const ext = exts[attempt++];
+      const src = `${key}${ext}?img=${IMG_CACHE_VER}${retried ? "&r=1" : ""}`;
       const img = new Image();
       img.onload = () => {
         spriteCache[key].rawSrc = src;
         spriteCache[key].img = isMap ? img : processCutout(img);
         spriteCache[key].ready = true;
-        // 清除所有同前綴的頭像快取，避免殘留載入前的預設圖
+        spriteCache[key].failed = false;
         const prefix = key + "_";
         Object.keys(thumbCache).forEach(ck => {
           if (ck === key || ck.startsWith(prefix)) delete thumbCache[ck];
         });
         if (onSpriteLoadedCb) onSpriteLoadedCb(key);
+        if (onDone) onDone(true);
       };
       img.onerror = tryNext;
       img.src = src;
@@ -121,15 +143,35 @@ window.TD_ART = (function () {
     tryNext();
   }
 
-  function preloadAll(cb) {
+  function preloadAll(cb, errCb) {
     onSpriteLoadedCb = cb;
-    ["map_bamboo_arena", "map_maple_fort", "map_snow_pass"].forEach(k => loadSprite(k, true));
-    Object.keys(HEROES).forEach(k => loadSprite(k, false));
-    [
+    onSpriteErrorCb = errCb || null;
+
+    // 1. 最高優先：先抓第一關竹林底圖，避免跟 22 張角色圖搶頻寬導致進場一片空白！
+    const otherMaps = ["map_maple_fort", "map_snow_pass"];
+    const heroes = Object.keys(HEROES);
+    const enemies = [
       "enemy_rat", "enemy_cat", "enemy_boar", "enemy_fox", "enemy_raccoon", "boss_tiger",
       "boss_vet", "enemy_slime", "enemy_dryer", "enemy_clipper",
       "enemy_shadow", "enemy_shield", "enemy_assassin", "enemy_medic"
-    ].forEach(k => loadSprite(k, false));
+    ];
+
+    let restStarted = false;
+    function loadRest() {
+      if (restStarted) return;
+      restStarted = true;
+      // 接著抓 6 隻犬將
+      heroes.forEach(k => loadSprite(k, false));
+      // 稍微錯開 180ms 再抓其餘地圖與敵軍，避免同時卡死手機連線池
+      setTimeout(() => {
+        otherMaps.forEach(k => loadSprite(k, true));
+        enemies.forEach(k => loadSprite(k, false));
+      }, 180);
+    }
+
+    loadSprite("map_bamboo_arena", true, loadRest);
+    // 保底：就算底圖慢了一點，600ms 後也開始載角色圖
+    setTimeout(loadRest, 600);
   }
 
   function roundRect(ctx, x, y, w, h, r) {
@@ -194,6 +236,11 @@ window.TD_ART = (function () {
     stage.path.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
     ctx.strokeStyle = "#bfb59a"; ctx.lineWidth = 70; ctx.stroke();
     ctx.strokeStyle = "#ede3cc"; ctx.lineWidth = 56; ctx.stroke();
+    const sp = spriteCache[stage.mapSprite];
+    ctx.fillStyle = "rgba(30, 38, 30, 0.72)";
+    ctx.font = "800 18px sans-serif";
+    ctx.textAlign = "center";
+    ctx.fillText(sp && sp.failed ? `⚠️ 找不到底圖 ${stage.mapSprite}.jpg` : "⏳ 正在載入戰場底圖…", MAP_W / 2, 115);
     ctx.restore();
   }
 
