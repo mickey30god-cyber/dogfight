@@ -1,6 +1,6 @@
 /* =========================================================
-   犬關羽：墨影塔防 v1.7 — 核心引擎
-   雙線分岔 / 角色移動與互換 / 明確輔助 Buff / 六犬專屬招式 / Boss狂暴
+   犬關羽：墨影塔防 v1.8 — 核心引擎
+   單一清晰長道 / 9座符文戰術位 / 跨角招式連攜(破甲+引雷+碎盾追擊) / 移動互換
    ========================================================= */
 (function () {
   window.onerror = function (msg, url, line) {
@@ -13,10 +13,10 @@
 
   const DATA = window.TD_DATA;
   const ART = window.TD_ART;
-  const { MAP_W, MAP_H, ECON, HEROES, FORGE_ITEMS, ENEMIES, STAGES } = DATA;
+  const { MAP_W, MAP_H, ECON, RUNES, HEROES, FORGE_ITEMS, ENEMIES, STAGES } = DATA;
 
-  const SAVE_KEY = "dogGuanyu_run_v17";
-  const CAMP_KEY = "dogGuanyu_campaign_v17";
+  const SAVE_KEY = "dogGuanyu_run_v18";
+  const CAMP_KEY = "dogGuanyu_campaign_v18";
 
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
@@ -46,11 +46,11 @@
         osc.frequency.exponentialRampToValueAtTime(90, now + 0.06);
         gain.gain.setValueAtTime(0.055, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
         osc.start(now); osc.stop(now + 0.065);
-      } else if (type === "crit") {
-        osc.type = "sawtooth"; osc.frequency.setValueAtTime(540, now);
-        osc.frequency.exponentialRampToValueAtTime(160, now + 0.12);
-        gain.gain.setValueAtTime(0.09, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-        osc.start(now); osc.stop(now + 0.13);
+      } else if (type === "crit" || type === "combo") {
+        osc.type = "sawtooth"; osc.frequency.setValueAtTime(type === "combo" ? 680 : 540, now);
+        osc.frequency.exponentialRampToValueAtTime(170, now + 0.13);
+        gain.gain.setValueAtTime(0.09, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
+        osc.start(now); osc.stop(now + 0.14);
       } else if (type === "coin") {
         osc.type = "sine"; osc.frequency.setValueAtTime(780, now);
         osc.frequency.setValueAtTime(1060, now + 0.05);
@@ -101,7 +101,7 @@
     snackTimer: 0,
     selectedPadId: null,
     previewHeroId: "guanyu",
-    movingTowerId: null, // v1.7 正在移動調度的犬將 ID
+    movingTowerId: null,
     drawerMode: "none",
     dpsScope: "wave",
     towers: [],
@@ -144,13 +144,11 @@
     cam.scale = cam.baseScale * cam.zoom;
 
     if (resetView) {
-      cam.zoom = 1.0;
-      cam.scale = cam.baseScale;
+      cam.zoom = 1.0; cam.scale = cam.baseScale;
       cam.x = (cam.viewW - MAP_W * cam.scale) / 2;
       cam.y = topSafe + (availH - MAP_H * cam.scale) / 2;
     }
-    clampCam();
-    updateZoomBtn();
+    clampCam(); updateZoomBtn();
   }
 
   function clampCam() {
@@ -189,20 +187,19 @@
     const box = document.getElementById("toastBox");
     if (!box) return;
     const el = document.createElement("div");
-    el.className = "toastItem";
-    el.textContent = msg;
+    el.className = "toastItem"; el.textContent = msg;
     box.appendChild(el);
     setTimeout(() => el.remove(), 2400);
   }
 
   // =========================================================
-  // 移動／調度角色（支援整備期免費、戰鬥中緊急換位與雙將互換！）
+  // 移動／調度角色（整備期免費、戰鬥中 20 肉乾緊急換位＆雙將互換）
   // =========================================================
   function enterMoveMode(towerId) {
     const t = state.towers.find(x => x.id === towerId);
     if (!t) return;
     state.movingTowerId = t.id;
-    closeDrawer(true); // 收起抽屜露出整張戰場，但保留移動狀態
+    closeDrawer(true);
     const costNote = state.phase === "prep" ? "（整備期免費）" : `（戰鬥中調度需 🍖${ECON.moveCostBattle}）`;
     moveBannerText.textContent = `🔄 調度【${HEROES[t.heroId].name}】：點目標石座移動或互換 ${costNote}`;
     moveBanner.classList.remove("hidden");
@@ -215,34 +212,26 @@
 
   function executeMoveToPad(targetPadId) {
     const mover = state.towers.find(x => x.id === state.movingTowerId);
-    if (!mover) { cancelMoveMode(); return; }
-    if (mover.padId === targetPadId) { cancelMoveMode(); return; }
+    if (!mover || mover.padId === targetPadId) { cancelMoveMode(); return; }
 
     const isBattle = state.phase === "battle";
     if (isBattle && state.gold < ECON.moveCostBattle) {
       showToast(`肉乾不足！戰鬥中緊急調度需 🍖${ECON.moveCostBattle}`);
-      cancelMoveMode();
-      return;
+      cancelMoveMode(); return;
     }
 
     const oldPad = state.stage.pads[mover.padId];
     const newPad = state.stage.pads[targetPadId];
     if (!newPad) { cancelMoveMode(); return; }
-
     if (isBattle) state.gold -= ECON.moveCostBattle;
 
     const other = state.towers.find(x => x.padId === targetPadId);
     if (other) {
-      // 雙將互換位置！
-      other.padId = oldPad.id;
-      other.x = oldPad.x;
-      other.y = oldPad.y;
+      other.padId = oldPad.id; other.x = oldPad.x; other.y = oldPad.y;
       addRing(oldPad.x, oldPad.y, 64, "#7ce0ff", 4);
     }
 
-    mover.padId = newPad.id;
-    mover.x = newPad.x;
-    mover.y = newPad.y;
+    mover.padId = newPad.id; mover.x = newPad.x; mover.y = newPad.y;
     mover.cd = Math.max(mover.cd, 0.25);
     addRing(newPad.x, newPad.y, 68, "#ffe28a", 4);
     addSparks(newPad.x, newPad.y - 24, "#7ce0ff", 10);
@@ -253,8 +242,8 @@
     updateHud();
     autoSave();
     showToast(other
-      ? `⇄ 【${HEROES[mover.heroId].name}】與【${HEROES[other.heroId].name}】完成互換！`
-      : `🔄 【${HEROES[mover.heroId].name}】已移防至 #${newPad.id + 1} ${newPad.tag}`
+      ? `⇄ 【${HEROES[mover.heroId].name}】與【${HEROES[other.heroId].name}】互換完成！`
+      : `🔄 【${HEROES[mover.heroId].name}】移防至【${newPad.tag}】`
     );
   }
 
@@ -263,31 +252,18 @@
   // =========================================================
   function startStage(stageId, silent) {
     const st = DATA.getStage(stageId);
-    state.stageId = st.id;
-    state.stage = st;
+    state.stageId = st.id; state.stage = st;
     state.gold = st.startGold || ECON.startGold;
-    state.hp = ECON.startHp;
-    state.maxHp = ECON.startHp;
-    state.waveIdx = 0;
-    state.phase = "prep";
-    state.streak = 0;
-    state.leakedThisWave = false;
-    state.paused = false;
-    state.snackCd = 0;
-    state.snackTimer = 0;
-    state.selectedPadId = null;
-    state.movingTowerId = null;
+    state.hp = ECON.startHp; state.maxHp = ECON.startHp;
+    state.waveIdx = 0; state.phase = "prep";
+    state.streak = 0; state.leakedThisWave = false;
+    state.paused = false; state.snackCd = 0; state.snackTimer = 0;
+    state.selectedPadId = null; state.movingTowerId = null;
     moveBanner.classList.add("hidden");
-    state.towers = [];
-    state.enemies = [];
-    state.projectiles = [];
-    state.beams = [];
-    state.skillFx = [];
-    state.particles = [];
-    state.floatTexts = [];
-    state.spawnQueue = [];
-    state.waveSnapshot = null;
-    state.totalKills = 0;
+    state.towers = []; state.enemies = []; state.projectiles = [];
+    state.beams = []; state.skillFx = []; state.particles = [];
+    state.floatTexts = []; state.spawnQueue = [];
+    state.waveSnapshot = null; state.totalKills = 0;
 
     closeDrawer();
     endOverlay.classList.add("hidden");
@@ -301,7 +277,7 @@
 
   function makeSerializableState() {
     return {
-      v: 17,
+      v: 18,
       stageId: state.stageId,
       gold: Math.floor(state.gold),
       hp: state.hp,
@@ -325,10 +301,8 @@
     state.waveIdx = Math.max(0, Math.min(st.waves.length - 1, Number(obj.waveIdx) || 0));
     state.streak = Number(obj.streak) || 0;
     state.totalKills = Number(obj.totalKills) || 0;
-    state.phase = "prep";
-    state.leakedThisWave = false;
-    state.movingTowerId = null;
-    moveBanner.classList.add("hidden");
+    state.phase = "prep"; state.leakedThisWave = false;
+    state.movingTowerId = null; moveBanner.classList.add("hidden");
     state.enemies = []; state.projectiles = []; state.beams = [];
     state.skillFx = []; state.particles = []; state.floatTexts = [];
     state.spawnQueue = []; state.snackCd = 0; state.snackTimer = 0;
@@ -358,17 +332,15 @@
 
   function exportSaveCode() {
     const snap = state.phase === "battle" && state.waveSnapshot ? state.waveSnapshot : makeSerializableState();
-    return "DG17-" + btoa(unescape(encodeURIComponent(JSON.stringify(snap))));
+    return "DG18-" + btoa(unescape(encodeURIComponent(JSON.stringify(snap))));
   }
 
   function importSaveCode(code) {
     try {
-      const clean = code.trim().replace(/^DG1[67]-/, "");
+      const clean = code.trim().replace(/^DG1[678]-/, "");
       const obj = JSON.parse(decodeURIComponent(escape(atob(clean))));
       if (applySerializableState(obj)) {
-        autoSave();
-        showToast("💾 跨端存檔讀取成功！");
-        return true;
+        autoSave(); showToast("💾 跨端存檔讀取成功！"); return true;
       }
     } catch (e) {}
     showToast("❌ 序號格式無效，請確認完整複製");
@@ -382,7 +354,7 @@
   }
 
   // =========================================================
-  // 犬將建置、鄰位三國犬絆與明確 Buff 追蹤
+  // 犬將建置、符文石座加成、鄰位羈絆與明確輔助連線
   // =========================================================
   function createTowerInstance(pad, heroId, restore) {
     const h = HEROES[heroId];
@@ -399,12 +371,12 @@
       waveDmg: 0, totalDmg: restore ? (restore.totalDmg || 0) : 0,
       kills: restore ? (restore.kills || 0) : 0,
       recentHits: [], frenzyTimer: 0,
-      rampTargetId: null, rampStacks: 0, // 趙雲七進疊速
-      buffs: [], // 明確列出吃到的所有輔助與羈絆！
-      effDmg: h.dmg, effRate: h.rate, effRange: h.range,
+      rampTargetId: null, rampStacks: 0,
+      buffs: [],
+      effDmg: h.dmg, effRate: h.rate, effRange: h.range, effAuraRange: h.range,
       effCrit: h.crit, effCritMult: 1.9, effArmorBreak: h.armorBreak || 0,
       canSeeStealth: !!h.trueSight, adjTaoyuan: false, adjLubuExec: h.executePct || 0,
-      shieldBonusMult: 1.0
+      shieldBonusMult: 1.0, chokeMult: 1.0
     };
   }
 
@@ -419,9 +391,18 @@
       for (let j = i + 1; j < towers.length; j++) {
         const a = towers[i], b = towers[j];
         if (Math.hypot(a.x - b.x, a.y - b.y) <= ECON.adjDist) {
-          adjMap.get(a.id).push(b);
-          adjMap.get(b.id).push(a);
+          adjMap.get(a.id).push(b); adjMap.get(b.id).push(a);
         }
+      }
+    }
+
+    // 預先算好劉備光環半徑（站 ✨ 聚靈台直接擴大 25%！）
+    for (const t of towers) {
+      if (t.heroId === "liubei") {
+        const pad = state.stage.pads[t.padId];
+        const nexusMult = pad && pad.rune === "nexus" ? 1.25 : 1.0;
+        const brMult = t.branch === "A" ? 1.15 : 1.0;
+        t.effAuraRange = HEROES.liubei.range * nexusMult * brMult;
       }
     }
 
@@ -441,7 +422,7 @@
         }
       }
       activeBadges.push({
-        text: taoyuanGold ? "🍑 桃園金絆(全體+24%攻/+12%暴+連攜)" : "🍑 桃園結義(全體+14%攻)",
+        text: taoyuanGold ? "🍑 桃園金絆(+24%攻/+12%暴+連攜)" : "🍑 桃園結義(全體+14%攻)",
         gold: taoyuanGold
       });
     }
@@ -474,26 +455,26 @@
       }
     }
     if (wolongIds.size >= 2) {
-      activeBadges.push({ text: "⚡ 臥龍神算·鄰位(雷+22% 友軍共享反隱)", gold: false });
+      activeBadges.push({ text: "⚡ 臥龍神算·鄰位(雷+22% 共享反隱)", gold: false });
     }
 
     let lubuBadge = null;
     for (const t of towers) {
       if (t.heroId !== "lubu") continue;
       const nbs = adjMap.get(t.id);
-      if (nbs.some(nb => nb.heroId === "liubei")) lubuBadge = "⚔️ 奉先受鼓舞(斬殺線28%)";
-      else if (nbs.length === 0) lubuBadge = "🔥 獨行無雙(呂布攻速+30%)";
+      if (nbs.some(nb => nb.heroId === "liubei")) lubuBadge = "⚔️ 奉先受鼓舞(斬殺28%)";
+      else if (nbs.length === 0) lubuBadge = "🔥 獨行無雙(呂布+30%速)";
     }
     if (lubuBadge) activeBadges.push({ text: lubuBadge, gold: true });
 
-    state.bondLinks = links;
-    state.activeBonds = activeBadges;
-
-    // 計算每座犬將的最終屬性與明確 Buff 列表
+    // 計算每座塔的最終數值、符文地形加成與明確 Buff 列表
     for (const t of towers) {
       const h = HEROES[t.heroId];
+      const pad = state.stage.pads[t.padId];
+      const runeId = pad ? pad.rune : "normal";
       const buffs = [];
-      const lvMult = 1 + (t.level - 1) * 0.30; // 壓低純升級膨脹，讓角色特色與輔助決定勝負！
+
+      const lvMult = 1 + (t.level - 1) * 0.30;
       let dmg = h.dmg * lvMult * (1 + t.forge.str * 0.18);
       let rate = h.rate * (1 + (t.level - 1) * 0.06) * (1 + t.forge.agi * 0.14);
       let range = h.range * (1 + (t.level - 1) * 0.03) * (1 + t.forge.eye * 0.11);
@@ -503,6 +484,29 @@
       let canSee = !!h.trueSight || t.forge.eye >= 2;
       let execPct = h.executePct || 0;
       let shieldBonusMult = 1.0;
+      let chokeMult = 1.0;
+
+      // 符文戰術石座地形加成！
+      if (runeId === "vanguard") {
+        shieldBonusMult += 0.35;
+        armorBreak = Math.min(0.85, armorBreak + 0.15);
+        buffs.push({ cls: "", text: "⚔️ 破陣地形 碎盾＆破甲+35%" });
+      } else if (runeId === "watch") {
+        range *= 1.22;
+        buffs.push({ cls: "blue", text: "👁️ 瞭望高台 射程+22%" });
+      } else if (runeId === "swift") {
+        rate *= 1.18;
+        buffs.push({ cls: "jade", text: "💨 疾風地形 攻速+18%" });
+      } else if (runeId === "nexus") {
+        rate *= 1.12;
+        buffs.push({ cls: "", text: "✨ 聚靈中樞 光環+25%/速+12%" });
+      } else if (runeId === "lone") {
+        critMult += 0.35;
+        buffs.push({ cls: "red", text: "🔥 孤峰地形 暴傷+35%" });
+      } else if (runeId === "choke") {
+        chokeMult = 1.25;
+        buffs.push({ cls: "red", text: "💥 咽喉地形 暈眩＆減療+25%" });
+      }
 
       if (t.branch === "A") {
         if (t.heroId === "guanyu") { crit += 0.18; critMult += 0.40; }
@@ -510,21 +514,21 @@
         if (t.heroId === "zhuge") { dmg *= 1.35; }
         if (t.heroId === "lubu") { execPct = 0.28; }
       } else if (t.branch === "B") {
-        if (t.heroId === "guanyu") { armorBreak = 0.65; }
+        if (t.heroId === "guanyu") { armorBreak = Math.min(0.85, armorBreak + 0.20); }
         if (t.heroId === "zhaoyun") { range *= 1.22; }
         if (t.heroId === "zhuge") { range *= 1.25; }
         if (t.heroId === "lubu") { critMult += 0.60; shieldBonusMult += 0.8; }
       }
 
-      // 劉備仁德光環（明確顯示在 Buff 列表並繪製金色輔助線）
+      // 劉備仁德光環（加上明確金色輔助線！）
       let bestLbAtk = 0, bestLbSpd = 0, bestLbCrit = 0;
       for (const lb of towers) {
         if (lb.heroId === "liubei" && lb.id !== t.id) {
-          const lbR = HEROES.liubei.range * (lb.branch === "A" ? 1.18 : 1.0);
-          if (Math.hypot(lb.x - t.x, lb.y - t.y) <= lbR) {
-            bestLbAtk = Math.max(bestLbAtk, lb.branch === "A" ? 0.42 : 0.28);
-            bestLbSpd = Math.max(bestLbSpd, lb.branch === "A" ? 0.30 : 0.20);
+          if (Math.hypot(lb.x - t.x, lb.y - t.y) <= lb.effAuraRange) {
+            bestLbAtk = Math.max(bestLbAtk, lb.branch === "A" ? 0.45 : 0.30);
+            bestLbSpd = Math.max(bestLbSpd, lb.branch === "A" ? 0.32 : 0.22);
             if (lb.branch === "A") bestLbCrit = 0.12;
+            links.push({ x1: lb.x, y1: lb.y, x2: t.x, y2: t.y, color: "#ffd24c", thick: 2.8 });
           }
         }
       }
@@ -538,7 +542,6 @@
         });
       }
 
-      // 桃園三結義
       if (taoyuanAll) {
         dmg *= taoyuanGold ? 1.24 : 1.14;
         if (taoyuanGold) crit += 0.12;
@@ -546,26 +549,21 @@
       }
       t.adjTaoyuan = taoyuanGold && (t.heroId === "guanyu" || t.heroId === "zhangfei");
 
-      // 蜀漢虎將鄰位
       if (tigerIds.has(t.id)) {
-        rate *= 1.18;
-        shieldBonusMult += 0.30;
+        rate *= 1.18; shieldBonusMult += 0.30;
         buffs.push({ cls: "jade", text: "🐯 蜀漢虎將 +18%速/+30%破盾" });
       }
 
-      // 臥龍神算鄰位（鄰居共享反隱！）
       if (wolongIds.has(t.id)) {
         if (t.heroId === "zhuge") {
           dmg *= 1.22;
           buffs.push({ cls: "blue", text: "⚡ 臥龍神算 雷傷+22%" });
         } else {
-          rate *= 1.15;
-          canSee = true;
+          rate *= 1.15; canSee = true;
           buffs.push({ cls: "blue", text: "⚡ 臥龍輔助 +15%速/共享反隱" });
         }
       }
 
-      // 呂布無雙判定
       if (t.heroId === "lubu") {
         const nbs = adjMap.get(t.id);
         if (nbs.some(nb => nb.heroId === "liubei")) {
@@ -578,22 +576,20 @@
       }
 
       t.buffs = buffs;
-      t.effDmg = dmg;
-      t.effRate = rate;
-      t.effRange = range;
-      t.effCrit = Math.min(0.88, crit);
-      t.effCritMult = critMult;
-      t.effArmorBreak = armorBreak;
-      t.canSeeStealth = canSee;
-      t.adjLubuExec = execPct;
-      t.shieldBonusMult = shieldBonusMult;
+      t.effDmg = dmg; t.effRate = rate; t.effRange = range;
+      t.effCrit = Math.min(0.88, crit); t.effCritMult = critMult;
+      t.effArmorBreak = armorBreak; t.canSeeStealth = canSee;
+      t.adjLubuExec = execPct; t.shieldBonusMult = shieldBonusMult;
+      t.chokeMult = chokeMult;
     }
 
+    state.bondLinks = links;
+    state.activeBonds = activeBadges;
     renderBondBar();
   }
 
   // =========================================================
-  // 波次與經濟利息（雙路線分配）
+  // 波次與經濟利息
   // =========================================================
   function calcInterestPreview() {
     const cap = state.leakedThisWave
@@ -622,9 +618,7 @@
       state.streak = 0;
     }
     let liubeiBonus = 0;
-    for (const t of state.towers) {
-      if (t.heroId === "liubei" && t.branch === "B") liubeiBonus += 30;
-    }
+    for (const t of state.towers) if (t.heroId === "liubei" && t.branch === "B") liubeiBonus += 30;
     const total = gain + perfect + liubeiBonus;
     if (total > 0) {
       state.gold += total;
@@ -659,8 +653,7 @@
     if (!waveDef) return;
     for (const g of waveDef.groups) {
       for (let i = 0; i < g.n; i++) {
-        const laneKey = g.lane === "BOTH" ? (i % 2 === 0 ? "L" : "R") : (g.lane || "L");
-        state.spawnQueue.push({ type: g.t, delay: i === 0 ? 0.32 : g.iv, lane: laneKey });
+        state.spawnQueue.push({ type: g.t, delay: i === 0 ? 0.32 : g.iv });
       }
     }
     state.phase = "battle";
@@ -670,49 +663,37 @@
     autoSave();
   }
 
-  function spawnEnemy(type, laneKey) {
+  function spawnEnemy(type) {
     const def = ENEMIES[type];
-    const pts = state.stage.lanes[laneKey] || state.stage.lanes.L;
-    const p0 = pts[0];
-    // 後期波次指數型加強（第10～15波有感考驗陣容搭配與輔助！）
+    const p0 = state.stage.path[0];
     const waveScale = Math.pow(1.135, state.waveIdx) * (state.stageId === "bathhouse" ? 1.12 : 1.0);
     const maxHp = Math.round(def.hp * waveScale);
     const maxShield = def.shield ? Math.round(def.shield * waveScale) : 0;
     state.enemies.push({
       id: state.nextEntityId++,
-      type,
-      lane: laneKey,
-      x: p0.x, y: p0.y, wp: 1, facing: 1,
-      hp: maxHp, maxHp,
-      shield: maxShield, maxShield,
-      speed: def.speed,
-      armor: def.armor || 0,
-      magRes: def.magRes || 0,
-      armorBrokenTimer: 0,
-      armorBreakVal: 0,
-      stealth: !!def.stealth,
-      revealed: false, revealTimer: 0,
+      type, x: p0.x, y: p0.y, wp: 1, facing: 1,
+      hp: maxHp, maxHp, shield: maxShield, maxShield,
+      speed: def.speed, armor: def.armor || 0, magRes: def.magRes || 0,
+      armorBrokenTimer: 0, armorBreakVal: 0,
+      shockTimer: 0, shockSource: null, // 諸葛亮【感電】連攜標記！
+      stealth: !!def.stealth, revealed: false, revealTimer: 0,
       healer: !!def.healer, healCd: 2.0,
       slowTimer: 0, slowFactor: 0,
       stunTimer: 0, antiHealTimer: 0, antiHealPct: 0,
-      vulnTimer: 0, vulnMult: 1,
-      bleedTimer: 0, bleedDps: 0,
-      hitFlash: 0, onSlip: false,
-      enraged: false,
+      vulnTimer: 0, vulnMult: 1, bleedTimer: 0, bleedDps: 0,
+      hitFlash: 0, onSlip: false, enraged: false,
       progress: 0, dead: false
     });
   }
 
   function triggerSnack() {
     if (state.snackCd > 0 || state.phase === "over") return;
-    // 若有劉備「仁德盛世」分支，冷卻縮短 25%
     const hasLiubeiA = state.towers.some(t => t.heroId === "liubei" && t.branch === "A");
     state.snackCd = hasLiubeiA ? Math.round(ECON.snackCooldown * 0.75) : ECON.snackCooldown;
     state.snackTimer = ECON.snackDuration;
     for (const e of state.enemies) {
       if (!e.dead && e.stealth) {
-        e.revealed = true;
-        e.revealTimer = Math.max(e.revealTimer, 6.0);
+        e.revealed = true; e.revealTimer = Math.max(e.revealTimer, 6.0);
         addFloatText(e.x, e.y - 54, "👁️ 破隱!", "#75d5ff", 14, true);
       }
     }
@@ -724,7 +705,7 @@
   }
 
   // =========================================================
-  // 戰鬥運算與六犬專屬招式
+  // 戰鬥運算＋跨角招式連攜（破甲痛擊 / 感電引雷 / 碎盾呂布追擊）
   // =========================================================
   function triggerShake(power) {
     if (!state.shakeEnabled) return;
@@ -756,36 +737,61 @@
     }
   }
 
+  // 連攜 3：任何友軍敲爆護盾瞬間，場上呂布跨場免費補落「無雙追擊戟」！
+  function triggerLubuShieldFollowup(enemy) {
+    if (enemy.dead) return;
+    const lubu = state.towers.find(t => t.heroId === "lubu");
+    if (!lubu) return;
+    state.beams.push({
+      x1: enemy.x, y1: enemy.y - 210, x2: enemy.x, y2: enemy.y - 20,
+      color: "#ff3355", width: 7, jagged: false, life: 0.28, maxLife: 0.28
+    });
+    state.skillFx.push({
+      kind: "halberdCross", x: enemy.x, y: enemy.y - 28,
+      radius: 58, life: 0.35, maxLife: 0.35
+    });
+    addFloatText(enemy.x, enemy.y - 88, "⚔️ 破盾連攜・呂布追擊!", "#ff5c72", 15.5, true);
+    playSfx("combo");
+    damageEnemy(enemy, lubu.effDmg * 0.95, "true", lubu, true, { noCombo: true });
+  }
+
   function damageEnemy(e, rawDmg, dmgType, tower, isCrit, opts) {
     if (e.dead) return;
     opts = opts || {};
     let dmg = rawDmg;
 
+    // 連攜 1：趙雲／張飛命中「關羽破甲」目標觸發 +25% 碎甲痛擊！
+    if (tower && (tower.heroId === "zhaoyun" || tower.heroId === "zhangfei") && e.armorBrokenTimer > 0) {
+      dmg *= 1.25;
+    }
     if (e.vulnTimer > 0) dmg *= e.vulnMult;
     if (e.onSlip && dmgType === "lightning") dmg *= 1.45;
     if (tower && tower.heroId === "lubu" && (ENEMIES[e.type].boss || ENEMIES[e.type].special)) {
-      dmg *= 1.35; // 呂布對頭目與特種額外 +35%！
+      dmg *= 1.35;
     }
 
-    // 護盾減傷 / 碎盾判定
+    // 護盾判定
     if (e.shield > 0) {
       let shieldDmg = dmg * (tower ? tower.shieldBonusMult : 1.0);
       if (dmgType === "true" || isCrit || opts.shredShield) {
         shieldDmg *= isCrit ? 1.65 : 1.4;
       } else if (dmgType === "phys") {
-        // 趙雲高頻保底每次至少啃 7% 護盾，普通物攻受 45% 減免
-        const minChip = (tower && tower.heroId === "zhaoyun") ? e.maxShield * 0.07 : e.maxShield * 0.04;
+        const minChip = (tower && tower.heroId === "zhaoyun") ? e.maxShield * 0.075 : e.maxShield * 0.04;
         shieldDmg = Math.max(minChip, shieldDmg * 0.45);
       }
       e.shield -= shieldDmg;
       if (e.shield <= 0) {
         const overflow = -e.shield;
         e.shield = 0;
-        e.stunTimer = Math.max(e.stunTimer, 0.7);
+        e.stunTimer = Math.max(e.stunTimer, 0.72);
         addRing(e.x, e.y - 32, 58, "#7be0ff", 4.5);
         addFloatText(e.x, e.y - 68, "💥 碎盾暈眩!", "#7be0ff", 16, true);
         triggerShake(5.5);
         if (overflow > 0) e.hp -= overflow * 0.5;
+        // 觸發呂布跨場追擊連攜！
+        if (!opts.noCombo && tower && tower.heroId !== "lubu") {
+          triggerLubuShieldFollowup(e);
+        }
       } else {
         e.hitFlash = 0.08;
         addFloatText(e.x, e.y - 54, `🛡️-${Math.round(shieldDmg)}`, "#7ce0ff", 13, false);
@@ -805,7 +811,22 @@
     e.hitFlash = 0.08;
     recordDamage(tower, dmg);
 
-    // Boss 50% 血量狂暴階段（加速 + 再生小護盾，讓後段真正有張力！）
+    // 連攜 2：物理犬將擊中「諸葛亮感電」敵軍 → 引爆範圍⚡引雷炸裂！
+    if (!opts.noCombo && dmgType === "phys" && e.shockTimer > 0 && !e.dead) {
+      e.shockTimer = 0; // 消耗感電引爆
+      const src = e.shockSource || tower;
+      const burstDmg = (src ? src.effDmg : 36) * (e.onSlip ? 1.45 : 1.0) * 1.15;
+      state.skillFx.push({ kind: "shockBurst", x: e.x, y: e.y - 24, radius: 74, life: 0.28, maxLife: 0.28 });
+      addFloatText(e.x, e.y - 74, "⚡ 引雷連攜!", "#7be8ff", 15, true);
+      playSfx("combo");
+      for (const oe of state.enemies) {
+        if (!oe.dead && Math.hypot(oe.x - e.x, oe.y - e.y) <= 74) {
+          damageEnemy(oe, burstDmg, "lightning", src, false, { silent: true, noCombo: true });
+        }
+      }
+    }
+
+    // Boss 半血狂暴階段
     if (ENEMIES[e.type].boss && !e.enraged && e.hp > 0 && e.hp <= e.maxHp * 0.5) {
       e.enraged = true;
       e.speed *= 1.28;
@@ -817,8 +838,7 @@
 
     // 呂布殘血斬殺
     if (tower && tower.adjLubuExec > 0 && e.hp > 0) {
-      const isBoss = ENEMIES[e.type].boss;
-      if (!isBoss && e.hp / e.maxHp <= tower.adjLubuExec) {
+      if (!ENEMIES[e.type].boss && e.hp / e.maxHp <= tower.adjLubuExec) {
         e.hp = 0;
         addFloatText(e.x, e.y - 72, "⚔️ 斬殺!", "#ff4d5a", 18, true);
         triggerShake(7);
@@ -839,8 +859,7 @@
 
   function recordDamage(tower, amount) {
     if (!tower || amount <= 0) return;
-    tower.waveDmg += amount;
-    tower.totalDmg += amount;
+    tower.waveDmg += amount; tower.totalDmg += amount;
     tower.recentHits.push({ t: state.time, dmg: amount });
   }
 
@@ -852,7 +871,7 @@
 
     let reward = ENEMIES[e.type].gold;
     for (const lb of state.towers) {
-      if (lb.heroId === "liubei" && Math.hypot(lb.x - e.x, lb.y - e.y) <= lb.effRange * 1.15) {
+      if (lb.heroId === "liubei" && Math.hypot(lb.x - e.x, lb.y - e.y) <= lb.effAuraRange) {
         reward += lb.branch === "B" ? 8 : 4;
       }
     }
@@ -889,15 +908,13 @@
 
   function fireTower(t, target) {
     const h = HEROES[t.heroId];
-    t.atkCount++;
-    t.atkAnim = 1.0;
+    t.atkCount++; t.atkAnim = 1.0;
     t.facing = target.x >= t.x ? 1 : -1;
 
     const isCrit = Math.random() < t.effCrit;
     const baseDmg = t.effDmg * (isCrit ? t.effCritMult : 1);
     const aimAngle = Math.atan2((target.y - 28) - (t.y - 44), target.x - t.x);
 
-    // 1. 關羽：直接揮出翡翠大月牙刀氣弧！每 3 擊爆發青龍無雙衝擊波
     if (t.heroId === "guanyu") {
       const isDragon = t.atkCount % 3 === 0;
       const rad = (h.splash + (t.branch === "B" ? 22 : 0)) * (isDragon ? 1.32 : 1.0);
@@ -909,9 +926,9 @@
         if (e.dead) continue;
         if (Math.hypot(e.x - target.x, e.y - target.y) <= rad) {
           const isMain = e.id === target.id;
-          e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 4.0);
-          e.armorBreakVal = Math.max(e.armorBreakVal, t.effArmorBreak || 0.45);
-          if (t.branch === "B") { e.slowTimer = Math.max(e.slowTimer, 2.2); e.slowFactor = Math.max(e.slowFactor, 0.28); }
+          e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 5.5);
+          e.armorBreakVal = Math.max(e.armorBreakVal, t.effArmorBreak || 0.50);
+          if (t.branch === "B") { e.slowTimer = Math.max(e.slowTimer, 2.4); e.slowFactor = Math.max(e.slowFactor, 0.28); }
           const dtype = (isDragon && t.branch === "A") ? "true" : "phys";
           const mult = isDragon ? (isMain ? 1.45 : 1.0) : (isMain ? 1.0 : 0.70);
           damageEnemy(e, baseDmg * mult, dtype, t, isCrit && isMain, { silent: !isMain, shredShield: isDragon });
@@ -924,7 +941,6 @@
       return;
     }
 
-    // 2. 趙雲：高速亮銀穿刺槍芒 + 連續攻擊同一目標疊速
     if (t.heroId === "zhaoyun") {
       if (t.rampTargetId === target.id) t.rampStacks = Math.min(8, t.rampStacks + 1);
       else { t.rampTargetId = target.id; t.rampStacks = 0; }
@@ -937,7 +953,6 @@
 
       const maxPierce = (h.pierce || 3) + (t.branch === "A" ? 2 : 0);
       let hitCount = 0;
-      // 直線穿透判定
       const ux = Math.cos(aimAngle), uy = Math.sin(aimAngle);
       for (const e of state.enemies) {
         if (e.dead || hitCount >= maxPierce) continue;
@@ -953,7 +968,6 @@
       return;
     }
 
-    // 3. 張飛：赤墨裂地重錘（範圍震暈 + 80%重度減療 + 桃園連攜）
     if (t.heroId === "zhangfei") {
       const rad = h.splash * (t.branch === "B" ? 1.30 : 1.0);
       state.skillFx.push({
@@ -964,10 +978,10 @@
       for (const e of state.enemies) {
         if (e.dead) continue;
         if (Math.hypot(e.x - target.x, e.y - target.y) <= rad) {
-          e.antiHealTimer = Math.max(e.antiHealTimer, 5.0);
-          e.antiHealPct = Math.max(e.antiHealPct, t.branch === "B" ? 1.0 : 0.80);
-          const stunP = t.branch === "A" ? 0.48 : h.stunChance;
-          if (Math.random() < stunP) e.stunTimer = Math.max(e.stunTimer, t.branch === "A" ? 1.0 : 0.75);
+          e.antiHealTimer = Math.max(e.antiHealTimer, 5.0 * t.chokeMult);
+          e.antiHealPct = Math.max(e.antiHealPct, Math.min(1.0, (t.branch === "B" ? 1.0 : 0.80) * t.chokeMult));
+          const stunP = Math.min(0.75, (t.branch === "A" ? 0.48 : h.stunChance) * t.chokeMult);
+          if (Math.random() < stunP) e.stunTimer = Math.max(e.stunTimer, (t.branch === "A" ? 1.0 : 0.75) * t.chokeMult);
           if (t.branch === "B") { e.bleedTimer = 5.0; e.bleedDps = t.effDmg * 0.32; }
           damageEnemy(e, baseDmg * (e.id === target.id ? 1 : 0.75), "phys", t, isCrit && e.id === target.id, { silent: e.id !== target.id });
         }
@@ -983,7 +997,6 @@
       return;
     }
 
-    // 4. 諸葛亮：多段鋸齒九霄閃電鏈
     if (t.heroId === "zhuge") {
       const maxChain = h.chain + (t.branch === "A" ? 2 : 0);
       const hitSet = new Set();
@@ -995,10 +1008,13 @@
           color: cur.onSlip ? "#aef6ff" : "#52c7ff",
           width: cur.onSlip ? 5.5 : 3.8, jagged: true, life: 0.24, maxLife: 0.24
         });
-        cur.slowTimer = Math.max(cur.slowTimer, 2.6);
+        cur.slowTimer = Math.max(cur.slowTimer, 2.8);
         cur.slowFactor = Math.max(cur.slowFactor, t.branch === "B" ? 0.42 : 0.34);
-        if (t.branch === "B") { cur.vulnTimer = Math.max(cur.vulnTimer, 3.2); cur.vulnMult = Math.max(cur.vulnMult, 1.30); }
-        if (cur.onSlip && t.branch === "A") cur.stunTimer = Math.max(cur.stunTimer, 0.45);
+        // 掛上【感電】連攜標記，讓任何物理隊友命中時引爆引雷炸裂！
+        cur.shockTimer = Math.max(cur.shockTimer, 4.0);
+        cur.shockSource = t;
+        if (t.branch === "B") { cur.vulnTimer = Math.max(cur.vulnTimer, 3.4); cur.vulnMult = Math.max(cur.vulnMult, 1.30); }
+        if (cur.onSlip && t.branch === "A") cur.stunTimer = Math.max(cur.stunTimer, 0.48);
         damageEnemy(cur, baseDmg * (i === 0 ? 1 : 0.80), "lightning", t, isCrit && i === 0, { silent: i > 0 });
 
         prevX = cur.x; prevY = cur.y - 32;
@@ -1013,7 +1029,6 @@
       return;
     }
 
-    // 5. 呂布：高空劈落猩紅十字方天畫戟！
     if (t.heroId === "lubu") {
       state.beams.push({
         x1: target.x, y1: target.y - 190, x2: target.x, y2: target.y - 20,
@@ -1035,11 +1050,10 @@
       return;
     }
 
-    // 6. 劉備：發射金色祥雲並每 3 擊擴散「仁德光波」視覺提醒輔助生效
     if (t.atkCount % 3 === 0) {
       state.skillFx.push({
         kind: "benevolenceWave", x: t.x, y: t.y,
-        radius: t.effRange * 0.9, life: 0.55, maxLife: 0.55
+        radius: t.effAuraRange * 0.92, life: 0.55, maxLife: 0.55
       });
     }
     state.projectiles.push({
@@ -1062,17 +1076,20 @@
       state.spawnTimer -= step;
       if (state.spawnTimer <= 0) {
         const nxt = state.spawnQueue.shift();
-        spawnEnemy(nxt.type, nxt.lane);
+        spawnEnemy(nxt.type);
         state.spawnTimer = state.spawnQueue.length > 0 ? state.spawnQueue[0].delay : 0;
       }
     }
 
+    const path = state.stage.path;
     const slipZones = state.stage.slipZones || [];
+
     for (const e of state.enemies) {
       if (e.dead) continue;
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
       if (e.slowTimer > 0) { e.slowTimer -= step; if (e.slowTimer <= 0) e.slowFactor = 0; }
       if (e.armorBrokenTimer > 0) { e.armorBrokenTimer -= step; if (e.armorBrokenTimer <= 0) e.armorBreakVal = 0; }
+      if (e.shockTimer > 0) { e.shockTimer -= step; if (e.shockTimer <= 0) e.shockSource = null; }
       if (e.antiHealTimer > 0) { e.antiHealTimer -= step; if (e.antiHealTimer <= 0) e.antiHealPct = 0; }
       if (e.vulnTimer > 0) { e.vulnTimer -= step; if (e.vulnTimer <= 0) e.vulnMult = 1; }
       if (e.revealTimer > 0) { e.revealTimer -= step; if (e.revealTimer <= 0) e.revealed = false; }
@@ -1123,7 +1140,6 @@
 
       if (e.stunTimer > 0) { e.stunTimer -= step; continue; }
 
-      const path = state.stage.lanes[e.lane] || state.stage.lanes.L;
       const spd = e.speed * (1 - e.slowFactor) * (e.onSlip ? 1.40 : 1.0);
       const tgt = path[e.wp];
       if (!tgt) continue;
@@ -1209,16 +1225,14 @@
 
   function finishGame(win) {
     state.phase = "over";
-    cancelMoveMode();
-    closeDrawer();
+    cancelMoveMode(); closeDrawer();
     endOverlay.classList.remove("hidden");
 
     let stars = 0;
     if (win) {
       stars = state.hp >= 18 ? 3 : state.hp >= 10 ? 2 : 1;
       if ((campaign.stars[state.stageId] || 0) < stars) {
-        campaign.stars[state.stageId] = stars;
-        saveCampaign();
+        campaign.stars[state.stageId] = stars; saveCampaign();
       }
     }
 
@@ -1226,8 +1240,8 @@
     document.getElementById("endTitle").textContent = win ? `【${state.stage.shortName}】大獲全勝！` : `第 ${state.waveIdx + 1} 波祭壇失守`;
     document.getElementById("endStars").textContent = win ? "⭐".repeat(stars) + "☆".repeat(3 - stars) : "";
     document.getElementById("endDesc").textContent = win
-      ? "你完美駕馭了雙線調度、輔助光環與角色克制，成功守住武聖祭壇！"
-      : "後期敵軍抗性與雙路夾擊壓力很大！點下方「重打本波」，試著免費移動調度陣容、把劉備放中樞或用張飛封療再戰！";
+      ? "你完美運用了符文石座定位、聚靈光環與跨角連攜，成功守護武聖祭壇！"
+      : "點下方「重打本波」就能免費重新移動陣容：試試前段趙雲破盾＋關羽破甲、中段劉備站聚靈台、孤峰放呂布再戰！";
 
     document.getElementById("endStats").innerHTML = `
       <div class="statCell"><span>剩餘氣血</span><b>❤️ ${state.hp}/${state.maxHp}</b></div>
@@ -1240,7 +1254,7 @@
     if (!win && state.waveSnapshot) {
       const bRetry = document.createElement("button");
       bRetry.className = "primaryBtn";
-      bRetry.textContent = `⏪ 重打第 ${state.waveIdx + 1} 波（調整站位與反制）`;
+      bRetry.textContent = `⏪ 重打第 ${state.waveIdx + 1} 波（調整符文站位）`;
       bRetry.onclick = retryCurrentWave;
       actions.appendChild(bRetry);
     }
@@ -1293,21 +1307,17 @@
       const chips = [];
       const nextWave = state.stage.waves[state.waveIdx];
       if (nextWave) {
-        if (nextWave.lane === "L") chips.push(`<span class="warnChip laneL">⬅️ 本波：左翼進攻</span>`);
-        else if (nextWave.lane === "R") chips.push(`<span class="warnChip laneR">➡️ 本波：右翼進攻</span>`);
-        else chips.push(`<span class="warnChip laneBoth">⚔️ 本波：左右雙路夾擊！</span>`);
-
         const types = new Set(nextWave.groups.map(g => g.t));
-        if (types.has("clipper")) chips.push(`<span class="warnChip" onclick="window.__openCodex()">✂️ 高物防(須破甲/雷/真傷)</span>`);
-        if (types.has("shield")) chips.push(`<span class="warnChip" onclick="window.__openCodex()">🛡️ 護盾球(派趙雲)</span>`);
-        if (types.has("assassin")) chips.push(`<span class="warnChip" onclick="window.__openCodex()">👻 隱形刺客(須反隱)</span>`);
-        if (types.has("medic")) chips.push(`<span class="warnChip" onclick="window.__openCodex()">💉 強奶針筒(派張飛/呂布)</span>`);
+        if (types.has("clipper")) chips.push(`<span class="warnChip" onclick="window.__openCodex()">✂️ 高物防(關羽破甲/雷/真傷)</span>`);
+        if (types.has("shield")) chips.push(`<span class="warnChip" onclick="window.__openCodex()">🛡️ 護盾球(趙雲碎盾→呂布追擊)</span>`);
+        if (types.has("assassin")) chips.push(`<span class="warnChip" onclick="window.__openCodex()">👻 隱形刺客(諸葛亮反隱)</span>`);
+        if (types.has("medic")) chips.push(`<span class="warnChip" onclick="window.__openCodex()">💉 強奶針筒(張飛封療/呂布狙殺)</span>`);
         if (types.has("boss_dryer") || types.has("boss_clipper") || types.has("boss_vet")) {
           chips.push(`<span class="warnChip" onclick="window.__openCodex()">👑 頭目狂暴警報！</span>`);
         }
       }
       if (state.stageId === "bathhouse") {
-        chips.push(`<span class="warnChip terrain" onclick="window.__openCodex()">🫧 泡泡滑道 ⚡雷傷+45%</span>`);
+        chips.push(`<span class="warnChip terrain" onclick="window.__openCodex()">🫧 泡泡滑道 ⚡雷傷＆引雷+45%</span>`);
       }
       warnRow.innerHTML = chips.join("");
     }
@@ -1324,18 +1334,15 @@
     const earlyBonus = calcEarlyBonus();
 
     if (state.phase === "prep") {
-      btnWave.disabled = false;
-      btnWave.className = "actBtn start";
+      btnWave.disabled = false; btnWave.className = "actBtn start";
       wMain.textContent = `⚔️ 迎戰第 ${state.waveIdx + 1} 波`;
-      wSub.textContent = state.towers.length ? "整備期移動＆撤防全免費" : "點地圖翡翠石座佈陣";
+      wSub.textContent = state.towers.length ? "整備期移動＆撤防全免費" : "點地圖符文石座佈陣";
     } else if (earlyBonus > 0) {
-      btnWave.disabled = false;
-      btnWave.className = "actBtn early";
+      btnWave.disabled = false; btnWave.className = "actBtn early";
       wMain.textContent = `⚡ 提前開第 ${state.waveIdx + 2} 波`;
       wSub.textContent = `現領賞金 +🍖${earlyBonus}`;
     } else {
-      btnWave.disabled = true;
-      btnWave.className = "actBtn start";
+      btnWave.disabled = true; btnWave.className = "actBtn start";
       wMain.textContent = `⚔️ 第 ${state.waveIdx + 1} 波激戰中`;
       wSub.textContent = `剩餘敵軍 ${state.spawnQueue.length + state.enemies.length} 隻`;
     }
@@ -1369,19 +1376,21 @@
 
     const pad = state.stage.pads[state.selectedPadId];
     if (!pad) return;
+    const rune = RUNES[pad.rune] || RUNES.normal;
     const tower = state.towers.find(t => t.padId === pad.id);
 
     if (!tower) {
-      drawerTitle.textContent = `部署犬將 · #${pad.id + 1} ${pad.tag || "翡翠石座"}`;
-      drawerSub.textContent = pad.tip || "點選犬將預覽射程與鄰位羈絆";
+      drawerTitle.textContent = `${rune.icon} ${pad.tag}（#${pad.id + 1}）`;
+      drawerSub.textContent = "點選犬將預覽射程、地形印記與鄰位連線";
 
       const prevHero = HEROES[state.previewHeroId] || HEROES.guanyu;
       const adjTowers = state.towers.filter(t => Math.hypot(t.x - pad.x, t.y - pad.y) <= ECON.adjDist);
       const bondHint = adjTowers.length
-        ? `🔗 鄰近友軍：${adjTowers.map(t => HEROES[t.heroId].name).join("、")}（可觸發鄰位羈絆或共享光環！）`
-        : "🔥 孤立石座（無鄰居）：非常適合放柯基・呂布觸發「獨行無雙 +30%攻速」！";
+        ? `🔗 鄰近友軍：${adjTowers.map(t => HEROES[t.heroId].name).join("、")}（相鄰可觸發羈絆或共享反隱！）`
+        : "🔥 獨立點位（旁無鄰居）：擺柯基・呂布直接啟動【獨行無雙 +30% 攻速】！";
 
       drawerBody.innerHTML = `
+        <div class="runeBanner">${rune.icon} ${rune.desc}</div>
         <div class="heroGrid">
           ${Object.values(HEROES).map(h => `
             <button class="heroCard ${h.id === prevHero.id ? "selected" : ""} ${state.gold < h.cost ? "cantAfford" : ""}" data-hid="${h.id}">
@@ -1402,7 +1411,7 @@
               <div class="previewDesc">${prevHero.desc}</div>
             </div>
           </div>
-          <div class="padTipBox">${prevHero.skillTag}</div>
+          <div class="comboBox">${prevHero.skillTag}</div>
           <div class="previewBondNote">${bondHint}</div>
           <button id="btnConfirmBuild" class="primaryBtn" ${state.gold < prevHero.cost ? "disabled" : ""}>
             ✅ 確認部署 ${prevHero.name}（🍖 ${prevHero.cost}）
@@ -1435,7 +1444,7 @@
     const moveLabel = state.phase === "prep" ? "🔄 移動位置 (免費)" : `🔄 緊急移防 (🍖${ECON.moveCostBattle})`;
 
     drawerTitle.textContent = `${h.name} · Lv.${tower.level}`;
-    drawerSub.textContent = `#${pad.id + 1} ${pad.tag || "石座"}${tower.canSeeStealth ? " · 👁️ 反隱生效" : ""}`;
+    drawerSub.textContent = `${rune.icon} ${pad.tag}${tower.canSeeStealth ? " · 👁️ 反隱生效" : ""}`;
 
     let branchHtml = "";
     if (tower.level >= 3 && !tower.branch) {
@@ -1453,7 +1462,7 @@
 
     const buffsHtml = tower.buffs && tower.buffs.length
       ? `<div class="buffList">${tower.buffs.map(b => `<span class="buffChip ${b.cls}">${b.text}</span>`).join("")}</div>`
-      : `<div class="buffList"><span class="buffChip" style="opacity:0.65">尚未吃到任何友軍光環或鄰位羈絆（試著移動到劉備／友軍旁！）</span></div>`;
+      : `<div class="buffList"><span class="buffChip" style="opacity:0.65">尚未吃到任何地形／輔助加成（試著移動至符文石座或劉備旁！）</span></div>`;
 
     const targets = [
       ["first", "🎯 優先最前"],
@@ -1641,13 +1650,15 @@
   }
 
   function openCodexModal() {
-    modalTitle.textContent = "📖 敵情、抗性與克制圖鑑";
+    modalTitle.textContent = "📖 跨角連攜與敵情反制圖鑑";
     const list = ["clipper", "shield", "assassin", "medic", "slime", "dryer", "shadow", "boss_vet"];
     modalBody.innerHTML = `
       <div class="stageFeat bath" style="margin-bottom:10px">
-        <b>⚔️ v1.7 戰術核心提示：</b><br>
-        1. <b>移動調度</b>：點已部署犬將按「🔄 移動位置」可隨雙路波次自由調兵或互換（整備期免費）！<br>
-        2. <b>明確輔助</b>：劉備擺「中樞」替周圍 +28%~42% 攻與 +20%~30% 速；諸葛亮鄰位共享反隱；呂布放「孤峰」啟動 +30% 攻速。
+        <b>🤝 四大相輔相成連攜系統：</b><br>
+        1. <b>關羽破甲 → 趙雲／張飛</b>：命中破甲目標觸發 +25% 碎甲痛擊！<br>
+        2. <b>諸葛亮感電 → 物理全軍</b>：物理命中感電目標引爆範圍⚡引雷炸裂！<br>
+        3. <b>趙雲碎盾 → 柯基呂布</b>：敲爆護盾瞬間，呂布自動跨場落戟免費追擊！<br>
+        4. <b>劉備聚靈台</b>：站 ✨ 聚靈位光環再擴大 25%，直接替周圍友軍拉金線增傷加速！
       </div>
       ${list.map(k => {
         const e = ENEMIES[k];
@@ -1763,13 +1774,11 @@
       const d = Math.hypot(w.x - pad.x, w.y - pad.y);
       if (d < bestD) { bestD = d; best = pad; }
     }
-
     if (state.movingTowerId) {
       if (best) executeMoveToPad(best.id);
       else cancelMoveMode();
       return;
     }
-
     if (best) openPadDrawer(best.id);
     else closeDrawer();
   }
@@ -1856,7 +1865,7 @@
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
       const obj = JSON.parse(raw);
-      if (obj && obj.v === 17) loaded = applySerializableState(obj);
+      if (obj && obj.v === 18) loaded = applySerializableState(obj);
     }
   } catch (e) {}
   if (!loaded) startStage("courtyard", true);

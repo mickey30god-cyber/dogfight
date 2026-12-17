@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v1.7 — 滿版 HD 2.5D + 懸浮軍帳 + 全機型自適應
+   犬關羽：墨影塔防 v1.8 — 滿版 HD 2.5D + 懸浮軍帳 + 全機型自適應
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -840,7 +840,7 @@ html, body {
   #drawer { max-height: 60dvh; }
 }
 
-/* ---------- v1.7 移動調度提示條 & 明確輔助 Buff 標籤 ---------- */
+/* ---------- v1.8 移動調度提示條 & 明確輔助 Buff 標籤 ---------- */
 .moveBanner {
   position: absolute;
   left: 50%;
@@ -917,4 +917,27 @@ html, body {
   font-size: 11px;
   color: #1f5440;
   font-weight: 700;
+}
+
+/* ---------- v1.8 符文石座徽章與連攜提示 ---------- */
+.runeBanner {
+  margin-bottom: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(35, 92, 72, 0.14), rgba(212, 161, 62, 0.16));
+  border: 1.5px solid rgba(186, 138, 48, 0.55);
+  font-size: 12px;
+  font-weight: 800;
+  color: #362a14;
+  line-height: 1.45;
+}
+.comboBox {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 9px;
+  background: #edf6ff;
+  border: 1px solid #8ec5f0;
+  font-size: 11px;
+  color: #164973;
+  line-height: 1.45;
 }

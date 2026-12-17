@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1e241d">
-<title>犬關羽：墨影塔防・武聖鍛煉錄 v1.7</title>
-<link rel="stylesheet" href="style.css?v=1.7">
+<title>犬關羽：墨影塔防・武聖鍛煉錄 v1.8</title>
+<link rel="stylesheet" href="style.css?v=1.8">
 </head>
 <body>
 <div id="errBanner" role="alert"></div>
@@ -39,7 +39,7 @@
         <button id="btnSpeed" class="toolBtn" title="切換倍速">⏩1x</button>
         <button id="btnPause" class="toolBtn" title="暫停/繼續">⏸</button>
         <button id="btnDps" class="toolBtn" title="即時戰報 DPS">📊</button>
-        <button id="btnCodex" class="toolBtn" title="敵情與地形圖鑑">📖</button>
+        <button id="btnCodex" class="toolBtn" title="連攜與敵情圖鑑">📖</button>
         <button id="btnSave" class="toolBtn" title="存檔與跨端序號">💾</button>
         <button id="btnSound" class="toolBtn" title="開關音效">🔊</button>
         <button id="btnShake" class="toolBtn on" title="開關震屏">📳</button>
@@ -47,7 +47,7 @@
       </div>
     </header>
 
-    <!-- 左上狀態浮動列（羈絆 + 連勝利息 + 下波路線預警） -->
+    <!-- 左上狀態浮動列（羈絆 + 連勝利息 + 下波敵情預警） -->
     <div id="hudLeft">
       <div id="bondBar"></div>
       <div id="econPill" class="econPill">🔥 0連無傷 · 息 +🍖0/40</div>
@@ -74,7 +74,7 @@
       </button>
       <button id="btnNextWave" class="actBtn start">
         <span class="actMain" id="nextWaveMain">⚔️ 迎戰第 1 波</span>
-        <span class="actSub" id="nextWaveSub">整備中 · 點石座佈陣</span>
+        <span class="actSub" id="nextWaveSub">整備中 · 點符文石座佈陣</span>
       </button>
     </div>
 
@@ -88,7 +88,7 @@
     <div class="drawerHead">
       <div class="drawerTitleWrap">
         <div id="drawerTitle" class="drawerTitle">軍帳整備</div>
-        <div id="drawerSub" class="drawerSub">點選翡翠石座部署犬將</div>
+        <div id="drawerSub" class="drawerSub">點選戰術石座部署犬將</div>
       </div>
       <div class="drawerNav">
         <button id="btnPrevPad" class="navMini" title="上一塔位 (Q)">◀</button>
@@ -99,7 +99,7 @@
     <div id="drawerBody" class="drawerBody"></div>
   </aside>
 
-  <!-- 通用彈窗（關卡選單 / 敵情圖鑑 / 軍機存檔） -->
+  <!-- 通用彈窗（關卡選單 / 敵情與連攜圖鑑 / 軍機存檔） -->
   <div id="modalOverlay" class="modalOverlay hidden">
     <div class="modalCard">
       <div class="modalHead">
@@ -123,8 +123,8 @@
   </div>
 </div>
 
-<script src="data.js?v=1.7"></script>
-<script src="art.js?v=1.7"></script>
-<script src="game.js?v=1.7"></script>
+<script src="data.js?v=1.8"></script>
+<script src="art.js?v=1.8"></script>
+<script src="game.js?v=1.8"></script>
 </body>
 </html>
