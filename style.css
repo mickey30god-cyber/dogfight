@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v2.0 — 極簡清晰 UI + RO 怪物掉卡雙卡槽
+   犬關羽：墨影塔防 v2.1 — 極簡清晰 UI + RO 怪物掉卡雙卡槽
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -327,7 +327,7 @@ html, body {
   margin: 8px 0 4px; display: flex; align-items: center; justify-content: space-between;
 }
 
-/* ---------- v2.0 RO 武器雙卡槽 ---------- */
+/* ---------- v2.1 RO 武器雙卡槽 ---------- */
 .cardSlotRow { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .cardSlot {
   min-height: 44px; padding: 5px 7px; border-radius: 10px;
@@ -499,7 +499,7 @@ html, body {
   #drawer { max-height: 58dvh; }
 }
 
-/* ---------- v2.0 英雄實戰經驗條 (EXP) ---------- */
+/* ---------- v2.1 英雄實戰經驗條 (EXP) ---------- */
 .expWrap {
   margin-top: 4px;
   display: flex;
@@ -523,4 +523,68 @@ html, body {
   font-weight: 900;
   color: #6b5324;
   white-space: nowrap;
+}
+
+/* ---------- v2.1 神兵進階鈕 & 三層技能覺醒樣式 ---------- */
+.weaponBtn {
+  background: linear-gradient(135deg, #b87a14, #7d4c08) !important;
+  border-color: #ffe28a !important;
+  color: #fffbe8 !important;
+}
+.weaponBtn.w-t3 {
+  background: linear-gradient(135deg, #1d7a5e, #124d3b) !important;
+  border-color: #7cf2c0 !important;
+}
+.weaponBtn.w-t4 {
+  background: linear-gradient(135deg, #9c2238, #611220) !important;
+  border-color: #ff99a8 !important;
+}
+.weaponBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 9px;
+  background: rgba(212, 161, 62, 0.14);
+  border: 1.2px solid rgba(186, 138, 48, 0.5);
+  font-size: 11px;
+  font-weight: 800;
+  color: #4a3512;
+}
+.skillPickWrap {
+  margin-top: 6px;
+  padding: 7px;
+  border-radius: 10px;
+  background: linear-gradient(180deg, #fff9e3, #f7e6b7);
+  border: 2px solid #e6a825;
+  box-shadow: 0 3px 10px rgba(212, 161, 62, 0.25);
+}
+.skillPickTitle {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #8a4f04;
+  margin-bottom: 5px;
+}
+.heroCard.instantCard {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  padding: 7px;
+}
+.heroCardTop {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.heroMiniStats {
+  display: flex;
+  justify-content: space-between;
+  font-size: 10px;
+  font-weight: 800;
+  color: #4a5447;
+  background: rgba(212, 161, 62, 0.12);
+  padding: 2px 6px;
+  border-radius: 6px;
 }

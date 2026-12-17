@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v2.0 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v2.1 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -606,7 +606,7 @@ window.TD_ART = (function () {
     }
     ctx.restore();
 
-    if (t.level >= 5) {
+    if (t.level >= 5 || (t.weaponTier || 0) >= 3) {
       const cnt = t.level >= 8 ? 5 : 3;
       const bladeCol = t.level >= 10 ? "#ff6b78" : (t.level >= 8 ? "#ffe066" : "#7cf2c0");
       for (let i = 0; i < cnt; i++) {
@@ -639,6 +639,12 @@ window.TD_ART = (function () {
       const icons = t.cards.filter(Boolean).map(cid => (CARDS[cid] ? CARDS[cid].icon : "🃏")).join("");
       ctx.font = "12px sans-serif";
       ctx.fillText(icons, 0, badgeY - 17);
+    }
+    // 若有未點的 Lv.3 / Lv.6 / Lv.9 技能 2 選 1，頭頂跳動 🌟 提醒！
+    if (t.hasPendingSkill) {
+      const bounce = Math.sin(time * 7) * 4;
+      ctx.font = "18px sans-serif";
+      ctx.fillText("🌟", 0, badgeY - 34 + bounce);
     }
     ctx.restore();
   }

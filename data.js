@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v2.0 — 自由佈陣 × 幾何直角長道 × Lv.10 雙流派資料庫
+   犬關羽：墨影塔防 v2.1 — 一鍵部署 × 專屬神兵 × 三層技能2選1
    ========================================================= */
 window.TD_DATA = (function () {
   const MAP_W = 800;
@@ -23,8 +23,17 @@ window.TD_DATA = (function () {
     moveCostBattle: 20
   };
 
-  // Lv.1 -> Lv.10 所需戰場經驗值（單核養豬可一路打怪免費升等！）
-  const EXP_TABLE = [0, 70, 140, 240, 380, 560, 780, 1050, 1380, 1800, 999999];
+  // 純實戰打怪升等經驗表（Lv.1 -> Lv.10，Lv.3 / Lv.6 / Lv.9 解鎖技能 2 選 1）
+  const EXP_TABLE = [0, 55, 115, 200, 310, 450, 620, 840, 1120, 1480, 999999];
+
+  // 4 階神兵武器進階表（花肉乾購買，與打怪升等徹底分工！）
+  const WEAPON_TIERS = [
+    { tier: 0, label: "凡鐵", cost: 0,   dmg: 0,    rate: 0,    range: 0,    crit: 0,    critMult: 0,    stat: "基礎武器" },
+    { tier: 1, label: "精鋼", cost: 85,  dmg: 0.28, rate: 0.10, range: 0.05, crit: 0.03, critMult: 0,    stat: "攻+28%・速+10%" },
+    { tier: 2, label: "秘銀", cost: 160, dmg: 0.62, rate: 0.20, range: 0.10, crit: 0.08, critMult: 0.15, stat: "攻+62%・速+20%・暴+8%" },
+    { tier: 3, label: "翡翠", cost: 265, dmg: 1.05, rate: 0.30, range: 0.16, crit: 0.14, critMult: 0.30, stat: "攻+105%・速+30%・程+16%" },
+    { tier: 4, label: "無雙", cost: 420, dmg: 1.65, rate: 0.42, range: 0.22, crit: 0.20, critMult: 0.55, stat: "攻+165%・速+42%・暴傷+55%" }
+  ];
 
   // RO 怪物卡片資料庫（武器雙卡槽自由插拔）
   const CARDS = {
@@ -62,66 +71,132 @@ window.TD_DATA = (function () {
     }
   };
 
-  // 六大三國犬將（極簡清晰能力，全點位自由擺放、無場地限制）
+  // 六大三國犬將：專屬 4 階神兵名 + Lv.3 / Lv.6 / Lv.9 三層技能 2 選 1
   const HEROES = {
     guanyu: {
       id: "guanyu", name: "關羽", fullName: "貴賓・關羽",
       tag: "🐉 破甲・大刀氣", combo: "掛50%破甲 → 趙雲/張飛 +25%傷",
+      weapons: ["木柄刀", "精鋼刀", "秘銀偃月", "翡翠青龍刀", "無雙青龍戟"],
       cost: 75, color: "#22a86e",
       dmg: 48, range: 185, rate: 0.96, crit: 0.20, splash: 78, armorBreak: 0.50, dmgType: "phys",
-      branches: {
-        A: { name: "青龍無雙", stat: "暴+18% · 暴傷+40% · 3擊真傷" },
-        B: { name: "武聖威壓", stat: "範圍+30% · 破甲70% · 緩28%" }
+      skills: {
+        3: {
+          A: { name: "青龍暴斬", stat: "暴+18% · 暴傷+40%" },
+          B: { name: "武聖威壓", stat: "範圍+30% · 破甲70%" }
+        },
+        6: {
+          A: { name: "真傷青龍波", stat: "3擊青龍改真傷碎盾" },
+          B: { name: "偃月寒霜", stat: "刀氣附35%緩速3秒" }
+        },
+        9: {
+          A: { name: "武聖狂斬", stat: "攻速+35% · 暴傷+60%" },
+          B: { name: "青龍滅世", stat: "每2擊放超大青龍波" }
+        }
       }
     },
     zhaoyun: {
       id: "zhaoyun", name: "趙雲", fullName: "黃金獵犬・趙雲",
       tag: "⚡ 極速・碎盾", combo: "碎盾 → 呂布自動跨場追擊",
+      weapons: ["鐵頭槍", "精鋼長槍", "秘銀亮槍", "翡翠龍膽槍", "無雙涯角槍"],
       cost: 70, color: "#3888db",
       dmg: 22, range: 215, rate: 2.40, crit: 0.14, pierce: 3, dmgType: "phys",
-      branches: {
-        A: { name: "百鳥朝鳳", stat: "速+30% · 貫穿5敵" },
-        B: { name: "龍膽穿雲", stat: "程+22% · 單體易傷+35%" }
+      skills: {
+        3: {
+          A: { name: "百鳥朝鳳", stat: "速+30% · 貫穿+2敵" },
+          B: { name: "龍膽穿雲", stat: "程+22% · 單體易傷+35%" }
+        },
+        6: {
+          A: { name: "七進極速", stat: "連刺疊速上限+90%" },
+          B: { name: "銀槍碎盾", stat: "碎盾傷害+80%" }
+        },
+        9: {
+          A: { name: "雙龍貫日", stat: "每3擊雙重銀槍貫穿" },
+          B: { name: "雷龍穿刺", stat: "普攻附35%額外雷傷" }
+        }
       }
     },
     zhangfei: {
       id: "zhangfei", name: "張飛", fullName: "柴犬・張飛",
       tag: "💥 暈眩・封療", combo: "80%封療 · 打破甲 +25%傷",
+      weapons: ["粗鐵矛", "精鋼蛇矛", "秘銀蛇矛", "翡翠丈八矛", "無雙破軍矛"],
       cost: 75, color: "#d94b2b",
       dmg: 54, range: 165, rate: 0.82, crit: 0.12, splash: 88, stunChance: 0.36, antiHeal: 0.80, dmgType: "phys",
-      branches: {
-        A: { name: "當陽雷吼", stat: "暈48%/1秒 · 3擊破隱" },
-        B: { name: "丈八裂矛", stat: "範圍+30% · 100%封療流血" }
+      skills: {
+        3: {
+          A: { name: "當陽雷吼", stat: "暈48%/1秒 · 3擊破隱" },
+          B: { name: "丈八裂矛", stat: "範圍+30% · 100%封療" }
+        },
+        6: {
+          A: { name: "赤墨流血", stat: "5秒高傷流血真傷" },
+          B: { name: "重錘碎甲", stat: "命中額外破甲45%" }
+        },
+        9: {
+          A: { name: "萬夫莫敵", stat: "攻+45% · 範圍再+25%" },
+          B: { name: "連環震地", stat: "速+38% · 對暈怪+50%傷" }
+        }
       }
     },
     zhuge: {
       id: "zhuge", name: "諸葛亮", fullName: "邊牧・諸葛亮",
       tag: "👁️ 反隱・引雷", combo: "掛感電 → 物理命中引雷爆",
+      weapons: ["竹紙扇", "白鶴羽扇", "秘銀羽扇", "翡翠八卦扇", "無雙七星扇"],
       cost: 85, color: "#228be6",
       dmg: 33, range: 245, rate: 1.10, crit: 0.12, chain: 4, trueSight: true, slow: 0.34, dmgType: "lightning",
-      branches: {
-        A: { name: "九霄狂雷", stat: "6連鎖 · 雷+35% · 滑道麻痺" },
-        B: { name: "奇門八卦", stat: "程+25% · 掛易傷+30%" }
+      skills: {
+        3: {
+          A: { name: "九霄狂雷", stat: "連鎖+2 · 雷傷+35%" },
+          B: { name: "奇門八卦", stat: "程+25% · 掛易傷+30%" }
+        },
+        6: {
+          A: { name: "寒風麻痺", stat: "緩45% · 滑道必暈" },
+          B: { name: "感電增幅", stat: "引雷連攜傷害+65%" }
+        },
+        9: {
+          A: { name: "臥龍天劫", stat: "連鎖+3 · 暴率+22%" },
+          B: { name: "八陣神算", stat: "鄰位友軍速再+22%" }
+        }
       }
     },
     lubu: {
       id: "lubu", name: "呂布", fullName: "柯基・呂布",
       tag: "⚔️ 真傷・斬殺", combo: "獨行速+30% · 碎盾自動落戟",
+      weapons: ["短鐵戟", "精鋼月戟", "秘銀畫戟", "翡翠方天戟", "無雙鬼神戟"],
       cost: 95, color: "#b0253f",
       dmg: 96, range: 275, rate: 0.60, crit: 0.28, executePct: 0.20, dmgType: "true",
-      branches: {
-        A: { name: "鬼神連斬", stat: "28%斬殺 · 殺敵速+60%" },
-        B: { name: "方天滅世", stat: "暴傷+60% · 十字濺射碎盾" }
+      skills: {
+        3: {
+          A: { name: "鬼神斬殺", stat: "28%斬殺 · 殺敵速+60%" },
+          B: { name: "方天滅世", stat: "暴傷+60% · 十字濺射" }
+        },
+        6: {
+          A: { name: "弒神真戟", stat: "對頭目/特種再+45%傷" },
+          B: { name: "赤兔狂奔", stat: "攻速+35% · 射程+15%" }
+        },
+        9: {
+          A: { name: "雙重天罰", stat: "每2擊雙重天降畫戟" },
+          B: { name: "鬼神降臨", stat: "斬殺線35% · 碎盾翻倍" }
+        }
       }
     },
     liubei: {
       id: "liubei", name: "劉備", fullName: "薩摩耶・劉備",
       tag: "✨ 光環・招財", combo: "周圍+30%攻/+22%速 · 殺敵+🍖3",
+      weapons: ["木雙劍", "精鋼雙劍", "秘銀雌雄劍", "翡翠仁德劍", "無雙漢帝劍"],
       cost: 65, color: "#e09f24",
       dmg: 14, range: 225, rate: 0.95, crit: 0.08, auraAtk: 0.30, auraSpd: 0.22, goldBonus: 3, dmgType: "phys",
-      branches: {
-        A: { name: "仁德盛世", stat: "光環+45%攻/+32%速/+12%暴" },
-        B: { name: "漢室財源", stat: "殺敵+🍖6 · 波末+🍖35" }
+      skills: {
+        3: {
+          A: { name: "仁德盛世", stat: "光環+45%攻/+32%速" },
+          B: { name: "漢室財源", stat: "殺敵+🍖6 · 波末+🍖35" }
+        },
+        6: {
+          A: { name: "桃園軍鼓", stat: "光環友軍暴率+16%" },
+          B: { name: "聚財大陣", stat: "光環程+30% · 肉乾CD-30%" }
+        },
+        9: {
+          A: { name: "昭烈皇威", stat: "光環升至+65%攻/+45%速" },
+          B: { name: "萬民歸心", stat: "光環友軍經驗+50%" }
+        }
       }
     }
   };
@@ -133,7 +208,6 @@ window.TD_DATA = (function () {
     { id: "eye", icon: "👁️", short: "鷹眼", max: 4, baseCost: 35, stepCost: 24, stat: "程+11%/+2反隱" }
   ];
 
-  // 敵軍（新增 exp 經驗值！大軍怪潮讓單核衝等＆多核鋪場都超爽）
   const ENEMIES = {
     slime: {
       id: "slime", name: "泡泡史萊姆", sprite: "enemy_slime",
@@ -196,7 +270,6 @@ window.TD_DATA = (function () {
     }
   };
 
-  // v2.0 大軍怪潮波次（數量全面擴充至 ~1.8 倍，幾何長道刷怪超舒壓！）
   function makeWaves(stageType) {
     const b = stageType === "bathhouse";
     return [
@@ -218,12 +291,11 @@ window.TD_DATA = (function () {
     ];
   }
 
-  // 兩大關卡：90° 幾何直角多繞長道 + 14~16 座完全自由石座（不限制任何角色！）
   const STAGES = [
     {
       id: "courtyard", index: 1, name: "第一關・東嶺關九曲陣", shortName: "東嶺關",
       mapSprite: "map_courtyard", unlocked: true, startGold: 220,
-      mechanicLabel: "📐 九曲幾何長道（3191px）｜14 座自由佈陣石座",
+      mechanicLabel: "📐 九曲幾何長道（3191px）｜14 座自由石座",
       mechanicType: "classic",
       path: [
         { x: 400, y: 195 }, { x: 400, y: 248 }, { x: 110, y: 248 },
@@ -278,7 +350,7 @@ window.TD_DATA = (function () {
   ];
 
   return {
-    MAP_W, MAP_H, ECON, EXP_TABLE, CARDS, HEROES, FORGE_ITEMS, ENEMIES, STAGES,
+    MAP_W, MAP_H, ECON, EXP_TABLE, WEAPON_TIERS, CARDS, HEROES, FORGE_ITEMS, ENEMIES, STAGES,
     getStage: (id) => STAGES.find(s => s.id === id) || STAGES[0]
   };
 })();

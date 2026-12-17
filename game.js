@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v2.0 — 極簡清晰介面 × RO 怪物掉卡雙卡槽
+   犬關羽：墨影塔防 v2.1 — 極簡清晰介面 × RO 怪物掉卡雙卡槽
    ========================================================= */
 (function () {
   window.onerror = function (msg, url, line) {
@@ -12,10 +12,10 @@
 
   const DATA = window.TD_DATA;
   const ART = window.TD_ART;
-  const { MAP_W, MAP_H, ECON, EXP_TABLE, CARDS, HEROES, FORGE_ITEMS, ENEMIES, STAGES } = DATA;
+  const { MAP_W, MAP_H, ECON, EXP_TABLE, WEAPON_TIERS, CARDS, HEROES, FORGE_ITEMS, ENEMIES, STAGES } = DATA;
 
-  const SAVE_KEY = "dogGuanyu_run_v20";
-  const CAMP_KEY = "dogGuanyu_campaign_v20";
+  const SAVE_KEY = "dogGuanyu_run_v21";
+  const CAMP_KEY = "dogGuanyu_campaign_v21";
 
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
@@ -288,7 +288,7 @@
 
   function makeSerializableState() {
     return {
-      v: 20,
+      v: 21,
       stageId: state.stageId,
       gold: Math.floor(state.gold),
       hp: state.hp,
@@ -297,7 +297,7 @@
       totalKills: state.totalKills,
       cardBag: [...state.cardBag],
       towers: state.towers.map(t => ({
-        padId: t.padId, heroId: t.heroId, level: t.level, branch: t.branch,
+        padId: t.padId, heroId: t.heroId, level: t.level, weaponTier: t.weaponTier || 0, skills: { ...t.skills },
         targetMode: t.targetMode, forge: { ...t.forge }, cards: [...t.cards],
         exp: Math.round(t.exp || 0), spent: t.spent, fought: t.fought, totalDmg: Math.round(t.totalDmg), kills: t.kills
       }))
@@ -346,12 +346,12 @@
 
   function exportSaveCode() {
     const snap = state.phase === "battle" && state.waveSnapshot ? state.waveSnapshot : makeSerializableState();
-    return "DG20-" + btoa(unescape(encodeURIComponent(JSON.stringify(snap))));
+    return "DG21-" + btoa(unescape(encodeURIComponent(JSON.stringify(snap))));
   }
 
   function importSaveCode(code) {
     try {
-      const clean = code.trim().replace(/^DG(?:1[6-9]|20)-/, "");
+      const clean = code.trim().replace(/^DG(?:1[6-9]|2[01])-/, "");
       const obj = JSON.parse(decodeURIComponent(escape(atob(clean))));
       if (applySerializableState(obj)) {
         autoSave(); showToast("💾 存檔讀取成功！"); return true;
@@ -381,7 +381,9 @@
       padId: pad.id, x: pad.x, y: pad.y, heroId,
       level: restore ? restore.level : 1,
       exp: restore ? (restore.exp || 0) : 0,
-      branch: restore ? restore.branch : null,
+      weaponTier: restore ? (restore.weaponTier || 0) : 0,
+      skills: restore && restore.skills ? { ...restore.skills } : { 3: null, 6: null, 9: null },
+      hasPendingSkill: false,
       targetMode: restore ? (restore.targetMode || "first") : (heroId === "lubu" ? "special" : "first"),
       forge: restore ? { ...restore.forge } : { str: 0, agi: 0, luk: 0, eye: 0 },
       cards: restoredCards,
@@ -399,6 +401,16 @@
       canSeeStealth: !!h.trueSight, adjTaoyuan: false, adjLubuExec: h.executePct || 0,
       shieldBonusMult: 1.0, chokeMult: 1.0
     };
+  }
+
+  function hasSkill(t, lv, choice) {
+    return !!(t && t.skills && t.skills[lv] === choice);
+  }
+  function getNextPendingSkillLv(t) {
+    for (const lv of [3, 6, 9]) {
+      if (t.level >= lv && (!t.skills || !t.skills[lv])) return lv;
+    }
+    return null;
   }
 
   function equipCardToTower(tower, slotIdx, cardId) {
@@ -448,7 +460,7 @@
 
     for (const t of towers) {
       if (t.heroId === "liubei") {
-        const brMult = t.branch === "A" ? 1.18 : 1.0;
+        const brMult = hasSkill(t, 6, "B") ? 1.30 : 1.0;
         const lvRange = 1 + (t.level - 1) * 0.03;
         t.effAuraRange = HEROES.liubei.range * brMult * lvRange;
       }
@@ -548,30 +560,60 @@
         buffs.push({ cls: "purple", text: `${CARDS[cid].icon}${CARDS[cid].name.replace("卡","")}` });
       }
 
-      if (t.branch === "A") {
-        if (t.heroId === "guanyu") { crit += 0.18; critMult += 0.40; }
-        if (t.heroId === "zhaoyun") rate *= 1.30;
-        if (t.heroId === "zhuge") dmg *= 1.35;
-        if (t.heroId === "lubu") execPct = 0.28;
-      } else if (t.branch === "B") {
-        if (t.heroId === "guanyu") armorBreak = Math.min(0.85, armorBreak + 0.20);
-        if (t.heroId === "zhaoyun") range *= 1.22;
-        if (t.heroId === "zhuge") range *= 1.25;
-        if (t.heroId === "lubu") { critMult += 0.60; shieldBonusMult += 0.8; }
+      // 神兵武器進階加成 (T1 ~ T4)
+      const wt = WEAPON_TIERS[t.weaponTier || 0] || WEAPON_TIERS[0];
+      if (wt.tier > 0) {
+        dmg *= (1 + wt.dmg);
+        rate *= (1 + wt.rate);
+        range *= (1 + wt.range);
+        crit += wt.crit;
+        critMult += wt.critMult;
+        buffs.push({ cls: wt.tier >= 4 ? "red" : wt.tier >= 3 ? "jade" : "", text: `🗡️${h.weapons[wt.tier]}` });
       }
 
-      // 劉備仁德光環
+      // Lv.3 / Lv.6 / Lv.9 技能 2 選 1 屬性加成
+      if (t.heroId === "guanyu") {
+        if (hasSkill(t, 3, "A")) { crit += 0.18; critMult += 0.40; }
+        if (hasSkill(t, 3, "B")) { armorBreak = Math.min(0.85, armorBreak + 0.20); }
+        if (hasSkill(t, 9, "A")) { rate *= 1.35; critMult += 0.60; }
+      } else if (t.heroId === "zhaoyun") {
+        if (hasSkill(t, 3, "A")) rate *= 1.30;
+        if (hasSkill(t, 3, "B")) range *= 1.22;
+        if (hasSkill(t, 6, "B")) shieldBonusMult += 0.80;
+      } else if (t.heroId === "zhangfei") {
+        if (hasSkill(t, 6, "B")) armorBreak = Math.min(0.85, armorBreak + 0.45);
+        if (hasSkill(t, 9, "A")) dmg *= 1.45;
+        if (hasSkill(t, 9, "B")) rate *= 1.38;
+      } else if (t.heroId === "zhuge") {
+        if (hasSkill(t, 3, "A")) dmg *= 1.35;
+        if (hasSkill(t, 3, "B")) range *= 1.25;
+        if (hasSkill(t, 9, "A")) crit += 0.22;
+      } else if (t.heroId === "lubu") {
+        if (hasSkill(t, 3, "A")) execPct = 0.28;
+        if (hasSkill(t, 3, "B")) { critMult += 0.60; shieldBonusMult += 0.60; }
+        if (hasSkill(t, 6, "B")) { rate *= 1.35; range *= 1.15; }
+        if (hasSkill(t, 9, "B")) { execPct = 0.35; shieldBonusMult += 1.0; }
+      }
+
+      // 劉備仁德光環（整合 Lv.3 / Lv.6 / Lv.9 技能）
       let bestLbAtk = 0, bestLbSpd = 0, bestLbCrit = 0;
       for (const lb of towers) {
         if (lb.heroId === "liubei" && lb.id !== t.id) {
           if (Math.hypot(lb.x - t.x, lb.y - t.y) <= lb.effAuraRange) {
-            bestLbAtk = Math.max(bestLbAtk, lb.branch === "A" ? 0.45 : 0.30);
-            bestLbSpd = Math.max(bestLbSpd, lb.branch === "A" ? 0.32 : 0.22);
-            if (lb.branch === "A") bestLbCrit = 0.12;
+            const atkVal = hasSkill(lb, 9, "A") ? 0.65 : (hasSkill(lb, 3, "A") ? 0.45 : 0.30);
+            const spdVal = hasSkill(lb, 9, "A") ? 0.45 : (hasSkill(lb, 3, "A") ? 0.32 : 0.22);
+            bestLbAtk = Math.max(bestLbAtk, atkVal);
+            bestLbSpd = Math.max(bestLbSpd, spdVal);
+            if (hasSkill(lb, 6, "A")) bestLbCrit = Math.max(bestLbCrit, 0.16);
             links.push({ x1: lb.x, y1: lb.y, x2: t.x, y2: t.y, color: "#ffd24c", thick: 2.8 });
           }
         }
       }
+      // 諸葛亮 Lv.9 B「八陣神算」鄰位再+22%攻速
+      for (const nb of adjMap.get(t.id)) {
+        if (nb.heroId === "zhuge" && hasSkill(nb, 9, "B")) rate *= 1.22;
+      }
+      t.hasPendingSkill = getNextPendingSkillLv(t) !== null;
       if (bestLbAtk > 0) {
         dmg *= (1 + bestLbAtk); rate *= (1 + bestLbSpd); crit += bestLbCrit;
         buffs.push({ cls: "", text: `✨劉備+${Math.round(bestLbAtk*100)}%攻` });
@@ -632,7 +674,7 @@
     if (!state.leakedThisWave) { state.streak++; perfect = ECON.perfectBonusBase + state.waveIdx * 2; }
     else state.streak = 0;
     let liubeiBonus = 0;
-    for (const t of state.towers) if (t.heroId === "liubei" && t.branch === "B") liubeiBonus += 30;
+    for (const t of state.towers) if (t.heroId === "liubei" && hasSkill(t, 3, "B")) liubeiBonus += 35;
     const total = gain + perfect + liubeiBonus;
     if (total > 0) {
       state.gold += total;
@@ -696,7 +738,7 @@
 
   function triggerSnack() {
     if (state.snackCd > 0 || state.phase === "over") return;
-    const hasLiubeiA = state.towers.some(t => t.heroId === "liubei" && t.branch === "A");
+    const hasLiubeiA = state.towers.some(t => t.heroId === "liubei" && hasSkill(t, 6, "B"));
     state.snackCd = hasLiubeiA ? Math.round(ECON.snackCooldown * 0.75) : ECON.snackCooldown;
     state.snackTimer = ECON.snackDuration;
     for (const e of state.enemies) {
@@ -763,7 +805,8 @@
     if (tower && (tower.heroId === "zhaoyun" || tower.heroId === "zhangfei") && e.armorBrokenTimer > 0) dmg *= 1.25;
     if (e.vulnTimer > 0) dmg *= e.vulnMult;
     if (e.onSlip && dmgType === "lightning") dmg *= 1.45;
-    if (tower && tower.heroId === "lubu" && (ENEMIES[e.type].boss || ENEMIES[e.type].special)) dmg *= 1.35;
+    if (tower && tower.heroId === "lubu" && (ENEMIES[e.type].boss || ENEMIES[e.type].special)) dmg *= (hasSkill(tower, 6, "A") ? 1.80 : 1.35);
+    if (tower && tower.heroId === "zhangfei" && hasSkill(tower, 9, "B") && e.stunTimer > 0) dmg *= 1.50;
 
     // 卡片附加特效（泡泡卡緩速 / 針筒卡減療）
     if (tower && tower.cardSlow > 0) {
@@ -816,7 +859,7 @@
     if (!opts.noCombo && dmgType === "phys" && e.shockTimer > 0 && !e.dead) {
       e.shockTimer = 0;
       const src = e.shockSource || tower;
-      const burstDmg = (src ? src.effDmg : 36) * (e.onSlip ? 1.45 : 1.0) * 1.15;
+      const burstDmg = (src ? src.effDmg : 36) * (e.onSlip ? 1.45 : 1.0) * (hasSkill(src, 6, "B") ? 1.85 : 1.15);
       state.skillFx.push({ kind: "shockBurst", x: e.x, y: e.y - 24, radius: 74, life: 0.28, maxLife: 0.28 });
       addFloatText(e.x, e.y - 74, "⚡ 引雷!", "#7be8ff", 15, true);
       playSfx("combo");
@@ -839,7 +882,7 @@
       e.hp = 0;
       addFloatText(e.x, e.y - 72, "⚔️ 斬殺!", "#ff4d5a", 18, true);
       triggerShake(7);
-      if (tower.branch === "A") tower.frenzyTimer = 3.5;
+      if (hasSkill(tower, 3, "A")) tower.frenzyTimer = 3.5;
     }
 
     const col = isCrit ? "#ffd859" : dmgType === "lightning" ? "#66d9ff" : dmgType === "true" ? "#ff5c6a" : dmgType === "bleed" ? "#d580ff" : "#fff9ec";
@@ -856,15 +899,6 @@
     tower.recentHits.push({ t: state.time, dmg: amount });
   }
 
-  function getUpgradeCost(tower) {
-    if (tower.level >= ECON.maxLevel) return 0;
-    const h = HEROES[tower.heroId];
-    const full = Math.round(h.cost * (0.75 + tower.level * 0.48));
-    const need = EXP_TABLE[tower.level] || 999999;
-    const ratio = Math.min(0.85, (tower.exp || 0) / need);
-    return Math.max(15, Math.round(full * (1 - ratio * 0.75)));
-  }
-
   function grantHeroExp(tower, amount) {
     if (!tower || amount <= 0 || tower.level >= ECON.maxLevel) return;
     tower.exp = (tower.exp || 0) + amount;
@@ -878,7 +912,9 @@
       recalcBondsAndStats();
       playSfx("build");
       addRing(tower.x, tower.y, 76, "#ffe066", 4.5);
-      addFloatText(tower.x, tower.y - 108, `⬆️ Lv.${tower.level}!`, "#ffe66d", 17, true);
+      const hasNewSkill = getNextPendingSkillLv(tower) !== null;
+      addFloatText(tower.x, tower.y - 108, hasNewSkill ? `🌟 Lv.${tower.level} 技能解鎖!` : `⬆️ Lv.${tower.level}!`, "#ffe66d", 17, true);
+      if (hasNewSkill) showToast(`🌟 ${HEROES[tower.heroId].name} 達 Lv.${tower.level}，可選新技能！`);
       if (state.drawerMode === "pad" && state.selectedPadId === tower.padId) renderDrawer();
     }
   }
@@ -894,12 +930,13 @@
     const baseExp = def.exp || 10;
     for (const lb of state.towers) {
       if (lb.heroId === "liubei" && Math.hypot(lb.x - e.x, lb.y - e.y) <= lb.effAuraRange) {
-        reward += lb.branch === "B" ? 6 : 3;
+        reward += hasSkill(lb, 3, "B") ? 6 : 3;
         if (!killer || lb.id !== killer.id) grantHeroExp(lb, Math.round(baseExp * 0.35));
       }
     }
     if (killer) {
-      grantHeroExp(killer, baseExp);
+      const lbExpBoost = state.towers.some(lb => lb.heroId === "liubei" && hasSkill(lb, 9, "B") && Math.hypot(lb.x - killer.x, lb.y - killer.y) <= lb.effAuraRange) ? 1.5 : 1.0;
+      grantHeroExp(killer, Math.round(baseExp * lbExpBoost));
       for (const ally of state.towers) {
         if (ally.id !== killer.id && Math.hypot(ally.x - e.x, ally.y - e.y) <= 210) {
           grantHeroExp(ally, Math.round(baseExp * 0.25));
@@ -910,7 +947,7 @@
     addFloatText(e.x, e.y - 30, `+🍖${reward}`, "#ffdf6e", 13, false);
     addSparks(e.x, e.y - 28, def.boss ? "#ff8844" : "#f6c95b", def.boss ? 24 : 8);
 
-    // v2.0 RO 怪物掉卡判定！
+    // v2.1 RO 怪物掉卡判定！
     if (def.dropCard && CARDS[def.dropCard] && Math.random() < (def.dropRate || 0)) {
       const card = CARDS[def.dropCard];
       state.cardBag.push(card.id);
@@ -956,8 +993,8 @@
     const aimAngle = Math.atan2((target.y - 28) - (t.y - 44), target.x - t.x);
 
     if (t.heroId === "guanyu") {
-      const isDragon = t.atkCount % 3 === 0;
-      const rad = (h.splash + (t.branch === "B" ? 22 : 0) + (t.level >= 8 ? 24 : 0)) * (isDragon ? 1.32 : 1.0);
+      const isDragon = t.atkCount % (hasSkill(t, 9, "B") ? 2 : 3) === 0;
+      const rad = (h.splash + (hasSkill(t, 3, "B") ? 24 : 0) + (hasSkill(t, 9, "B") ? 22 : 0)) * (isDragon ? 1.32 : 1.0);
       state.skillFx.push({ kind: "crescent", x: target.x, y: target.y - 26, angle: aimAngle, radius: rad * 0.72, dragon: isDragon, life: 0.30, maxLife: 0.30 });
       for (const e of state.enemies) {
         if (e.dead) continue;
@@ -965,8 +1002,8 @@
           const isMain = e.id === target.id;
           e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 5.5);
           e.armorBreakVal = Math.max(e.armorBreakVal, t.effArmorBreak || 0.50);
-          if (t.branch === "B") { e.slowTimer = Math.max(e.slowTimer, 2.4); e.slowFactor = Math.max(e.slowFactor, 0.28); }
-          const dtype = (isDragon && t.branch === "A") ? "true" : "phys";
+          if (hasSkill(t, 6, "B")) { e.slowTimer = Math.max(e.slowTimer, 3.0); e.slowFactor = Math.max(e.slowFactor, 0.35); }
+          const dtype = (isDragon && hasSkill(t, 6, "A")) ? "true" : "phys";
           damageEnemy(e, baseDmg * (isDragon ? (isMain ? 1.45 : 1.0) : (isMain ? 1.0 : 0.70)), dtype, t, isCrit && isMain, { silent: !isMain, shredShield: isDragon });
         }
       }
@@ -978,11 +1015,11 @@
     }
 
     if (t.heroId === "zhaoyun") {
-      if (t.rampTargetId === target.id) t.rampStacks = Math.min(8, t.rampStacks + 1);
+      if (t.rampTargetId === target.id) t.rampStacks = Math.min(hasSkill(t, 6, "A") ? 12 : 8, t.rampStacks + 1);
       else { t.rampTargetId = target.id; t.rampStacks = 0; }
       const distToTgt = Math.hypot(target.x - t.x, (target.y - 28) - (t.y - 44));
       state.skillFx.push({ kind: "spearThrust", x: t.x, y: t.y - 44, angle: aimAngle, len: Math.max(90, distToTgt + 48), life: 0.18, maxLife: 0.18 });
-      const maxPierce = (h.pierce || 3) + (t.branch === "A" ? 2 : 0) + (t.level >= 8 ? 2 : 0);
+      const maxPierce = (h.pierce || 3) + (hasSkill(t, 3, "A") ? 2 : 0) + (t.level >= 8 ? 2 : 0);
       let hitCount = 0;
       const ux = Math.cos(aimAngle), uy = Math.sin(aimAngle);
       for (const e of state.enemies) {
@@ -990,8 +1027,10 @@
         const rx = e.x - t.x, ry = (e.y - 28) - (t.y - 44);
         const proj = rx * ux + ry * uy, perp = Math.abs(rx * (-uy) + ry * ux);
         if (e.id === target.id || (proj > 0 && proj <= distToTgt + 85 && perp <= 40)) {
-          if (t.branch === "B") { e.vulnTimer = Math.max(e.vulnTimer, 2.8); e.vulnMult = Math.max(e.vulnMult, 1.35); }
-          damageEnemy(e, baseDmg * (hitCount === 0 ? 1 : 0.78), "phys", t, isCrit && hitCount === 0, { silent: hitCount > 0 });
+          if (hasSkill(t, 3, "B")) { e.vulnTimer = Math.max(e.vulnTimer, 2.8); e.vulnMult = Math.max(e.vulnMult, 1.35); }
+          const zyMult = (hasSkill(t, 9, "A") && t.atkCount % 3 === 0) ? 1.75 : 1.0;
+          damageEnemy(e, baseDmg * zyMult * (hitCount === 0 ? 1 : 0.78), "phys", t, isCrit && hitCount === 0, { silent: hitCount > 0 });
+          if (hasSkill(t, 9, "B")) damageEnemy(e, baseDmg * 0.35, "lightning", t, false, { silent: true, noCombo: true });
           hitCount++;
         }
       }
@@ -999,21 +1038,22 @@
     }
 
     if (t.heroId === "zhangfei") {
-      const rad = h.splash * (t.branch === "B" ? 1.30 : 1.0);
+      const rad = h.splash * (hasSkill(t, 3, "B") ? 1.30 : 1.0) * (hasSkill(t, 9, "A") ? 1.25 : 1.0);
       state.skillFx.push({ kind: "groundSlam", x: target.x, y: target.y - 8, radius: rad, seed: Math.random() * 3, life: 0.36, maxLife: 0.36 });
       triggerShake(4.8);
       for (const e of state.enemies) {
         if (e.dead) continue;
         if (Math.hypot(e.x - target.x, e.y - target.y) <= rad) {
           e.antiHealTimer = Math.max(e.antiHealTimer, 5.0 * t.chokeMult);
-          e.antiHealPct = Math.max(e.antiHealPct, Math.min(1.0, (t.branch === "B" ? 1.0 : 0.80) * t.chokeMult));
-          const stunP = Math.min(0.75, (t.branch === "A" ? 0.48 : h.stunChance) * t.chokeMult);
-          if (Math.random() < stunP) e.stunTimer = Math.max(e.stunTimer, (t.branch === "A" ? 1.0 : 0.75) * t.chokeMult);
-          if (t.branch === "B") { e.bleedTimer = 5.0; e.bleedDps = t.effDmg * 0.32; }
+          e.antiHealPct = Math.max(e.antiHealPct, Math.min(1.0, (hasSkill(t, 3, "B") ? 1.0 : 0.80) * t.chokeMult));
+          if (hasSkill(t, 6, "B")) { e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 4.5); e.armorBreakVal = Math.max(e.armorBreakVal, 0.45); }
+          const stunP = Math.min(0.75, (hasSkill(t, 3, "A") ? 0.48 : h.stunChance) * t.chokeMult);
+          if (Math.random() < stunP) e.stunTimer = Math.max(e.stunTimer, (hasSkill(t, 3, "A") ? 1.0 : 0.75) * t.chokeMult);
+          if (hasSkill(t, 6, "A")) { e.bleedTimer = 5.0; e.bleedDps = t.effDmg * 0.38; }
           damageEnemy(e, baseDmg * (e.id === target.id ? 1 : 0.75), "phys", t, isCrit && e.id === target.id, { silent: e.id !== target.id });
         }
       }
-      if ((t.branch === "A" || t.adjTaoyuan) && t.atkCount % 3 === 0) {
+      if ((hasSkill(t, 3, "A") || t.adjTaoyuan) && t.atkCount % 3 === 0) {
         addRing(t.x, t.y, t.effRange, "#ff8b4d", 4.5);
         for (const e of state.enemies) {
           if (!e.dead && e.stealth && Math.hypot(e.x - t.x, e.y - t.y) <= t.effRange) {
@@ -1025,18 +1065,18 @@
     }
 
     if (t.heroId === "zhuge") {
-      const maxChain = h.chain + (t.branch === "A" ? 2 : 0) + (t.level >= 8 ? 2 : 0);
+      const maxChain = h.chain + (hasSkill(t, 3, "A") ? 2 : 0) + (hasSkill(t, 9, "A") ? 3 : 0);
       const hitSet = new Set();
       let cur = target, prevX = t.x, prevY = t.y - 48;
       for (let i = 0; i < maxChain && cur; i++) {
         hitSet.add(cur.id);
         state.beams.push({ x1: prevX, y1: prevY, x2: cur.x, y2: cur.y - 32, color: cur.onSlip ? "#aef6ff" : "#52c7ff", width: cur.onSlip ? 5.5 : 3.8, jagged: true, life: 0.24, maxLife: 0.24 });
         cur.slowTimer = Math.max(cur.slowTimer, 2.8);
-        cur.slowFactor = Math.max(cur.slowFactor, t.branch === "B" ? 0.42 : 0.34);
+        cur.slowFactor = Math.max(cur.slowFactor, hasSkill(t, 6, "A") ? 0.45 : 0.34);
         cur.shockTimer = Math.max(cur.shockTimer, 4.0);
         cur.shockSource = t;
-        if (t.branch === "B") { cur.vulnTimer = Math.max(cur.vulnTimer, 3.4); cur.vulnMult = Math.max(cur.vulnMult, 1.30); }
-        if (cur.onSlip && t.branch === "A") cur.stunTimer = Math.max(cur.stunTimer, 0.48);
+        if (hasSkill(t, 3, "B")) { cur.vulnTimer = Math.max(cur.vulnTimer, 3.4); cur.vulnMult = Math.max(cur.vulnMult, 1.30); }
+        if (cur.onSlip && hasSkill(t, 6, "A")) cur.stunTimer = Math.max(cur.stunTimer, 0.55);
         damageEnemy(cur, baseDmg * (i === 0 ? 1 : 0.80), "lightning", t, isCrit && i === 0, { silent: i > 0 });
         prevX = cur.x; prevY = cur.y - 32;
         let next = null, bestD = 185;
@@ -1052,9 +1092,10 @@
 
     if (t.heroId === "lubu") {
       state.beams.push({ x1: target.x, y1: target.y - 190, x2: target.x, y2: target.y - 20, color: "#ff3355", width: 6, jagged: false, life: 0.22, maxLife: 0.22 });
-      state.skillFx.push({ kind: "halberdCross", x: target.x, y: target.y - 28, radius: t.branch === "B" ? 68 : 48, life: 0.32, maxLife: 0.32 });
-      damageEnemy(target, baseDmg, "true", t, isCrit, { shredShield: true });
-      if (t.branch === "B") {
+      state.skillFx.push({ kind: "halberdCross", x: target.x, y: target.y - 28, radius: hasSkill(t, 3, "B") ? 68 : 48, life: 0.32, maxLife: 0.32 });
+      const lbDouble = hasSkill(t, 9, "A") && t.atkCount % 2 === 0;
+      damageEnemy(target, baseDmg * (lbDouble ? 1.85 : 1.0), "true", t, isCrit, { shredShield: true });
+      if (hasSkill(t, 3, "B")) {
         addRing(target.x, target.y - 24, 66, "#ff3b5c", 4);
         for (const e of state.enemies) {
           if (!e.dead && e.id !== target.id && Math.hypot(e.x - target.x, e.y - target.y) <= 66) {
@@ -1406,89 +1447,101 @@
     if (!pad) return;
     const tower = state.towers.find(t => t.padId === pad.id);
 
-    // 1. 空石座：完全自由部署（不限角色、可多英雄也可單核練等）
+    // 1. 空石座：點一下直接部署並自動收合回主畫面（零多餘確認步驟！）
     if (!tower) {
-      drawerTitle.textContent = `部署犬將 · #${pad.id + 1}`;
-      drawerSub.textContent = "自由點位｜可單核練至Lv.10或多將成軍";
+      drawerTitle.textContent = `一鍵部署 · #${pad.id + 1}`;
+      drawerSub.textContent = "點擊直接上陣並返回戰場";
 
-      const prevHero = HEROES[state.previewHeroId] || HEROES.guanyu;
       drawerBody.innerHTML = `
         <div class="heroGrid">
           ${Object.values(HEROES).map(h => `
-            <button class="heroCard ${h.id === prevHero.id ? "selected" : ""} ${state.gold < h.cost ? "cantAfford" : ""}" data-hid="${h.id}">
-              <img class="heroThumb" src="${ART.getPortrait(h.id, "hero", 1)}" alt="${h.name}">
-              <div class="heroMeta">
-                <div class="heroTopLine">
-                  <span class="heroName">${h.name}</span>
-                  <span class="heroCost">🍖${h.cost}</span>
+            <button class="heroCard instantCard ${state.gold < h.cost ? "cantAfford" : ""}" data-build-hid="${h.id}">
+              <div class="heroCardTop">
+                <img class="heroThumb" src="${ART.getPortrait(h.id, "hero", 1)}" alt="${h.name}">
+                <div class="heroMeta">
+                  <div class="heroTopLine">
+                    <span class="heroName">${h.name}</span>
+                    <span class="heroCost">🍖${h.cost}</span>
+                  </div>
+                  <div class="heroTag">${h.tag}</div>
                 </div>
-                <div class="heroTag">${h.tag}</div>
+              </div>
+              <div class="heroMiniStats">
+                <span>⚔️${h.dmg}</span><span>⚡${h.rate}</span><span>🎯${h.range}</span>
               </div>
             </button>
           `).join("")}
         </div>
-        <div class="compactPreview">
-          <div class="statStrip">
-            <div class="statPill"><span>攻擊</span>⚔️${prevHero.dmg}</div>
-            <div class="statPill"><span>攻速</span>⚡${prevHero.rate}</div>
-            <div class="statPill"><span>射程</span>🎯${prevHero.range}</div>
-            <div class="statPill"><span>暴擊</span>💥${Math.round(prevHero.crit * 100)}%</div>
-          </div>
-          <div class="comboLine">${prevHero.combo}</div>
-          <button id="btnConfirmBuild" class="primaryBtn" ${state.gold < prevHero.cost ? "disabled" : ""}>
-            ✅ 部署 ${prevHero.fullName}（🍖${prevHero.cost}）
-          </button>
-        </div>
       `;
 
-      drawerBody.querySelectorAll(".heroCard").forEach(btn => {
-        btn.onclick = () => { state.previewHeroId = btn.dataset.hid; renderDrawer(); };
-      });
-      const bConfirm = document.getElementById("btnConfirmBuild");
-      if (bConfirm) {
-        bConfirm.onclick = () => {
-          if (state.gold < prevHero.cost) return;
-          state.gold -= prevHero.cost;
-          state.towers.push(createTowerInstance(pad, prevHero.id));
-          recalcBondsAndStats(); playSfx("build");
+      drawerBody.querySelectorAll("[data-build-hid]").forEach(btn => {
+        btn.onclick = () => {
+          const h = HEROES[btn.dataset.buildHid];
+          if (!h) return;
+          if (state.gold < h.cost) {
+            showToast(`肉乾不足（需 🍖${h.cost}）`);
+            return;
+          }
+          state.gold -= h.cost;
+          state.towers.push(createTowerInstance(pad, h.id));
+          recalcBondsAndStats();
+          playSfx("build");
           addRing(pad.x, pad.y, 68, "#ffe28a", 4);
-          updateHud(); renderDrawer(); autoSave();
+          updateHud();
+          autoSave();
+          closeDrawer(); // 部署完直接回到主畫面！
         };
-      }
+      });
       return;
     }
 
-    // 2. 已部署犬將：極簡總覽 + EXP 實戰升等條 + RO 武器雙卡槽
+    // 2. 已部署犬將：實戰 EXP 升等（Lv.3/6/9 技能2選1） + 花肉乾買專屬神兵（T1~T4） + RO雙卡槽
     const h = HEROES[tower.heroId];
-    const upCost = getUpgradeCost(tower);
+    const curTier = tower.weaponTier || 0;
+    const nextWt = curTier < WEAPON_TIERS.length - 1 ? WEAPON_TIERS[curTier + 1] : null;
+    const curWName = h.weapons[curTier] || "凡鐵";
+    const nextWName = nextWt ? (h.weapons[nextWt.tier] || nextWt.label) : "";
+
     const needExp = EXP_TABLE[tower.level] || 999999;
     const expPct = tower.level >= ECON.maxLevel ? 100 : Math.min(100, Math.round(((tower.exp || 0) / needExp) * 100));
     const expHtml = tower.level >= ECON.maxLevel
       ? `<div class="expWrap"><div class="expBarTrack"><div class="expBarFill" style="width:100%"></div></div><span class="expTxt">MAX Lv.10</span></div>`
-      : `<div class="expWrap"><div class="expBarTrack"><div class="expBarFill" style="width:${expPct}%"></div></div><span class="expTxt">EXP ${Math.round(tower.exp || 0)}/${needExp}</span></div>`;
+      : `<div class="expWrap"><div class="expBarTrack"><div class="expBarFill" style="width:${expPct}%"></div></div><span class="expTxt">打怪升等 ${Math.round(tower.exp || 0)}/${needExp}</span></div>`;
+
     const refundGold = Math.round(tower.spent * (!tower.fought ? 1.0 : 0.8));
     const moveText = state.phase === "prep" ? "🔄 移位" : `🔄 🍖${ECON.moveCostBattle}`;
 
     drawerTitle.textContent = `${h.fullName} Lv.${tower.level}`;
-    drawerSub.textContent = `#${pad.id + 1}石座 · ${h.combo}`;
+    drawerSub.textContent = `#${pad.id + 1} · ${h.combo}`;
 
     const buffsHtml = tower.buffs.length
       ? `<div class="buffList">${tower.buffs.map(b => `<span class="buffChip ${b.cls}">${b.text}</span>`).join("")}</div>`
       : "";
 
-    let branchHtml = "";
-    if (tower.level >= 3 && !tower.branch) {
-      branchHtml = `
-        <div class="secLabel"><span>🌟 Lv.3 流派覺醒</span></div>
-        <div class="branchRow">
-          <button class="branchBtn" data-br="A"><b>${h.branches.A.name}</b><span>${h.branches.A.stat}</span></button>
-          <button class="branchBtn" data-br="B"><b>${h.branches.B.name}</b><span>${h.branches.B.stat}</span></button>
+    // 置頂技能 2 選 1（Lv.3 / Lv.6 / Lv.9 有未選點數時立刻顯示在最上方！）
+    const pendingLv = getNextPendingSkillLv(tower);
+    let skillPickHtml = "";
+    if (pendingLv && h.skills && h.skills[pendingLv]) {
+      const pair = h.skills[pendingLv];
+      skillPickHtml = `
+        <div class="skillPickWrap">
+          <div class="skillPickTitle">🌟 Lv.${pendingLv} 升級技能（免費 2 選 1）</div>
+          <div class="branchRow">
+            <button class="branchBtn" data-sk-lv="${pendingLv}" data-sk-ch="A"><b>${pair.A.name}</b><span>${pair.A.stat}</span></button>
+            <button class="branchBtn" data-sk-lv="${pendingLv}" data-sk-ch="B"><b>${pair.B.name}</b><span>${pair.B.stat}</span></button>
+          </div>
         </div>
       `;
-    } else if (tower.branch) {
-      const bObj = h.branches[tower.branch];
-      branchHtml = `<div class="comboLine" style="margin-top:6px;background:#fff4d4;border-color:#e2b857;color:#7a4906">🌟 ${bObj.name}｜${bObj.stat}</div>`;
     }
+
+    // 已選技能短標籤列表
+    const pickedTags = [3, 6, 9]
+      .filter(lv => tower.skills && tower.skills[lv] && h.skills[lv])
+      .map(lv => {
+        const sk = h.skills[lv][tower.skills[lv]];
+        return `<span class="buffChip jade">Lv.${lv} ${sk.name}</span>`;
+      }).join("");
+    const pickedSkillsHtml = pickedTags ? `<div class="buffList" style="margin-top:5px">${pickedTags}</div>` : "";
 
     // 武器雙卡槽 HTML
     const renderSlot = (idx) => {
@@ -1509,19 +1562,17 @@
       `;
     };
 
-    // 內嵌卡片選擇器（點擊卡槽時展開）
     let cardPickerHtml = "";
     if (state.pickingSlotIdx !== null) {
       if (state.cardBag.length === 0) {
-        cardPickerHtml = `<div class="cardPickBox" style="text-align:center;font-size:11.5px;font-weight:700;color:#6b5c42">背包目前無卡片（擊殺特種怪／頭目掉落）</div>`;
+        cardPickerHtml = `<div class="cardPickBox" style="text-align:center;font-size:11.5px;font-weight:700;color:#6b5c42">背包尚無卡片（擊殺特種怪／頭目掉落）</div>`;
       } else {
-        // 統計背包內同種卡數量
         const counts = {};
         state.cardBag.forEach(cid => { counts[cid] = (counts[cid] || 0) + 1; });
         cardPickerHtml = `
           <div class="cardPickBox">
             <div style="display:flex;justify-content:space-between;align-items:center;font-size:11.5px;font-weight:900;color:#5b1d8f">
-              <span>🃏 選擇卡片插入【槽位 ${state.pickingSlotIdx + 1}】</span>
+              <span>🃏 插入槽位 ${state.pickingSlotIdx + 1}</span>
               <button id="btnClosePick" style="border:none;background:none;font-weight:900;color:#a3251e;cursor:pointer">✕</button>
             </div>
             <div class="cardPickGrid">
@@ -1557,29 +1608,35 @@
         </div>
       </div>
 
+      ${skillPickHtml}
+      ${pickedSkillsHtml}
+
+      <div class="weaponBar">
+        <span>🗡️ 裝備：<b>${curWName}</b>（T${curTier}/4）</span>
+        <span>${nextWt ? `下階 ${nextWt.stat}` : "👑 頂級神兵"}</span>
+      </div>
+
       <div class="actionRow3">
-        ${tower.level < ECON.maxLevel
-          ? `<button id="btnUpgrade" class="primaryBtn" ${state.gold < upCost ? "disabled" : ""}>⬆️ Lv.${tower.level + 1} 🍖${upCost}</button>`
-          : `<button class="primaryBtn" disabled>👑 Lv.10</button>`}
+        ${nextWt
+          ? `<button id="btnBuyWeapon" class="primaryBtn weaponBtn w-t${nextWt.tier}" ${state.gold < nextWt.cost ? "disabled" : ""}>🗡️ ${nextWName} 🍖${nextWt.cost}</button>`
+          : `<button class="primaryBtn weaponBtn w-t4" disabled>👑 神兵頂階</button>`}
         <button id="btnMoveTower" class="primaryBtn moveBtn">${moveText}</button>
         <button id="btnSell" class="primaryBtn danger">♻️ +🍖${refundGold}</button>
       </div>
 
-      <div class="secLabel"><span>🃏 武器雙卡槽（免費插拔）</span><span>背包 ${state.cardBag.length} 張</span></div>
+      <div class="secLabel"><span>🃏 武器雙卡槽</span><span>背包 ${state.cardBag.length}</span></div>
       <div class="cardSlotRow">
         ${renderSlot(0)}
         ${renderSlot(1)}
       </div>
       ${cardPickerHtml}
 
-      ${branchHtml}
-
       <div class="secLabel"><span>🎯 索敵</span></div>
       <div class="targetRow4">
         ${targets.map(([k, lbl]) => `<button class="targetBtn ${tower.targetMode === k ? "active" : ""}" data-tm="${k}">${lbl}</button>`).join("")}
       </div>
 
-      <div class="secLabel"><span>🔨 鍛煉</span></div>
+      <div class="secLabel"><span>🔨 鍛煉微調</span></div>
       <div class="forgeRow4">
         ${FORGE_ITEMS.map(f => {
           const cur = tower.forge[f.id] || 0;
@@ -1596,25 +1653,40 @@
       </div>
     `;
 
-    const bUp = document.getElementById("btnUpgrade");
-    if (bUp) {
-      bUp.onclick = () => {
-        if (state.gold < upCost || tower.level >= ECON.maxLevel) return;
-        state.gold -= upCost; tower.spent += upCost; tower.exp = 0; tower.level++;
-        recalcBondsAndStats(); playSfx("build");
-        addRing(tower.x, tower.y, 72, "#ffe066", 4);
+    // 購買／進階專屬神兵武器
+    const bWpn = document.getElementById("btnBuyWeapon");
+    if (bWpn && nextWt) {
+      bWpn.onclick = () => {
+        if (state.gold < nextWt.cost) return;
+        state.gold -= nextWt.cost;
+        tower.spent += nextWt.cost;
+        tower.weaponTier = nextWt.tier;
+        recalcBondsAndStats();
+        playSfx("build");
+        addRing(tower.x, tower.y, 74, nextWt.tier >= 4 ? "#ff6b78" : "#ffe066", 4.5);
+        showToast(`🗡️ ${h.name} 裝備【${nextWName}】！`);
         updateHud(); renderDrawer(); autoSave();
       };
     }
 
+    // 選擇 Lv.3 / Lv.6 / Lv.9 技能 2 選 1
+    drawerBody.querySelectorAll("[data-sk-lv]").forEach(btn => {
+      btn.onclick = () => {
+        const lv = Number(btn.dataset.skLv);
+        const ch = btn.dataset.skCh;
+        tower.skills[lv] = ch;
+        recalcBondsAndStats();
+        playSfx("card");
+        addRing(tower.x, tower.y, 78, "#7cf2c0", 4.5);
+        showToast(`🌟 ${h.name} 習得【${h.skills[lv][ch].name}】！`);
+        updateHud(); renderDrawer(); autoSave();
+      };
+    });
+
     document.getElementById("btnMoveTower").onclick = () => enterMoveMode(tower.id);
 
-    // 卡片槽位事件
     drawerBody.querySelectorAll("[data-rm-slot]").forEach(btn => {
-      btn.onclick = (e) => {
-        e.stopPropagation();
-        unequipCardFromTower(tower, Number(btn.dataset.rmSlot));
-      };
+      btn.onclick = (e) => { e.stopPropagation(); unequipCardFromTower(tower, Number(btn.dataset.rmSlot)); };
     });
     drawerBody.querySelectorAll("[data-slot]").forEach(el => {
       el.onclick = () => {
@@ -1627,15 +1699,6 @@
     if (bClosePick) bClosePick.onclick = () => { state.pickingSlotIdx = null; renderDrawer(); };
     drawerBody.querySelectorAll("[data-pick-cid]").forEach(btn => {
       btn.onclick = () => equipCardToTower(tower, state.pickingSlotIdx, btn.dataset.pickCid);
-    });
-
-    drawerBody.querySelectorAll(".branchBtn").forEach(btn => {
-      btn.onclick = () => {
-        tower.branch = btn.dataset.br;
-        recalcBondsAndStats(); playSfx("build");
-        showToast(`🌟 ${h.name} → ${h.branches[tower.branch].name}`);
-        renderDrawer(); autoSave();
-      };
     });
 
     drawerBody.querySelectorAll(".targetBtn").forEach(btn => {
@@ -1656,7 +1719,6 @@
     });
 
     document.getElementById("btnSell").onclick = () => {
-      // 撤防自動退回所有已裝備卡片到背包！
       let returned = 0;
       for (let i = 0; i < 2; i++) {
         if (tower.cards[i]) { state.cardBag.push(tower.cards[i]); returned++; }
@@ -1665,7 +1727,7 @@
       state.towers = state.towers.filter(x => x.id !== tower.id);
       recalcBondsAndStats(); playSfx("coin");
       showToast(`♻️ +🍖${refundGold}` + (returned ? `（退回 ${returned} 張卡）` : ""));
-      updateHud(); renderDrawer(); autoSave();
+      updateHud(); closeDrawer(); autoSave();
     };
   }
 
@@ -2003,7 +2065,7 @@
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
       const obj = JSON.parse(raw);
-      if (obj && obj.v === 20) loaded = applySerializableState(obj);
+      if (obj && obj.v === 21) loaded = applySerializableState(obj);
     }
   } catch (e) {}
   if (!loaded) startStage("courtyard", true);
