@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v3.0 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v3.1 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -599,3 +599,13 @@ html, body {
   .actBtn.snack { min-width: 100px; }
   .actBtn.start { min-width: 112px; }
 }
+
+/* ---------- v3.1 波次連續開關 & 質變卡片強調 ---------- */
+.toolBtn.autoWaveBtn { min-width: 31px; }
+.toolBtn.autoWaveBtn.on {
+  background: linear-gradient(135deg, #d98c1e, #9e560b);
+  border-color: #fff0a6;
+  color: #fffdf5;
+  box-shadow: 0 0 10px rgba(246, 201, 91, 0.55);
+}
+.slotStat { line-height: 1.25; }

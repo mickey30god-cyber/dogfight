@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v3.0 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v3.1 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -102,7 +102,7 @@ window.TD_ART = (function () {
     let attempt = 0;
     function tryNext() {
       if (attempt >= exts.length) return;
-      const src = `${key}${exts[attempt++]}?v=3.0`;
+      const src = `${key}${exts[attempt++]}?v=3.1`;
       const img = new Image();
       img.onload = () => {
         spriteCache[key].rawSrc = src;
@@ -750,7 +750,9 @@ window.TD_ART = (function () {
     if (e.armorBrokenTimer > 0) iconStr += "🛡️⬇";
     if (e.onSlip) iconStr += "🫧";
     if (e.antiHealTimer > 0) iconStr += "💔";
+    if (e.poisonStacks > 0) iconStr += "☠️";
     if (e.stealth && e.revealed) iconStr += "👁️";
+    if (e.spawnInvuln > 0) iconStr = "🛡️出陣";
     if (iconStr) {
       ctx.font = "12px sans-serif"; ctx.textAlign = "center";
       ctx.fillText(iconStr, 0, barY - 9);
@@ -825,6 +827,24 @@ window.TD_ART = (function () {
           ctx.beginPath(); ctx.moveTo(Math.cos(a) * 8, Math.sin(a) * 8);
           ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r); ctx.stroke();
         }
+        ctx.restore();
+      } else if (fx.kind === "tigerNova") {
+        ctx.save(); ctx.translate(fx.x, fx.y); ctx.globalAlpha = alpha;
+        const r = fx.radius * (0.3 + p * 0.8);
+        const g = ctx.createRadialGradient(0, 0, 8, 0, 0, r);
+        g.addColorStop(0, "rgba(255, 195, 70, 0.55)");
+        g.addColorStop(0.6, "rgba(168, 56, 255, 0.40)");
+        g.addColorStop(1, "rgba(168, 56, 255, 0)");
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#e28fff"; ctx.lineWidth = 5 * alpha;
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      } else if (fx.kind === "bubbleSlow") {
+        ctx.save(); ctx.translate(fx.x, fx.y); ctx.globalAlpha = alpha * 0.8;
+        const r = fx.radius * (0.4 + p * 0.65);
+        ctx.fillStyle = "rgba(110, 224, 255, 0.25)";
+        ctx.strokeStyle = "#7be8ff"; ctx.lineWidth = 2.5 * alpha;
+        ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.65, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
         ctx.restore();
       } else if (fx.kind === "benevolenceWave") {
         ctx.save(); ctx.translate(fx.x, fx.y); ctx.globalAlpha = alpha * 0.75;
