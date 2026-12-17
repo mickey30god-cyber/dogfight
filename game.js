@@ -2840,6 +2840,15 @@
     e.currentTarget.classList.toggle("on", state.fps30);
     resizeCanvas(false);
   };
+  document.getElementById("btnCheckUpdate").onclick = () => {
+    closePopovers();
+    autoSave();
+    showToast("🔄 正在清除舊快取並抓取最新版…");
+    setTimeout(() => {
+      if (typeof window.TD_FORCE_UPDATE === "function") window.TD_FORCE_UPDATE(false);
+      else location.reload();
+    }, 350);
+  };
 
   document.getElementById("btnZoomCycle").onclick = () => {
     const next = cam.zoom < 1.25 ? 1.45 : cam.zoom < 1.75 ? 1.9 : 1.0;
