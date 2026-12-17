@@ -9,9 +9,9 @@
 <link rel="apple-touch-icon" href="guanyu.png">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1e241d">
-<meta name="app-version" content="v3.6">
-<title>犬關羽：墨影塔防 v3.6</title>
-<link rel="stylesheet" href="style.css?v=3.6">
+<meta name="app-version" content="v3.7">
+<title>犬關羽：墨影塔防 v3.7</title>
+<link rel="stylesheet" href="style.css?v=3.7">
 </head>
 <body>
 <div id="errBanner" role="alert"></div>
@@ -23,7 +23,7 @@
     <div class="titleVignette"></div>
     <div class="titleContent">
       <div class="titleTopPills">
-        <span class="verBadge" id="titleVerBadge">v3.6</span>
+        <span class="verBadge" id="titleVerBadge">v3.7</span>
         <span class="updPill checking" id="titleUpdatePill">🔄 檢查更新中…</span>
         <span class="starBadge" id="titleStarBadge">⭐ 0/15</span>
       </div>
@@ -51,12 +51,12 @@
         <button id="btnTitleStages" class="titleCta secondary">🗺️ 選擇關卡（共 5 關）</button>
         <div class="titleSubRow">
           <button id="btnTitleLb" class="titleMiniBtn">🏆 全球排行</button>
-          <button id="btnTitleCodex" class="titleMiniBtn">📖 兵法圖鑑</button>
+          <button id="btnTitleCodex" class="titleMiniBtn">📖 說明書</button>
           <button id="btnTitleSave" class="titleMiniBtn">💾 讀取存檔</button>
         </div>
       </div>
 
-      <div class="titleFootNote">點擊「開始征戰」進入戰場・版本 v3.6</div>
+      <div class="titleFootNote">點擊「開始征戰」進入戰場・版本 v3.7</div>
     </div>
   </section>
 
@@ -64,37 +64,42 @@
   <div id="stageWrap">
     <canvas id="gameCanvas"></canvas>
 
-    <!-- 極致 1 排頂欄（保留加速、其餘全收進 ☰） -->
+    <!-- v3.7 極簡一體玻璃頂欄（只留肉乾・氣血・波數＋精簡控制，徹底告別雜亂） -->
     <header id="topBar">
-      <div class="resGroup">
-        <button id="btnStage" class="resPill stagePill" title="切換關卡">
-          <span class="ico">🗺️</span><span id="stageNameShort">竹林九曲</span>
-        </button>
-        <div class="resPill gold" title="肉乾"><span class="ico">🍖</span><b id="valGold">260</b></div>
-        <div class="resPill hp" title="氣血"><span class="ico">❤️</span><b id="valHp">20</b></div>
-        <div class="resPill wave" title="波數"><span class="ico">🚩</span><b id="valWave">1/15</b></div>
-        <div class="resPill score" title="積分"><span class="ico">🏆</span><b id="valScore">0</b></div>
+      <div class="hudBar" aria-label="戰況狀態">
+        <div class="hudStat gold" title="肉乾"><span class="ico">🍖</span><b id="valGold">250</b></div>
+        <span class="hudSep"></span>
+        <div class="hudStat hp" title="氣血"><span class="ico">❤️</span><b id="valHp">20</b></div>
+        <span class="hudSep"></span>
+        <div class="hudStat wave" title="波數"><span class="ico">🚩</span><b id="valWave">1/15</b></div>
       </div>
 
-      <div class="toolGroup">
-        <button id="btnSpeed" class="toolBtn speedBtn" title="切換倍速">1x</button>
-        <button id="btnAutoWave" class="toolBtn autoWaveBtn" title="自動連續開波">🔁</button>
-        <button id="btnToggleDock" class="toolBtn wideOnly" title="切換滿版／右側軍帳">◧</button>
-        <button id="btnMenu" class="toolBtn" title="軍務選單">☰</button>
+      <div class="hudCtrlGroup">
+        <button id="btnSpeed" class="hudCtrl speedBtn" title="切換倍速">1x</button>
+        <button id="btnAutoWave" class="hudCtrl autoWaveBtn" title="自動連續開波">🔁</button>
+        <button id="btnToggleDock" class="hudCtrl wideOnly" title="切換滿版／右側軍帳">◧</button>
+        <button id="btnMenu" class="hudCtrl menuBtn" title="軍務選單">☰</button>
       </div>
     </header>
 
-    <!-- 右上角「☰」展開精簡軍務選單 -->
+    <!-- 頭目登場警示橫幅（不擋操作，2.2秒淡出） -->
+    <div id="bossAlert" class="bossAlert hidden"></div>
+
+    <!-- 右上角「☰」展開軍務選單（頂部顯示關卡與積分，戰中不可隨意換關） -->
     <div id="menuPopover" class="miniPopover rightPop hidden">
+      <div class="menuStatusBar">
+        <span id="stageNameShort" class="menuStageTag">📍 竹林九曲</span>
+        <span class="menuScoreTag">🏆 <b id="valScore">0</b></span>
+      </div>
       <div class="menuGrid2">
         <button id="btnPause" class="popRowBtn">⏸ 暫停</button>
         <button id="btnDps" class="popRowBtn">📊 戰報</button>
         <button id="btnLeaderboard" class="popRowBtn">🏆 排行</button>
-        <button id="btnCodex" class="popRowBtn">📖 圖鑑</button>
+        <button id="btnCodex" class="popRowBtn">📖 說明書</button>
         <button id="btnSave" class="popRowBtn">💾 存檔</button>
-        <button id="btnStageMenu" class="popRowBtn">🗺️ 關卡</button>
+        <button id="btnRestartStage" class="popRowBtn">🔄 重開本關</button>
         <button id="btnZoomCycle" class="popRowBtn">🔍 1.0x</button>
-        <button id="btnCamReset" class="popRowBtn">🔄 歸位</button>
+        <button id="btnCamReset" class="popRowBtn">🎯 歸位</button>
       </div>
       <div class="popDivider"></div>
       <div class="menuGrid2">
@@ -104,9 +109,9 @@
         <button id="btnSound" class="popRowBtn on">🔊 音效開</button>
         <button id="btnFps" class="popRowBtn">🔋 60FPS</button>
         <button id="btnCheckUpdate" class="popRowBtn">🆕 檢查更新</button>
-        <button id="btnBackTitle" class="popRowBtn">🏠 回主畫面</button>
       </div>
-      <div class="menuVerFooter">版本 v3.6 · 啟動自動追版</div>
+      <button id="btnBackTitle" class="popRowBtn fullRowBtn">🏠 儲存並回主畫面</button>
+      <div class="menuVerFooter">版本 v3.7 · 啟動自動追版</div>
     </div>
 
     <!-- 移動調度提示條 -->
@@ -188,10 +193,10 @@
 
 <script src="data.js?v=3.5"></script>
 <script src="art.js?v=3.5"></script>
-<script src="game.js?v=3.6"></script>
+<script src="game.js?v=3.7"></script>
 <script>
 (function () {
-  const APP_VER = "v3.6";
+  const APP_VER = "v3.7";
   window.TD_APP_VERSION = APP_VER;
   let swReg = null;
   let reloading = false;

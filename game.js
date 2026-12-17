@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v3.6 — 極簡清晰介面 × RO 怪物掉卡雙卡槽
+   犬關羽：墨影塔防 v3.7 — 極簡清晰介面 × RO 怪物掉卡雙卡槽
    ========================================================= */
 (function () {
   window.onerror = function (msg, url, line) {
@@ -14,7 +14,7 @@
   const ART = window.TD_ART;
   const { MAP_W, MAP_H, ECON, EXP_TABLE, WEAPON_TIERS, RELICS, CARDS, HEROES, ENEMIES, STAGES, makeEndlessWave } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v3.6";
+  const APP_VERSION = window.TD_APP_VERSION || "v3.7";
   const SAVE_KEY = "dogGuanyu_run_v32";
   const CAMP_KEY = "dogGuanyu_campaign_v32";
   const LB_KEY = "dogGuanyu_lb_v30";
@@ -167,6 +167,25 @@
     try { localStorage.setItem(CAMP_KEY, JSON.stringify(campaign)); } catch (e) {}
   }
 
+  // v3.7 嚴格通關解鎖制：過一關才解鎖下一關（已留有舊星等紀錄則相容保留）
+  function isStageUnlocked(st) {
+    if (!st) return false;
+    if (st.index <= 1) return true;
+    if ((campaign.stars[st.id] || 0) >= 1) return true;
+    const prev = STAGES.find(s => s.index === st.index - 1);
+    return !!(prev && (campaign.stars[prev.id] || 0) >= 1);
+  }
+
+  let bossAlertTimer = null;
+  function showBossAlert(bossName) {
+    const el = document.getElementById("bossAlert");
+    if (!el) return;
+    el.textContent = `⚠️ 頭目降臨：${bossName}！`;
+    el.classList.remove("hidden");
+    clearTimeout(bossAlertTimer);
+    bossAlertTimer = setTimeout(() => el.classList.add("hidden"), 2400);
+  }
+
   const state = {
     stageId: "bamboo_zig",
     stage: DATA.getStage("bamboo_zig"),
@@ -219,7 +238,10 @@
     totalKills: 0,
     score: 0,
     scoreSubmitted: false,
-    lbTab: "stage"
+    lbTab: "stage",
+    manualTab: "guide",
+    lastHudGold: -1,
+    lastHudHp: -1
   };
 
   const cam = {
@@ -325,6 +347,7 @@
 
   function updateTitleScreenUI() {
     const totalStars = STAGES.reduce((s, st) => s + (campaign.stars[st.id] || 0), 0);
+    const unlockedCnt = STAGES.filter(st => isStageUnlocked(st)).length;
     const starEl = document.getElementById("titleStarBadge");
     if (starEl) {
       const endTxt = campaign.bestEndless ? ` · ♾️W${campaign.bestEndless}` : "";
@@ -337,11 +360,11 @@
     if (hasProgress) {
       if (playMain) playMain.textContent = "⚔️ 繼續征戰";
       if (playSub) playSub.textContent = `${state.stage.shortName}・第 ${state.waveIdx + 1} 波（已派 ${state.towers.length} 將）`;
-      if (stagesBtn) stagesBtn.textContent = "🗺️ 選擇關卡 / 新開一局";
+      if (stagesBtn) stagesBtn.textContent = `🗺️ 關卡進度（已解鎖 ${unlockedCnt}/${STAGES.length} 關）`;
     } else {
       if (playMain) playMain.textContent = "⚔️ 開始征戰";
       if (playSub) playSub.textContent = `${state.stage.name}`;
-      if (stagesBtn) stagesBtn.textContent = "🗺️ 選擇關卡（共 5 關）";
+      if (stagesBtn) stagesBtn.textContent = `🗺️ 選擇關卡（已解鎖 ${unlockedCnt}/${STAGES.length} 關）`;
     }
   }
 
@@ -1160,6 +1183,7 @@
       hitFlash: 0, onSlip: false, enraged: false, hasteTimer: 0,
       progress: 0, dead: false
     });
+    if (def.boss) showBossAlert(def.name);
   }
 
   function triggerSnack() {
@@ -1900,9 +1924,15 @@
     updateHud();
 
     let stars = 0;
+    let newlyUnlocked = null;
     if (win) {
+      const firstClear = !(campaign.stars[state.stageId] >= 1);
       stars = state.hp >= 18 ? 3 : state.hp >= 10 ? 2 : 1;
       if ((campaign.stars[state.stageId] || 0) < stars) { campaign.stars[state.stageId] = stars; saveCampaign(); }
+      if (firstClear) {
+        const nxt = STAGES.find(s => s.index === state.stage.index + 1);
+        if (nxt) newlyUnlocked = nxt;
+      }
     }
     const waveNum = win && !state.endlessMode ? state.stage.waves.length : (state.waveIdx + 1);
     const grade = calcGrade(finalScore, win, state.endlessMode ? waveNum : 0);
@@ -1967,11 +1997,12 @@
       };
       actions.appendChild(bEnd);
     }
-    const nextStageObj = STAGES.find(s => s.index === state.stage.index + 1 && s.unlocked);
+    const nextStageObj = STAGES.find(s => s.index === state.stage.index + 1 && isStageUnlocked(s));
     if (win && nextStageObj) {
+      if (newlyUnlocked) showToast(`🔓 已解鎖新關卡：${newlyUnlocked.name}！`, "cardDrop");
       const bNext = document.createElement("button");
       bNext.className = "primaryBtn";
-      bNext.textContent = `⚔️ 下一關：${nextStageObj.shortName}`;
+      bNext.textContent = `🔓 進入下一關：${nextStageObj.shortName}`;
       bNext.onclick = () => startStage(nextStageObj.id);
       actions.appendChild(bNext);
     }
@@ -2005,9 +2036,33 @@
   }
 
   function updateHud() {
-    document.getElementById("stageNameShort").textContent = state.stage.shortName;
-    document.getElementById("valGold").textContent = Math.floor(state.gold);
-    document.getElementById("valHp").textContent = state.hp;
+    const stTag = document.getElementById("stageNameShort");
+    if (stTag) stTag.textContent = `📍 ${state.stage.shortName}`;
+
+    const curGold = Math.floor(state.gold);
+    const goldEl = document.getElementById("valGold");
+    if (goldEl) {
+      goldEl.textContent = curGold;
+      if (state.lastHudGold !== -1 && state.lastHudGold !== curGold) {
+        const p = goldEl.parentElement;
+        if (p) { p.classList.remove("pop"); void p.offsetWidth; p.classList.add("pop"); }
+      }
+      state.lastHudGold = curGold;
+    }
+
+    const hpEl = document.getElementById("valHp");
+    if (hpEl) {
+      hpEl.textContent = state.hp;
+      const hpBox = hpEl.parentElement;
+      if (hpBox) {
+        hpBox.classList.toggle("danger", state.hp <= 5);
+        if (state.lastHudHp !== -1 && state.lastHudHp !== state.hp) {
+          hpBox.classList.remove("pop"); void hpBox.offsetWidth; hpBox.classList.add("pop");
+        }
+      }
+      state.lastHudHp = state.hp;
+    }
+
     document.getElementById("valWave").textContent = state.endlessMode ? `♾️${state.waveIdx + 1}` : `${state.waveIdx + 1}/${state.stage.waves.length}`;
     const scEl = document.getElementById("valScore");
     if (scEl) scEl.textContent = Math.round(state.score || 0).toLocaleString();
@@ -2567,23 +2622,40 @@
   }
 
   function openStageModal() {
-    modalTitle.textContent = "🗺️ 選擇關卡";
-    modalBody.innerHTML = STAGES.map(st => {
-      const stars = campaign.stars[st.id] || 0;
-      const isCur = st.id === state.stageId;
-      const starStr = st.unlocked ? ("⭐".repeat(stars) + "☆".repeat(3 - stars)) : "🔒";
-      return `
-        <div class="stageCard ${isCur ? "current" : ""} ${!st.unlocked ? "locked" : ""}">
-          <div class="stageCardTop">
-            <div class="stageCardTitle">${st.name}</div>
-            <div style="font-size:13px">${starStr}</div>
+    const unlockedCnt = STAGES.filter(st => isStageUnlocked(st)).length;
+    modalTitle.textContent = `🗺️ 關卡總覽（已解鎖 ${unlockedCnt}/${STAGES.length} 關）`;
+    modalBody.innerHTML = `
+      <div class="stageFeat" style="margin-top:0;margin-bottom:8px;text-align:center">
+        🚩 通關規則：過完目前關卡（第 15 波），即可解鎖並進入下一關！
+      </div>
+      ${STAGES.map(st => {
+        const unlocked = isStageUnlocked(st);
+        const stars = campaign.stars[st.id] || 0;
+        const isCur = st.id === state.stageId;
+        const prev = STAGES.find(s => s.index === st.index - 1);
+        const starStr = unlocked ? ("⭐".repeat(stars) + "☆".repeat(3 - stars)) : "🔒 未解鎖";
+        return `
+          <div class="stageCard ${isCur && unlocked ? "current" : ""} ${!unlocked ? "locked" : ""}">
+            <div class="stageCardTop">
+              <div class="stageCardTitle">${st.name}</div>
+              <div style="font-size:12.5px;font-weight:900">${starStr}</div>
+            </div>
+            <div class="stageFeat ${st.mechanicType === "snow" ? "ice" : ""}">${st.mechanicLabel}</div>
+            ${unlocked
+              ? `<button class="primaryBtn" style="min-height:36px" data-sid="${st.id}">${isCur && (state.towers.length > 0 || state.waveIdx > 0) ? "🔄 重開本關" : "⚔️ 出征挑戰"}</button>`
+              : `<div class="stageLockNote">🔒 需先通關「${prev ? prev.shortName : "上一關"}」方可解鎖</div>`}
           </div>
-          <div class="stageFeat ${st.mechanicType === "snow" ? "ice" : ""}">${st.mechanicLabel}</div>
-          ${st.unlocked ? `<button class="primaryBtn" style="min-height:36px" data-sid="${st.id}">${isCur ? "🔄 重開本關" : "⚔️ 出征"}</button>` : ""}
-        </div>
-      `;
-    }).join("");
-    modalBody.querySelectorAll("[data-sid]").forEach(btn => { btn.onclick = () => { startStage(btn.dataset.sid); dismissTitleScreen(); }; });
+        `;
+      }).join("")}
+    `;
+    modalBody.querySelectorAll("[data-sid]").forEach(btn => {
+      btn.onclick = () => {
+        const st = DATA.getStage(btn.dataset.sid);
+        if (!isStageUnlocked(st)) { showToast("🔒 請先通關前一關！"); return; }
+        startStage(st.id);
+        dismissTitleScreen();
+      };
+    });
     modalOverlay.classList.remove("hidden");
   }
 
@@ -2672,31 +2744,189 @@
   }
 
   function openCodexModal() {
-    modalTitle.textContent = "📖 連攜與敵情速查";
-    const list = ["rat", "cat", "boar", "fox", "raccoon", "boss_tiger", "boss_vet"];
-    if (ART.ensureSprites) ART.ensureSprites(list.map(k => ENEMIES[k].sprite), false, 1);
-    modalBody.innerHTML = `
-      <div class="stageFeat bath" style="margin-top:0;margin-bottom:8px;line-height:1.6">
-        🐉 關羽破甲 → ⚡趙雲／💥張飛 +25%傷<br>
-        👁️ 諸葛感電 → 物理命中引爆⚡引雷<br>
-        🛡️ 任一碎盾 → ⚔️呂布跨場落戟追擊<br>
-        ✨ 劉備聚靈 → 周圍 +30%~45%攻 / 掉肉乾
-      </div>
-      <div class="codexGrid">
-        ${list.map(k => {
-          const e = ENEMIES[k];
-          return `
-            <div class="codexCard">
-              <img class="codexImg" src="${ART.getPortrait(e.sprite, "enemy")}" alt="${e.name}">
-              <div class="codexTxt">
-                <h4>${e.name} <span style="font-size:10.5px;color:#8a5508">【${e.tag}】</span></h4>
-                <div class="cTag">${e.counter}</div>
-              </div>
-            </div>
-          `;
-        }).join("")}
+    modalTitle.textContent = `📖 遊戲完整說明書（${APP_VERSION}）`;
+    const tab = state.manualTab || "guide";
+    const allEnemyKeys = Object.keys(ENEMIES);
+    if (tab === "enemies" && ART.ensureSprites) {
+      ART.ensureSprites(allEnemyKeys.map(k => ENEMIES[k].sprite), false, 1);
+    }
+
+    const tabsHtml = `
+      <div class="manualTabs">
+        <button class="manualTab ${tab === "guide" ? "active" : ""}" data-mtab="guide">📘 玩法經濟</button>
+        <button class="manualTab ${tab === "heroes" ? "active" : ""}" data-mtab="heroes">🐕 六將羈絆</button>
+        <button class="manualTab ${tab === "enemies" ? "active" : ""}" data-mtab="enemies">👾 敵軍頭目</button>
+        <button class="manualTab ${tab === "items" ? "active" : ""}" data-mtab="items">🃏 卡片錦囊</button>
       </div>
     `;
+
+    let bodyHtml = "";
+
+    if (tab === "guide") {
+      bodyHtml = `
+        <div class="manualSec">
+          <h3>⚔️ 基本操作與戰場規則</h3>
+          <ul class="manualList">
+            <li><b>一鍵佈陣</b>：點擊地圖上任意 <b>+</b> 翡翠石座，直接點犬將即可上陣並自動返回戰場。</li>
+            <li><b>免費移防／互換</b>：點已部署犬將 → <b>🔄 移位</b>，整備期完全免費、戰鬥中花 🍖20 即可移往空座或與隊友互換位置。</li>
+            <li><b>鏡頭與節奏</b>：支援單指拖曳、雙指縮放，頂欄可切換 <b>1x / 2x / 3x</b> 倍速與 <b>🔁 連續出波</b>（第 2 波起自動接戰）。</li>
+            <li><b>🥩 灑肉乾</b>：全軍攻速 +55% 持續 6 秒並立即<b>全場破隱</b>（冷卻 28 秒），打黑貓刺客海或頭目衝刺時必開。</li>
+            <li><b>出門霸體</b>：敵軍剛出營門 1.05 秒內具霸體保護，請將火力沿途縱深鋪設而非全擠在門口。</li>
+          </ul>
+        </div>
+
+        <div class="manualSec">
+          <h3>📈 養成兩條線（打怪升等 × 肉乾神兵）</h3>
+          <ul class="manualList">
+            <li><b>實戰升等（Lv.1～10）</b>：擊殺敵軍獲得經驗（周圍 280px 友軍共享 35% 助攻經驗），每升一級自動強化攻速與攻擊，達 <b>Lv.8 / Lv.10</b> 再啟額外質變。</li>
+            <li><b>📘 升級天賦（被動・免費 2 選 1）</b>：每達 <b>Lv.3 / Lv.6 / Lv.9</b> 頭頂跳出 🌟，點進綠色天賦卡免費二選一，永久強化該犬將。</li>
+            <li><b>🗡️ 專屬神兵（T1～T4）</b>：消耗肉乾依序鍛造 <b>精鋼(🍖95) → 秘銀(🍖185) → 翡翠(🍖310) → 無雙(🍖490)</b>，大幅提升攻擊、攻速、射程與暴擊。</li>
+            <li><b>♻️ 撤退退費</b>：當波未參戰 100% 原價退肉乾，已參戰退 80%，身上插著的卡片會全數退回背包。</li>
+          </ul>
+        </div>
+
+        <div class="manualSec">
+          <h3>🔥 無雙必殺與三段自動開大</h3>
+          <ul class="manualList">
+            <li><b>主動大招</b>：普攻與擊殺累積怒氣至 100% 可施放；每位犬將皆可於 <b>[清場] / [斬王]</b> 兩招間自由切換。</li>
+            <li><b>三段模式</b>：可在 ☰ 選單或犬將面板切換 <b>👑 僅王開大</b>（預設：平常存怒、頭目出場全軍齊放）／<b>⚡ 全自動</b>／<b>✋ 手動開大</b>。</li>
+            <li><b>🔥 全軍齊放</b>：戰鬥中只要有滿怒犬將，左下角會浮現紅色齊放鈕，一指同步釋放全場滿怒大招。</li>
+            <li><b>🎬 奧義提示</b>：預設以去背武將左上角吼招呈現，可於 ☰ 選單隨時開關。</li>
+          </ul>
+        </div>
+
+        <div class="manualSec">
+          <h3>💰 肉乾經濟、通關解鎖與排行榜</h3>
+          <ul class="manualList">
+            <li><b>波末利息</b>：無傷守波享 <b>8%</b> 利息（基礎上限 35，每無傷連勝 +1 波上限 +5，最高 75）；若該波漏怪則降為 <b>4%</b>（上限 18）。</li>
+            <li><b>無傷與早開獎勵</b>：無傷過波額外領 <b>🍖14 + 波數×2</b>；波尾提早點「⚡提前開下一波」再賺額外肉乾與積分。</li>
+            <li><b>過關解鎖制</b>：共 5 大關（每關 15 波），通關當關才能解鎖下一關；戰中無法隨意換關，可至主畫面挑戰已解鎖關卡。</li>
+            <li><b>♾️ 無盡試煉與評級</b>：通關第 15 波後可續戰無盡試煉（積分雙倍），結算依積分評定 <b>S+ / S / A / B / C</b> 並同步至全球即時排行榜。</li>
+            <li><b>💾 自動存檔與追版</b>：系統每波自動存檔，亦可匯出序號跨裝置載入；每次開啟桌面 App 皆自動檢查並更新至最新版。</li>
+          </ul>
+        </div>
+
+        <div class="manualSec">
+          <h3>🗺️ 五大關卡地形特色</h3>
+          <ul class="manualList">
+            ${STAGES.map(st => `<li><b>${st.name}</b>：${st.mechanicLabel}</li>`).join("")}
+          </ul>
+        </div>
+      `;
+    } else if (tab === "heroes") {
+      bodyHtml = `
+        <div class="manualSec">
+          <h3>✨ 四大陣型羈絆（鄰位距離 ≤ 170px 觸發金線）</h3>
+          <ul class="manualList">
+            <li><b>🍑 桃園結義 / 桃園金絆</b>：場上同時有 關羽＋張飛＋劉備 攻+12%；若彼此相鄰升級為金絆 <b>攻+20%、暴+10%</b>，並強化關羽青龍連攜與張飛破隱吼。</li>
+            <li><b>🐯 蜀漢虎將</b>：關羽、趙雲、張飛 任兩人相鄰，獲得 <b>攻速+14%、碎盾傷害+25%</b>。</li>
+            <li><b>⚡ 臥龍神算</b>：諸葛亮與任一友軍相鄰，諸葛雷傷 +20%、鄰位友軍觸發 <b>引雷連攜傷害 +35%</b>。</li>
+            <li><b>⚔️ 奉先鼓舞 / 🔥 獨行無雙</b>：呂布鄰近劉備獲得 <b>斬殺線升至 25%</b>；若周圍完全獨行則獲得 <b>攻速 +25%</b>。</li>
+          </ul>
+        </div>
+
+        <div class="manualSec">
+          <h3>🔗 四大實戰連攜核心</h3>
+          <ul class="manualList">
+            <li><b>🐉 關羽武聖雙破</b>：普攻同時破除 <b>60% 物防＋35% 魔抗</b>，讓趙雲／張飛打破甲目標 +25% 傷，也讓諸葛打高魔抗怪痛超多。</li>
+            <li><b>👁️ 諸葛感電引雷</b>：天雷掛上感電後，任一物理將命中即引爆範圍引雷（傷害與經驗由兩人平分）。</li>
+            <li><b>⚡ 趙雲碎盾 → ⚔️ 呂布追擊</b>：任何護盾被打破瞬間，全場呂布自動從天降下真實傷害畫戟補刀。</li>
+            <li><b>✨ 劉備仁德光環</b>：覆蓋範圍內友軍 <b>攻+22%～50% / 速+16%～34%</b>，且擊殺額外掉肉乾與助攻經驗。</li>
+          </ul>
+        </div>
+
+        ${Object.values(HEROES).map(h => `
+          <div class="manualHeroCard">
+            <div class="manualHeroTop">
+              <img class="codexImg" src="${ART.getPortrait(h.id, "hero", 1)}" alt="${h.name}">
+              <div class="manualHeroMeta">
+                <h4>${h.fullName} <span style="font-size:11px;color:#9c6208">🍖${h.cost}</span></h4>
+                <div class="manualHeroSub">${h.tag} · ${h.combo}</div>
+                <div class="manualBadgeRow">
+                  <span class="mPill">⚔️攻 ${h.dmg}</span>
+                  <span class="mPill jade">⚡速 ${h.rate}</span>
+                  <span class="mPill blue">🎯程 ${h.range}</span>
+                  <span class="mPill red">💥暴 ${Math.round(h.crit * 100)}%</span>
+                </div>
+              </div>
+            </div>
+            <div class="manualHeroGrid">
+              <div>📘 <b>升級天賦</b>：Lv.3 ${h.skills[3].A.name}/${h.skills[3].B.name} · Lv.6 ${h.skills[6].A.name}/${h.skills[6].B.name} · Lv.9 ${h.skills[9].A.name}/${h.skills[9].B.name}</div>
+              <div>🔥 <b>無雙必殺</b>：${h.ults.A.name}（${h.ults.A.stat}）／ ${h.ults.B.name}（${h.ults.B.stat}）</div>
+            </div>
+          </div>
+        `).join("")}
+      `;
+    } else if (tab === "enemies") {
+      bodyHtml = `
+        <div class="manualSec">
+          <h3>🛡️ 敵軍特殊機制與控場抗性</h3>
+          <ul class="manualList">
+            <li><b>解暈免控霸體</b>：小怪解暈後獲 <b>2.2 秒</b>免控；頭目暈眩時間減半且解暈後獲 <b>4 秒</b>免控（無法單靠張飛海永控）。</li>
+            <li><b>潛行單位（黑貓／跳蚤）</b>：未進反隱視野無法鎖定，須沿途佈署 <b>👁️ 諸葛亮</b>、插 <b>🐱 黑貓卡</b> 或開 <b>🥩 灑肉乾</b>破隱。</li>
+            <li><b>強奶單位（白狐／針筒）</b>：每 2.6 秒為周圍回血 22%，須靠 <b>💥 張飛封療</b> 或 <b>⚔️ 呂布自動專切</b>優先拔除。</li>
+            <li><b>頭目半血狂暴</b>：血量低於 50% 立即加速 +28% 並再補一層護盾，建議留滿無雙怒氣一波灌死。</li>
+          </ul>
+        </div>
+        <div class="codexGrid">
+          ${allEnemyKeys.map(k => {
+            const e = ENEMIES[k];
+            const pills = [];
+            if (e.boss) pills.push('<span class="mPill red">👑 頭目</span>');
+            if (e.shield) pills.push(`<span class="mPill blue">🛡️ 護盾</span>`);
+            if (e.armor) pills.push(`<span class="mPill">物防 ${Math.round(e.armor * 100)}%</span>`);
+            if (e.magRes) pills.push(`<span class="mPill purple">魔抗 ${Math.round(e.magRes * 100)}%</span>`);
+            if (e.stealth) pills.push('<span class="mPill purple">👻 潛行</span>');
+            if (e.healer) pills.push('<span class="mPill jade">💚 治療</span>');
+            if (e.bombHaste) pills.push('<span class="mPill red">💥 亡語加速</span>');
+            return `
+              <div class="codexCard">
+                <img class="codexImg" src="${ART.getPortrait(e.sprite, "enemy")}" alt="${e.name}">
+                <div class="codexTxt" style="flex:1;min-width:0">
+                  <h4>${e.name} <span style="font-size:10.5px;color:#8a5508">【${e.tag}】</span></h4>
+                  <div class="manualBadgeRow">${pills.join("")}<span class="mPill">🍖+${e.gold}</span></div>
+                  <div class="cTag" style="margin-top:3px">${e.counter}</div>
+                </div>
+              </div>
+            `;
+          }).join("")}
+        </div>
+      `;
+    } else {
+      bodyHtml = `
+        <div class="manualSec">
+          <h3>🃏 RO 靈魂雙卡槽規則</h3>
+          <ul class="manualList">
+            <li>每位犬將擁有 <b>2 個武器卡槽</b>，點擊戰場犬將即可隨時免費插拔，撤退時卡片自動退回背包。</li>
+            <li><b>掉落機率</b>：一般小怪 0.35%～0.4%、特種精銳 1.6%～2.2%、<b>頭目 100% 必掉</b>（搭配「🃏 掉寶幸運星」錦囊掉落率 ×1.8）。</li>
+          </ul>
+        </div>
+        <div class="bagGrid" style="margin-bottom:10px">
+          ${Object.values(CARDS).map(c => `
+            <div class="bagCard r-${c.rarity}">
+              <div class="slotName">${c.icon} ${c.name}</div>
+              <div class="slotStat" style="margin-top:3px">${c.stat}</div>
+            </div>
+          `).join("")}
+        </div>
+
+        <div class="manualSec">
+          <h3>🎴 主公錦囊（每破第 5 / 10 / 15... 波頭目 3 選 1）</h3>
+          <ul class="manualList">
+            ${RELICS.map(r => `<li><b>${r.icon} ${r.name}</b>：${r.stat}</li>`).join("")}
+          </ul>
+        </div>
+      `;
+    }
+
+    modalBody.innerHTML = tabsHtml + bodyHtml;
+    modalBody.scrollTop = 0;
+    modalBody.querySelectorAll("[data-mtab]").forEach(btn => {
+      btn.onclick = () => {
+        state.manualTab = btn.dataset.mtab;
+        openCodexModal();
+      };
+    });
     modalOverlay.classList.remove("hidden");
   }
 
@@ -2804,8 +3034,11 @@
   }
 
   document.getElementById("btnCancelMove").onclick = cancelMoveMode;
-  document.getElementById("btnStage").onclick = () => { closePopovers(); openStageModal(); };
-  document.getElementById("btnStageMenu").onclick = () => { closePopovers(); openStageModal(); };
+  document.getElementById("btnRestartStage").onclick = () => {
+    closePopovers();
+    startStage(state.stageId);
+    showToast(`🔄 已重開【${state.stage.shortName}】`);
+  };
   document.getElementById("btnCodex").onclick = () => { closePopovers(); openCodexModal(); };
   document.getElementById("btnSave").onclick = () => { closePopovers(); openSaveModal(); };
   document.getElementById("btnLeaderboard").onclick = () => { closePopovers(); openLeaderboardModal(); };
@@ -2978,7 +3211,7 @@
     clearTimeout(artRedrawTimer);
     artRedrawTimer = setTimeout(() => {
       if (state.drawerMode !== "none") renderDrawer();
-      if (!modalOverlay.classList.contains("hidden") && modalTitle.textContent.includes("圖鑑")) openCodexModal();
+      if (!modalOverlay.classList.contains("hidden") && modalTitle.textContent.includes("說明書")) openCodexModal();
     }, 60);
   }
 
@@ -2987,7 +3220,9 @@
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
       const obj = JSON.parse(raw);
-      if (obj && obj.v === 32) loaded = applySerializableState(obj);
+      if (obj && obj.v === 32 && isStageUnlocked(DATA.getStage(obj.stageId))) {
+        loaded = applySerializableState(obj);
+      }
     }
   } catch (e) {}
   if (!loaded) startStage("bamboo_zig", true);

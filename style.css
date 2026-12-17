@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v3.6 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v3.7 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -929,3 +929,246 @@ html, body {
 .miniChip.cardBag.hasEmptySlot {
   box-shadow: 0 0 10px rgba(224, 156, 255, 0.82);
 }
+
+/* ---------- v3.7 極簡一體玻璃頂欄（取代散落雜亂膠囊） ---------- */
+#topBar {
+  padding: calc(var(--sat) + 5px) calc(var(--sar) + 8px) 4px calc(var(--sal) + 8px);
+  background: linear-gradient(180deg, rgba(12, 18, 13, 0.72) 0%, rgba(12, 18, 13, 0) 100%);
+  gap: 8px;
+}
+.hudBar {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  height: 31px;
+  padding: 0 11px;
+  gap: 8px;
+  border-radius: 999px;
+  background: rgba(18, 26, 20, 0.84);
+  border: 1.3px solid rgba(246, 201, 91, 0.52);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.36);
+  backdrop-filter: blur(8px);
+}
+.hudStat {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #f6eed9;
+  white-space: nowrap;
+  letter-spacing: 0.2px;
+}
+.hudStat .ico { font-size: 12px; line-height: 1; }
+.hudStat.gold b { color: #ffe078; }
+.hudStat.hp b { color: #ff8080; }
+.hudStat.hp.danger b { color: #ff4757; animation: hpBlink 0.7s infinite; }
+.hudStat.wave b { color: #90f0c2; }
+.hudStat.pop b { animation: numPop 0.24s ease-out; }
+.hudSep {
+  width: 1px;
+  height: 13px;
+  background: rgba(245, 237, 217, 0.22);
+}
+@keyframes numPop {
+  0% { transform: scale(1); }
+  45% { transform: scale(1.24); }
+  100% { transform: scale(1); }
+}
+@keyframes hpBlink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+
+.hudCtrlGroup {
+  pointer-events: auto;
+  display: inline-flex;
+  align-items: center;
+  height: 31px;
+  padding: 2px;
+  gap: 2px;
+  border-radius: 999px;
+  background: rgba(18, 26, 20, 0.84);
+  border: 1.3px solid rgba(245, 237, 217, 0.26);
+  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.36);
+  backdrop-filter: blur(8px);
+  flex-shrink: 0;
+}
+.hudCtrl {
+  height: 25px;
+  min-width: 30px;
+  padding: 0 7px;
+  border: none;
+  border-radius: 999px;
+  background: transparent;
+  color: #f4ebd2;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background 0.14s, transform 0.1s;
+}
+.hudCtrl:active { transform: scale(0.92); }
+.hudCtrl.speedBtn { color: #ffe388; min-width: 32px; }
+.hudCtrl.on { background: rgba(43, 128, 96, 0.92); color: #fff; }
+.hudCtrl.autoWaveBtn.on { background: linear-gradient(135deg, #d98c1e, #9e560b); color: #fffdf5; }
+.hudCtrl.menuBtn { background: rgba(255, 255, 255, 0.1); color: #fff6dc; }
+.hudCtrl.wideOnly { display: none; }
+@media (min-width: 700px) {
+  .hudCtrl.wideOnly { display: inline-flex; }
+}
+@media (max-width: 390px) {
+  .hudBar { height: 29px; padding: 0 9px; gap: 6px; }
+  .hudStat { font-size: 11.5px; }
+  .hudCtrlGroup { height: 29px; }
+  .hudCtrl { height: 23px; min-width: 27px; padding: 0 5.5px; font-size: 11.5px; }
+}
+
+/* ---------- 選單狀態列 & 滿寬回主畫面鈕 ---------- */
+.menuStatusBar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  padding: 5px 8px;
+  border-radius: 8px;
+  background: rgba(246, 201, 91, 0.14);
+  border: 1px solid rgba(246, 201, 91, 0.36);
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #fff2cc;
+}
+.menuScoreTag { color: #ffe388; }
+.popRowBtn.fullRowBtn {
+  width: 100%;
+  text-align: center;
+  margin-top: 2px;
+  background: rgba(212, 161, 62, 0.18);
+  border-color: rgba(246, 201, 91, 0.45);
+  color: #ffe8a6;
+}
+
+/* ---------- 頭目降臨警示條 ---------- */
+.bossAlert {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--sat) + 42px);
+  transform: translateX(-50%);
+  z-index: 39;
+  padding: 6px 15px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(168, 24, 34, 0.94), rgba(92, 12, 20, 0.94));
+  border: 1.8px solid #ffd57a;
+  color: #fff5dc;
+  font-size: 12.5px;
+  font-weight: 900;
+  letter-spacing: 0.5px;
+  white-space: nowrap;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.48);
+  pointer-events: none;
+  animation: toastIn 0.22s ease-out;
+}
+.bossAlert.hidden { display: none; }
+
+/* ---------- 關卡鎖定樣式 ---------- */
+.stageCard.locked {
+  opacity: 0.68;
+  background: #ece3cc;
+  border-color: rgba(130, 114, 82, 0.38);
+}
+.stageLockNote {
+  margin-top: 6px;
+  padding: 6px 8px;
+  border-radius: 8px;
+  background: rgba(90, 74, 48, 0.12);
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #6b5839;
+  text-align: center;
+}
+
+/* ---------- v3.7 完整說明書分頁排版 ---------- */
+.manualTabs {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-bottom: 9px;
+}
+.manualTab {
+  height: 31px;
+  padding: 0 4px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(145, 118, 68, 0.45);
+  background: var(--parch-card);
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.manualTab.active {
+  background: linear-gradient(135deg, #277d5e, #1a543f);
+  color: #fff9e8;
+  border-color: var(--gold-bright);
+}
+.manualSec {
+  padding: 8px 10px;
+  margin-bottom: 8px;
+  border-radius: 11px;
+  background: var(--parch-card);
+  border: 1.4px solid rgba(158, 124, 62, 0.36);
+}
+.manualSec h3 {
+  margin: 0 0 5px;
+  font-size: 12.8px;
+  font-weight: 900;
+  color: #1c5740;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.manualList {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 11.5px;
+  line-height: 1.58;
+  color: #2f382d;
+  font-weight: 600;
+}
+.manualList li { margin-bottom: 3px; }
+.manualList b { color: #7a4604; font-weight: 900; }
+.manualHeroCard {
+  padding: 8px 9px;
+  margin-bottom: 7px;
+  border-radius: 11px;
+  background: var(--parch-card);
+  border: 1.5px solid rgba(158, 124, 62, 0.4);
+}
+.manualHeroTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.manualHeroMeta { flex: 1; min-width: 0; }
+.manualHeroMeta h4 { margin: 0; font-size: 13px; color: var(--ink); }
+.manualHeroSub { font-size: 10.5px; font-weight: 800; color: #266b51; margin-top: 2px; }
+.manualHeroGrid {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px dashed rgba(158, 124, 62, 0.32);
+  font-size: 10.8px;
+  line-height: 1.5;
+  color: #3a4438;
+  font-weight: 700;
+}
+.manualBadgeRow { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.mPill {
+  font-size: 10px; font-weight: 800; padding: 1.5px 6px; border-radius: 99px;
+  background: #f3e6c8; color: #6e4509; border: 1px solid #d4b06a;
+}
+.mPill.red { background: #ffe4e2; color: #8c221b; border-color: #e6928b; }
+.mPill.blue { background: #e0f3ff; color: #16517d; border-color: #7cc2f0; }
+.mPill.jade { background: #dff7eb; color: #155c40; border-color: #6cc99f; }
+.mPill.purple { background: #f2e4ff; color: #5b1d8f; border-color: #c492f5; }
