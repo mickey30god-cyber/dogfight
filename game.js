@@ -19,7 +19,7 @@
   const LB_KEY = "dogGuanyu_lb_v30";
   const NICK_KEY = "dogGuanyu_nick_v30";
   // 填入你的 Google Apps Script 網頁應用程式網址，即刻開啟跨人即時雲端排行榜！
-  const CLOUD_LB_URL = "";
+  const CLOUD_LB_URL = "https://script.google.com/macros/s/AKfycbykMWWNVxH34YAAXMQRb_uc3TcvCT-2ufSDWRxqJ2MEsYakLtleC8Yi9YGVfIrQPxTi/exec";
 
   let leaderboard = [];
   let cloudLbLoading = false;
