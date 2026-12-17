@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v4.1 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v4.2 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -1343,3 +1343,198 @@ html, body {
   background: var(--parch-card); border: 1.6px solid rgba(158, 124, 62, 0.42);
 }
 .lordRow.active { border-color: var(--jade); background: #effbf5; }
+
+/* ---------- v4.2 徹底修復手機 PWA 底部按鈕被擠出可視區域問題 ---------- */
+html, body {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: var(--app-h, 100%);
+  max-height: var(--app-h, 100%);
+  overflow: hidden;
+}
+#app {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: var(--app-h, 100%);
+  max-height: var(--app-h, 100%);
+}
+#stageWrap { height: 100%; }
+#bottomActions {
+  bottom: calc(var(--sab) + 12px);
+  z-index: 26;
+}
+#cornerBadges {
+  bottom: calc(var(--sab) + 64px);
+  z-index: 22;
+}
+.miniPopover.bottomPop {
+  bottom: calc(var(--sab) + 96px);
+}
+
+/* ---------- v4.2 模式 B：三國自由軍團指令列（出兵＋兵營整體升級＋六將迎請） ---------- */
+.modeBBar {
+  position: absolute;
+  left: calc(var(--sal) + 6px);
+  right: calc(var(--sar) + 6px);
+  bottom: calc(var(--sab) + 60px);
+  z-index: 24;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 6px;
+  border-radius: 13px;
+  background: rgba(16, 24, 18, 0.88);
+  border: 1.4px solid rgba(246, 201, 91, 0.56);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.48);
+  pointer-events: auto;
+}
+.modeBBar.hidden { display: none !important; }
+
+body.modeB #cornerBadges {
+  bottom: calc(var(--sab) + 170px);
+}
+body.modeB .miniPopover.bottomPop {
+  bottom: calc(var(--sab) + 202px);
+}
+
+.bTroopRow {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+}
+.bTroopCard {
+  display: flex;
+  align-items: stretch;
+  gap: 3px;
+  background: rgba(252, 246, 232, 0.10);
+  border: 1.3px solid rgba(246, 201, 91, 0.38);
+  border-radius: 9px;
+  padding: 3px;
+  min-width: 0;
+}
+.bTroopCard.shieldCamp { border-color: rgba(102, 214, 235, 0.62); }
+.bTroopCard.spearCamp  { border-color: rgba(255, 148, 108, 0.56); }
+.bTroopCard.archerCamp { border-color: rgba(126, 210, 255, 0.56); }
+
+.bTroopRecruit {
+  flex: 1;
+  min-width: 0;
+  border: none;
+  border-radius: 7px;
+  background: rgba(34, 92, 68, 0.56);
+  color: #fff8e6;
+  padding: 3px 4px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  text-align: left;
+}
+.bTroopRecruit:active { transform: scale(0.95); }
+.bTroopRecruit:disabled { opacity: 0.44; cursor: not-allowed; }
+.bTroopImg {
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  background: radial-gradient(circle, #fff9e8, #d6c59e);
+  border: 1px solid #d4a13e;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+.bTroopMeta { min-width: 0; flex: 1; line-height: 1.15; }
+.bTroopName { font-size: 10.5px; font-weight: 900; color: #fff8e6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bTroopSub { font-size: 9.2px; font-weight: 800; color: #ffe388; white-space: nowrap; }
+
+.bTroopUpBtn {
+  width: 42px;
+  flex-shrink: 0;
+  border: 1.2px solid #ffd57a;
+  border-radius: 7px;
+  background: linear-gradient(135deg, #b87a14, #7d4c08);
+  color: #fffdf2;
+  font-size: 9.2px;
+  font-weight: 900;
+  line-height: 1.15;
+  padding: 2px 1px;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+}
+.bTroopUpBtn:active { transform: scale(0.94); }
+.bTroopUpBtn:disabled { opacity: 0.44; background: #3c463f; border-color: #707d73; cursor: not-allowed; }
+
+.bHeroRow {
+  display: grid;
+  grid-template-columns: repeat(6, 1fr);
+  gap: 4px;
+}
+.bHeroBtn {
+  position: relative;
+  border: 1.4px solid rgba(245, 237, 217, 0.28);
+  border-radius: 8px;
+  background: rgba(26, 34, 28, 0.85);
+  color: #f6eed9;
+  padding: 3px 2px 5px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  overflow: hidden;
+}
+.bHeroBtn:active { transform: scale(0.94); }
+.bHeroBtn.locked { opacity: 0.42; border-style: dashed; }
+.bHeroBtn.canSummon {
+  border-color: #ffe480;
+  background: linear-gradient(135deg, rgba(168, 108, 18, 0.88), rgba(96, 54, 8, 0.90));
+  box-shadow: 0 0 8px rgba(246, 201, 91, 0.45);
+}
+.bHeroBtn.deployed {
+  border-color: #6ce0a8;
+  background: rgba(26, 78, 58, 0.82);
+}
+.bHeroBtn.respawning {
+  border-color: #ff8c8c;
+  background: rgba(96, 28, 28, 0.82);
+  opacity: 0.78;
+}
+.bHeroBtn.ultReady {
+  border-color: #ff9c54;
+  background: linear-gradient(135deg, #b83324, #781710);
+  animation: pulseGold 1.1s infinite;
+}
+.bHeroThumb {
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  object-fit: contain;
+  background: rgba(255, 248, 230, 0.16);
+}
+.bHeroLbl { font-size: 9.5px; font-weight: 900; margin-top: 1px; line-height: 1.1; white-space: nowrap; }
+.bHeroCost { font-size: 8.6px; font-weight: 800; color: #ffe388; line-height: 1.1; }
+.bHeroRage {
+  position: absolute;
+  left: 0; right: 0; bottom: 0;
+  height: 3px;
+  background: rgba(0, 0, 0, 0.45);
+}
+.bHeroRage i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #4cc3ff, #ffe066);
+}
+.bHeroBtn.ultReady .bHeroRage i { background: #ff7a3b; }
+
+@media (max-width: 390px) {
+  .bTroopImg { width: 22px; height: 22px; }
+  .bTroopName { font-size: 9.6px; }
+  .bTroopUpBtn { width: 36px; font-size: 8.6px; }
+  .bHeroThumb { width: 22px; height: 22px; }
+  .bHeroLbl { font-size: 8.8px; }
+  body.modeB #cornerBadges { bottom: calc(var(--sab) + 162px); }
+}

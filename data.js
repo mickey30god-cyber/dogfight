@@ -1,6 +1,6 @@
 /* =========================================================
-   犬關羽：墨影塔防 v4.1 — 聖盔谷攻城戰 × 模式A全兵種平衡重調
-   純三國動物／妖獸軍團（13種生物）× 3排9階犬兵 × 6大唯一犬將
+   犬關羽：墨影塔防 v4.2 — 三國自由野戰軍團 × 盾攻分化 × 兵營升階
+   純三國動物／妖獸軍團（13種生物）× 3營5階犬兵 × 6大唯一犬將
    ========================================================= */
 window.TD_DATA = (function () {
   const MAP_W = 800;
@@ -9,7 +9,10 @@ window.TD_DATA = (function () {
   const ECON = {
     startGold: 240,
     startHp: 20,
-    wallMaxHp: 1000,
+    campMaxHp: 1200,
+    maxSoldiersB: 18,
+    soldierRespawnTime: 5.0,
+    heroRespawnTime: 6.0,
     maxLevel: 10,
     maxMetaLv: 30,
     baseInterestRate: 0.08,
@@ -40,72 +43,88 @@ window.TD_DATA = (function () {
     { id: "r_rich",    icon: "💰", name: "軍餉充盈", stat: "波末利息上限升至 110・立獲 💰120" },
     { id: "r_shred",   icon: "💥", name: "破甲風暴", stat: "對破甲／護盾敵軍傷害 +35%" },
     { id: "r_drum",    icon: "🥁", name: "戰鼓連鳴", stat: "擂鼓冷卻 -35%・持續 +2.5 秒" },
-    { id: "r_swiftmv", icon: "🔄", name: "疾行軍令", stat: "戰中移防免費・移防後攻速 +45%(5秒)" },
+    { id: "r_swiftmv", icon: "🔄", name: "疾行軍令", stat: "戰中移防免費・全軍移速 +25%" },
     { id: "r_crit",    icon: "👑", name: "無雙暴走", stat: "全軍暴擊率 +12%・暴擊傷害 +35%" },
-    { id: "r_legion",  icon: "🛡️", name: "虎賁精銳", stat: "全場普通犬兵攻速 +25%・攻擊 +25%" }
+    { id: "r_legion",  icon: "🛡️", name: "虎賁精銳", stat: "全場普通犬兵血量 +35%・攻速 +25%" }
   ];
 
   // =========================================================
-  // 三排九階普通犬兵（v4.1 全面拉長射程與強化基礎火力，模式A/B皆順手！）
+  // 三大三國犬兵營（明顯區分「重盾坦度」vs「槍弓高攻脆皮」！兵種整體升 1→5 階）
   // =========================================================
   const SOLDIERS = {
     soldier_shield: {
-      id: "soldier_shield", name: "重盾犬兵", shortName: "重盾兵",
-      row: "front", rowLabel: "前排", sprite: "soldier_shield",
+      id: "soldier_shield", name: "重盾犬兵", shortName: "重盾營",
+      row: "front", rowLabel: "前排鐵盾", sprite: "soldier_shield",
       cost: 45, color: "#c9963a", dmgType: "phys",
-      dmg: 36, range: 175, rate: 0.96, crit: 0.12, splash: 82, maxTargets: 5, block: 3,
-      tag: "🛡️ 城外扛線・大範圍橫掃",
-      commanderHint: "受 🐉關羽 / 💥張飛 統帥強化",
+      // 高血、高減傷、高阻擋、低單體輸出 → 真正的前排肉盾！
+      maxHp: 560, dmgRed: 0.45, thorns: 0.22,
+      dmg: 22, range: 170, meleeReach: 72, rate: 0.88, crit: 0.08, splash: 82, maxTargets: 5, block: 4,
+      moveSpeed: 136, idealDist: 44, retreatDist: 0,
+      tag: "🛡️ 鐵壁扛傷・嘲諷拉怪",
+      commanderHint: "跟隨 🐉關羽 / 💥張飛 扛線",
       tiers: [
-        { tier: 1, name: "木盾新兵", cost: 0,  dmgMul: 1.00, rateMul: 1.00, rangeMul: 1.00, block: 3, stat: "阻擋3敵・橫掃5敵" },
-        { tier: 2, name: "獸面重盾", cost: 68, dmgMul: 1.55, rateMul: 1.15, rangeMul: 1.06, block: 5, stat: "阻擋5敵・28%盾擊暈眩" },
-        { tier: 3, name: "金甲鐵衛", cost: 130,dmgMul: 2.30, rateMul: 1.32, rangeMul: 1.12, block: 7, stat: "阻擋7敵・橫掃破甲45%" }
+        { tier: 1, name: "木盾新兵", cost: 0,   hpMul: 1.00, dmgMul: 1.00, rateMul: 1.00, rangeMul: 1.00, dmgRed: 0.45, block: 4, stat: "血560・減傷45%・阻擋4敵" },
+        { tier: 2, name: "虎賁重盾", cost: 75,  hpMul: 1.45, dmgMul: 1.32, rateMul: 1.10, rangeMul: 1.04, dmgRed: 0.50, block: 5, stat: "血+45%・減傷50%・25%盾擊暈" },
+        { tier: 3, name: "白毦鐵衛", cost: 135, hpMul: 1.98, dmgMul: 1.72, rateMul: 1.20, rangeMul: 1.08, dmgRed: 0.55, block: 6, stat: "血+98%・減傷55%・橫掃破甲40%" },
+        { tier: 4, name: "陷陣精銳", cost: 210, hpMul: 2.65, dmgMul: 2.20, rateMul: 1.30, rangeMul: 1.12, dmgRed: 0.60, block: 7, stat: "血+165%・減傷60%・附封療60%" },
+        { tier: 5, name: "武聖親衛", cost: 310, hpMul: 3.45, dmgMul: 2.80, rateMul: 1.42, rangeMul: 1.15, dmgRed: 0.65, block: 8, stat: "血+245%・減傷65%・強反傷破甲" }
       ]
     },
     soldier_spear: {
-      id: "soldier_spear", name: "長槍犬兵", shortName: "長槍兵",
-      row: "mid", rowLabel: "中排", sprite: "soldier_spear",
+      id: "soldier_spear", name: "長槍犬兵", shortName: "長槍營",
+      row: "mid", rowLabel: "中距刺殺", sprite: "soldier_spear",
       cost: 55, color: "#d65a3a", dmgType: "phys",
-      dmg: 28, range: 225, rate: 1.55, crit: 0.15, pierce: 2, block: 1,
-      tag: "⚔️ 中排長刺・貫穿破盾",
-      commanderHint: "受 ⚡趙雲 / ⚔️呂布 統帥強化",
+      // 中低血、低防，但極高貫穿火力＋碎盾破甲！會拉開中距離輸出
+      maxHp: 210, dmgRed: 0.14, thorns: 0,
+      dmg: 38, range: 225, meleeReach: 165, rate: 1.62, crit: 0.18, pierce: 2, block: 1,
+      moveSpeed: 148, idealDist: 132, retreatDist: 82,
+      tag: "⚔️ 高攻脆皮・貫穿破盾",
+      commanderHint: "跟隨 ⚡趙雲 / ⚔️呂布 突刺",
       tiers: [
-        { tier: 1, name: "竹槍步卒", cost: 0,  dmgMul: 1.00, rateMul: 1.00, rangeMul: 1.00, pierce: 2, stat: "長距貫穿2敵・破盾+35%" },
-        { tier: 2, name: "赤纓長槍", cost: 78, dmgMul: 1.52, rateMul: 1.18, rangeMul: 1.07, pierce: 3, stat: "貫穿3敵・破盾+70%・連刺" },
-        { tier: 3, name: "破甲突擊", cost: 145,dmgMul: 2.25, rateMul: 1.36, rangeMul: 1.14, pierce: 4, stat: "貫穿4敵・無視45%物防" }
+        { tier: 1, name: "竹槍步卒", cost: 0,   hpMul: 1.00, dmgMul: 1.00, rateMul: 1.00, rangeMul: 1.00, pierce: 2, stat: "高攻貫穿2敵・破盾+40%" },
+        { tier: 2, name: "赤纓長槍", cost: 85,  hpMul: 1.30, dmgMul: 1.44, rateMul: 1.14, rangeMul: 1.05, pierce: 3, stat: "攻+44%・貫穿3敵・破盾+75%" },
+        { tier: 3, name: "龍膽槍騎", cost: 150, hpMul: 1.65, dmgMul: 1.98, rateMul: 1.28, rangeMul: 1.10, pierce: 4, stat: "攻+98%・貫穿4敵・無視45%防" },
+        { tier: 4, name: "無當破甲", cost: 230, hpMul: 2.05, dmgMul: 2.65, rateMul: 1.40, rangeMul: 1.14, pierce: 5, stat: "攻+165%・暴率+15%・貫穿5敵" },
+        { tier: 5, name: "無雙神槍", cost: 330, hpMul: 2.50, dmgMul: 3.45, rateMul: 1.54, rangeMul: 1.18, pierce: 6, stat: "攻+245%・30%機率雙連穿刺" }
       ]
     },
     soldier_archer: {
-      id: "soldier_archer", name: "弓弩犬兵", shortName: "弓弩兵",
-      row: "back", rowLabel: "後排", sprite: "soldier_archer",
+      id: "soldier_archer", name: "弓弩犬兵", shortName: "弓弩營",
+      row: "back", rowLabel: "遠距齊射", sprite: "soldier_archer",
       cost: 55, color: "#3b92c9", dmgType: "phys",
-      dmg: 30, range: 285, rate: 1.38, crit: 0.15, multiShot: 1, block: 0,
-      tag: "🏹 城頭遠射・3階反隱火箭",
-      commanderHint: "受 👁️諸葛 / ✨劉備 統帥強化",
+      // 玻璃大砲：極脆皮但射程最遠、多箭爆發＋防空反隱！遇敵自動拉打風箏
+      maxHp: 145, dmgRed: 0.05, thorns: 0,
+      dmg: 36, range: 288, meleeReach: 265, rate: 1.46, crit: 0.18, multiShot: 1, block: 0,
+      moveSpeed: 142, idealDist: 235, retreatDist: 150,
+      tag: "🏹 遠距玻璃砲・防空反隱",
+      commanderHint: "跟隨 👁️諸葛 / ✨劉備 齊射",
       tiers: [
-        { tier: 1, name: "獵弓犬兵", cost: 0,  dmgMul: 1.00, rateMul: 1.00, rangeMul: 1.00, multiShot: 1, stat: "超遠覆蓋・優先射飛怪" },
-        { tier: 2, name: "連弩獵犬", cost: 78, dmgMul: 1.48, rateMul: 1.20, rangeMul: 1.07, multiShot: 2, stat: "雙箭齊射・附緩速24%" },
-        { tier: 3, name: "奇門神機", cost: 145,dmgMul: 2.15, rateMul: 1.34, rangeMul: 1.14, multiShot: 3, stat: "三發火箭濺射・永久👁️反隱" }
+        { tier: 1, name: "獵弓犬兵", cost: 0,   hpMul: 1.00, dmgMul: 1.00, rateMul: 1.00, rangeMul: 1.00, multiShot: 1, stat: "超遠拉打・優先擊落飛怪" },
+        { tier: 2, name: "連弩營兵", cost: 85,  hpMul: 1.25, dmgMul: 1.40, rateMul: 1.14, rangeMul: 1.05, multiShot: 2, stat: "雙箭齊射・緩速25%" },
+        { tier: 3, name: "諸葛神弩", cost: 150, hpMul: 1.55, dmgMul: 1.92, rateMul: 1.26, rangeMul: 1.10, multiShot: 3, stat: "三發火箭濺射・永久👁️反隱" },
+        { tier: 4, name: "奇門火矢", cost: 230, hpMul: 1.90, dmgMul: 2.55, rateMul: 1.38, rangeMul: 1.14, multiShot: 3, stat: "三箭爆炎・附易傷25%" },
+        { tier: 5, name: "八陣天弓", cost: 330, hpMul: 2.30, dmgMul: 3.30, rateMul: 1.50, rangeMul: 1.18, multiShot: 4, stat: "四箭齊發・對空傷害+60%" }
       ]
     }
   };
 
   // =========================================================
-  // 六大唯一犬武將（全場各限 1 隻・軍威迎請・統帥對應兵種・衝陣無雙！）
+  // 六大唯一三國犬武將（關羽/張飛硬扛、趙雲/呂布切殺、諸葛/劉備遠程策應與回血！）
   // =========================================================
   const HEROES = {
     guanyu: {
       id: "guanyu", name: "關羽", fullName: "貴賓・關羽",
-      row: "front", rowLabel: "前排統帥", sprite: "guanyu",
-      tag: "🐉 雙破甲・前排統帥", combo: "全場重盾兵攻+30%/阻擋+1・破物防60%+降魔抗35%",
-      commanderBuff: "全場🛡️重盾兵：攻+30%・阻擋+1・暴率+10%",
-      ult: { name: "青龍偃月破", stat: "[衝陣清場] 殺入怪群 460%真傷・雙破" },
+      row: "front", rowLabel: "重盾統帥", sprite: "guanyu",
+      maxHp: 1350, dmgRed: 0.48, moveSpeed: 156, idealDist: 52, retreatDist: 0,
+      tag: "🐉 武聖雙破・率領重盾營", combo: "重盾營隨行護衛・血+30%/攻+30%・雙破甲",
+      commanderBuff: "率領🛡️重盾營：血+30%・攻+30%・阻擋+1",
+      ult: { name: "青龍偃月破", stat: "[散開衝陣] 小兵散開・單騎 460%真傷雙破" },
       ults: {
-        A: { name: "青龍偃月破", stat: "[衝陣清場] 殺入怪群 460%真傷・雙破" },
+        A: { name: "青龍偃月破", stat: "[散開衝陣] 小兵散開・單騎 460%真傷雙破" },
         B: { name: "單騎武聖斬", stat: "[突王必殺] 飛斬頭目 1050%真傷・暈1.8s" }
       },
       cost: 105, color: "#22a86e", block: 6,
-      dmg: 70, range: 205, rate: 1.00, crit: 0.20, splash: 92, maxTargets: 6, armorBreak: 0.60, magBreak: 0.35, dmgType: "phys",
+      dmg: 74, range: 205, rate: 1.00, crit: 0.20, splash: 92, maxTargets: 6, armorBreak: 0.60, magBreak: 0.35, dmgType: "phys",
       skills: {
         3: { A: { name: "青龍暴斬", stat: "暴+15%・暴傷+35%" }, B: { name: "武聖雙破", stat: "雙破75%/50%・+2敵" } },
         6: { A: { name: "真傷刀氣", stat: "3擊青龍改真傷" },     B: { name: "寒霜偃月", stat: "刀氣附緩速35%" } },
@@ -114,16 +133,17 @@ window.TD_DATA = (function () {
     },
     zhaoyun: {
       id: "zhaoyun", name: "趙雲", fullName: "黃金獵犬・趙雲",
-      row: "mid", rowLabel: "中排統帥", sprite: "zhaoyun",
-      tag: "⚡ 碎盾王・中排統帥", combo: "全場長槍兵速+25%/破盾+50%・極速貫穿",
-      commanderBuff: "全場⚔️長槍兵：攻速+25%・破盾+50%・貫穿+1",
-      ult: { name: "七進七出", stat: "[衝陣清場] 穿梭怪群連刺・5.5秒狂速" },
+      row: "mid", rowLabel: "長槍統帥", sprite: "zhaoyun",
+      maxHp: 760, dmgRed: 0.24, moveSpeed: 170, idealDist: 132, retreatDist: 76,
+      tag: "⚡ 碎盾銀槍・率領長槍營", combo: "長槍營隨行突刺・速+25%/破盾+50%",
+      commanderBuff: "率領⚔️長槍營：攻速+25%・破盾+50%・貫穿+1",
+      ult: { name: "七進七出", stat: "[散開衝陣] 小兵散開・穿梭怪群5.5秒狂速" },
       ults: {
-        A: { name: "七進七出", stat: "[衝陣清場] 穿梭怪群連刺・5.5秒狂速" },
+        A: { name: "七進七出", stat: "[散開衝陣] 小兵散開・穿梭怪群5.5秒狂速" },
         B: { name: "龍膽破王槍", stat: "[突王必殺] 衝臉頭目 5 連刺 920%・碎盾" }
       },
-      cost: 100, color: "#3888db", block: 3,
-      dmg: 26, range: 230, rate: 2.05, crit: 0.16, pierce: 4, dmgType: "phys",
+      cost: 100, color: "#3888db", block: 2,
+      dmg: 28, range: 230, rate: 2.08, crit: 0.18, pierce: 4, dmgType: "phys",
       skills: {
         3: { A: { name: "百鳥朝鳳", stat: "速+20%・貫穿+2" },   B: { name: "龍膽穿雲", stat: "程+16%・易傷+35%" } },
         6: { A: { name: "七進疊速", stat: "連刺疊速上限提高" }, B: { name: "銀槍碎盾", stat: "碎盾傷害+90%" } },
@@ -132,16 +152,17 @@ window.TD_DATA = (function () {
     },
     zhangfei: {
       id: "zhangfei", name: "張飛", fullName: "柴犬・張飛",
-      row: "front", rowLabel: "前排統帥", sprite: "zhangfei",
-      tag: "💥 控場封療・前排統帥", combo: "全場重盾兵暈率+15%/封療・群暈壓制",
-      commanderBuff: "全場🛡️重盾兵：攻+25%・附封療60%・暈率+15%",
-      ult: { name: "長坂斷橋吼", stat: "[衝陣清場] 躍入敵陣震暈1.8s・破隱封療" },
+      row: "front", rowLabel: "重盾統帥", sprite: "zhangfei",
+      maxHp: 1520, dmgRed: 0.54, moveSpeed: 152, idealDist: 46, retreatDist: 0,
+      tag: "💥 萬夫重坦・率領重盾營", combo: "重盾營隨行壓陣・減傷+10%/暈率+15%/封療",
+      commanderBuff: "率領🛡️重盾營：血+35%・封療60%・暈率+15%",
+      ult: { name: "長坂斷橋吼", stat: "[散開衝陣] 小兵散開・躍入敵陣震暈1.8s" },
       ults: {
-        A: { name: "長坂斷橋吼", stat: "[衝陣清場] 躍入敵陣震暈1.8s・破隱封療" },
+        A: { name: "長坂斷橋吼", stat: "[散開衝陣] 小兵散開・躍入敵陣震暈1.8s" },
         B: { name: "萬夫裂地吼", stat: "[突王必殺] 猛砸頭目 700%真傷・封療8s" }
       },
-      cost: 105, color: "#d94b2b", block: 6,
-      dmg: 56, range: 192, rate: 0.84, crit: 0.12, splash: 92, maxTargets: 6, stunChance: 0.28, antiHeal: 0.80, dmgType: "phys",
+      cost: 105, color: "#d94b2b", block: 7,
+      dmg: 58, range: 192, rate: 0.86, crit: 0.12, splash: 92, maxTargets: 6, stunChance: 0.28, antiHeal: 0.80, dmgType: "phys",
       skills: {
         3: { A: { name: "當陽震吼", stat: "暈率36%・4擊破隱" }, B: { name: "丈八裂矛", stat: "範圍+25%・100%封療" } },
         6: { A: { name: "赤墨流血", stat: "附5秒流血真傷" },    B: { name: "鎮軍重壓", stat: "附緩速35%・封療延長" } },
@@ -150,16 +171,17 @@ window.TD_DATA = (function () {
     },
     zhuge: {
       id: "zhuge", name: "諸葛亮", fullName: "邊牧・諸葛亮",
-      row: "back", rowLabel: "後排統帥", sprite: "zhuge",
-      tag: "👁️ 反隱引雷・後排統帥", combo: "全場弓弩兵獲👁️反隱/程+25%・感電連攜",
-      commanderBuff: "全場🏹弓弩兵：射程+25%・永久👁️反隱・附感電",
-      ult: { name: "七星落雷陣", stat: "[衝陣清場] 踏罡步陣降 10 道天雷・緩速" },
+      row: "back", rowLabel: "弓弩統帥", sprite: "zhuge",
+      maxHp: 560, dmgRed: 0.15, moveSpeed: 146, idealDist: 238, retreatDist: 148,
+      tag: "👁️ 臥龍天雷・率領弓弩營", combo: "弓弩營結陣隨行・全獲👁️反隱與感電",
+      commanderBuff: "率領🏹弓弩營：射程+25%・永久👁️反隱・附感電",
+      ult: { name: "七星落雷陣", stat: "[散開衝陣] 小兵散開・降 10 道天雷緩速" },
       ults: {
-        A: { name: "七星落雷陣", stat: "[衝陣清場] 踏罡步陣降 10 道天雷・緩速" },
+        A: { name: "七星落雷陣", stat: "[散開衝陣] 小兵散開・降 10 道天雷緩速" },
         B: { name: "八陣天牢雷", stat: "[突王必殺] 鎖王 5 連天雷 850%・易傷50%" }
       },
-      cost: 115, color: "#228be6", block: 1,
-      dmg: 32, range: 268, rate: 1.02, crit: 0.12, chain: 5, trueSight: true, slow: 0.34, dmgType: "lightning",
+      cost: 115, color: "#228be6", block: 0,
+      dmg: 34, range: 268, rate: 1.04, crit: 0.12, chain: 5, trueSight: true, slow: 0.34, dmgType: "lightning",
       skills: {
         3: { A: { name: "九霄狂雷", stat: "連鎖+2・雷傷+25%" }, B: { name: "奇門八卦", stat: "程+16%・易傷+30%" } },
         6: { A: { name: "寒風麻痺", stat: "緩45%・冰道必暈" },  B: { name: "引雷增幅", stat: "引雷連攜+65%" } },
@@ -168,16 +190,17 @@ window.TD_DATA = (function () {
     },
     lubu: {
       id: "lubu", name: "呂布", fullName: "柯基・呂布",
-      row: "mid", rowLabel: "中排統帥", sprite: "lubu",
-      tag: "⚔️ 真傷斬王・中排統帥", combo: "全場長槍兵暴+15%/無視物防・碎盾落戟",
-      commanderBuff: "全場⚔️長槍兵：攻+30%・暴+15%・無視30%防",
-      ult: { name: "無雙天下", stat: "[突王必殺] 躍殺頭目 3 連超巨真傷畫戟" },
+      row: "mid", rowLabel: "長槍統帥", sprite: "lubu",
+      maxHp: 880, dmgRed: 0.28, moveSpeed: 166, idealDist: 138, retreatDist: 74,
+      tag: "⚔️ 鬼神真傷・率領長槍營", combo: "長槍營隨行斬將・暴+15%/無視物防",
+      commanderBuff: "率領⚔️長槍營：攻+30%・暴+15%・無視30%防",
+      ult: { name: "無雙天下", stat: "[散開斬王] 小兵散開・躍殺頭目 3 連真傷戟" },
       ults: {
-        A: { name: "無雙天下", stat: "[突王必殺] 躍殺頭目 3 連超巨真傷畫戟" },
-        B: { name: "鬼神滅世戟", stat: "[衝陣清場] 衝入敵群 6 道猩紅真傷戟" }
+        A: { name: "無雙天下", stat: "[散開斬王] 小兵散開・躍殺頭目 3 連真傷戟" },
+        B: { name: "鬼神滅世戟", stat: "[散開衝陣] 小兵散開・6 道猩紅真傷戟" }
       },
-      cost: 130, color: "#b0253f", block: 4,
-      dmg: 136, range: 275, rate: 0.64, crit: 0.26, executePct: 0.20, dmgType: "true",
+      cost: 130, color: "#b0253f", block: 3,
+      dmg: 142, range: 275, rate: 0.65, crit: 0.26, executePct: 0.20, dmgType: "true",
       skills: {
         3: { A: { name: "鬼神斬殺", stat: "25%斬殺・殺敵加速" }, B: { name: "方天滅世", stat: "暴傷+50%・4敵濺射" } },
         6: { A: { name: "弒神真戟", stat: "對王/特種傷+45%" },   B: { name: "赤兔狂奔", stat: "速+25%・程+12%" } },
@@ -186,15 +209,16 @@ window.TD_DATA = (function () {
     },
     liubei: {
       id: "liubei", name: "劉備", fullName: "薩摩耶・劉備",
-      row: "back", rowLabel: "後排統帥", sprite: "liubei",
-      tag: "✨ 全軍光環・後排統帥", combo: "全場弓弩兵攻+25%/殺敵掉錢・仁德振奮",
-      commanderBuff: "全場🏹弓弩兵：攻+25%・攻速+18%・殺敵+💰1",
-      ult: { name: "仁德天降", stat: "[衝陣振奮] 鼓舞全軍攻+40%・+💰55・補怒" },
+      row: "back", rowLabel: "弓弩統帥", sprite: "liubei",
+      maxHp: 680, dmgRed: 0.20, moveSpeed: 150, idealDist: 220, retreatDist: 138,
+      tag: "✨ 仁德回血・率領弓弩營", combo: "光環持續治療周圍友軍・弓弩營攻+25%/掉錢",
+      commanderBuff: "率領🏹弓弩營：攻+25%・速+18%・全軍持續回血",
+      ult: { name: "仁德天降", stat: "[散開振奮] 全軍回血50%・攻+40%・+💰55" },
       ults: {
-        A: { name: "仁德天降", stat: "[衝陣振奮] 鼓舞全軍攻+40%・+💰55・補怒" },
-        B: { name: "漢帝討逆令", stat: "[決戰狂熱] 全軍攻+50%速+30%・補35%怒" }
+        A: { name: "仁德天降", stat: "[散開振奮] 全軍回血50%・攻+40%・+💰55" },
+        B: { name: "漢帝討逆令", stat: "[決戰狂熱] 全軍滿血・攻+50%速+30%・補怒" }
       },
-      cost: 95, color: "#e09f24", block: 1,
+      cost: 95, color: "#e09f24", block: 0,
       dmg: 22, range: 268, rate: 0.98, crit: 0.10, auraAtk: 0.22, auraSpd: 0.16, goldBonus: 1, dmgType: "phys",
       skills: {
         3: { A: { name: "仁德盛世", stat: "光環+35%攻/+24%速" }, B: { name: "漢室財源", stat: "殺敵+💰3・波末+💰40" } },
@@ -205,73 +229,73 @@ window.TD_DATA = (function () {
   };
 
   // =========================================================
-  // 13 種純三國動物與妖獸敵軍（含攻城拆牆傷害 wallDmg 與 阻擋佔用 blockWeight）
+  // 13 種純三國妖獸敵軍（含對我軍攻擊力 atkDmg 與 對大營傷害 campDmg）
   // =========================================================
   const ENEMIES = {
     rat: {
       id: "rat", name: "🐭 黃巾鼠兵", sprite: "enemy_rat",
-      hp: 68, speed: 92, gold: 4, meatRate: 0.10, meatVal: 1, exp: 8, pts: 15, dmg: 1, wallDmg: 6, blockWeight: 1, scale: 0.86,
+      hp: 68, speed: 92, gold: 4, meatRate: 0.10, meatVal: 1, exp: 8, pts: 15, dmg: 1, atkDmg: 14, campDmg: 6, blockWeight: 1, scale: 0.86,
       tag: "割草鼠海", counter: "成群脆皮｜重盾橫掃＋長槍貫穿爽快清屏"
     },
     wolf: {
       id: "wolf", name: "🐺 疾風灰狼賊", sprite: "enemy_wolf",
-      hp: 128, speed: 108, gold: 6, meatRate: 0.16, meatVal: 1, exp: 13, pts: 24, dmg: 1, wallDmg: 10, blockWeight: 1, scale: 0.98,
-      tag: "高速雙匕突擊", counter: "衝線極快｜城外🛡️重盾攔截＋中排長槍收割"
+      hp: 128, speed: 108, gold: 6, meatRate: 0.16, meatVal: 1, exp: 13, pts: 24, dmg: 1, atkDmg: 24, campDmg: 10, blockWeight: 1, scale: 0.98,
+      tag: "高速雙匕突擊", counter: "咬脆皮極痛｜務必用🛡️重盾營卡在前面攔截！"
     },
     snake: {
       id: "snake", name: "🐍 碧鱗毒蛇兵", sprite: "enemy_snake",
-      hp: 240, speed: 84, gold: 8, meatRate: 0.20, meatVal: 1, exp: 16, pts: 32, dmg: 1, wallDmg: 12, blockWeight: 1, armor: 0.28, magRes: 0.28, scale: 1.02,
+      hp: 240, speed: 84, gold: 8, meatRate: 0.20, meatVal: 1, exp: 16, pts: 32, dmg: 1, atkDmg: 28, campDmg: 12, blockWeight: 1, armor: 0.28, magRes: 0.28, scale: 1.02,
       tag: "雙抗毒刃精銳", counter: "雙抗均衡｜🐉關羽雙破＋⚡感電引雷剋制"
     },
     cat: {
       id: "cat", name: "🐱 影爪黑貓刺客", sprite: "enemy_cat",
-      hp: 188, speed: 118, gold: 9, meatRate: 0.25, meatVal: 2, exp: 18, pts: 42, dmg: 2, wallDmg: 14, blockWeight: 1, stealth: true, scale: 0.96, special: "assassin",
-      tag: "高速潛行", counter: "剋星：👁️諸葛亮 / 3階神機弓兵 / 🥁擂鼓破隱"
+      hp: 188, speed: 118, gold: 9, meatRate: 0.25, meatVal: 2, exp: 18, pts: 42, dmg: 2, atkDmg: 34, campDmg: 14, blockWeight: 1, stealth: true, scale: 0.96, special: "assassin",
+      tag: "高速潛行", counter: "剋星：👁️諸葛亮 / 3階諸葛神弩 / 🥁擂鼓破隱"
     },
     bat: {
       id: "bat", name: "🦇 夜影蝙蝠刺客", sprite: "enemy_bat",
-      hp: 175, speed: 112, gold: 9, meatRate: 0.25, meatVal: 2, exp: 18, pts: 44, dmg: 2, wallDmg: 12, blockWeight: 0, stealth: true, flying: true, scale: 0.98, special: "assassin",
-      tag: "空中潛行・飛越城外前排", counter: "直撲城頭！須靠城牆🏹弓弩＋👁️諸葛防空"
+      hp: 175, speed: 112, gold: 9, meatRate: 0.25, meatVal: 2, exp: 18, pts: 44, dmg: 2, atkDmg: 22, campDmg: 12, blockWeight: 0, stealth: true, flying: true, scale: 0.98, special: "assassin",
+      tag: "空中潛行・飛越盾陣", counter: "不受近戰阻擋！須靠🏹弓弩營＋👁️諸葛擊落"
     },
     boar: {
       id: "boar", name: "🐗 重甲山豬衛", sprite: "enemy_boar",
-      hp: 430, speed: 58, gold: 10, meatRate: 0.26, meatVal: 2, exp: 22, pts: 42, dmg: 2, wallDmg: 22, blockWeight: 2, armor: 0.58, scale: 1.12,
-      tag: "重甲撞城・佔2阻擋", counter: "撞牆極痛！🐉關羽破甲 / 👁️天雷 / ⚔️呂布真傷"
+      hp: 430, speed: 58, gold: 10, meatRate: 0.26, meatVal: 2, exp: 22, pts: 42, dmg: 2, atkDmg: 42, campDmg: 22, blockWeight: 2, armor: 0.58, scale: 1.12,
+      tag: "重甲猛撞・佔2阻擋", counter: "衝擊力驚人！🛡️重盾硬扛＋🐉關羽破甲＋⚔️長槍破防"
     },
     turtle: {
       id: "turtle", name: "🐢 鐵甲巨龜衛", sprite: "enemy_turtle",
-      hp: 390, shield: 360, speed: 50, gold: 12, meatRate: 0.30, meatVal: 2, exp: 24, pts: 48, dmg: 2, wallDmg: 20, blockWeight: 2, armor: 0.52, scale: 1.14, special: "shield",
-      tag: "重甲厚盾・佔2阻擋", counter: "剋星：⚡趙雲＆長槍兵碎盾 → ⚔️呂布追擊"
+      hp: 390, shield: 360, speed: 50, gold: 12, meatRate: 0.30, meatVal: 2, exp: 24, pts: 48, dmg: 2, atkDmg: 32, campDmg: 20, blockWeight: 2, armor: 0.52, scale: 1.14, special: "shield",
+      tag: "重甲厚盾・佔2阻擋", counter: "剋星：⚡趙雲＆長槍營碎盾 → ⚔️呂布追擊"
     },
     raccoon: {
       id: "raccoon", name: "🦝 爆裂浣熊兵", sprite: "enemy_raccoon",
-      hp: 265, shield: 320, speed: 68, gold: 10, meatRate: 0.25, meatVal: 2, exp: 22, pts: 46, dmg: 2, wallDmg: 18, blockWeight: 1, scale: 1.04, special: "shield", bombHaste: true,
+      hp: 265, shield: 320, speed: 68, gold: 10, meatRate: 0.25, meatVal: 2, exp: 22, pts: 46, dmg: 2, atkDmg: 28, campDmg: 18, blockWeight: 1, scale: 1.04, special: "shield", bombHaste: true,
       tag: "厚盾・亡語加速", counter: "死後炸藥讓周圍加速｜💥張飛暈殺或⚡趙雲碎盾"
     },
     fox: {
       id: "fox", name: "🦊 白狐道醫", sprite: "enemy_fox",
-      hp: 295, speed: 70, gold: 11, meatRate: 0.28, meatVal: 2, exp: 24, pts: 48, dmg: 2, wallDmg: 10, blockWeight: 1, magRes: 0.48, healer: true, scale: 1.04, special: "medic",
+      hp: 295, speed: 70, gold: 11, meatRate: 0.28, meatVal: 2, exp: 24, pts: 48, dmg: 2, atkDmg: 18, campDmg: 10, blockWeight: 1, magRes: 0.48, healer: true, scale: 1.04, special: "medic",
       tag: "魔抗・群體強奶", counter: "剋星：💥張飛封療 / ⚔️呂布自動專切"
     },
     crow: {
       id: "crow", name: "🐦‍⬛ 鬼火烏鴉妖道", sprite: "enemy_crow",
-      hp: 310, shield: 190, speed: 68, gold: 11, meatRate: 0.28, meatVal: 2, exp: 24, pts: 50, dmg: 2, wallDmg: 14, blockWeight: 1, magRes: 0.55, healer: true, scale: 1.06, special: "medic",
+      hp: 310, shield: 190, speed: 68, gold: 11, meatRate: 0.28, meatVal: 2, exp: 24, pts: 50, dmg: 2, atkDmg: 24, campDmg: 14, blockWeight: 1, magRes: 0.55, healer: true, scale: 1.06, special: "medic",
       tag: "55%魔抗・鬼火護符回血", counter: "諸葛電不太動｜物理長槍＋張飛封療＋呂布斬殺"
     },
     boss_bear: {
       id: "boss_bear", name: "🐻 黑熊魔將", sprite: "boss_bear",
-      hp: 4400, shield: 1600, speed: 48, gold: 130, meatRate: 1.0, meatVal: 18, exp: 200, pts: 480, dmg: 6, wallDmg: 48, blockWeight: 3, armor: 0.46, boss: true, scale: 1.72,
-      tag: "重裝攻城頭目・佔3阻擋", counter: "砸城極猛！半血狂暴再盾｜開武將衝陣無雙集火"
+      hp: 4400, shield: 1600, speed: 48, gold: 130, meatRate: 1.0, meatVal: 18, exp: 200, pts: 480, dmg: 6, atkDmg: 95, campDmg: 48, blockWeight: 3, armor: 0.46, boss: true, scale: 1.72,
+      tag: "重裝大將・狼牙重擊", counter: "脆皮一棒秒！須靠🛡️重盾營與關羽張飛頂住，散開開無雙！"
     },
     boss_tiger: {
       id: "boss_tiger", name: "🐯 金虎魔將", sprite: "boss_tiger",
-      hp: 7200, shield: 2400, speed: 50, gold: 180, meatRate: 1.0, meatVal: 28, exp: 300, pts: 750, dmg: 8, wallDmg: 62, blockWeight: 3, armor: 0.40, magRes: 0.34, boss: true, scale: 1.85,
-      tag: "獸軍大將・大量鮮肉", counter: "高攻速狂暴｜吃肉犒賞三軍（兼修城牆）＋齊放無雙"
+      hp: 7200, shield: 2400, speed: 50, gold: 180, meatRate: 1.0, meatVal: 28, exp: 300, pts: 750, dmg: 8, atkDmg: 118, campDmg: 62, blockWeight: 3, armor: 0.40, magRes: 0.34, boss: true, scale: 1.85,
+      tag: "獸軍大將・大量鮮肉", counter: "高攻狂暴｜吃肉犒賞三軍回血＋全軍齊放無雙！"
     },
     boss_dragon: {
       id: "boss_dragon", name: "🐉 墨焰魔龍王", sprite: "boss_dragon",
-      hp: 10200, shield: 3400, speed: 45, gold: 260, meatRate: 1.0, meatVal: 45, exp: 420, pts: 1100, dmg: 12, wallDmg: 78, blockWeight: 0, armor: 0.36, magRes: 0.36, healer: true, flying: true, boss: true, scale: 1.98,
-      tag: "終極魔龍・凌空吐焰攻城", counter: "飛越前排直撲城牆！城頭弓陣＋全軍衝陣無雙終結！"
+      hp: 10200, shield: 3400, speed: 45, gold: 260, meatRate: 1.0, meatVal: 45, exp: 420, pts: 1100, dmg: 12, atkDmg: 135, campDmg: 78, blockWeight: 0, armor: 0.36, magRes: 0.36, healer: true, flying: true, boss: true, scale: 1.98,
+      tag: "終極魔龍・盤空霸主", counter: "飛越盾陣直撲大營！弓弩齊射＋全軍衝陣無雙終結！"
     }
   };
 
@@ -320,38 +344,18 @@ window.TD_DATA = (function () {
     return { groups };
   }
 
-  // =========================================================
-  // 模式 B：🏰 聖盔谷攻城戰（獨立可拆模組・無死板四線道！）
-  //   城外野戰前排 (y=755) -> 城下中排 (y=905) -> 巨石城牆 (y=975~1145) -> 城頭高台後排 (y=1075)
-  // =========================================================
-  const MODE_B_SIEGE = {
-    wallY: 975,       // 地面怪物衝到這裡開始猛砸城牆！
-    flyWallY: 942,    // 飛行怪直撲城頭上空攻擊城牆！
-    frontY: 755,
-    midY: 905,
-    wallTopY: 1075,
-    pads: [
-      // 🛡️ 城外野戰前排（在拒馬防線外扛怪！覆蓋整個 800px 城外荒野）
-      { id: 0,  x: 175, y: 755, row: "front", onWall: false },
-      { id: 1,  x: 325, y: 755, row: "front", onWall: false },
-      { id: 2,  x: 475, y: 755, row: "front", onWall: false },
-      { id: 3,  x: 625, y: 755, row: "front", onWall: false },
-      // ⚔️ 城下甕城中排（緊貼城牆腳下，長槍越過前排瘋狂貫穿＋保護城門）
-      { id: 4,  x: 175, y: 905, row: "mid",   onWall: false },
-      { id: 5,  x: 325, y: 905, row: "mid",   onWall: false },
-      { id: 6,  x: 475, y: 905, row: "mid",   onWall: false },
-      { id: 7,  x: 625, y: 905, row: "mid",   onWall: false },
-      // 🏹 城牆垛口高台後排（站在聖盔巨牆頂端！射程+38%・攻速+12%・對空+25%）
-      { id: 8,  x: 175, y: 1075, row: "back", onWall: true },
-      { id: 9,  x: 325, y: 1075, row: "back", onWall: true },
-      { id: 10, x: 475, y: 1075, row: "back", onWall: true },
-      { id: 11, x: 625, y: 1075, row: "back", onWall: true }
-    ]
+  // 模式 B：⚔️ 三國群英野戰（純淨水墨庭園・無城牆・無四線・無石座！）
+  const MODE_B_FIELD = {
+    enemySpawnY: 225,
+    campY: 1175,
+    campX: 400,
+    minX: 88,
+    maxX: 712,
+    minY: 265,
+    maxY: 1155
   };
 
-  // =========================================================
-  // 模式 A：5 大關（v4.1 精校道距 ~185px，全部戰位貼路 80~95px，零打不到死角！）
-  // =========================================================
+  // 模式 A：5 大關（保底九曲塔防，道距精校 185px，全部戰位貼路零死角）
   const STAGES = [
     {
       id: "bamboo_zig", index: 1, name: "第一關・竹林短曲陣", shortName: "竹林短曲",
@@ -469,7 +473,7 @@ window.TD_DATA = (function () {
 
   return {
     MAP_W, MAP_H, ECON, EXP_TABLE, RELICS, SOLDIERS, HEROES, ENEMIES, STAGES,
-    MODE_B_SIEGE,
+    MODE_B_FIELD,
     makeEndlessWave, getUnitDef,
     getStage: (id) => STAGES.find(s => s.id === id) || STAGES[0]
   };

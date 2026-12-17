@@ -9,21 +9,21 @@
 <link rel="apple-touch-icon" href="guanyu.png">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1e241d">
-<meta name="app-version" content="v4.1">
-<title>犬關羽：墨影塔防 v4.1</title>
-<link rel="stylesheet" href="style.css?v=4.1">
+<meta name="app-version" content="v4.2">
+<title>犬關羽：墨影塔防 v4.2</title>
+<link rel="stylesheet" href="style.css?v=4.2">
 </head>
 <body>
 <div id="errBanner" role="alert"></div>
 
 <div id="app">
-  <!-- v4.1 進遊戲啟動主畫面（雙模式選擇＋主公名號＋局外養將練武堂） -->
+  <!-- v4.2 進遊戲啟動主畫面（雙模式選擇＋主公名號＋局外養將練武堂） -->
   <section id="titleScreen" class="titleScreen" aria-label="遊戲主畫面">
     <div class="titleBackdrop"></div>
     <div class="titleVignette"></div>
     <div class="titleContent">
       <div class="titleTopPills">
-        <span class="verBadge" id="titleVerBadge">v4.1</span>
+        <span class="verBadge" id="titleVerBadge">v4.2</span>
         <span class="updPill checking" id="titleUpdatePill">🔄 檢查更新中…</span>
         <span class="starBadge" id="titleStarBadge">⭐ 0/15</span>
       </div>
@@ -56,8 +56,8 @@
           <span>精簡短道・10波・全場均分經驗</span>
         </button>
         <button id="btnModeB" class="modeCard" data-mode="B">
-          <b>🏰 模式 B・聖盔攻城</b>
-          <span>城外扛線・城頭俯射・守衛巨牆</span>
+          <b>⚔️ 模式 B・三國野戰</b>
+          <span>自由走位・盾攻配合・兵營升階</span>
         </button>
       </div>
 
@@ -77,7 +77,7 @@
         </div>
       </div>
 
-      <div class="titleFootNote">自動雲端存檔・版本 v4.1</div>
+      <div class="titleFootNote">自動雲端存檔・版本 v4.2</div>
     </div>
   </section>
 
@@ -85,7 +85,7 @@
   <div id="stageWrap">
     <canvas id="gameCanvas"></canvas>
 
-    <!-- v4.1 極簡一體玻璃頂欄（💰銅錢・🍖鮮肉・❤️氣血・🚩波數） -->
+    <!-- v4.2 極簡一體玻璃頂欄（💰銅錢・🍖鮮肉・❤️氣血・🚩波數） -->
     <header id="topBar">
       <div class="hudBar" aria-label="戰況狀態">
         <div class="hudStat gold" title="局內銅錢（買兵／請將）"><span class="ico">💰</span><b id="valGold">220</b></div>
@@ -134,7 +134,7 @@
         <button id="btnCheckUpdate" class="popRowBtn">🆕 檢查更新</button>
       </div>
       <button id="btnBackTitle" class="popRowBtn fullRowBtn">🏠 儲存並回主畫面</button>
-      <div class="menuVerFooter">版本 v4.1 · 主公自動雲端存檔</div>
+      <div class="menuVerFooter">版本 v4.2 · 主公自動雲端存檔</div>
     </div>
 
     <!-- 移動調度／指定衝陣提示條 -->
@@ -155,6 +155,12 @@
 
     <!-- 羈絆向上展開小浮卡 -->
     <div id="bondPopover" class="miniPopover bottomPop hidden"></div>
+
+    <!-- v4.2 模式 B 專用：三國自由軍團指令列（一鍵出兵＋兵營整體升階＋六將迎請） -->
+    <div id="modeBBar" class="modeBBar hidden" aria-label="三國軍團指令列">
+      <div class="bTroopRow" id="bTroopRow"></div>
+      <div class="bHeroRow" id="bHeroRow"></div>
+    </div>
 
     <!-- 底部動作列（免費擂鼓破隱 ＋ 耗肉犒賞三軍 ＋ 開波） -->
     <div id="bottomActions">
@@ -220,12 +226,12 @@
   </div>
 </div>
 
-<script src="data.js?v=4.1"></script>
-<script src="art.js?v=4.1"></script>
-<script src="game.js?v=4.1"></script>
+<script src="data.js?v=4.2"></script>
+<script src="art.js?v=4.2"></script>
+<script src="game.js?v=4.2"></script>
 <script>
 (function () {
-  const APP_VER = "v4.1";
+  const APP_VER = "v4.2";
   window.TD_APP_VERSION = APP_VER;
   let swReg = null;
   let reloading = false;

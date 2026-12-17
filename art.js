@@ -1,9 +1,9 @@
 /* =========================================================
-   犬關羽：墨影塔防 v4.1 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v4.2 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
-  const { MAP_W, MAP_H, SOLDIERS, HEROES, ENEMIES, MODE_B_SIEGE, getUnitDef } = window.TD_DATA;
+  const { MAP_W, MAP_H, SOLDIERS, HEROES, ENEMIES, MODE_B_FIELD, getUnitDef } = window.TD_DATA;
 
   const spriteCache = {};
   const thumbCache = {};
@@ -468,7 +468,7 @@ window.TD_ART = (function () {
 
     // 2. 模式 A（精簡九曲道） vs 模式 B（開闊三排正面防線）
     if (state.gameMode === "B") {
-      drawSiegeWallArena(ctx, stage, state, time);
+      drawOpenThreeKingdomsArena(ctx, stage, state, time);
     } else {
       drawSinglePathGuide(ctx, stage, state, time);
       if (stage.slipZones && stage.slipZones.length) {
@@ -487,7 +487,7 @@ window.TD_ART = (function () {
 
     // 7. Y 軸深度排序
     const drawList = [];
-    for (const t of state.towers) drawList.push({ y: t.y, kind: "tower", obj: t });
+    for (const t of state.towers) if (!(t.respawnTimer > 0)) drawList.push({ y: t.y, kind: "tower", obj: t });
     for (const e of state.enemies) if (!e.dead) drawList.push({ y: e.y, kind: "enemy", obj: e });
     drawList.sort((a, b) => a.y - b.y);
 
@@ -616,195 +616,90 @@ window.TD_ART = (function () {
     ctx.restore();
   }
 
-  // v4.1 模式 B：🏰 聖盔谷攻城戰（開闊荒野＋城外拒馬前排＋城下中排＋2.5D巨石城牆與城頭高台）
-  function drawSiegeWallArena(ctx, stage, state, time) {
-    const isSnow = stage.mechanicType === "snow";
-    const isMaple = stage.mechanicType === "maple";
-    const wallY = MODE_B_SIEGE.wallY; // 975
-    const hpPct = Math.max(0, Math.min(1, (state.wallHp || 0) / Math.max(1, state.wallMaxHp || 1000)));
-    const wallFlash = (state.wallHitFlash || 0) > 0;
+  // v4.2 模式 B：⚔️ 三國群英野戰（零城牆・零四線・零石座，完整保留水墨名勝美景！）
+  function drawOpenThreeKingdomsArena(ctx, stage, state, time) {
+    const campX = MODE_B_FIELD.campX;
+    const campY = MODE_B_FIELD.campY;
+    const hpPct = Math.max(0, Math.min(1, (state.campHp || 0) / Math.max(1, state.campMaxHp || 1200)));
+    const campFlash = (state.campHitFlash || 0) > 0;
+    const pulse = 0.5 + 0.5 * Math.sin(time * 3.2);
 
     ctx.save();
 
-    // 1. 城外開闊荒野壓境氣氛（暗紅/寒霧遠景＋流動攻城箭頭，徹底告別死板四線道！）
-    const skyG = ctx.createLinearGradient(0, 170, 0, wallY);
-    skyG.addColorStop(0, isSnow ? "rgba(18, 36, 54, 0.58)" : "rgba(28, 16, 14, 0.54)");
-    skyG.addColorStop(0.55, "rgba(16, 22, 18, 0.16)");
-    skyG.addColorStop(1, "rgba(12, 16, 14, 0.34)");
-    ctx.fillStyle = skyG;
-    ctx.fillRect(0, 170, MAP_W, wallY - 170);
-
-    // 遠方妖獸大軍旗號與匯聚箭頭（從寬廣荒野朝城門湧來）
-    const spawnXs = [150, 315, 485, 650];
-    for (let i = 0; i < spawnXs.length; i++) {
-      const sx = spawnXs[i];
-      ctx.strokeStyle = isSnow ? "rgba(148, 228, 255, 0.28)" : "rgba(255, 188, 108, 0.28)";
-      ctx.lineWidth = 2.4;
-      ctx.setLineDash([10, 18]);
-      ctx.lineDashOffset = -time * (state.phase === "prep" ? 56 : 38);
-      ctx.beginPath();
-      ctx.moveTo(sx, 225);
-      ctx.quadraticCurveTo(sx * 0.86 + 400 * 0.14, 520, sx * 0.92 + 400 * 0.08, 720);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      // 上方攻城旗
-      ctx.fillStyle = "#a8241e";
-      ctx.beginPath(); ctx.arc(sx, 214, 15, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = "#ffd878"; ctx.lineWidth = 2.2; ctx.stroke();
-      ctx.fillStyle = "#fff5dc"; ctx.font = "900 12px sans-serif";
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText("攻", sx, 215);
-    }
-
-    // 2. 🛡️ 第一層：城外野戰拒馬防線（y = 755）
-    const fy = MODE_B_SIEGE.frontY;
-    ctx.fillStyle = "rgba(38, 30, 18, 0.28)";
-    roundRect(ctx, 84, fy - 34, MAP_W - 168, 68, 18);
-    ctx.fill();
-    // 繪製一排城外木樁拒馬（三國攻城防禦工事！）
-    ctx.strokeStyle = "#7a5329";
-    ctx.lineWidth = 4;
-    ctx.lineCap = "round";
-    for (let x = 105; x <= 695; x += 48) {
-      if (Math.abs(x - 175) < 26 || Math.abs(x - 325) < 26 || Math.abs(x - 475) < 26 || Math.abs(x - 625) < 26) continue;
-      ctx.beginPath();
-      ctx.moveTo(x - 12, fy - 24); ctx.lineTo(x + 12, fy - 42);
-      ctx.moveTo(x + 12, fy - 24); ctx.lineTo(x - 12, fy - 42);
-      ctx.stroke();
-      ctx.strokeStyle = "#d9c298"; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(x - 14, fy - 33); ctx.lineTo(x + 14, fy - 33); ctx.stroke();
-      ctx.strokeStyle = "#7a5329"; ctx.lineWidth = 4;
-    }
-    ctx.fillStyle = "rgba(18, 24, 18, 0.80)";
-    roundRect(ctx, 88, fy - 52, 166, 20, 10); ctx.fill();
-    ctx.fillStyle = "#ffe699"; ctx.font = "900 10.5px sans-serif";
+    // 1. 上方山門敵軍帥旗徽記（極簡不擋底圖）
+    ctx.fillStyle = "rgba(156, 30, 24, 0.88)";
+    ctx.beginPath(); ctx.arc(400, 212, 18, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#ffd878"; ctx.lineWidth = 2.4; ctx.stroke();
+    ctx.fillStyle = "#fff6de"; ctx.font = "900 13px sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText("🛡️ 城外拒馬前排（扛怪）", 171, fy - 42);
+    ctx.fillText("敵", 400, 213);
 
-    // 3. ⚔️ 第二層：城下甕城廣場中排（y = 905）
-    const my = MODE_B_SIEGE.midY;
-    ctx.fillStyle = "rgba(28, 34, 30, 0.36)";
-    roundRect(ctx, 74, my - 38, MAP_W - 148, 76, 14); ctx.fill();
-    ctx.fillStyle = "rgba(18, 24, 18, 0.80)";
-    roundRect(ctx, 88, my - 50, 168, 20, 10); ctx.fill();
-    ctx.fillStyle = "#ffc8b0"; ctx.font = "900 10.5px sans-serif";
-    ctx.fillText("⚔️ 城下中排（長槍援護）", 172, my - 40);
+    // 2. 下方「蜀漢大營」三國金玉帥陣（無城牆遮擋，清爽融合庭園地面！）
+    ctx.save();
+    ctx.translate(campX, campY);
 
-    // 4. 🏰 宏偉 2.5D 水墨聖盔巨牆（y = 975 ~ 1175，後排直接站在城牆頂端！）
-    const wallH = 195;
-    // 城牆底部陰影
-    ctx.fillStyle = "rgba(8, 12, 10, 0.56)";
-    ctx.fillRect(0, wallY - 12, MAP_W, 24);
-
-    // 城牆正面立壁（石磚質感＋受擊閃紅）
-    const wGrad = ctx.createLinearGradient(0, wallY, 0, wallY + wallH);
-    if (wallFlash) {
-      wGrad.addColorStop(0, "#8f3b32"); wGrad.addColorStop(0.35, "#5c2622"); wGrad.addColorStop(1, "#2a1615");
-    } else if (isSnow) {
-      wGrad.addColorStop(0, "#8ca0b2"); wGrad.addColorStop(0.28, "#526576"); wGrad.addColorStop(1, "#2b3742");
-    } else if (isMaple) {
-      wGrad.addColorStop(0, "#8d7964"); wGrad.addColorStop(0.28, "#57483b"); wGrad.addColorStop(1, "#2d241d");
+    const g = ctx.createRadialGradient(0, 0, 12, 0, 0, 118);
+    if (campFlash) {
+      g.addColorStop(0, "rgba(255, 76, 76, 0.44)");
+      g.addColorStop(1, "rgba(255, 76, 76, 0)");
     } else {
-      wGrad.addColorStop(0, "#889182"); wGrad.addColorStop(0.28, "#4f584c"); wGrad.addColorStop(1, "#262d25");
+      g.addColorStop(0, "rgba(246, 201, 91, 0.26)");
+      g.addColorStop(0.65, "rgba(42, 146, 102, 0.14)");
+      g.addColorStop(1, "rgba(42, 146, 102, 0)");
     }
-    ctx.fillStyle = wGrad;
-    ctx.fillRect(10, wallY, MAP_W - 20, wallH);
+    ctx.fillStyle = g;
+    ctx.beginPath(); ctx.ellipse(0, 0, 128, 52, 0, 0, Math.PI * 2); ctx.fill();
 
-    // 石磚砌縫紋理
-    ctx.strokeStyle = "rgba(18, 22, 18, 0.42)";
-    ctx.lineWidth = 1.6;
-    for (let row = 0; row < 5; row++) {
-      const ry = wallY + 18 + row * 34;
-      ctx.beginPath(); ctx.moveTo(10, ry); ctx.lineTo(MAP_W - 10, ry); ctx.stroke();
-      const off = (row % 2) * 32;
-      for (let bx = 26 + off; bx < MAP_W - 20; bx += 64) {
-        ctx.beginPath(); ctx.moveTo(bx, ry - 34); ctx.lineTo(bx, ry); ctx.stroke();
-      }
-    }
+    ctx.strokeStyle = campFlash ? "#ff6b6b" : `rgba(246, 201, 91, ${0.52 + pulse * 0.30})`;
+    ctx.lineWidth = 2.6;
+    ctx.setLineDash([12, 8]);
+    ctx.lineDashOffset = -time * 22;
+    ctx.beginPath(); ctx.ellipse(0, 0, 94, 36, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.setLineDash([]);
 
-    // 城牆上緣立體垛口（齒狀女牆，正統聖盔谷／長城感！）
-    ctx.fillStyle = isSnow ? "#a8bccd" : "#a3a998";
-    ctx.strokeStyle = "#202820";
-    ctx.lineWidth = 2;
-    for (let cx = 14; cx < MAP_W - 24; cx += 48) {
-      roundRect(ctx, cx, wallY - 12, 30, 22, 3);
+    // 兩側飄揚三國軍旗（左「漢」、右「蜀」）
+    for (const [fx, ch] of [[-114, "漢"], [114, "蜀"]]) {
+      ctx.strokeStyle = "#5c3b1a"; ctx.lineWidth = 3.5;
+      ctx.beginPath(); ctx.moveTo(fx, 14); ctx.lineTo(fx, -44); ctx.stroke();
+      const wave = Math.sin(time * 5 + fx) * 3;
+      ctx.fillStyle = "#1f6b4e";
+      ctx.strokeStyle = "#f6c95b"; ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      ctx.moveTo(fx, -42);
+      ctx.quadraticCurveTo(fx + 18, -45 + wave, fx + 34, -38 - wave);
+      ctx.lineTo(fx + 30, -14 - wave);
+      ctx.quadraticCurveTo(fx + 16, -18 + wave, fx, -14);
+      ctx.closePath();
       ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#ffe899"; ctx.font = "900 13px sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(ch, fx + 16, -28);
     }
 
-    // 城牆頂端寬敞走道平台（y = 1032 ~ 1142，後排 4 位就站在這裡居高臨下！）
-    const walkG = ctx.createLinearGradient(0, 1026, 0, 1146);
-    walkG.addColorStop(0, "rgba(235, 224, 194, 0.26)");
-    walkG.addColorStop(1, "rgba(24, 30, 24, 0.42)");
-    ctx.fillStyle = walkG;
-    roundRect(ctx, 28, 1028, MAP_W - 56, 116, 10);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(246, 201, 91, 0.62)";
-    ctx.lineWidth = 2.2;
-    ctx.stroke();
-
-    // 中央鐵釘大城門（x = 342 ~ 458）
-    const gateGrad = ctx.createLinearGradient(342, wallY, 458, wallY + 62);
-    gateGrad.addColorStop(0, "#6e4220"); gateGrad.addColorStop(0.5, "#4a2a13"); gateGrad.addColorStop(1, "#2b1709");
-    ctx.fillStyle = gateGrad;
-    ctx.beginPath();
-    ctx.moveTo(344, wallY + 56);
-    ctx.lineTo(344, wallY + 12);
-    ctx.quadraticCurveTo(400, wallY - 18, 456, wallY + 12);
-    ctx.lineTo(456, wallY + 56);
-    ctx.closePath();
-    ctx.fill();
-    ctx.strokeStyle = "#d4a13e"; ctx.lineWidth = 3; ctx.stroke();
-    // 城門中縫與銅釘
-    ctx.strokeStyle = "#1c0f06"; ctx.lineWidth = 2.4;
-    ctx.beginPath(); ctx.moveTo(400, wallY - 2); ctx.lineTo(400, wallY + 56); ctx.stroke();
-    ctx.fillStyle = "#f2c65e";
-    for (const dx of [-34, -16, 16, 34]) {
-      for (const dy of [16, 32, 46]) {
-        ctx.beginPath(); ctx.arc(400 + dx, wallY + dy, 2.5, 0, Math.PI * 2); ctx.fill();
-      }
-    }
-
-    // 城門兩側熊熊燃燒的烽火盆！
-    for (const fx of [316, 484]) {
-      const fl = 0.78 + 0.22 * Math.sin(time * 14 + fx);
-      drawGlow(ctx, fx, wallY + 6, 36 * fl, "#ff7b29", 0.52);
-      ctx.fillStyle = "#362c24";
-      ctx.beginPath(); ctx.arc(fx, wallY + 10, 11, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#ffd954";
-      ctx.beginPath(); ctx.arc(fx, wallY + 7, 6.5 * fl, 0, Math.PI * 2); ctx.fill();
-    }
-
-    // 城牆受損裂痕與黑煙（HP < 65% 裂開；< 30% 冒烈火濃煙！）
-    if (hpPct < 0.65) {
-      ctx.strokeStyle = hpPct < 0.30 ? "#ff6842" : "rgba(18, 14, 12, 0.85)";
-      ctx.lineWidth = hpPct < 0.30 ? 3 : 2.2;
-      const cracks = [[165, wallY + 10], [290, wallY + 14], [520, wallY + 12], [645, wallY + 10]];
-      for (const [cx, cy] of cracks) {
-        ctx.beginPath();
-        ctx.moveTo(cx, cy); ctx.lineTo(cx - 12, cy + 26); ctx.lineTo(cx + 8, cy + 48); ctx.lineTo(cx - 6, cy + 72);
-        ctx.stroke();
-        if (hpPct < 0.30) drawGlow(ctx, cx, cy + 20, 28, "#ff4d2e", 0.45);
-      }
-    }
-
-    // 鑲嵌在城牆正面的「🏰 城牆耐久度血條」
-    const barW = 290, barH = 16, barX = (MAP_W - barW) / 2, barY = wallY + 150;
-    ctx.fillStyle = "rgba(14, 18, 16, 0.90)";
-    roundRect(ctx, barX - 3, barY - 3, barW + 6, barH + 6, 10); ctx.fill();
-    ctx.strokeStyle = hpPct < 0.3 ? "#ff5252" : "#f6c95b"; ctx.lineWidth = 2; ctx.stroke();
+    // 蜀漢大營耐久血條
+    const barW = 246, barH = 14, barX = -barW / 2, barY = 16;
+    ctx.fillStyle = "rgba(16, 22, 18, 0.88)";
+    roundRect(ctx, barX - 3, barY - 3, barW + 6, barH + 6, 9); ctx.fill();
+    ctx.strokeStyle = hpPct < 0.3 ? "#ff5252" : "#f6c95b"; ctx.lineWidth = 1.8; ctx.stroke();
     ctx.fillStyle = hpPct > 0.6 ? "#36c982" : (hpPct > 0.3 ? "#f5a623" : "#e63946");
-    roundRect(ctx, barX, barY, Math.max(0, barW * hpPct), barH, 7); ctx.fill();
-    ctx.fillStyle = "#fffdf5"; ctx.font = "900 11.5px sans-serif";
+    roundRect(ctx, barX, barY, Math.max(0, barW * hpPct), barH, 6); ctx.fill();
+    ctx.fillStyle = "#fffdf5"; ctx.font = "900 10.5px sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(`🏰 聖盔城牆耐久  ${Math.ceil(state.wallHp || 0)} / ${state.wallMaxHp || 1000}`, MAP_W / 2, barY + barH / 2);
+    ctx.fillText(`🚩 蜀漢大營  ${Math.ceil(state.campHp || 0)} / ${state.campMaxHp || 1200}`, 0, barY + barH / 2);
 
-    // 城頭高地標籤
-    ctx.fillStyle = "rgba(18, 24, 18, 0.84)";
-    roundRect(ctx, 40, 1146, 214, 21, 10); ctx.fill();
-    ctx.fillStyle = "#aef0ff"; ctx.font = "900 10.5px sans-serif";
-    ctx.fillText("🏹 城頭高地後排（射程+38%・防空+25%）", 147, 1156.5);
+    ctx.restore();
 
+    // 3. 武將親衛跟隨細金線（一眼看出小兵正護衛哪位主將）
+    for (const t of state.towers) {
+      if (t.respawnTimer > 0 || !t.isSoldier || !t.leaderId || (t.scatterTimer || 0) > 0) continue;
+      const leader = state.towers.find(x => x.id === t.leaderId && !(x.respawnTimer > 0));
+      if (!leader || leader.ultDash) continue;
+      ctx.strokeStyle = "rgba(255, 224, 128, 0.16)";
+      ctx.lineWidth = 1.5;
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(leader.x, leader.y); ctx.stroke();
+    }
+    ctx.setLineDash([]);
     ctx.restore();
   }
 
@@ -959,7 +854,7 @@ window.TD_ART = (function () {
   function drawSupportAurasAndLinks(ctx, state, time) {
     ctx.save();
     for (const t of state.towers) {
-      if (t.heroId === "liubei") {
+      if (t.heroId === "liubei" && !(t.respawnTimer > 0)) {
         const auraR = t.effAuraRange || t.effRange;
         const g = ctx.createRadialGradient(t.x, t.y, 14, t.x, t.y, auraR);
         g.addColorStop(0, "rgba(255, 218, 92, 0.24)");
@@ -1016,7 +911,15 @@ window.TD_ART = (function () {
     }
     ctx.setLineDash([]);
 
-    if (state.selectedPadId !== null) {
+    if (state.gameMode === "B" && state.selectedUnitId) {
+      const uSel = state.towers.find(t => t.id === state.selectedUnitId && !(t.respawnTimer > 0));
+      if (uSel) {
+        ctx.fillStyle = uSel.canSeeStealth ? "rgba(65, 175, 255, 0.12)" : "rgba(62, 184, 132, 0.12)";
+        ctx.strokeStyle = uSel.canSeeStealth ? "rgba(92, 204, 255, 0.85)" : "rgba(246, 201, 91, 0.88)";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath(); ctx.arc(uSel.x, uSel.y, uSel.effRange, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
+    } else if (state.selectedPadId !== null) {
       const pad = (state.activePads || state.stage.pads)[state.selectedPadId];
       if (pad) {
         const tower = state.towers.find(t => t.padId === pad.id);
@@ -1040,6 +943,7 @@ window.TD_ART = (function () {
 
   // 自由佈陣翡翠石座（統一無角色限制，清爽高辨識）
   function drawPads(ctx, state, time) {
+    if (state.gameMode === "B") return;
     const movingTower = state.movingTowerId ? state.towers.find(t => t.id === state.movingTowerId) : null;
 
     for (const pad of (state.activePads || state.stage.pads)) {
@@ -1151,10 +1055,12 @@ window.TD_ART = (function () {
       }
     }
 
-    // 奔跑移防步態動態（所有角色都會真的跑過去！）
+    // 自由奔跑／拉打／散開步態動態（全員在場上真的會跑！）
     const isRunning = !!t.isMoving;
-    const runHop = isRunning ? Math.abs(Math.sin(time * 22 + t.id)) * 11 : 0;
-    const runTilt = isRunning ? Math.sin(time * 22 + t.id) * 0.14 : 0;
+    const isScattering = (t.scatterTimer || 0) > 0;
+    const runFreq = isScattering ? 26 : 19;
+    const runHop = isRunning ? Math.abs(Math.sin(time * runFreq + t.id)) * (isScattering ? 12 : 8.5) : 0;
+    const runTilt = isRunning ? Math.sin(time * runFreq + t.id) * 0.13 : 0;
 
     // 2. 2.5D 全角色專屬動作骨架（3種犬兵 + 6大犬將全部會動！）
     const breath = Math.sin(time * 3.4 + t.padId);
@@ -1348,13 +1254,21 @@ window.TD_ART = (function () {
       const iw = sp.img.naturalWidth || sp.img.width || 100, ih = sp.img.naturalHeight || sp.img.height || 100;
       const sc = baseSize / Math.max(iw, ih);
       const dw = iw * sc, dh = ih * sc;
+      if (t.hitFlash > 0) ctx.filter = "brightness(1.85) sepia(0.35)";
       ctx.drawImage(sp.img, -dw / 2, -dh + 12, dw, dh);
+      ctx.filter = "none";
     } else {
       drawFallbackHero(ctx, t.heroId, 0, 0, baseSize * 0.7);
     }
     ctx.restore();
 
     drawWisps(true);
+
+    if (isScattering && isSoldier) {
+      ctx.strokeStyle = "rgba(255, 224, 120, 0.78)";
+      ctx.lineWidth = 2.2;
+      ctx.beginPath(); ctx.ellipse(0, 0, 26, 13, 0, 0, Math.PI * 2); ctx.stroke();
+    }
 
     // 頭頂銘牌（犬兵顯示 兵階星數＋Lv；犬武將顯示 👑將＋Lv＋怒氣條）
     const badgeY = -baseSize + 12 + jumpY;
@@ -1380,10 +1294,21 @@ window.TD_ART = (function () {
       ctx.fillText(`▲${t.buffs.length}`, -bw / 2 - 11, badgeY);
     }
 
-    // 模式 B 前排阻擋數標示
+    // 模式 B：我軍單位血條（重盾金藍厚血條 vs 槍弓綠血條，坦度差異一眼看穿！）
+    if (state.gameMode === "B" && (t.maxHp || 0) > 0) {
+      const uhpPct = Math.max(0, Math.min(1, (t.hp || 0) / t.maxHp));
+      const isTank = t.heroId === "soldier_shield" || t.heroId === "guanyu" || t.heroId === "zhangfei";
+      const hbw = isSoldier ? (isTank ? 44 : 34) : 50;
+      const hbh = isTank ? 5.5 : 4.2;
+      const hby = badgeY - 17;
+      ctx.fillStyle = "rgba(12, 16, 14, 0.88)";
+      roundRect(ctx, -hbw / 2 - 1, hby - 1, hbw + 2, hbh + 2, 3); ctx.fill();
+      ctx.fillStyle = uhpPct < 0.3 ? "#ff5252" : (isTank ? "#4dd0e1" : "#5be38c");
+      roundRect(ctx, -hbw / 2, hby, hbw * uhpPct, hbh, 2); ctx.fill();
+    }
     if (state.gameMode === "B" && (t.effBlock || 0) > 0 && (t.blockingCount || 0) > 0) {
       ctx.fillStyle = "rgba(18, 52, 42, 0.9)";
-      roundRect(ctx, -20, 8, 40, 15, 7); ctx.fill();
+      roundRect(ctx, -22, 8, 44, 15, 7); ctx.fill();
       ctx.fillStyle = "#a8ffda"; ctx.font = "900 9.5px sans-serif";
       ctx.fillText(`🛡️${t.blockingCount}/${t.effBlock}`, 0, 15.5);
     }
@@ -1426,11 +1351,11 @@ window.TD_ART = (function () {
       swayX = Math.sin(time * 9 + e.id) * 4.5;
       hoverY = Math.abs(Math.sin(time * 6 + e.id)) * 2.5;
       tilt = Math.cos(time * 9 + e.id) * 0.09;
-    } else if (e.attackingWall || e.blockedById) {
+    } else if (e.attackingCamp || e.blockedById) {
       // 模式 B 攻城猛砸城牆或與前排肉搏！
-      const clash = Math.sin(time * (e.attackingWall ? 13 : 15) + e.id);
-      hoverY = Math.max(0, clash) * (e.attackingWall ? 7 : 5);
-      tilt = clash * (e.attackingWall ? 0.18 : 0.14) * (e.facing || 1);
+      const clash = Math.sin(time * (e.attackingCamp ? 13 : 15) + e.id);
+      hoverY = Math.max(0, clash) * (e.attackingCamp ? 7 : 5);
+      tilt = clash * (e.attackingCamp ? 0.18 : 0.14) * (e.facing || 1);
     } else if (e.speed >= 105) {
       // 狼、黑貓疾奔前傾
       hoverY = Math.abs(Math.sin(time * 11 + e.id)) * 8;
@@ -1663,6 +1588,15 @@ window.TD_ART = (function () {
         ctx.beginPath(); ctx.arc(0, 0, r, -0.85, 0.85); ctx.stroke();
         ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3.5 * alpha;
         ctx.beginPath(); ctx.arc(0, 0, r + 3, -0.65, 0.65); ctx.stroke();
+        ctx.restore();
+      } else if (fx.kind === "scatterWave") {
+        ctx.save(); ctx.translate(fx.x, fx.y);
+        ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = alpha * 0.85;
+        const r = fx.radius * (0.25 + p * 0.85);
+        ctx.strokeStyle = "#ffe066"; ctx.lineWidth = 6 * alpha;
+        ctx.setLineDash([14, 10]);
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
         ctx.restore();
       } else if (fx.kind === "ultDashBurst") {
         // 武將衝陣無雙大爆炸震波！
