@@ -369,6 +369,8 @@
     resizeCanvas(true);
     updateHud();
     autoSave();
+    if (ART.ensureStageMap) ART.ensureStageMap(state.stage);
+    if (ART.ensureWaveEnemies) ART.ensureWaveEnemies(state.stage, 0);
     if (!silent) showToast(`🚩 ${st.name}`);
   }
 
@@ -429,6 +431,8 @@
     updateHud();
     closeDrawer();
     endOverlay.classList.add("hidden");
+    if (ART.ensureStageMap) ART.ensureStageMap(state.stage);
+    if (ART.ensureWaveEnemies) ART.ensureWaveEnemies(state.stage, state.waveIdx);
     return true;
   }
 
@@ -945,6 +949,7 @@
     }
     state.phase = "battle";
     state.spawnTimer = 0.25;
+    if (ART.ensureWaveEnemies) ART.ensureWaveEnemies(state.stage, state.waveIdx);
     playSfx("wave");
     updateHud();
     autoSave();
@@ -2435,6 +2440,7 @@
   function openCodexModal() {
     modalTitle.textContent = "📖 連攜與敵情速查";
     const list = ["rat", "cat", "boar", "fox", "raccoon", "boss_tiger", "boss_vet"];
+    if (ART.ensureSprites) ART.ensureSprites(list.map(k => ENEMIES[k].sprite), false, 1);
     modalBody.innerHTML = `
       <div class="stageFeat bath" style="margin-top:0;margin-bottom:8px;line-height:1.6">
         🐉 關羽破甲 → ⚡趙雲／💥張飛 +25%傷<br>
@@ -2697,7 +2703,14 @@
   if (window.visualViewport) window.visualViewport.addEventListener("resize", scheduleResize);
   document.addEventListener("visibilitychange", () => { if (document.hidden) autoSave(); });
 
-  ART.preloadAll(() => { if (state.drawerMode !== "none") renderDrawer(); });
+  let artRedrawTimer = null;
+  function onArtLoaded() {
+    clearTimeout(artRedrawTimer);
+    artRedrawTimer = setTimeout(() => {
+      if (state.drawerMode !== "none") renderDrawer();
+      if (!modalOverlay.classList.contains("hidden") && modalTitle.textContent.includes("圖鑑")) openCodexModal();
+    }, 60);
+  }
 
   let loaded = false;
   try {
@@ -2708,6 +2721,8 @@
     }
   } catch (e) {}
   if (!loaded) startStage("bamboo_zig", true);
+
+  ART.preloadStageCore(state.stage, onArtLoaded, null, state.waveIdx);
 
   let lastTs = performance.now();
   let hudTick = 0;

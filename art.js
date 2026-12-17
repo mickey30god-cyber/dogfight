@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v3.1 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v3.12 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -13,7 +13,7 @@ window.TD_ART = (function () {
     const w = img.naturalWidth || img.width;
     const h = img.naturalHeight || img.height;
     if (!w || !h) return img;
-    const maxDim = 360;
+    const maxDim = 256;
     const scale = Math.min(1, maxDim / Math.max(w, h));
     const cw = Math.max(1, Math.round(w * scale));
     const ch = Math.max(1, Math.round(h * scale));
@@ -74,10 +74,12 @@ window.TD_ART = (function () {
       ctx.putImageData(data, 0, 0);
     }
 
+    // 步進 2px 快速裁切包圍盒（省 75% CPU 時間）
     let minX = cw, minY = ch, maxX = 0, maxY = 0;
-    for (let y = 0; y < ch; y++) {
-      for (let x = 0; x < cw; x++) {
-        if (px[(y * cw + x) * 4 + 3] > 20) {
+    for (let y = 0; y < ch; y += 2) {
+      const row = y * cw;
+      for (let x = 0; x < cw; x += 2) {
+        if (px[(row + x) * 4 + 3] > 20) {
           if (x < minX) minX = x; if (x > maxX) maxX = x;
           if (y < minY) minY = y; if (y > maxY) maxY = y;
         }
@@ -85,57 +87,145 @@ window.TD_ART = (function () {
     }
     if (maxX <= minX || maxY <= minY) return c;
 
-    const pad = 4;
+    const pad = 5;
     const rx = Math.max(0, minX - pad), ry = Math.max(0, minY - pad);
-    const rw = Math.min(cw - rx, maxX - minX + 1 + pad * 2);
-    const rh = Math.min(ch - ry, maxY - minY + 1 + pad * 2);
+    const rw = Math.min(cw - rx, maxX - minX + 2 + pad * 2);
+    const rh = Math.min(ch - ry, maxY - minY + 2 + pad * 2);
     const out = document.createElement("canvas");
     out.width = rw; out.height = rh;
     out.getContext("2d").drawImage(c, rx, ry, rw, rh, 0, 0, rw, rh);
     return out;
   }
 
-  const IMG_CACHE_VER = "3";
+  const IMG_CACHE_VER = "312";
+  const IDB_NAME = "dogGuanyu_artCache_v1";
+  const IDB_STORE = "blobs";
+  const MAX_CONCURRENT = 3;
   let onSpriteErrorCb = null;
+  let idbPromise = null;
+  const downloadQueue = [];
+  let activeDownloads = 0;
 
-  function loadSprite(key, isMap, onDone) {
-    if (spriteCache[key]) {
-      if (spriteCache[key].ready && onDone) onDone(true);
-      return;
+  function openArtDb() {
+    if (idbPromise) return idbPromise;
+    idbPromise = new Promise((resolve) => {
+      try {
+        if (!window.indexedDB) { resolve(null); return; }
+        const req = indexedDB.open(IDB_NAME, 1);
+        req.onupgradeneeded = () => {
+          const db = req.result;
+          if (!db.objectStoreNames.contains(IDB_STORE)) db.createObjectStore(IDB_STORE);
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => resolve(null);
+      } catch (e) { resolve(null); }
+    });
+    return idbPromise;
+  }
+
+  function idbGet(cacheKey) {
+    return openArtDb().then((db) => {
+      if (!db) return null;
+      return new Promise((resolve) => {
+        try {
+          const tx = db.transaction(IDB_STORE, "readonly");
+          const req = tx.objectStore(IDB_STORE).get(cacheKey);
+          req.onsuccess = () => resolve(req.result || null);
+          req.onerror = () => resolve(null);
+        } catch (e) { resolve(null); }
+      });
+    });
+  }
+
+  function idbPut(cacheKey, blob) {
+    if (!blob) return;
+    openArtDb().then((db) => {
+      if (!db) return;
+      try {
+        const tx = db.transaction(IDB_STORE, "readwrite");
+        tx.objectStore(IDB_STORE).put(blob, cacheKey);
+      } catch (e) {}
+    });
+  }
+
+  // 把大原圖壓成 ~25KB WebP/PNG 或 ~170KB JPG 寫入本地 IndexedDB，下次進場 0.05 秒秒開！
+  function persistCompressedToIdb(cacheKey, processedCanvasOrImg, isMap) {
+    try {
+      let c = processedCanvasOrImg;
+      if (isMap) {
+        const iw = processedCanvasOrImg.naturalWidth || processedCanvasOrImg.width || 800;
+        const ih = processedCanvasOrImg.naturalHeight || processedCanvasOrImg.height || 1440;
+        const sc = Math.min(1, 900 / iw, 1620 / ih);
+        c = document.createElement("canvas");
+        c.width = Math.max(1, Math.round(iw * sc));
+        c.height = Math.max(1, Math.round(ih * sc));
+        c.getContext("2d").drawImage(processedCanvasOrImg, 0, 0, c.width, c.height);
+        c.toBlob((b) => { if (b) idbPut(cacheKey, b); }, "image/jpeg", 0.82);
+      } else if (c && typeof c.toBlob === "function") {
+        c.toBlob((b) => {
+          if (b && b.size > 0) idbPut(cacheKey, b);
+          else c.toBlob((pb) => { if (pb) idbPut(cacheKey, pb); }, "image/png");
+        }, "image/webp", 0.88);
+      }
+    } catch (e) {}
+  }
+
+  function clearThumbFor(key) {
+    const prefix = key + "_";
+    Object.keys(thumbCache).forEach(ck => {
+      if (ck === key || ck.startsWith(prefix)) delete thumbCache[ck];
+    });
+  }
+
+  function pumpQueue() {
+    while (activeDownloads < MAX_CONCURRENT && downloadQueue.length > 0) {
+      downloadQueue.sort((a, b) => a.priority - b.priority);
+      const job = downloadQueue.shift();
+      activeDownloads++;
+      runNetworkFetch(job);
     }
-    spriteCache[key] = { img: null, rawSrc: null, ready: false, failed: false, isMap: !!isMap };
+  }
+
+  function runNetworkFetch(job) {
+    const { key, isMap, cacheKey } = job;
     const exts = isMap ? [".jpg", ".jpeg", ".png", ".webp"] : [".png", ".jpg", ".jpeg", ".webp"];
     let attempt = 0;
     let retried = false;
 
+    function finish(ok) {
+      activeDownloads = Math.max(0, activeDownloads - 1);
+      pumpQueue();
+      if (job.onDone) job.onDone(ok);
+    }
+
     function tryNext() {
       if (attempt >= exts.length) {
-        // 若全部副檔名都失敗，隔 1.2 秒自動重試一次（防 GitHub Pages 剛部署或手機瞬斷）
         if (!retried) {
           retried = true;
           attempt = 0;
-          setTimeout(tryNext, 1200);
+          setTimeout(tryNext, 1100);
           return;
         }
         spriteCache[key].failed = true;
         if (onSpriteErrorCb) onSpriteErrorCb(key, isMap);
-        if (onDone) onDone(false);
+        finish(false);
         return;
       }
       const ext = exts[attempt++];
       const src = `${key}${ext}?img=${IMG_CACHE_VER}${retried ? "&r=1" : ""}`;
       const img = new Image();
+      img.decoding = "async";
       img.onload = () => {
         spriteCache[key].rawSrc = src;
-        spriteCache[key].img = isMap ? img : processCutout(img);
+        const processed = isMap ? img : processCutout(img);
+        spriteCache[key].img = processed;
         spriteCache[key].ready = true;
         spriteCache[key].failed = false;
-        const prefix = key + "_";
-        Object.keys(thumbCache).forEach(ck => {
-          if (ck === key || ck.startsWith(prefix)) delete thumbCache[ck];
-        });
+        clearThumbFor(key);
         if (onSpriteLoadedCb) onSpriteLoadedCb(key);
-        if (onDone) onDone(true);
+        // 異步壓縮存進 IndexedDB，下次重新整理完全零下載！
+        setTimeout(() => persistCompressedToIdb(cacheKey, processed, isMap), 30);
+        finish(true);
       };
       img.onerror = tryNext;
       img.src = src;
@@ -143,35 +233,89 @@ window.TD_ART = (function () {
     tryNext();
   }
 
-  function preloadAll(cb, errCb) {
-    onSpriteLoadedCb = cb;
-    onSpriteErrorCb = errCb || null;
-
-    // 1. 最高優先：先抓第一關竹林底圖，避免跟 22 張角色圖搶頻寬導致進場一片空白！
-    const otherMaps = ["map_maple_fort", "map_snow_pass"];
-    const heroes = Object.keys(HEROES);
-    const enemies = [
-      "enemy_rat", "enemy_cat", "enemy_boar", "enemy_fox", "enemy_raccoon", "boss_tiger",
-      "boss_vet", "enemy_slime", "enemy_dryer", "enemy_clipper",
-      "enemy_shadow", "enemy_shield", "enemy_assassin", "enemy_medic"
-    ];
-
-    let restStarted = false;
-    function loadRest() {
-      if (restStarted) return;
-      restStarted = true;
-      // 接著抓 6 隻犬將
-      heroes.forEach(k => loadSprite(k, false));
-      // 稍微錯開 180ms 再抓其餘地圖與敵軍，避免同時卡死手機連線池
-      setTimeout(() => {
-        otherMaps.forEach(k => loadSprite(k, true));
-        enemies.forEach(k => loadSprite(k, false));
-      }, 180);
+  function loadSprite(key, isMap, priority, onDone) {
+    if (!key) { if (onDone) onDone(false); return; }
+    const prio = typeof priority === "number" ? priority : 2;
+    if (spriteCache[key]) {
+      if (spriteCache[key].ready && onDone) onDone(true);
+      else if (prio < spriteCache[key].priority) {
+        spriteCache[key].priority = prio;
+        const qItem = downloadQueue.find(j => j.key === key);
+        if (qItem) qItem.priority = prio;
+      }
+      return;
     }
 
-    loadSprite("map_bamboo_arena", true, loadRest);
-    // 保底：就算底圖慢了一點，600ms 後也開始載角色圖
-    setTimeout(loadRest, 600);
+    const cacheKey = `v${IMG_CACHE_VER}_${key}`;
+    spriteCache[key] = { img: null, rawSrc: null, ready: false, failed: false, isMap: !!isMap, priority: prio };
+
+    // 優先從本地 IndexedDB 秒讀已壓縮版本（<15ms），完全跳過 GitHub 大檔下載！
+    idbGet(cacheKey).then((blob) => {
+      if (blob) {
+        const url = URL.createObjectURL(blob);
+        const img = new Image();
+        img.decoding = "async";
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          spriteCache[key].img = img;
+          spriteCache[key].ready = true;
+          spriteCache[key].failed = false;
+          clearThumbFor(key);
+          if (onSpriteLoadedCb) onSpriteLoadedCb(key);
+          if (onDone) onDone(true);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          downloadQueue.push({ key, isMap: !!isMap, priority: spriteCache[key].priority, cacheKey, onDone });
+          pumpQueue();
+        };
+        img.src = url;
+      } else {
+        downloadQueue.push({ key, isMap: !!isMap, priority: spriteCache[key].priority, cacheKey, onDone });
+        pumpQueue();
+      }
+    });
+  }
+
+  function ensureStageMap(stage) {
+    if (stage && stage.mapSprite) loadSprite(stage.mapSprite, true, 0);
+  }
+
+  function ensureWaveEnemies(stage, startWaveIdx) {
+    if (!stage) return;
+    const DATA = window.TD_DATA;
+    const seen = new Set();
+    for (let wi = startWaveIdx; wi <= startWaveIdx + 1; wi++) {
+      if (wi < 0) continue;
+      const wdef = wi < stage.waves.length ? stage.waves[wi] : (DATA.makeEndlessWave ? DATA.makeEndlessWave(wi) : null);
+      if (!wdef || !wdef.groups) continue;
+      for (const g of wdef.groups) {
+        const edef = ENEMIES[g.t];
+        if (edef && edef.sprite && !seen.has(edef.sprite)) {
+          seen.add(edef.sprite);
+          loadSprite(edef.sprite, false, wi === startWaveIdx ? 2 : 3);
+        }
+      }
+    }
+  }
+
+  function ensureSprites(keys, isMap, priority) {
+    if (!Array.isArray(keys)) return;
+    keys.forEach(k => loadSprite(k, !!isMap, typeof priority === "number" ? priority : 2));
+  }
+
+  // 嚴格懶載入：進場只抓「當前關卡底圖 + 6 犬將 + 前兩波敵軍」（省掉 60%+ 首屏流量！）
+  function preloadStageCore(stage, cb, errCb, waveIdx) {
+    if (cb) onSpriteLoadedCb = cb;
+    if (errCb) onSpriteErrorCb = errCb;
+    const st = stage || window.TD_DATA.STAGES[0];
+    ensureStageMap(st);
+    Object.keys(HEROES).forEach(k => loadSprite(k, false, 1));
+    ensureWaveEnemies(st, waveIdx || 0);
+  }
+
+  function preloadAll(cb, errCb) {
+    preloadStageCore(window.TD_DATA.STAGES[0], cb, errCb, 0);
   }
 
   function roundRect(ctx, x, y, w, h, r) {
@@ -665,8 +809,9 @@ window.TD_ART = (function () {
     ctx.translate(0, bob);
     ctx.scale(t.facing * stretchX, stretchY);
     if (sp && sp.ready && sp.img) {
-      const sc = baseSize / Math.max(sp.img.width, sp.img.height);
-      const dw = sp.img.width * sc, dh = sp.img.height * sc;
+      const iw = sp.img.naturalWidth || sp.img.width || 100, ih = sp.img.naturalHeight || sp.img.height || 100;
+      const sc = baseSize / Math.max(iw, ih);
+      const dw = iw * sc, dh = ih * sc;
       ctx.drawImage(sp.img, -dw / 2, -dh + 12, dw, dh);
     } else {
       drawFallbackHero(ctx, t.heroId, 0, 0, baseSize * 0.7);
@@ -754,8 +899,9 @@ window.TD_ART = (function () {
     ctx.translate(0, -hop);
     ctx.scale((e.facing || 1) * (1 + hitSquash), 1 - hitSquash);
     if (sp && sp.ready && sp.img) {
-      const sc = baseSize / Math.max(sp.img.width, sp.img.height);
-      const dw = sp.img.width * sc, dh = sp.img.height * sc;
+      const iw = sp.img.naturalWidth || sp.img.width || 100, ih = sp.img.naturalHeight || sp.img.height || 100;
+      const sc = baseSize / Math.max(iw, ih);
+      const dw = iw * sc, dh = ih * sc;
       if (e.hitFlash > 0) ctx.filter = "brightness(2.1) contrast(1.1)";
       ctx.drawImage(sp.img, -dw / 2, -dh + 10, dw, dh);
       ctx.filter = "none";
@@ -1003,5 +1149,5 @@ window.TD_ART = (function () {
     ctx.restore();
   }
 
-  return { preloadAll, getPortrait, render };
+  return { preloadAll, preloadStageCore, ensureStageMap, ensureWaveEnemies, ensureSprites, getPortrait, render };
 })();
