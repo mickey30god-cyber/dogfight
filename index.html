@@ -6,62 +6,55 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1e241d">
-<title>犬關羽：墨影塔防 v2.2</title>
-<link rel="stylesheet" href="style.css?v=2.2">
+<title>犬關羽：墨影塔防 v3.0</title>
+<link rel="stylesheet" href="style.css?v=3.0">
 </head>
 <body>
 <div id="errBanner" role="alert"></div>
 
 <div id="app">
-  <!-- 滿版 HD 2.5D 手繪戰場 -->
+  <!-- 滿版 9:16 縱向戰場 -->
   <div id="stageWrap">
     <canvas id="gameCanvas"></canvas>
 
-    <!-- 頂部精簡列 -->
+    <!-- 極致 1 排頂欄（保留加速、其餘全收進 ☰） -->
     <header id="topBar">
       <div class="resGroup">
-        <button id="btnStage" class="resPill stagePill" title="關卡">
-          <span class="ico">🗺️</span><span id="stageNameShort">東嶺關</span>
+        <button id="btnStage" class="resPill stagePill" title="切換關卡">
+          <span class="ico">🗺️</span><span id="stageNameShort">竹林九曲</span>
         </button>
-        <div class="resPill gold"><span class="ico">🍖</span><b id="valGold">220</b></div>
-        <div class="resPill hp"><span class="ico">❤️</span><b id="valHp">20</b></div>
-        <div class="resPill wave"><span class="ico">🚩</span><b id="valWave">1/15</b></div>
+        <div class="resPill gold" title="肉乾"><span class="ico">🍖</span><b id="valGold">260</b></div>
+        <div class="resPill hp" title="氣血"><span class="ico">❤️</span><b id="valHp">20</b></div>
+        <div class="resPill wave" title="波數"><span class="ico">🚩</span><b id="valWave">1/15</b></div>
+        <div class="resPill score" title="積分"><span class="ico">🏆</span><b id="valScore">0</b></div>
       </div>
 
       <div class="toolGroup">
-        <button id="btnSpeed" class="toolBtn" title="倍速">1x</button>
-        <button id="btnPause" class="toolBtn" title="暫停">⏸</button>
-        <button id="btnDps" class="toolBtn" title="戰報">📊</button>
-        <button id="btnCodex" class="toolBtn" title="圖鑑">📖</button>
-        <button id="btnSave" class="toolBtn" title="存檔">💾</button>
-        <button id="btnSettings" class="toolBtn" title="設定">⚙️</button>
+        <button id="btnSpeed" class="toolBtn speedBtn" title="切換倍速">1x</button>
+        <button id="btnToggleDock" class="toolBtn wideOnly" title="切換滿版／右側軍帳">◧</button>
+        <button id="btnMenu" class="toolBtn" title="軍務選單">☰</button>
       </div>
     </header>
 
-    <!-- 單行迷你狀態條（利息 / 羈絆 / 錦囊 / 掉卡背包 / 敵情 / 縮放） -->
-    <div id="subHudBar">
-      <div class="subHudLeft">
-        <button id="econPill" class="miniChip econ">🔥0 +🍖0</button>
-        <button id="btnBondSummary" class="miniChip bond hidden">✨0 ▾</button>
-        <button id="btnRelicBag" class="miniChip relicBag hidden">🎴0</button>
-        <button id="btnCardBag" class="miniChip cardBag hidden">🃏0</button>
-        <button id="btnWarnSummary" class="miniChip warn hidden">⚠️</button>
+    <!-- 右上角「☰」展開精簡軍務選單 -->
+    <div id="menuPopover" class="miniPopover rightPop hidden">
+      <div class="menuGrid2">
+        <button id="btnPause" class="popRowBtn">⏸ 暫停</button>
+        <button id="btnDps" class="popRowBtn">📊 戰報</button>
+        <button id="btnLeaderboard" class="popRowBtn">🏆 排行</button>
+        <button id="btnCodex" class="popRowBtn">📖 圖鑑</button>
+        <button id="btnSave" class="popRowBtn">💾 存檔</button>
+        <button id="btnStageMenu" class="popRowBtn">🗺️ 關卡</button>
+        <button id="btnZoomCycle" class="popRowBtn">🔍 1.0x</button>
+        <button id="btnCamReset" class="popRowBtn">🔄 歸位</button>
       </div>
-      <div class="subHudRight">
-        <button id="btnZoomCycle" class="camBtn">🔍1.0x</button>
-        <button id="btnCamReset" class="camBtn">🔄</button>
+      <div class="popDivider"></div>
+      <div class="menuGrid2">
+        <button id="btnAutoUlt" class="popRowBtn on">⚡ 自動奧義</button>
+        <button id="btnSound" class="popRowBtn on">🔊 音效開</button>
+        <button id="btnShake" class="popRowBtn on">📳 震屏開</button>
+        <button id="btnFps" class="popRowBtn">🔋 60FPS</button>
       </div>
-    </div>
-
-    <!-- 羈絆輕量浮卡 -->
-    <div id="bondPopover" class="miniPopover leftPop hidden"></div>
-
-    <!-- 設定輕量浮卡 -->
-    <div id="settingsPopover" class="miniPopover rightPop hidden">
-      <button id="btnAutoUlt" class="popRowBtn on">⚡ 自動奧義：開</button>
-      <button id="btnSound" class="popRowBtn on">🔊 音效：開</button>
-      <button id="btnShake" class="popRowBtn on">📳 震屏：開</button>
-      <button id="btnFps" class="popRowBtn">🔋 60 FPS</button>
     </div>
 
     <!-- 移動調度提示條 -->
@@ -69,6 +62,18 @@
       <span id="moveBannerText">🔄 點目標石座移動／互換</span>
       <button id="btnCancelMove" class="cancelMoveBtn">取消</button>
     </div>
+
+    <!-- 左下角動態微浮標（絕不佔上方空間，僅在有狀態時顯示） -->
+    <div id="cornerBadges">
+      <button id="econPill" class="miniChip econ">🔥0 +🍖0</button>
+      <button id="btnBondSummary" class="miniChip bond hidden">✨0</button>
+      <button id="btnRelicBag" class="miniChip relicBag hidden">🎴0</button>
+      <button id="btnCardBag" class="miniChip cardBag hidden">🃏0</button>
+      <button id="btnWarnSummary" class="miniChip warn hidden">⚠️</button>
+    </div>
+
+    <!-- 羈絆向上展開小浮卡 -->
+    <div id="bondPopover" class="miniPopover bottomPop hidden"></div>
 
     <!-- 底部極簡動作列 -->
     <div id="bottomActions">
@@ -86,24 +91,24 @@
     <div id="toastBox"></div>
   </div>
 
-  <!-- 懸浮軍帳抽屜（極簡數據＋神兵＋奧義＋卡槽） -->
+  <!-- 軍帳抽屜（直立：底部輕量滑出；Z Fold 展開／寬螢幕：右側常駐軍帳司令台） -->
   <aside id="drawer" class="hidden" aria-label="軍帳">
     <div id="drawerHandle" class="drawerHandle"><span></span></div>
     <div class="drawerHead">
       <div class="drawerTitleWrap">
-        <div id="drawerTitle" class="drawerTitle">部署犬將</div>
-        <div id="drawerSub" class="drawerSub"></div>
+        <div id="drawerTitle" class="drawerTitle">軍帳總覽</div>
+        <div id="drawerSub" class="drawerSub">點選石座一鍵部署犬將</div>
       </div>
       <div class="drawerNav">
         <button id="btnPrevPad" class="navMini" title="上一塔位 (Q)">◀</button>
         <button id="btnNextPad" class="navMini" title="下一塔位 (E)">▶</button>
-        <button id="btnCloseDrawer" class="navMini closeBtn" title="關閉">✕</button>
+        <button id="btnCloseDrawer" class="navMini closeBtn" title="關閉／總覽">✕</button>
       </div>
     </div>
     <div id="drawerBody" class="drawerBody"></div>
   </aside>
 
-  <!-- 通用彈窗（關卡 / 錦囊三選一 / 卡片背包 / 圖鑑 / 存檔） -->
+  <!-- 通用彈窗（關卡 / 錦囊3選1 / 排行榜 / 卡片背包 / 圖鑑 / 存檔） -->
   <div id="modalOverlay" class="modalOverlay hidden">
     <div class="modalCard">
       <div class="modalHead">
@@ -114,20 +119,22 @@
     </div>
   </div>
 
-  <!-- 結算層（支援通關後開啟無盡試煉） -->
+  <!-- 結算層（含積分明細、暱稱登記上榜與無盡試煉入口） -->
   <div id="endOverlay" class="modalOverlay hidden">
     <div class="modalCard endCard">
       <div id="endBadge" class="endBadge">🏆</div>
       <h2 id="endTitle">大獲全勝！</h2>
       <div id="endStars" class="endStars"></div>
+      <div id="endScoreBox" class="endScoreBox"></div>
       <div id="endStats" class="endStats"></div>
+      <div id="endRankSubmit" class="endRankSubmit"></div>
       <div id="endActions" class="endActions"></div>
     </div>
   </div>
 </div>
 
-<script src="data.js?v=2.2"></script>
-<script src="art.js?v=2.2"></script>
-<script src="game.js?v=2.2"></script>
+<script src="data.js?v=3.0"></script>
+<script src="art.js?v=3.0"></script>
+<script src="game.js?v=3.0"></script>
 </body>
 </html>

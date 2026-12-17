@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v2.2 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v3.0 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -102,7 +102,7 @@ window.TD_ART = (function () {
     let attempt = 0;
     function tryNext() {
       if (attempt >= exts.length) return;
-      const src = `${key}${exts[attempt++]}?v=2.2`;
+      const src = `${key}${exts[attempt++]}?v=3.0`;
       const img = new Image();
       img.onload = () => {
         spriteCache[key].rawSrc = src;
@@ -123,9 +123,10 @@ window.TD_ART = (function () {
 
   function preloadAll(cb) {
     onSpriteLoadedCb = cb;
-    ["map_courtyard", "map_bathhouse"].forEach(k => loadSprite(k, true));
+    ["map_bamboo_arena", "map_maple_fort", "map_snow_pass"].forEach(k => loadSprite(k, true));
     Object.keys(HEROES).forEach(k => loadSprite(k, false));
     [
+      "enemy_rat", "enemy_cat", "enemy_boar", "enemy_fox", "enemy_raccoon", "boss_tiger",
       "boss_vet", "enemy_slime", "enemy_dryer", "enemy_clipper",
       "enemy_shadow", "enemy_shield", "enemy_assassin", "enemy_medic"
     ].forEach(k => loadSprite(k, false));
@@ -230,7 +231,7 @@ window.TD_ART = (function () {
 
     ctx.save();
     ctx.clearRect(0, 0, viewW, viewH);
-    ctx.fillStyle = stage.id === "bathhouse" ? "#263330" : "#222b23";
+    ctx.fillStyle = stage.mechanicType === "snow" ? "#1e2a34" : (stage.mechanicType === "maple" ? "#261b15" : "#1c251d");
     ctx.fillRect(0, 0, viewW, viewH);
 
     let sx = 0, sy = 0;
@@ -292,52 +293,50 @@ window.TD_ART = (function () {
     ctx.restore();
   }
 
-  // 單一清晰高可視度九曲長道＋方向箭頭
+  // 動態鋪設 2.5D 幾何青石步道＋直角鉚釘＋動態武聖祭壇（底圖完全解耦！）
   function drawSinglePathGuide(ctx, stage, state, time) {
     const pts = stage.path;
     if (!pts || pts.length < 2) return;
     const isPrep = state.phase === "prep";
+    const isSnow = stage.mechanicType === "snow";
+    const isMaple = stage.mechanicType === "maple";
 
     ctx.save();
     ctx.lineCap = "square";
     ctx.lineJoin = "miter";
     ctx.miterLimit = 4;
 
-    // 深墨外輪廓（在明亮石板上一眼鎖定路線）
-    ctx.globalAlpha = isPrep ? 0.68 : 0.36;
+    // 1. 實體雕刻道路底槽（與純淨底圖自然融合又極度清晰）
     ctx.beginPath();
     pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
-    ctx.strokeStyle = "rgba(18, 24, 18, 0.8)";
-    ctx.lineWidth = isPrep ? 18 : 13;
+    ctx.strokeStyle = isSnow ? "rgba(22, 38, 52, 0.56)" : (isMaple ? "rgba(24, 15, 10, 0.62)" : "rgba(22, 30, 20, 0.54)");
+    ctx.lineWidth = 48;
     ctx.stroke();
 
-    // 暖金底光帶
-    ctx.globalAlpha = isPrep ? 0.42 : 0.22;
-    ctx.strokeStyle = "#ffd15c";
-    ctx.lineWidth = isPrep ? 12 : 8;
+    ctx.strokeStyle = isSnow ? "rgba(182, 206, 224, 0.50)" : (isMaple ? "rgba(140, 104, 72, 0.48)" : "rgba(228, 214, 178, 0.48)");
+    ctx.lineWidth = 40;
     ctx.stroke();
 
-    // 流動虛線
-    ctx.globalAlpha = isPrep ? 0.96 : 0.58;
-    ctx.strokeStyle = "#ffe07d";
-    ctx.lineWidth = isPrep ? 4.4 : 3.0;
+    // 2. 暖金流動導引線
+    ctx.globalAlpha = isPrep ? 0.94 : 0.56;
+    ctx.strokeStyle = isSnow ? "#9eeeff" : "#ffe07d";
+    ctx.lineWidth = isPrep ? 4.0 : 2.8;
     ctx.setLineDash([12, 16]);
-    ctx.lineDashOffset = -time * (isPrep ? 60 : 34);
+    ctx.lineDashOffset = -time * (isPrep ? 64 : 36);
     ctx.stroke();
     ctx.setLineDash([]);
 
-    // 沿整條路線等距繪製清晰方向箭頭
+    // 3. 沿路線等距方向箭頭
     const segLens = [];
     let totalLen = 0;
     for (let i = 0; i < pts.length - 1; i++) {
       const l = Math.hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y);
-      segLens.push(l);
-      totalLen += l;
+      segLens.push(l); totalLen += l;
     }
-    const spacing = 105;
-    const offset = (time * 62) % spacing;
-    ctx.globalAlpha = isPrep ? 0.95 : 0.62;
-    for (let d = offset; d < totalLen - 35; d += spacing) {
+    const spacing = 145;
+    const offset = (time * 66) % spacing;
+    ctx.globalAlpha = isPrep ? 0.92 : 0.55;
+    for (let d = offset; d < totalLen - 45; d += spacing) {
       let acc = 0;
       for (let i = 0; i < segLens.length; i++) {
         if (acc + segLens[i] >= d) {
@@ -345,55 +344,65 @@ window.TD_ART = (function () {
           const ax = pts[i].x + (pts[i + 1].x - pts[i].x) * t;
           const ay = pts[i].y + (pts[i + 1].y - pts[i].y) * t;
           const ang = Math.atan2(pts[i + 1].y - pts[i].y, pts[i + 1].x - pts[i].x);
-          ctx.save();
-          ctx.translate(ax, ay);
-          ctx.rotate(ang);
-          ctx.fillStyle = "#ffca3a";
-          ctx.strokeStyle = "#1a2218";
-          ctx.lineWidth = 2.2;
-          ctx.beginPath();
-          ctx.moveTo(10, 0);
-          ctx.lineTo(-6, -7);
-          ctx.lineTo(-2.5, 0);
-          ctx.lineTo(-6, 7);
-          ctx.closePath();
-          ctx.fill();
-          ctx.stroke();
-          ctx.restore();
+          ctx.save(); ctx.translate(ax, ay); ctx.rotate(ang);
+          ctx.fillStyle = isSnow ? "#7ce8ff" : "#ffca3a";
+          ctx.strokeStyle = "#1a2218"; ctx.lineWidth = 2;
+          ctx.beginPath(); ctx.moveTo(9, 0); ctx.lineTo(-5, -6); ctx.lineTo(-2, 0); ctx.lineTo(-5, 6); ctx.closePath();
+          ctx.fill(); ctx.stroke(); ctx.restore();
           break;
         }
         acc += segLens[i];
       }
     }
 
-    // 直角幾何轉角節點標記
-    ctx.globalAlpha = isPrep ? 0.85 : 0.45;
+    // 4. 直角幾何轉角鉚釘
+    ctx.globalAlpha = isPrep ? 0.88 : 0.48;
     for (let i = 1; i < pts.length - 1; i++) {
-      ctx.fillStyle = "#ffe27d";
-      ctx.strokeStyle = "#182018";
-      ctx.lineWidth = 1.8;
+      ctx.fillStyle = "#ffe27d"; ctx.strokeStyle = "#182018"; ctx.lineWidth = 1.8;
       ctx.fillRect(pts[i].x - 4.5, pts[i].y - 4.5, 9, 9);
       ctx.strokeRect(pts[i].x - 4.5, pts[i].y - 4.5, 9, 9);
     }
 
-    // 入口「敵」徽章
+    // 5. 入口「敵」軍門徽章
     const p0 = pts[0];
-    ctx.globalAlpha = 0.96;
+    ctx.globalAlpha = 0.98;
     ctx.fillStyle = "#b82d25";
-    ctx.beginPath(); ctx.arc(p0.x, p0.y, 17, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "#ffe58a"; ctx.lineWidth = 2.4; ctx.stroke();
-    ctx.fillStyle = "#fff7e0"; ctx.font = "900 13px sans-serif";
+    ctx.beginPath(); ctx.arc(p0.x, p0.y, 19, 0, Math.PI * 2); ctx.fill();
+    ctx.strokeStyle = "#ffe58a"; ctx.lineWidth = 2.6; ctx.stroke();
+    ctx.fillStyle = "#fff7e0"; ctx.font = "900 14px sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText("敵", p0.x, p0.y + 1);
 
-    // 終點祭壇光環
+    // 6. 終點程式動態「八角武聖祭壇」（不再依賴底圖畫死！）
     const pEnd = pts[pts.length - 1];
     const pulse = 0.5 + 0.5 * Math.sin(time * 3);
-    ctx.strokeStyle = `rgba(255, 214, 102, ${0.46 + pulse * 0.28})`;
-    ctx.lineWidth = 3.2;
+    ctx.save();
+    ctx.translate(pEnd.x, pEnd.y);
+    ctx.fillStyle = "rgba(12, 18, 14, 0.45)";
+    ctx.beginPath(); ctx.ellipse(0, 8, 56, 32, 0, 0, Math.PI * 2); ctx.fill();
+
+    // 八角石台
     ctx.beginPath();
-    ctx.ellipse(pEnd.x, pEnd.y + 4, 48 + pulse * 4, 26 + pulse * 2, 0, 0, Math.PI * 2);
-    ctx.stroke();
+    for (let k = 0; k < 8; k++) {
+      const a = (k * Math.PI) / 4 + Math.PI / 8;
+      const rx = Math.cos(a) * 52, ry = Math.sin(a) * 30;
+      if (k === 0) ctx.moveTo(rx, ry); else ctx.lineTo(rx, ry);
+    }
+    ctx.closePath();
+    const ag = ctx.createRadialGradient(0, -4, 6, 0, 0, 52);
+    ag.addColorStop(0, "#fff2c2"); ag.addColorStop(0.55, "#c9a55b"); ag.addColorStop(1, "#5c4a26");
+    ctx.fillStyle = ag; ctx.fill();
+    ctx.strokeStyle = "#ffe48a"; ctx.lineWidth = 2.8; ctx.stroke();
+
+    // 祭壇陣法脈動光環
+    ctx.strokeStyle = `rgba(124, 242, 192, ${0.48 + pulse * 0.38})`;
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.ellipse(0, 0, 34 + pulse * 4, 19 + pulse * 2, 0, 0, Math.PI * 2); ctx.stroke();
+    ctx.fillStyle = "#1f4f3c"; ctx.font = "900 14px sans-serif";
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("武聖壇", 0, 1);
+    ctx.restore();
+
     ctx.restore();
   }
 
@@ -427,7 +436,7 @@ window.TD_ART = (function () {
       roundRect(ctx, z.x - 40, z.y - 10, 80, 20, 10); ctx.fill();
       ctx.fillStyle = "#dcf8ff"; ctx.font = "800 10.5px sans-serif";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText("🫧滑道 ⚡+45%", z.x, z.y);
+      ctx.fillText("❄️冰道 ⚡+45%", z.x, z.y);
     }
     ctx.restore();
   }
@@ -574,7 +583,7 @@ window.TD_ART = (function () {
 
   function drawTower(ctx, t, state, time) {
     const sp = spriteCache[t.heroId];
-    const baseSize = 112 + Math.min(9, t.level - 1) * 4.4;
+    const baseSize = 98 + Math.min(9, t.level - 1) * 3.8;
     const bob = Math.sin(time * 3.4 + t.padId) * 2.5;
     const atkKick = t.atkAnim > 0 ? Math.sin(t.atkAnim * Math.PI) : 0;
     const lungeX = atkKick * 14 * t.facing;
@@ -674,7 +683,7 @@ window.TD_ART = (function () {
   function drawEnemy(ctx, e, state, time) {
     const def = ENEMIES[e.type];
     const sp = spriteCache[def.sprite];
-    const baseSize = (def.boss ? 156 : 82) * (def.scale || 1);
+    const baseSize = (def.boss ? 142 : 74) * (def.scale || 1);
     const hop = Math.abs(Math.sin(time * (e.onSlip ? 12 : 7.5) + e.id)) * (def.boss ? 4 : 6);
     const hitSquash = e.hitFlash > 0 ? 0.12 : 0;
 
@@ -883,20 +892,27 @@ window.TD_ART = (function () {
 
   function drawAtmosphere(ctx, stage, time) {
     ctx.save();
-    if (stage.id === "bathhouse") {
-      for (let i = 0; i < 10; i++) {
-        const sx = 110 + ((i * 137) % 580) + Math.sin(time * 0.8 + i) * 16;
-        const sy = 760 - ((time * 24 + i * 75) % 520);
-        const r = 24 + (i % 3) * 12;
-        const g = ctx.createRadialGradient(sx, sy, 2, sx, sy, r);
-        g.addColorStop(0, "rgba(255, 255, 255, 0.13)"); g.addColorStop(1, "rgba(255, 255, 255, 0)");
-        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
+    if (stage.mechanicType === "snow") {
+      for (let i = 0; i < 24; i++) {
+        const sx = ((i * 73 + Math.sin(time * 1.1 + i) * 35 + time * 18) % MAP_W + MAP_W) % MAP_W;
+        const sy = ((i * 119 + time * 52) % MAP_H);
+        ctx.fillStyle = "rgba(242, 250, 255, 0.72)";
+        ctx.beginPath(); ctx.arc(sx, sy, 2.2 + (i % 3) * 0.9, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (stage.mechanicType === "maple") {
+      for (let i = 0; i < 16; i++) {
+        const sx = ((i * 97 + Math.sin(time * 0.9 + i) * 40 + time * 16) % MAP_W + MAP_W) % MAP_W;
+        const sy = ((i * 143 + time * 30) % MAP_H);
+        ctx.save(); ctx.translate(sx, sy); ctx.rotate(time * 1.2 + i);
+        ctx.fillStyle = i % 2 === 0 ? "rgba(232, 92, 48, 0.58)" : "rgba(248, 162, 58, 0.55)";
+        ctx.beginPath(); ctx.ellipse(0, 0, 5, 2.5, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
       }
     } else {
-      for (let i = 0; i < 14; i++) {
+      for (let i = 0; i < 16; i++) {
         const dx = ((i * 97 + time * 12) % MAP_W);
-        const dy = ((i * 131 + Math.sin(time + i) * 28 + time * 8) % MAP_H);
-        ctx.fillStyle = "rgba(255, 232, 152, 0.35)";
+        const dy = ((i * 151 + Math.sin(time + i) * 28 + time * 10) % MAP_H);
+        ctx.fillStyle = "rgba(255, 232, 152, 0.36)";
         ctx.beginPath(); ctx.arc(dx, dy, 2.2 + (i % 2), 0, Math.PI * 2); ctx.fill();
       }
     }

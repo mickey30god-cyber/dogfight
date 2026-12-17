@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v2.2 — 極簡清晰介面 × RO 怪物掉卡雙卡槽
+   犬關羽：墨影塔防 v3.0 — 極簡清晰介面 × RO 怪物掉卡雙卡槽
    ========================================================= */
 (function () {
   window.onerror = function (msg, url, line) {
@@ -14,8 +14,58 @@
   const ART = window.TD_ART;
   const { MAP_W, MAP_H, ECON, EXP_TABLE, WEAPON_TIERS, RELICS, CARDS, HEROES, ENEMIES, STAGES, makeEndlessWave } = DATA;
 
-  const SAVE_KEY = "dogGuanyu_run_v22";
-  const CAMP_KEY = "dogGuanyu_campaign_v22";
+  const SAVE_KEY = "dogGuanyu_run_v30";
+  const CAMP_KEY = "dogGuanyu_campaign_v30";
+  const LB_KEY = "dogGuanyu_lb_v30";
+  const NICK_KEY = "dogGuanyu_nick_v30";
+
+  let leaderboard = [];
+  try {
+    const rawLb = localStorage.getItem(LB_KEY);
+    if (rawLb) leaderboard = JSON.parse(rawLb);
+    if (!Array.isArray(leaderboard)) leaderboard = [];
+  } catch (e) { leaderboard = []; }
+  function saveLeaderboard() {
+    try { localStorage.setItem(LB_KEY, JSON.stringify(leaderboard.slice(0, 60))); } catch (e) {}
+  }
+  function getSavedNick() {
+    try { return localStorage.getItem(NICK_KEY) || ""; } catch (e) { return ""; }
+  }
+  function setSavedNick(n) {
+    try { localStorage.setItem(NICK_KEY, n); } catch (e) {}
+  }
+  function calcGrade(score, win, endlessWave) {
+    if (endlessWave >= 25 || score >= 35000) return "S+";
+    if (win && score >= 16000) return "S";
+    if (win || score >= 9000) return "A";
+    if (score >= 4500) return "B";
+    return "C";
+  }
+  // 預留 v3.2 雲端排行榜掛鉤（未來填入 Firebase/Supabase 即自動跨人同步）
+  function submitLeaderboardEntry(nick, finalScore, win) {
+    const cleanNick = (nick || "").trim().slice(0, 12) || "無名主公";
+    setSavedNick(cleanNick);
+    const waveReached = win && !state.endlessMode ? state.stage.waves.length : (state.waveIdx + 1);
+    const entry = {
+      id: Date.now() + "_" + Math.floor(Math.random() * 999),
+      nick: cleanNick,
+      stageId: state.stageId,
+      stageName: state.stage.shortName,
+      score: Math.round(finalScore),
+      wave: waveReached,
+      endless: !!state.endlessMode,
+      heroes: state.towers.length,
+      grade: calcGrade(finalScore, win, state.endlessMode ? waveReached : 0),
+      date: new Date().toISOString().slice(0, 10)
+    };
+    leaderboard.push(entry);
+    leaderboard.sort((a, b) => b.score - a.score);
+    saveLeaderboard();
+    if (window.TD_CLOUD_LEADERBOARD && typeof window.TD_CLOUD_LEADERBOARD.submit === "function") {
+      try { window.TD_CLOUD_LEADERBOARD.submit(entry); } catch (e) {}
+    }
+    return entry;
+  }
 
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
@@ -87,8 +137,8 @@
   }
 
   const state = {
-    stageId: "courtyard",
-    stage: DATA.getStage("courtyard"),
+    stageId: "bamboo_zig",
+    stage: DATA.getStage("bamboo_zig"),
     gold: ECON.startGold,
     hp: ECON.startHp,
     maxHp: ECON.startHp,
@@ -130,7 +180,10 @@
     activeBonds: [],
     waveSnapshot: null,
     nextEntityId: 1,
-    totalKills: 0
+    totalKills: 0,
+    score: 0,
+    scoreSubmitted: false,
+    lbTab: "stage"
   };
 
   const cam = {
@@ -138,6 +191,10 @@
     baseScale: 0.5, zoom: 1.0, scale: 0.5,
     x: 0, y: 0, minZoom: 1.0, maxZoom: 2.35
   };
+
+  function isWideDocked() {
+    return window.innerWidth >= 700 && !document.body.classList.contains("fullStage");
+  }
 
   function resizeCanvas(resetView) {
     const dpr = Math.min(window.devicePixelRatio || 1, state.fps30 ? 1.5 : 2);
@@ -148,20 +205,37 @@
     canvas.height = Math.round(cam.viewH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const topSafe = cam.viewW <= 520 ? 98 : 74;
-    const botSafe = 58;
-    const availH = Math.max(200, cam.viewH - topSafe - botSafe);
+    // 單排極簡頂欄只需 38px，9:16 戰場直接滿版貼齊！
+    const topSafe = 38;
+    const botSafe = 52;
+    const availH = Math.max(220, cam.viewH - topSafe - botSafe);
     const fitW = cam.viewW / MAP_W;
-    const fitH = availH / (MAP_H * 0.90);
-    cam.baseScale = Math.min(fitW * 0.99, Math.max(fitW * 0.94, fitH));
+    const fitH = availH / MAP_H;
+    // 在 9:16 直立機與 Z Fold 展開左半邊都剛好無黑邊滿版！
+    cam.baseScale = Math.min(fitW, fitH);
+    // 若在寬螢幕按了「滿版」模式，自動以寬度微放大方便上下捲動貼臉看大軍
+    if (document.body.classList.contains("fullStage") && cam.viewW >= 700) {
+      cam.baseScale = Math.min(fitW * 0.98, fitH * 1.45);
+    }
     cam.scale = cam.baseScale * cam.zoom;
 
     if (resetView) {
       cam.zoom = 1.0; cam.scale = cam.baseScale;
       cam.x = (cam.viewW - MAP_W * cam.scale) / 2;
-      cam.y = topSafe + (availH - MAP_H * cam.scale) / 2;
+      cam.y = MAP_H * cam.scale <= availH
+        ? topSafe + (availH - MAP_H * cam.scale) / 2
+        : topSafe;
     }
     clampCam(); updateZoomBtn();
+    // 寬螢幕常駐軍帳：切進寬螢幕且目前沒開抽屜時自動顯示總覽
+    if (isWideDocked() && state.drawerMode === "none") {
+      state.drawerMode = "overview";
+      drawer.classList.remove("hidden");
+      renderDrawer();
+    } else if (!isWideDocked() && state.drawerMode === "overview") {
+      state.drawerMode = "none";
+      drawer.classList.add("hidden");
+    }
   }
 
   function clampCam() {
@@ -193,7 +267,7 @@
 
   function updateZoomBtn() {
     const btn = document.getElementById("btnZoomCycle");
-    if (btn) btn.textContent = `🔍${cam.zoom.toFixed(1)}x`;
+    if (btn) btn.textContent = `🔍 ${cam.zoom.toFixed(1)}x`;
   }
 
   function showToast(msg, cls) {
@@ -283,7 +357,7 @@
     state.towers = []; state.enemies = []; state.projectiles = [];
     state.beams = []; state.skillFx = []; state.particles = [];
     state.floatTexts = []; state.spawnQueue = [];
-    state.waveSnapshot = null; state.totalKills = 0;
+    state.waveSnapshot = null; state.totalKills = 0; state.score = 0; state.scoreSubmitted = false;
 
     closeDrawer();
     endOverlay.classList.add("hidden");
@@ -297,13 +371,14 @@
 
   function makeSerializableState() {
     return {
-      v: 22,
+      v: 30,
       stageId: state.stageId,
       gold: Math.floor(state.gold),
       hp: state.hp,
       waveIdx: state.waveIdx,
       streak: state.streak,
       totalKills: state.totalKills,
+      score: Math.round(state.score || 0),
       cardBag: [...state.cardBag],
       relics: [...state.relics],
       endlessMode: !!state.endlessMode,
@@ -324,6 +399,8 @@
     state.waveIdx = Math.max(0, Number(obj.waveIdx) || 0);
     state.streak = Number(obj.streak) || 0;
     state.totalKills = Number(obj.totalKills) || 0;
+    state.score = Number(obj.score) || 0;
+    state.scoreSubmitted = false;
     state.cardBag = Array.isArray(obj.cardBag) ? obj.cardBag.filter(c => CARDS[c]) : [];
     state.relics = Array.isArray(obj.relics) ? obj.relics.filter(rid => RELICS.some(r => r.id === rid)) : [];
     state.endlessMode = !!obj.endlessMode;
@@ -360,12 +437,12 @@
 
   function exportSaveCode() {
     const snap = state.phase === "battle" && state.waveSnapshot ? state.waveSnapshot : makeSerializableState();
-    return "DG22-" + btoa(unescape(encodeURIComponent(JSON.stringify(snap))));
+    return "DG30-" + btoa(unescape(encodeURIComponent(JSON.stringify(snap))));
   }
 
   function importSaveCode(code) {
     try {
-      const clean = code.trim().replace(/^DG(?:1[6-9]|2[0-2])-/, "");
+      const clean = code.trim().replace(/^DG(?:1[6-9]|2[0-9]|30)-/, "");
       const obj = JSON.parse(decodeURIComponent(escape(atob(clean))));
       if (applySerializableState(obj)) {
         autoSave(); showToast("💾 存檔讀取成功！"); return true;
@@ -437,7 +514,7 @@
     return idx < state.stage.waves.length ? state.stage.waves[idx] : makeEndlessWave(idx);
   }
 
-  // v2.2 六大犬將專屬【無雙奧義】釋放引擎
+  // v3.0 六大犬將專屬【無雙奧義】釋放引擎
   function castUltimate(t) {
     if (!t || (t.rage || 0) < 100 || state.phase === "over") return false;
     const h = HEROES[t.heroId];
@@ -455,8 +532,10 @@
       const rad = 360;
       addRing(t.x, t.y, rad, "#4dffaa", 6);
       state.skillFx.push({ kind: "crescent", x: t.x, y: t.y - 20, angle: t.facing > 0 ? 0 : Math.PI, radius: 190, dragon: true, life: 0.45, maxLife: 0.45 });
+      let ultHit = 0;
       for (const e of alive) {
-        if (Math.hypot(e.x - t.x, e.y - t.y) <= rad) {
+        if (ultHit >= 16) break;
+        if (Math.hypot(e.x - t.x, e.y - t.y) <= rad) { ultHit++;
           e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 6.0);
           e.armorBreakVal = Math.max(e.armorBreakVal, 0.70);
           damageEnemy(e, t.effDmg * 4.2, "true", t, true, { silent: true, shredShield: true });
@@ -485,7 +564,7 @@
     } else if (t.heroId === "zhuge") {
       // 七星落雷陣：全場 10 道天雷 + 全體感電緩速
       if (alive.length > 0) {
-        for (let i = 0; i < 10; i++) {
+        for (let i = 0; i < 12; i++) {
           const e = alive[i % alive.length];
           if (e.dead) continue;
           state.beams.push({ x1: e.x + (Math.random() - 0.5) * 40, y1: e.y - 230, x2: e.x, y2: e.y - 24, color: "#7ce8ff", width: 5.5, jagged: true, life: 0.30, maxLife: 0.30 });
@@ -508,9 +587,9 @@
       }
     } else if (t.heroId === "liubei") {
       // 仁德天降：+🍖45 + 全軍 6 秒 +35% 攻 + 周圍補 30% 怒氣
-      state.gold += 45;
+      state.gold += 50;
       state.teamAtkBuffTimer = Math.max(state.teamAtkBuffTimer, 6.0);
-      addFloatText(t.x, t.y - 80, "+🍖45 全軍振奮!", "#ffe46b", 15, true);
+      addFloatText(t.x, t.y - 80, "+🍖50 全軍振奮!", "#ffe46b", 15, true);
       state.skillFx.push({ kind: "benevolenceWave", x: t.x, y: t.y, radius: 320, life: 0.65, maxLife: 0.65 });
       for (const ally of state.towers) {
         if (ally.id !== t.id && Math.hypot(ally.x - t.x, ally.y - t.y) <= t.effAuraRange + 60) {
@@ -649,7 +728,7 @@
       let execPct = h.executePct || 0;
       let shieldBonusMult = 1.0;
       let chokeMult = 1.0;
-      let cardArmorPen = 0, cardSlow = 0, cardAntiHeal = 0;
+      let cardArmorPen = 0, cardSlow = 0, cardAntiHeal = 0, cardKillGold = 0, cardRageBonus = 0;
 
       if (t.level >= 10) buffs.push({ cls: "red", text: "👑無雙滿級" });
       else if (t.level >= 8) buffs.push({ cls: "", text: "🌟武聖真氣" });
@@ -667,6 +746,8 @@
         if (ce.armorPen) cardArmorPen = Math.min(0.95, cardArmorPen + ce.armorPen);
         if (ce.slow) cardSlow = Math.max(cardSlow, ce.slow);
         if (ce.antiHeal) cardAntiHeal = Math.max(cardAntiHeal, ce.antiHeal);
+        if (ce.killGold) cardKillGold += ce.killGold;
+        if (ce.rageBonus) cardRageBonus += ce.rageBonus;
         if (ce.trueSight) canSee = true;
         buffs.push({ cls: "purple", text: `${CARDS[cid].icon}${CARDS[cid].name.replace("卡","")}` });
       }
@@ -754,7 +835,7 @@
       t.effArmorBreak = armorBreak; t.canSeeStealth = canSee;
       t.adjLubuExec = execPct; t.shieldBonusMult = shieldBonusMult;
       t.chokeMult = chokeMult;
-      t.cardArmorPen = cardArmorPen; t.cardSlow = cardSlow; t.cardAntiHeal = cardAntiHeal;
+      t.cardArmorPen = cardArmorPen; t.cardSlow = cardSlow; t.cardAntiHeal = cardAntiHeal; t.cardKillGold = cardKillGold; t.cardRageBonus = cardRageBonus;
     }
 
     state.bondLinks = links;
@@ -766,7 +847,7 @@
   // 波次與經濟利息
   // =========================================================
   function calcInterestPreview() {
-    const maxCap = hasRelic("r_rich") ? 150 : ECON.maxInterestCap;
+    const maxCap = hasRelic("r_rich") ? 160 : ECON.maxInterestCap;
     const cap = state.leakedThisWave
       ? ECON.leakInterestCap
       : Math.min(maxCap, ECON.baseInterestCap + state.streak * ECON.streakCapStep);
@@ -788,6 +869,9 @@
     let liubeiBonus = 0;
     for (const t of state.towers) if (t.heroId === "liubei" && hasSkill(t, 3, "B")) liubeiBonus += 35;
     const total = gain + perfect + liubeiBonus;
+    // 波次與無傷連勝積分！
+    const waveMult = state.endlessMode ? 2 : 1;
+    state.score += (state.waveIdx + 1) * 150 * waveMult + (perfect > 0 ? state.streak * 120 : 0);
     if (total > 0) {
       state.gold += total;
       showToast(`${wasEarly ? "⚡提早" : "💰結算"} +🍖${total}（息${gain}${perfect ? "・無傷" + perfect : ""}）`);
@@ -803,6 +887,7 @@
       const bonus = calcEarlyBonus();
       if (bonus <= 0) return;
       state.gold += bonus;
+      state.score += bonus * 10;
       settleWaveReward(true);
       state.waveIdx++;
       showToast(`⚡ 提前第 ${state.waveIdx + 1} 波 +🍖${bonus}`);
@@ -828,7 +913,7 @@
   function spawnEnemy(type) {
     const def = ENEMIES[type];
     const p0 = state.stage.path[0];
-    const waveScale = Math.pow(1.135, state.waveIdx) * (state.stageId === "bathhouse" ? 1.12 : 1.0);
+    const waveScale = Math.pow(1.14, state.waveIdx) * (state.stage.hpScale || 1.0);
     const maxHp = Math.round(def.hp * waveScale);
     const maxShield = def.shield ? Math.round(def.shield * waveScale) : 0;
     state.enemies.push({
@@ -843,7 +928,7 @@
       slowTimer: 0, slowFactor: 0,
       stunTimer: 0, antiHealTimer: 0, antiHealPct: 0,
       vulnTimer: 0, vulnMult: 1, bleedTimer: 0, bleedDps: 0,
-      hitFlash: 0, onSlip: false, enraged: false,
+      hitFlash: 0, onSlip: false, enraged: false, hasteTimer: 0,
       progress: 0, dead: false
     });
   }
@@ -1043,12 +1128,23 @@
     if (killer) killer.kills++;
 
     const def = ENEMIES[e.type];
-    let reward = def.gold;
+    let reward = def.gold + (killer ? (killer.cardKillGold || 0) : 0);
+    state.score += (def.pts || 15) * (state.endlessMode ? 2 : 1);
     const baseExp = def.exp || 10;
     for (const lb of state.towers) {
       if (lb.heroId === "liubei" && Math.hypot(lb.x - e.x, lb.y - e.y) <= lb.effAuraRange) {
-        reward += hasSkill(lb, 3, "B") ? 6 : 3;
+        reward += hasSkill(lb, 3, "B") ? 4 : 2;
         if (!killer || lb.id !== killer.id) grantHeroExp(lb, Math.round(baseExp * 0.35));
+      }
+    }
+    // 🦝 爆裂浣熊亡語：若未被暈眩，死亡炸裂讓周圍敵軍短暫狂奔加速 2 秒！
+    if (def.bombHaste && e.stunTimer <= 0) {
+      addRing(e.x, e.y - 20, 120, "#66e8ff", 4);
+      addFloatText(e.x, e.y - 64, "💥 符桶加速!", "#7ce8ff", 13.5, true);
+      for (const ally of state.enemies) {
+        if (!ally.dead && ally.id !== e.id && Math.hypot(ally.x - e.x, ally.y - e.y) <= 120) {
+          ally.hasteTimer = Math.max(ally.hasteTimer || 0, 2.2);
+        }
       }
     }
     if (killer) {
@@ -1064,9 +1160,9 @@
     addFloatText(e.x, e.y - 30, `+🍖${reward}`, "#ffdf6e", 13, false);
     addSparks(e.x, e.y - 28, def.boss ? "#ff8844" : "#f6c95b", def.boss ? 24 : 8);
 
-    // v2.2 RO 怪物掉卡判定！
+    // v3.0 RO 怪物掉卡判定！
     if (killer) {
-      const rGain = (def.boss ? 28 : 7) * (hasRelic("r_rage") ? 1.55 : 1.0);
+      const rGain = (def.boss ? 28 : 5.5) * (hasRelic("r_rage") ? 1.55 : 1.0) * (1 + (killer.cardRageBonus || 0));
       killer.rage = Math.min(100, (killer.rage || 0) + rGain);
     }
     const effDropRate = Math.min(1.0, (def.dropRate || 0) * (hasRelic("r_lucky") ? 2.0 : 1.0));
@@ -1120,15 +1216,18 @@
       const isDragon = t.atkCount % (hasSkill(t, 9, "B") ? 2 : 3) === 0;
       const rad = (h.splash + (hasSkill(t, 3, "B") ? 24 : 0) + (hasSkill(t, 9, "B") ? 22 : 0)) * (isDragon ? 1.32 : 1.0);
       state.skillFx.push({ kind: "crescent", x: target.x, y: target.y - 26, angle: aimAngle, radius: rad * 0.72, dragon: isDragon, life: 0.30, maxLife: 0.30 });
+      const gyCap = (h.maxTargets || 5) + (hasSkill(t, 3, "B") ? 2 : 0) + (isDragon ? 3 : 0);
+      let gyHits = 0;
       for (const e of state.enemies) {
-        if (e.dead) continue;
-        if (Math.hypot(e.x - target.x, e.y - target.y) <= rad) {
+        if (e.dead || gyHits >= gyCap) continue;
+        if (e.id === target.id || Math.hypot(e.x - target.x, e.y - target.y) <= rad) {
           const isMain = e.id === target.id;
           e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 5.5);
           e.armorBreakVal = Math.max(e.armorBreakVal, t.effArmorBreak || 0.50);
           if (hasSkill(t, 6, "B")) { e.slowTimer = Math.max(e.slowTimer, 3.0); e.slowFactor = Math.max(e.slowFactor, 0.35); }
           const dtype = (isDragon && hasSkill(t, 6, "A")) ? "true" : "phys";
           damageEnemy(e, baseDmg * (isDragon ? (isMain ? 1.45 : 1.0) : (isMain ? 1.0 : 0.70)), dtype, t, isCrit && isMain, { silent: !isMain, shredShield: isDragon });
+          gyHits++;
         }
       }
       if (isDragon) {
@@ -1165,9 +1264,11 @@
       const rad = h.splash * (hasSkill(t, 3, "B") ? 1.30 : 1.0) * (hasSkill(t, 9, "A") ? 1.25 : 1.0);
       state.skillFx.push({ kind: "groundSlam", x: target.x, y: target.y - 8, radius: rad, seed: Math.random() * 3, life: 0.36, maxLife: 0.36 });
       triggerShake(4.8);
+      const zfCap = (h.maxTargets || 6) + (hasSkill(t, 3, "B") ? 2 : 0);
+      let zfHits = 0;
       for (const e of state.enemies) {
-        if (e.dead) continue;
-        if (Math.hypot(e.x - target.x, e.y - target.y) <= rad) {
+        if (e.dead || zfHits >= zfCap) continue;
+        if (e.id === target.id || Math.hypot(e.x - target.x, e.y - target.y) <= rad) {
           e.antiHealTimer = Math.max(e.antiHealTimer, 5.0 * t.chokeMult);
           e.antiHealPct = Math.max(e.antiHealPct, Math.min(1.0, (hasSkill(t, 3, "B") ? 1.0 : 0.80) * t.chokeMult));
           if (hasSkill(t, 6, "B")) { e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 4.5); e.armorBreakVal = Math.max(e.armorBreakVal, 0.45); }
@@ -1175,6 +1276,7 @@
           if (Math.random() < stunP) e.stunTimer = Math.max(e.stunTimer, (hasSkill(t, 3, "A") ? 1.0 : 0.75) * t.chokeMult);
           if (hasSkill(t, 6, "A")) { e.bleedTimer = 5.0; e.bleedDps = t.effDmg * 0.38; }
           damageEnemy(e, baseDmg * (e.id === target.id ? 1 : 0.75), "phys", t, isCrit && e.id === target.id, { silent: e.id !== target.id });
+          zfHits++;
         }
       }
       if ((hasSkill(t, 3, "A") || t.adjTaoyuan) && t.atkCount % 3 === 0) {
@@ -1221,9 +1323,12 @@
       damageEnemy(target, baseDmg * (lbDouble ? 1.85 : 1.0), "true", t, isCrit, { shredShield: true });
       if (hasSkill(t, 3, "B")) {
         addRing(target.x, target.y - 24, 66, "#ff3b5c", 4);
+        let lbSp = 0;
         for (const e of state.enemies) {
+          if (lbSp >= 4) break;
           if (!e.dead && e.id !== target.id && Math.hypot(e.x - target.x, e.y - target.y) <= 66) {
             damageEnemy(e, baseDmg * 0.55, "true", t, false, { silent: true, shredShield: true });
+            lbSp++;
           }
         }
       }
@@ -1316,7 +1421,8 @@
 
       if (e.stunTimer > 0) { e.stunTimer -= step; continue; }
 
-      const spd = e.speed * (1 - e.slowFactor) * (e.onSlip ? 1.40 : 1.0);
+      if (e.hasteTimer > 0) e.hasteTimer = Math.max(0, e.hasteTimer - step);
+      const spd = e.speed * (1 - e.slowFactor) * (e.onSlip ? 1.40 : 1.0) * (e.hasteTimer > 0 ? 1.35 : 1.0);
       const tgt = path[e.wp];
       if (!tgt) continue;
       const dx = tgt.x - e.x, dy = tgt.y - e.y, dist = Math.hypot(dx, dy);
@@ -1330,7 +1436,7 @@
           const loss = ENEMIES[e.type].dmg || 1;
           state.hp = Math.max(0, state.hp - loss);
           triggerShake(9);
-          addFloatText(400, 815, `💔 -${loss}`, "#ff5252", 18, true);
+          const endPt = path[path.length - 1]; addFloatText(endPt.x, endPt.y - 36, `💔 -${loss}`, "#ff5252", 18, true);
           if (state.hp <= 0) { finishGame(false); return; }
         }
       } else {
@@ -1360,7 +1466,7 @@
           fireTower(t, tgt);
           // 普攻累積無雙怒氣（依角色原始攻速自動平衡充能節奏）
           const baseGain = Math.min(18, Math.max(5, 11 / Math.max(0.55, HEROES[t.heroId].rate)));
-          t.rage = Math.min(100, (t.rage || 0) + baseGain * (hasRelic("r_rage") ? 1.55 : 1.0));
+          t.rage = Math.min(100, (t.rage || 0) + baseGain * (hasRelic("r_rage") ? 1.55 : 1.0) * (1 + (t.cardRageBonus || 0)));
           let effSpd = t.effRate;
           if (t.heroId === "zhaoyun") effSpd *= (1 + t.rampStacks * 0.075);
           if (state.snackTimer > 0) effSpd *= 1.55;
@@ -1426,22 +1532,54 @@
     cancelMoveMode(); closeDrawer();
     endOverlay.classList.remove("hidden");
 
+    const hpBonus = state.hp * 500;
+    const winBonus = win ? 3000 : 0;
+    const finalScore = Math.round(state.score + hpBonus + winBonus);
+    state.score = finalScore;
+    updateHud();
+
     let stars = 0;
     if (win) {
       stars = state.hp >= 18 ? 3 : state.hp >= 10 ? 2 : 1;
       if ((campaign.stars[state.stageId] || 0) < stars) { campaign.stars[state.stageId] = stars; saveCampaign(); }
     }
+    const waveNum = win && !state.endlessMode ? state.stage.waves.length : (state.waveIdx + 1);
+    const grade = calcGrade(finalScore, win, state.endlessMode ? waveNum : 0);
 
     document.getElementById("endBadge").textContent = win ? "🏆" : "💔";
-    document.getElementById("endTitle").textContent = win ? `${state.stage.shortName} 通關！` : `第 ${state.waveIdx + 1} 波失守`;
-    document.getElementById("endStars").textContent = win ? "⭐".repeat(stars) + "☆".repeat(3 - stars) : "";
+    document.getElementById("endTitle").textContent = win ? `${state.stage.shortName} 通關！` : `止步第 ${state.waveIdx + 1} 波`;
+    document.getElementById("endStars").textContent = win ? ("⭐".repeat(stars) + "☆".repeat(3 - stars)) : `評級 【${grade}】`;
+
+    document.getElementById("endScoreBox").innerHTML = `
+      最終積分（評級 ${grade}）
+      <span class="bigNum">🏆 ${finalScore.toLocaleString()}</span>
+      <span style="font-size:10.5px;color:#d6e3d0">氣血獎 +${hpBonus.toLocaleString()}${winBonus ? " · 通關獎 +3,000" : ""}</span>
+    `;
 
     const totalCards = state.cardBag.length + state.towers.reduce((s, t) => s + t.cards.filter(Boolean).length, 0);
     document.getElementById("endStats").innerHTML = `
-      <div class="statPill"><span>氣血</span>❤️ ${state.hp}</div>
+      <div class="statPill"><span>出陣</span>🐕 ${state.towers.length}將</div>
       <div class="statPill"><span>擊殺</span>⚔️ ${state.totalKills}</div>
       <div class="statPill"><span>獲卡</span>🃏 ${totalCards}</div>
     `;
+
+    // 玩家暱稱登記排行榜！
+    const rankBox = document.getElementById("endRankSubmit");
+    if (!state.scoreSubmitted) {
+      rankBox.innerHTML = `
+        <input id="inpNick" class="nickInput" maxlength="12" placeholder="輸入暱稱上排行榜" value="${getSavedNick().split('"').join('')}">
+        <button id="btnSubmitScore" class="primaryBtn" style="width:auto;margin-top:0;padding:0 14px;min-height:38px">🏆 登榜</button>
+      `;
+      document.getElementById("btnSubmitScore").onclick = () => {
+        const nick = document.getElementById("inpNick").value;
+        submitLeaderboardEntry(nick, finalScore, win);
+        state.scoreSubmitted = true;
+        rankBox.innerHTML = `<div class="stageFeat" style="width:100%;margin:0;text-align:center">✅ 已登記至【${state.stage.shortName}】排行榜！</div>`;
+        showToast("🏆 戰績已寫入排行榜！");
+      };
+    } else {
+      rankBox.innerHTML = `<div class="stageFeat" style="width:100%;margin:0;text-align:center">✅ 本局已登錄排行榜</div>`;
+    }
 
     const actions = document.getElementById("endActions");
     actions.innerHTML = "";
@@ -1455,30 +1593,32 @@
     if (win && !state.endlessMode) {
       const bEnd = document.createElement("button");
       bEnd.className = "primaryBtn weaponBtn w-t4";
-      bEnd.textContent = "♾️ 進入無盡試煉（第 16 波起＋主公錦囊）";
+      bEnd.textContent = "♾️ 繼續無盡試煉衝分（第 16 波起）";
       bEnd.onclick = () => {
         endOverlay.classList.add("hidden");
         state.endlessMode = true;
+        state.scoreSubmitted = false;
         state.phase = "prep";
-        state.waveIdx = state.stage.waves.length; // wave 16
+        state.waveIdx = state.stage.waves.length;
         settleWaveReward(false);
         updateHud(); autoSave();
         openRelicChoiceModal(15);
       };
       actions.appendChild(bEnd);
     }
-    if (win && state.stageId === "courtyard") {
+    const nextStageObj = STAGES.find(s => s.index === state.stage.index + 1 && s.unlocked);
+    if (win && nextStageObj) {
       const bNext = document.createElement("button");
       bNext.className = "primaryBtn";
-      bNext.textContent = "🛁 下一關：汜水關澡堂";
-      bNext.onclick = () => startStage("bathhouse");
+      bNext.textContent = `⚔️ 下一關：${nextStageObj.shortName}`;
+      bNext.onclick = () => startStage(nextStageObj.id);
       actions.appendChild(bNext);
     }
-    const bStage = document.createElement("button");
-    bStage.className = "primaryBtn secondary";
-    bStage.textContent = "🗺️ 關卡選單";
-    bStage.onclick = () => { endOverlay.classList.add("hidden"); openStageModal(); };
-    actions.appendChild(bStage);
+    const bLb = document.createElement("button");
+    bLb.className = "primaryBtn secondary";
+    bLb.textContent = "🏆 查看排行榜";
+    bLb.onclick = () => { endOverlay.classList.add("hidden"); openLeaderboardModal(); };
+    actions.appendChild(bLb);
 
     const bRestart = document.createElement("button");
     bRestart.className = "primaryBtn secondary";
@@ -1498,7 +1638,7 @@
     if (n === 0) { btn.classList.add("hidden"); pop.classList.add("hidden"); return; }
     btn.classList.remove("hidden");
     const open = !pop.classList.contains("hidden");
-    btn.textContent = `✨${n}羈絆 ${open ? "▴" : "▾"}`;
+    btn.textContent = `✨${n}羈絆`;
     pop.innerHTML = state.activeBonds
       .map(b => `<div class="popBondItem ${b.gold ? "goldLink" : ""}">${b.text}</div>`).join("");
   }
@@ -1508,6 +1648,8 @@
     document.getElementById("valGold").textContent = Math.floor(state.gold);
     document.getElementById("valHp").textContent = state.hp;
     document.getElementById("valWave").textContent = state.endlessMode ? `♾️${state.waveIdx + 1}` : `${state.waveIdx + 1}/${state.stage.waves.length}`;
+    const scEl = document.getElementById("valScore");
+    if (scEl) scEl.textContent = Math.round(state.score || 0).toLocaleString();
 
     const { gain } = calcInterestPreview();
     const ep = document.getElementById("econPill");
@@ -1539,16 +1681,16 @@
       const nextWave = getWaveDef(state.waveIdx);
       if (nextWave) {
         const types = new Set(nextWave.groups.map(g => g.t));
-        if (types.has("boss_dryer") || types.has("boss_clipper") || types.has("boss_vet")) icons.push("👑");
-        if (types.has("clipper")) icons.push("✂️");
-        if (types.has("shield")) icons.push("🛡️");
-        if (types.has("assassin")) icons.push("👻");
-        if (types.has("medic")) icons.push("💉");
+        if (types.has("boss_tiger") || types.has("boss_dryer") || types.has("boss_clipper") || types.has("boss_vet")) icons.push("👑");
+        if (types.has("boar") || types.has("clipper")) icons.push("🐗");
+        if (types.has("raccoon") || types.has("shield")) icons.push("🦝");
+        if (types.has("cat") || types.has("assassin")) icons.push("🐱");
+        if (types.has("fox") || types.has("medic")) icons.push("🦊");
       }
-      if (state.stageId === "bathhouse") icons.push("🫧");
+      if (state.stage.mechanicType === "snow") icons.push("❄️");
       if (icons.length) {
         wBtn.classList.remove("hidden");
-        wBtn.classList.toggle("bath", state.stageId === "bathhouse");
+        wBtn.classList.toggle("ice", state.stage.mechanicType === "snow");
         wBtn.textContent = `⚠️${icons.join("")}`;
       } else wBtn.classList.add("hidden");
     }
@@ -1602,14 +1744,65 @@
   }
 
   function closeDrawer(keepMove) {
-    state.drawerMode = "none";
     state.selectedPadId = null;
     state.pickingSlotIdx = null;
-    drawer.classList.add("hidden");
     if (!keepMove) cancelMoveMode();
+    if (isWideDocked()) {
+      state.drawerMode = "overview";
+      drawer.classList.remove("hidden");
+      renderDrawer();
+    } else {
+      state.drawerMode = "none";
+      drawer.classList.add("hidden");
+    }
+  }
+
+  function renderOverviewPanel() {
+    drawerTitle.textContent = `軍帳司令台・${state.stage.shortName}`;
+    drawerSub.textContent = `已派 ${state.towers.length}/${state.stage.pads.length} 將｜點石座一鍵佈陣`;
+
+    const sorted = [...state.towers].sort((a, b) => (b.hasPendingSkill ? 1 : 0) - (a.hasPendingSkill ? 1 : 0) || b.level - a.level || b.totalDmg - a.totalDmg);
+    drawerBody.innerHTML = `
+      <div class="ovSummary">
+        <div class="statPill"><span>積分</span>🏆${Math.round(state.score).toLocaleString()}</div>
+        <div class="statPill"><span>擊殺</span>⚔️${state.totalKills}</div>
+        <div class="statPill"><span>背包卡</span>🃏${state.cardBag.length}</div>
+      </div>
+      <div class="ovQuickRow">
+        <button id="ovBtnLb" class="ovQuickBtn">🏆 排行</button>
+        <button id="ovBtnBag" class="ovQuickBtn">🃏 卡片</button>
+        <button id="ovBtnDps" class="ovQuickBtn">📊 DPS</button>
+      </div>
+      <div class="secLabel"><span>🐕 場上大軍（點此快速選取）</span><span>${state.towers.length} 位</span></div>
+      ${sorted.length === 0
+        ? `<div class="stageFeat" style="text-align:center">點左側地圖任意 <b>+</b> 石座立即部署犬將！</div>`
+        : sorted.map(t => {
+            const h = HEROES[t.heroId];
+            const rage = Math.min(100, Math.round(t.rage || 0));
+            return `
+              <div class="ovHeroRow ${t.hasPendingSkill ? "pending" : ""}" data-ov-pid="${t.padId}">
+                <img class="heroThumb" style="width:36px;height:36px" src="${ART.getPortrait(t.heroId, "hero", t.level)}" alt="${h.name}">
+                <div style="flex:1;min-width:0">
+                  <div style="display:flex;justify-content:space-between;align-items:center">
+                    <b style="font-size:12px">${h.name} Lv.${t.level} ${t.hasPendingSkill ? "🌟" : ""}</b>
+                    <span style="font-size:10.5px;font-weight:800;color:#8a5508">T${t.weaponTier || 0} · ⚡${rage}%</span>
+                  </div>
+                  <div style="font-size:10px;color:#556051">${h.weapons[t.weaponTier || 0]} · 殺 ${t.kills}</div>
+                </div>
+              </div>
+            `;
+          }).join("")}
+    `;
+    const b1 = document.getElementById("ovBtnLb"); if (b1) b1.onclick = openLeaderboardModal;
+    const b2 = document.getElementById("ovBtnBag"); if (b2) b2.onclick = openCardBagModal;
+    const b3 = document.getElementById("ovBtnDps"); if (b3) b3.onclick = openDpsDrawer;
+    drawerBody.querySelectorAll("[data-ov-pid]").forEach(el => {
+      el.onclick = () => openPadDrawer(Number(el.dataset.ovPid));
+    });
   }
 
   function renderDrawer() {
+    if (state.drawerMode === "overview") { renderOverviewPanel(); return; }
     if (state.drawerMode === "dps") { renderDpsPanel(); return; }
     if (state.drawerMode !== "pad" || state.selectedPadId === null) return;
 
@@ -1934,6 +2127,37 @@
   // =========================================================
   // 極簡彈窗（關卡 / 卡片背包 / 圖鑑 / 存檔）
   // =========================================================
+  function openLeaderboardModal() {
+    modalTitle.textContent = "🏆 武聖積分排行榜";
+    const isEndlessTab = state.lbTab === "endless";
+    const list = leaderboard.filter(x => isEndlessTab ? x.endless : !x.endless).slice(0, 15);
+    modalBody.innerHTML = `
+      <div class="dpsTabs">
+        <button class="dpsTab ${!isEndlessTab ? "active" : ""}" data-lbt="stage">🗺️ 關卡通關榜</button>
+        <button class="dpsTab ${isEndlessTab ? "active" : ""}" data-lbt="endless">♾️ 無盡試煉榜</button>
+      </div>
+      <div style="font-size:11px;color:#556051;font-weight:700;margin-bottom:7px;text-align:center">
+        目前積分：🏆 ${Math.round(state.score).toLocaleString()}｜結算可輸入暱稱登榜（本機紀錄，支援日後擴接雲端）
+      </div>
+      ${list.length === 0
+        ? `<div style="text-align:center;padding:22px;font-size:12.5px;color:#666f60">尚無上榜紀錄，打完一局搶下第一名吧！</div>`
+        : list.map((row, idx) => `
+            <div class="lbRow ${idx === 0 ? "top1" : idx === 1 ? "top2" : idx === 2 ? "top3" : ""}">
+              <div class="lbRank">${idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : idx + 1}</div>
+              <div style="min-width:0;flex:1">
+                <div class="lbName">${row.nick}<span class="lbGrade">${row.grade}</span></div>
+                <div class="lbSub">${row.stageName} · 第${row.wave}波 · ${row.heroes}將 · ${row.date}</div>
+              </div>
+              <div class="lbScore">${Number(row.score).toLocaleString()}</div>
+            </div>
+          `).join("")}
+    `;
+    modalBody.querySelectorAll("[data-lbt]").forEach(btn => {
+      btn.onclick = () => { state.lbTab = btn.dataset.lbt; openLeaderboardModal(); };
+    });
+    modalOverlay.classList.remove("hidden");
+  }
+
   function openStageModal() {
     modalTitle.textContent = "🗺️ 選擇關卡";
     modalBody.innerHTML = STAGES.map(st => {
@@ -1946,7 +2170,7 @@
             <div class="stageCardTitle">${st.name}</div>
             <div style="font-size:13px">${starStr}</div>
           </div>
-          <div class="stageFeat ${st.mechanicType === "bath" ? "bath" : ""}">${st.mechanicLabel}</div>
+          <div class="stageFeat ${st.mechanicType === "snow" ? "ice" : ""}">${st.mechanicLabel}</div>
           ${st.unlocked ? `<button class="primaryBtn" style="min-height:36px" data-sid="${st.id}">${isCur ? "🔄 重開本關" : "⚔️ 出征"}</button>` : ""}
         </div>
       `;
@@ -1980,7 +2204,7 @@
         const r = RELICS.find(x => x.id === rid);
         if (!r) return;
         state.relics.push(rid);
-        if (rid === "r_rich") state.gold += 120;
+        if (rid === "r_rich") state.gold += 140;
         recalcBondsAndStats();
         playSfx("card");
         modalOverlay.classList.add("hidden");
@@ -2036,7 +2260,7 @@
 
   function openCodexModal() {
     modalTitle.textContent = "📖 連攜與敵情速查";
-    const list = ["clipper", "shield", "assassin", "medic", "boss_dryer", "boss_clipper", "boss_vet"];
+    const list = ["rat", "cat", "boar", "fox", "raccoon", "boss_tiger", "boss_vet"];
     modalBody.innerHTML = `
       <div class="stageFeat bath" style="margin-top:0;margin-bottom:8px;line-height:1.6">
         🐉 關羽破甲 → ⚡趙雲／💥張飛 +25%傷<br>
@@ -2140,17 +2364,17 @@
   }, { passive: false });
 
   const bondPopover = document.getElementById("bondPopover");
-  const settingsPopover = document.getElementById("settingsPopover");
+  const menuPopover = document.getElementById("menuPopover");
   function closePopovers() {
     if (bondPopover) bondPopover.classList.add("hidden");
-    if (settingsPopover) settingsPopover.classList.add("hidden");
+    if (menuPopover) menuPopover.classList.add("hidden");
     renderBondBar();
   }
 
   function handleMapTap(sx, sy) {
     closePopovers();
     const w = screenToWorld(sx, sy);
-    const hitR = Math.max(46, 30 / cam.scale);
+    const hitR = Math.max(44, 28 / cam.scale);
     let best = null, bestD = hitR;
     for (const pad of state.stage.pads) {
       const d = Math.hypot(w.x - pad.x, w.y - pad.y);
@@ -2167,8 +2391,10 @@
 
   document.getElementById("btnCancelMove").onclick = cancelMoveMode;
   document.getElementById("btnStage").onclick = () => { closePopovers(); openStageModal(); };
+  document.getElementById("btnStageMenu").onclick = () => { closePopovers(); openStageModal(); };
   document.getElementById("btnCodex").onclick = () => { closePopovers(); openCodexModal(); };
   document.getElementById("btnSave").onclick = () => { closePopovers(); openSaveModal(); };
+  document.getElementById("btnLeaderboard").onclick = () => { closePopovers(); openLeaderboardModal(); };
   document.getElementById("btnCardBag").onclick = () => { closePopovers(); openCardBagModal(); };
   document.getElementById("btnRelicBag").onclick = () => { closePopovers(); openRelicBagModal(); };
   document.getElementById("btnCloseModal").onclick = () => modalOverlay.classList.add("hidden");
@@ -2179,9 +2405,23 @@
     e.currentTarget.textContent = `${state.speed}x`;
     e.currentTarget.classList.toggle("on", state.speed > 1);
   };
+  document.getElementById("btnToggleDock").onclick = (e) => {
+    document.body.classList.toggle("fullStage");
+    const isFull = document.body.classList.contains("fullStage");
+    e.currentTarget.classList.toggle("on", isFull);
+    if (isFull && state.drawerMode === "overview") { state.drawerMode = "none"; drawer.classList.add("hidden"); }
+    resizeCanvas(true);
+  };
+  document.getElementById("btnMenu").onclick = (e) => {
+    e.stopPropagation();
+    if (bondPopover) bondPopover.classList.add("hidden");
+    if (menuPopover) menuPopover.classList.toggle("hidden");
+    renderBondBar();
+  };
+
   document.getElementById("btnPause").onclick = (e) => {
     state.paused = !state.paused;
-    e.currentTarget.textContent = state.paused ? "▶" : "⏸";
+    e.currentTarget.textContent = state.paused ? "▶ 繼續" : "⏸ 暫停";
     e.currentTarget.classList.toggle("on", state.paused);
   };
   document.getElementById("btnDps").onclick = () => {
@@ -2196,37 +2436,31 @@
   };
   document.getElementById("btnBondSummary").onclick = (e) => {
     e.stopPropagation();
-    if (settingsPopover) settingsPopover.classList.add("hidden");
+    if (menuPopover) menuPopover.classList.add("hidden");
     if (bondPopover) bondPopover.classList.toggle("hidden");
     renderBondBar();
   };
   document.getElementById("btnWarnSummary").onclick = () => { closePopovers(); openCodexModal(); };
-  document.getElementById("btnSettings").onclick = (e) => {
-    e.stopPropagation();
-    if (bondPopover) bondPopover.classList.add("hidden");
-    if (settingsPopover) settingsPopover.classList.toggle("hidden");
-    renderBondBar();
-  };
 
   document.getElementById("btnAutoUlt").onclick = (e) => {
     state.autoUlt = !state.autoUlt;
-    e.currentTarget.textContent = state.autoUlt ? "⚡ 自動奧義：開" : "⚡ 自動奧義：關";
+    e.currentTarget.textContent = state.autoUlt ? "⚡ 自動奧義" : "⚡ 手動奧義";
     e.currentTarget.classList.toggle("on", state.autoUlt);
     if (state.drawerMode === "pad") renderDrawer();
   };
   document.getElementById("btnSound").onclick = (e) => {
     state.soundEnabled = !state.soundEnabled;
-    e.currentTarget.textContent = state.soundEnabled ? "🔊 音效：開" : "🔇 音效：關";
+    e.currentTarget.textContent = state.soundEnabled ? "🔊 音效開" : "🔇 靜音";
     e.currentTarget.classList.toggle("on", state.soundEnabled);
   };
   document.getElementById("btnShake").onclick = (e) => {
     state.shakeEnabled = !state.shakeEnabled;
-    e.currentTarget.textContent = state.shakeEnabled ? "📳 震屏：開" : "📳 震屏：關";
+    e.currentTarget.textContent = state.shakeEnabled ? "📳 震屏開" : "📳 震屏關";
     e.currentTarget.classList.toggle("on", state.shakeEnabled);
   };
   document.getElementById("btnFps").onclick = (e) => {
     state.fps30 = !state.fps30;
-    e.currentTarget.textContent = state.fps30 ? "🔋 30 FPS" : "🔋 60 FPS";
+    e.currentTarget.textContent = state.fps30 ? "🔋 30FPS" : "🔋 60FPS";
     e.currentTarget.classList.toggle("on", state.fps30);
     resizeCanvas(false);
   };
@@ -2236,7 +2470,7 @@
     if (next === 1.0) resizeCanvas(true);
     else zoomAtScreenPoint(cam.viewW / 2, cam.viewH / 2, next);
   };
-  document.getElementById("btnCamReset").onclick = () => resizeCanvas(true);
+  document.getElementById("btnCamReset").onclick = () => { closePopovers(); resizeCanvas(true); };
 
   document.getElementById("btnSnack").onclick = triggerSnack;
   document.getElementById("btnNextWave").onclick = () => {
@@ -2276,10 +2510,10 @@
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
       const obj = JSON.parse(raw);
-      if (obj && obj.v === 22) loaded = applySerializableState(obj);
+      if (obj && obj.v === 30) loaded = applySerializableState(obj);
     }
   } catch (e) {}
-  if (!loaded) startStage("courtyard", true);
+  if (!loaded) startStage("bamboo_zig", true);
 
   let lastTs = performance.now();
   let hudTick = 0;
@@ -2299,6 +2533,7 @@
       hudTick = 0;
       updateHud();
       if (state.drawerMode === "dps") renderDpsPanel();
+      else if (state.drawerMode === "overview" && Math.floor(state.time * 5) % 4 === 0) renderOverviewPanel();
       else if (state.drawerMode === "pad" && state.selectedPadId !== null) {
         const t = state.towers.find(x => x.padId === state.selectedPadId);
         if (t) {
