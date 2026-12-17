@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v3.2 — 極簡清晰介面 × RO 怪物掉卡雙卡槽
+   犬關羽：墨影塔防 v3.3 — 極簡清晰介面 × RO 怪物掉卡雙卡槽
    ========================================================= */
 (function () {
   window.onerror = function (msg, url, line) {
@@ -174,6 +174,7 @@
     projectiles: [],
     beams: [],
     skillFx: [],
+    cutIn: null,
     particles: [],
     floatTexts: [],
     spawnQueue: [],
@@ -358,7 +359,7 @@
     state.autoWaveTimer = 0;
     moveBanner.classList.add("hidden");
     state.towers = []; state.enemies = []; state.projectiles = [];
-    state.beams = []; state.skillFx = []; state.particles = [];
+    state.beams = []; state.skillFx = []; state.cutIn = null; state.particles = [];
     state.floatTexts = []; state.spawnQueue = [];
     state.waveSnapshot = null; state.totalKills = 0; state.score = 0; state.scoreSubmitted = false;
 
@@ -534,6 +535,7 @@
     playSfx("combo");
     addRing(t.x, t.y - 20, 110, "#ffe46b", 5);
     addFloatText(t.x, t.y - 122, `⚡ ${uInfo.name}!`, "#ffe66d", 17, true);
+    state.cutIn = { heroId: t.heroId, name: uInfo.name, sub: h.fullName, color: h.color, life: 0.92, maxLife: 0.92 };
 
     const alive = state.enemies.filter(e => !e.dead && e.spawnInvuln <= 0);
     const pickBossOrStrong = () => {
@@ -1279,7 +1281,7 @@
 
     const col = isCrit ? "#ffd859" : dmgType === "lightning" ? "#66d9ff" : dmgType === "true" ? "#ff5c6a" : dmgType === "bleed" ? "#d580ff" : "#fff9ec";
     addFloatText(e.x, e.y - 46, (isCrit ? "暴 " : "") + Math.round(dmg), col, isCrit ? 18 : 13.5, isCrit);
-    if (isCrit) { playSfx("crit"); triggerShake(4.2); }
+    if (isCrit) { playSfx("crit"); state.skillFx.push({ kind: "critStar", x: e.x, y: e.y - 30, radius: 34, life: 0.22, maxLife: 0.22 }); }
     else if (!opts.silent) playSfx("hit");
 
     if (e.hp <= 0) killEnemy(e, tower);
@@ -1571,7 +1573,7 @@
     const step = dt * state.speed;
     state.time += step;
 
-    if (state.shakeTime > 0) state.shakeTime = Math.max(0, state.shakeTime - dt);
+    if (state.cutIn) { state.cutIn.life -= dt; if (state.cutIn.life <= 0) state.cutIn = null; }
     if (state.snackCd > 0) state.snackCd = Math.max(0, state.snackCd - step);
     if (state.snackTimer > 0) state.snackTimer = Math.max(0, state.snackTimer - step);
 
@@ -1678,7 +1680,7 @@
     if (state.teamAtkBuffTimer > 0) state.teamAtkBuffTimer = Math.max(0, state.teamAtkBuffTimer - step);
 
     for (const t of state.towers) {
-      if (t.atkAnim > 0) t.atkAnim = Math.max(0, t.atkAnim - dt * 5);
+      if (t.atkAnim > 0) t.atkAnim = Math.max(0, t.atkAnim - dt * 3.4);
       if (t.frenzyTimer > 0) t.frenzyTimer = Math.max(0, t.frenzyTimer - step);
       if (t.ultFrenzyTimer > 0) t.ultFrenzyTimer = Math.max(0, t.ultFrenzyTimer - step);
       if (t.moveBoostTimer > 0) t.moveBoostTimer = Math.max(0, t.moveBoostTimer - step);
