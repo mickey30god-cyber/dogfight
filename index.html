@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1e241d">
-<title>犬關羽：墨影塔防・武聖鍛煉錄 v1.8</title>
-<link rel="stylesheet" href="style.css?v=1.8">
+<title>犬關羽：墨影塔防・武聖鍛煉錄 v1.8.1</title>
+<link rel="stylesheet" href="style.css?v=1.8.1">
 </head>
 <body>
 <div id="errBanner" role="alert"></div>
@@ -17,7 +17,7 @@
   <div id="stageWrap">
     <canvas id="gameCanvas"></canvas>
 
-    <!-- 頂部浮動資源與功能列 -->
+    <!-- 頂部浮動資源與核心工具列 -->
     <header id="topBar">
       <div class="resGroup">
         <button id="btnStage" class="resPill stagePill" title="切換戰役關卡">
@@ -41,28 +41,36 @@
         <button id="btnDps" class="toolBtn" title="即時戰報 DPS">📊</button>
         <button id="btnCodex" class="toolBtn" title="連攜與敵情圖鑑">📖</button>
         <button id="btnSave" class="toolBtn" title="存檔與跨端序號">💾</button>
-        <button id="btnSound" class="toolBtn" title="開關音效">🔊</button>
-        <button id="btnShake" class="toolBtn on" title="開關震屏">📳</button>
-        <button id="btnFps" class="toolBtn" title="60/30FPS 省電切換">🔋60</button>
+        <button id="btnSettings" class="toolBtn" title="音效／震屏／幀率設定">⚙️</button>
       </div>
     </header>
 
-    <!-- 左上狀態浮動列（羈絆 + 連勝利息 + 下波敵情預警） -->
-    <div id="hudLeft">
-      <div id="bondBar"></div>
-      <div id="econPill" class="econPill">🔥 0連無傷 · 息 +🍖0/40</div>
-      <div id="warnRow"></div>
+    <!-- 第二層超薄單行 HUD：左側精簡摘要（永不垂直堆疊遮擋） + 右側縮放 -->
+    <div id="subHudBar">
+      <div class="subHudLeft">
+        <button id="econPill" class="miniChip econ" title="點擊查看連勝利息詳情">🔥0連 +🍖0</button>
+        <button id="btnBondSummary" class="miniChip bond hidden" title="點擊展開/收合目前生效羈絆">✨ 0羈絆 ▾</button>
+        <button id="btnWarnSummary" class="miniChip warn hidden" title="本波敵情預警（點擊看反制圖鑑）">⚠️</button>
+      </div>
+      <div class="subHudRight">
+        <button id="btnZoomCycle" class="camBtn" title="切換視野倍率">🔍 1.0x</button>
+        <button id="btnCamReset" class="camBtn" title="視野歸位">🔄</button>
+      </div>
     </div>
 
-    <!-- 右上縮放與視野控制 -->
-    <div id="camCtrl">
-      <button id="btnZoomCycle" class="camBtn" title="切換視野倍率">🔍 1.0x</button>
-      <button id="btnCamReset" class="camBtn" title="視野歸位">🔄</button>
+    <!-- 點擊「✨ 羈絆」才展開的輕量浮卡（預設隱藏） -->
+    <div id="bondPopover" class="miniPopover leftPop hidden"></div>
+
+    <!-- 點擊「⚙️」才展開的輕量設定浮卡（預設隱藏） -->
+    <div id="settingsPopover" class="miniPopover rightPop hidden">
+      <button id="btnSound" class="popRowBtn">🔊 音效：開啟</button>
+      <button id="btnShake" class="popRowBtn on">📳 震屏：開啟</button>
+      <button id="btnFps" class="popRowBtn">🔋 幀率：60 FPS</button>
     </div>
 
     <!-- 移動／調度模式提示條 -->
     <div id="moveBanner" class="moveBanner hidden">
-      <span id="moveBannerText">🔄 請點選要移動或互換的目標翡翠石座</span>
+      <span id="moveBannerText">🔄 請點選要移動或互換的目標石座</span>
       <button id="btnCancelMove" class="cancelMoveBtn">取消</button>
     </div>
 
@@ -123,8 +131,8 @@
   </div>
 </div>
 
-<script src="data.js?v=1.8"></script>
+<script src="data.js?v=1.8.1"></script>
 <script src="art.js?v=1.8"></script>
-<script src="game.js?v=1.8"></script>
+<script src="game.js?v=1.8.1"></script>
 </body>
 </html>

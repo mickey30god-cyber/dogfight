@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v1.8 — 核心引擎
+   犬關羽：墨影塔防 v1.8.1 — 核心引擎
    單一清晰長道 / 9座符文戰術位 / 跨角招式連攜(破甲+引雷+碎盾追擊) / 移動互換
    ========================================================= */
 (function () {
@@ -135,12 +135,12 @@
     canvas.height = Math.round(cam.viewH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const topSafe = cam.viewW <= 460 ? 74 : 48;
-    const botSafe = 66;
+    const topSafe = cam.viewW <= 520 ? 102 : 78;
+    const botSafe = 64;
     const availH = Math.max(200, cam.viewH - topSafe - botSafe);
     const fitW = cam.viewW / MAP_W;
-    const fitH = availH / (MAP_H * 0.88);
-    cam.baseScale = Math.min(fitW * 1.04, Math.max(fitW * 0.94, fitH));
+    const fitH = availH / (MAP_H * 0.90);
+    cam.baseScale = Math.min(fitW * 0.99, Math.max(fitW * 0.94, fitH));
     cam.scale = cam.baseScale * cam.zoom;
 
     if (resetView) {
@@ -1282,10 +1282,20 @@
   // HUD 與懸浮軍帳 UI
   // =========================================================
   function renderBondBar() {
-    const bar = document.getElementById("bondBar");
-    if (!bar) return;
-    bar.innerHTML = state.activeBonds
-      .map(b => `<span class="bondBadge ${b.gold ? "goldLink" : ""}">${b.text}</span>`).join("");
+    const btn = document.getElementById("btnBondSummary");
+    const pop = document.getElementById("bondPopover");
+    if (!btn || !pop) return;
+    const n = state.activeBonds.length;
+    if (n === 0) {
+      btn.classList.add("hidden");
+      pop.classList.add("hidden");
+      return;
+    }
+    btn.classList.remove("hidden");
+    const open = !pop.classList.contains("hidden");
+    btn.textContent = `✨ ${n}羈絆 ${open ? "▴" : "▾"}`;
+    pop.innerHTML = state.activeBonds
+      .map(b => `<div class="popBondItem ${b.gold ? "goldLink" : ""}">${b.text}</div>`).join("");
   }
 
   function updateHud() {
@@ -1298,28 +1308,32 @@
     const ep = document.getElementById("econPill");
     if (ep) {
       ep.textContent = state.leakedThisWave
-        ? `⚠️ 本波漏怪 · 息 +🍖${gain}/${cap}`
-        : `🔥 ${state.streak}連無傷 · 息 +🍖${gain}/${cap}`;
+        ? `⚠️ 漏怪 +🍖${gain}`
+        : `🔥${state.streak}連 +🍖${gain}`;
+      ep.dataset.cap = String(cap);
+      ep.dataset.gain = String(gain);
     }
 
-    const warnRow = document.getElementById("warnRow");
-    if (warnRow) {
-      const chips = [];
+    const wBtn = document.getElementById("btnWarnSummary");
+    if (wBtn) {
+      const icons = [];
       const nextWave = state.stage.waves[state.waveIdx];
       if (nextWave) {
         const types = new Set(nextWave.groups.map(g => g.t));
-        if (types.has("clipper")) chips.push(`<span class="warnChip" onclick="window.__openCodex()">✂️ 高物防(關羽破甲/雷/真傷)</span>`);
-        if (types.has("shield")) chips.push(`<span class="warnChip" onclick="window.__openCodex()">🛡️ 護盾球(趙雲碎盾→呂布追擊)</span>`);
-        if (types.has("assassin")) chips.push(`<span class="warnChip" onclick="window.__openCodex()">👻 隱形刺客(諸葛亮反隱)</span>`);
-        if (types.has("medic")) chips.push(`<span class="warnChip" onclick="window.__openCodex()">💉 強奶針筒(張飛封療/呂布狙殺)</span>`);
-        if (types.has("boss_dryer") || types.has("boss_clipper") || types.has("boss_vet")) {
-          chips.push(`<span class="warnChip" onclick="window.__openCodex()">👑 頭目狂暴警報！</span>`);
-        }
+        if (types.has("boss_dryer") || types.has("boss_clipper") || types.has("boss_vet")) icons.push("👑");
+        if (types.has("clipper")) icons.push("✂️");
+        if (types.has("shield")) icons.push("🛡️");
+        if (types.has("assassin")) icons.push("👻");
+        if (types.has("medic")) icons.push("💉");
       }
-      if (state.stageId === "bathhouse") {
-        chips.push(`<span class="warnChip terrain" onclick="window.__openCodex()">🫧 泡泡滑道 ⚡雷傷＆引雷+45%</span>`);
+      if (state.stageId === "bathhouse") icons.push("🫧");
+      if (icons.length) {
+        wBtn.classList.remove("hidden");
+        wBtn.classList.toggle("bath", state.stageId === "bathhouse");
+        wBtn.textContent = `⚠️ ${icons.join("")}`;
+      } else {
+        wBtn.classList.add("hidden");
       }
-      warnRow.innerHTML = chips.join("");
     }
 
     const btnSnack = document.getElementById("btnSnack");
@@ -1767,6 +1781,7 @@
   }, { passive: false });
 
   function handleMapTap(sx, sy) {
+    closePopovers();
     const w = screenToWorld(sx, sy);
     const hitR = Math.max(46, 30 / cam.scale);
     let best = null, bestD = hitR;
@@ -1804,17 +1819,48 @@
     if (state.drawerMode === "dps") closeDrawer();
     else openDpsDrawer();
   };
+  const bondPopover = document.getElementById("bondPopover");
+  const settingsPopover = document.getElementById("settingsPopover");
+  function closePopovers() {
+    if (bondPopover) bondPopover.classList.add("hidden");
+    if (settingsPopover) settingsPopover.classList.add("hidden");
+    renderBondBar();
+  }
+
+  document.getElementById("econPill").onclick = () => {
+    const { gain, cap } = calcInterestPreview();
+    showToast(`💰 本波結算利息 +🍖${gain}（上限 ${cap}，無傷連勝可提高上限至 100）`);
+  };
+  document.getElementById("btnBondSummary").onclick = (e) => {
+    e.stopPropagation();
+    if (settingsPopover) settingsPopover.classList.add("hidden");
+    if (bondPopover) bondPopover.classList.toggle("hidden");
+    renderBondBar();
+  };
+  document.getElementById("btnWarnSummary").onclick = () => {
+    closePopovers();
+    openCodexModal();
+  };
+  document.getElementById("btnSettings").onclick = (e) => {
+    e.stopPropagation();
+    if (bondPopover) bondPopover.classList.add("hidden");
+    if (settingsPopover) settingsPopover.classList.toggle("hidden");
+    renderBondBar();
+  };
+
   document.getElementById("btnSound").onclick = (e) => {
     state.soundEnabled = !state.soundEnabled;
-    e.currentTarget.textContent = state.soundEnabled ? "🔊" : "🔇";
+    e.currentTarget.textContent = state.soundEnabled ? "🔊 音效：開啟" : "🔇 音效：靜音";
+    e.currentTarget.classList.toggle("on", state.soundEnabled);
   };
   document.getElementById("btnShake").onclick = (e) => {
     state.shakeEnabled = !state.shakeEnabled;
+    e.currentTarget.textContent = state.shakeEnabled ? "📳 震屏：開啟" : "📳 震屏：關閉";
     e.currentTarget.classList.toggle("on", state.shakeEnabled);
   };
   document.getElementById("btnFps").onclick = (e) => {
     state.fps30 = !state.fps30;
-    e.currentTarget.textContent = state.fps30 ? "🔋30" : "🔋60";
+    e.currentTarget.textContent = state.fps30 ? "🔋 幀率：30 FPS (省電)" : "🔋 幀率：60 FPS";
     e.currentTarget.classList.toggle("on", state.fps30);
     resizeCanvas(false);
   };
