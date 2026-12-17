@@ -1,9 +1,9 @@
 /* =========================================================
-   犬關羽：墨影塔防 v1.9 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v2.0 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
-  const { MAP_W, MAP_H, RUNES, HEROES, ENEMIES } = window.TD_DATA;
+  const { MAP_W, MAP_H, HEROES, ENEMIES } = window.TD_DATA;
 
   const spriteCache = {};
   const thumbCache = {};
@@ -288,8 +288,9 @@ window.TD_ART = (function () {
     const isPrep = state.phase === "prep";
 
     ctx.save();
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
+    ctx.lineCap = "square";
+    ctx.lineJoin = "miter";
+    ctx.miterLimit = 4;
 
     // 深墨外輪廓（在明亮石板上一眼鎖定路線）
     ctx.globalAlpha = isPrep ? 0.68 : 0.36;
@@ -352,6 +353,16 @@ window.TD_ART = (function () {
         }
         acc += segLens[i];
       }
+    }
+
+    // 直角幾何轉角節點標記
+    ctx.globalAlpha = isPrep ? 0.85 : 0.45;
+    for (let i = 1; i < pts.length - 1; i++) {
+      ctx.fillStyle = "#ffe27d";
+      ctx.strokeStyle = "#182018";
+      ctx.lineWidth = 1.8;
+      ctx.fillRect(pts[i].x - 4.5, pts[i].y - 4.5, 9, 9);
+      ctx.strokeRect(pts[i].x - 4.5, pts[i].y - 4.5, 9, 9);
     }
 
     // 入口「敵」徽章
@@ -478,8 +489,7 @@ window.TD_ART = (function () {
         if (tower) { r = tower.effRange; isTrueSight = tower.canSeeStealth; }
         else if (state.previewHeroId) {
           const h = HEROES[state.previewHeroId];
-          const watchBonus = pad.rune === "watch" ? 1.22 : 1.0;
-          r = h.range * watchBonus;
+          r = h.range;
           isTrueSight = !!h.trueSight;
         }
         if (r > 0) {
@@ -493,7 +503,7 @@ window.TD_ART = (function () {
     ctx.restore();
   }
 
-  // 9座符文戰術石座（直接畫出專屬地形顏色、符文與標籤！）
+  // 自由佈陣翡翠石座（統一無角色限制，清爽高辨識）
   function drawPads(ctx, state, time) {
     const movingTower = state.movingTowerId ? state.towers.find(t => t.id === state.movingTowerId) : null;
 
@@ -501,71 +511,51 @@ window.TD_ART = (function () {
       const occupant = state.towers.find(t => t.padId === pad.id);
       const isSel = state.selectedPadId === pad.id;
       const isMoveCandidate = movingTower && movingTower.padId !== pad.id;
-      const rune = RUNES[pad.rune] || RUNES.normal;
 
       ctx.save();
       ctx.translate(pad.x, pad.y);
 
-      ctx.fillStyle = "rgba(15, 24, 18, 0.38)";
-      ctx.beginPath(); ctx.ellipse(0, 7, 37, 20, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "rgba(15, 24, 18, 0.34)";
+      ctx.beginPath(); ctx.ellipse(0, 6, 30, 16, 0, 0, Math.PI * 2); ctx.fill();
 
-      const grad = ctx.createRadialGradient(-6, -4, 4, 0, 0, 35);
+      const grad = ctx.createRadialGradient(-5, -3, 3, 0, 0, 29);
       if (isMoveCandidate) {
         grad.addColorStop(0, "#8fe6ff"); grad.addColorStop(1, "#1e6e8f");
       } else if (isSel) {
         grad.addColorStop(0, "#86ecc3"); grad.addColorStop(1, "#1e6e52");
-      } else if (pad.rune === "nexus") {
-        grad.addColorStop(0, "#ffe48f"); grad.addColorStop(1, "#a87618");
-      } else if (pad.rune === "lone") {
-        grad.addColorStop(0, "#ff99a2"); grad.addColorStop(1, "#8c242e");
-      } else if (pad.rune === "watch") {
-        grad.addColorStop(0, "#8fd3ff"); grad.addColorStop(1, "#1d5b8f");
-      } else if (pad.rune === "vanguard") {
-        grad.addColorStop(0, "#ffc280"); grad.addColorStop(1, "#9c4e12");
-      } else if (pad.rune === "choke") {
-        grad.addColorStop(0, "#f29a7c"); grad.addColorStop(1, "#7d2c19");
+      } else if (occupant) {
+        grad.addColorStop(0, "#50a884"); grad.addColorStop(1, "#1e5642");
       } else {
-        grad.addColorStop(0, "#62c49c"); grad.addColorStop(1, "#266b51");
+        grad.addColorStop(0, "#63c79e"); grad.addColorStop(1, "#25694f");
       }
       ctx.fillStyle = grad;
-      ctx.beginPath(); ctx.ellipse(0, 0, 35, 19, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = isMoveCandidate ? "#fff08a" : (isSel ? "#ffe57a" : rune.color);
-      ctx.lineWidth = (isSel || isMoveCandidate) ? 3.8 : 2.6;
+      ctx.beginPath(); ctx.ellipse(0, 0, 28, 15.5, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = isMoveCandidate ? "#fff08a" : (isSel ? "#ffe57a" : "#d9ab4e");
+      ctx.lineWidth = (isSel || isMoveCandidate) ? 3.2 : 2.1;
       ctx.stroke();
 
       if (isMoveCandidate) {
         const pulse = 0.5 + 0.5 * Math.sin(time * 6 + pad.id);
         ctx.strokeStyle = `rgba(140, 232, 255, ${0.55 + pulse * 0.45})`;
-        ctx.lineWidth = 3;
-        ctx.beginPath(); ctx.ellipse(0, 0, 42 + pulse * 5, 24 + pulse * 3, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = "#fff9d6"; ctx.font = "900 13px sans-serif";
+        ctx.lineWidth = 2.8;
+        ctx.beginPath(); ctx.ellipse(0, 0, 35 + pulse * 4, 20 + pulse * 2.5, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "#fff9d6"; ctx.font = "900 11.5px sans-serif";
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText(occupant ? "⇄ 互換" : "➔ 移此", 0, -1);
+        ctx.fillText(occupant ? "⇄互換" : "➔移此", 0, -0.5);
       } else if (!occupant) {
-        const pulse = 0.78 + 0.22 * Math.sin(time * 3.2 + pad.id);
+        const pulse = 0.72 + 0.28 * Math.sin(time * 3.2 + pad.id);
         ctx.globalAlpha = pulse;
         ctx.fillStyle = "#fffdf2";
-        ctx.font = "900 12.5px sans-serif";
+        ctx.font = "900 18px sans-serif";
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText(`${rune.icon}${rune.short}`, 0, -1);
-      }
-
-      // 空石座下方顯示迷你地形名（讓玩家不用點就看懂點位特色）
-      if (!occupant && !isMoveCandidate) {
-        ctx.globalAlpha = 0.9;
-        ctx.fillStyle = "rgba(18, 24, 18, 0.78)";
-        roundRect(ctx, -28, 17, 56, 15, 7); ctx.fill();
-        ctx.fillStyle = "#f9edd0";
-        ctx.font = "700 9.5px sans-serif";
-        ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText(pad.tag.slice(0, 4), 0, 24.5);
+        ctx.fillText("+", 0, -0.5);
       }
 
       if (isSel) {
         ctx.globalAlpha = 1;
-        ctx.strokeStyle = "#ffe57a"; ctx.lineWidth = 2.6;
-        ctx.setLineDash([8, 6]); ctx.lineDashOffset = -time * 28;
-        ctx.beginPath(); ctx.ellipse(0, 0, 44, 25, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = "#ffe57a"; ctx.lineWidth = 2.4;
+        ctx.setLineDash([7, 5]); ctx.lineDashOffset = -time * 28;
+        ctx.beginPath(); ctx.ellipse(0, 0, 37, 21, 0, 0, Math.PI * 2); ctx.stroke();
       }
       ctx.restore();
     }
@@ -573,7 +563,7 @@ window.TD_ART = (function () {
 
   function drawTower(ctx, t, state, time) {
     const sp = spriteCache[t.heroId];
-    const baseSize = 122 + (t.level - 1) * 6.5;
+    const baseSize = 112 + Math.min(9, t.level - 1) * 4.4;
     const bob = Math.sin(time * 3.4 + t.padId) * 2.5;
     const atkKick = t.atkAnim > 0 ? Math.sin(t.atkAnim * Math.PI) : 0;
     const lungeX = atkKick * 14 * t.facing;
@@ -617,11 +607,13 @@ window.TD_ART = (function () {
     ctx.restore();
 
     if (t.level >= 5) {
-      for (let i = 0; i < 3; i++) {
-        const ang = time * 3.2 + (i * Math.PI * 2) / 3;
+      const cnt = t.level >= 8 ? 5 : 3;
+      const bladeCol = t.level >= 10 ? "#ff6b78" : (t.level >= 8 ? "#ffe066" : "#7cf2c0");
+      for (let i = 0; i < cnt; i++) {
+        const ang = time * (t.level >= 8 ? 4.0 : 3.2) + (i * Math.PI * 2) / cnt;
         const bx = Math.cos(ang) * 46, by = -46 + Math.sin(ang) * 18;
         ctx.save(); ctx.translate(bx, by); ctx.rotate(ang + Math.PI / 2);
-        ctx.fillStyle = "#7cf2c0"; ctx.strokeStyle = "#194a38"; ctx.lineWidth = 1.5;
+        ctx.fillStyle = bladeCol; ctx.strokeStyle = "#194a38"; ctx.lineWidth = 1.5;
         ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(5, 4); ctx.lineTo(0, 10); ctx.lineTo(-5, 4); ctx.closePath();
         ctx.fill(); ctx.stroke(); ctx.restore();
       }
@@ -630,9 +622,9 @@ window.TD_ART = (function () {
     const badgeY = -baseSize + 14;
     ctx.fillStyle = "rgba(22, 32, 25, 0.88)";
     roundRect(ctx, -23, badgeY - 10, 46, 18, 9); ctx.fill();
-    ctx.strokeStyle = t.level >= 5 ? "#ffe066" : "#d4a13e";
-    ctx.lineWidth = 1.4; ctx.stroke();
-    ctx.fillStyle = t.level >= 5 ? "#ffe57a" : "#fff5db";
+    ctx.strokeStyle = t.level >= 10 ? "#ff6b78" : (t.level >= 8 ? "#ffe066" : (t.level >= 5 ? "#7cf2c0" : "#d4a13e"));
+    ctx.lineWidth = t.level >= 8 ? 2.0 : 1.4; ctx.stroke();
+    ctx.fillStyle = t.level >= 10 ? "#ffb3ba" : (t.level >= 8 ? "#ffe57a" : "#fff5db");
     ctx.font = "900 10.5px sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText(`Lv.${t.level}`, 0, badgeY - 0.5);

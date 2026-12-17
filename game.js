@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v1.9 — 極簡清晰介面 × RO 怪物掉卡雙卡槽
+   犬關羽：墨影塔防 v2.0 — 極簡清晰介面 × RO 怪物掉卡雙卡槽
    ========================================================= */
 (function () {
   window.onerror = function (msg, url, line) {
@@ -12,10 +12,10 @@
 
   const DATA = window.TD_DATA;
   const ART = window.TD_ART;
-  const { MAP_W, MAP_H, ECON, RUNES, CARDS, HEROES, FORGE_ITEMS, ENEMIES, STAGES } = DATA;
+  const { MAP_W, MAP_H, ECON, EXP_TABLE, CARDS, HEROES, FORGE_ITEMS, ENEMIES, STAGES } = DATA;
 
-  const SAVE_KEY = "dogGuanyu_run_v19";
-  const CAMP_KEY = "dogGuanyu_campaign_v19";
+  const SAVE_KEY = "dogGuanyu_run_v20";
+  const CAMP_KEY = "dogGuanyu_campaign_v20";
 
   const canvas = document.getElementById("gameCanvas");
   const ctx = canvas.getContext("2d");
@@ -253,7 +253,7 @@
     autoSave();
     showToast(other
       ? `⇄ ${HEROES[mover.heroId].name} ⇄ ${HEROES[other.heroId].name}`
-      : `🔄 ${HEROES[mover.heroId].name} → ${newPad.tag}`
+      : `🔄 ${HEROES[mover.heroId].name} → #${newPad.id + 1}石座`
     );
   }
 
@@ -288,7 +288,7 @@
 
   function makeSerializableState() {
     return {
-      v: 19,
+      v: 20,
       stageId: state.stageId,
       gold: Math.floor(state.gold),
       hp: state.hp,
@@ -299,7 +299,7 @@
       towers: state.towers.map(t => ({
         padId: t.padId, heroId: t.heroId, level: t.level, branch: t.branch,
         targetMode: t.targetMode, forge: { ...t.forge }, cards: [...t.cards],
-        spent: t.spent, fought: t.fought, totalDmg: Math.round(t.totalDmg), kills: t.kills
+        exp: Math.round(t.exp || 0), spent: t.spent, fought: t.fought, totalDmg: Math.round(t.totalDmg), kills: t.kills
       }))
     };
   }
@@ -346,12 +346,12 @@
 
   function exportSaveCode() {
     const snap = state.phase === "battle" && state.waveSnapshot ? state.waveSnapshot : makeSerializableState();
-    return "DG19-" + btoa(unescape(encodeURIComponent(JSON.stringify(snap))));
+    return "DG20-" + btoa(unescape(encodeURIComponent(JSON.stringify(snap))));
   }
 
   function importSaveCode(code) {
     try {
-      const clean = code.trim().replace(/^DG1[6-9]-/, "");
+      const clean = code.trim().replace(/^DG(?:1[6-9]|20)-/, "");
       const obj = JSON.parse(decodeURIComponent(escape(atob(clean))));
       if (applySerializableState(obj)) {
         autoSave(); showToast("💾 存檔讀取成功！"); return true;
@@ -380,6 +380,7 @@
       id: state.nextEntityId++,
       padId: pad.id, x: pad.x, y: pad.y, heroId,
       level: restore ? restore.level : 1,
+      exp: restore ? (restore.exp || 0) : 0,
       branch: restore ? restore.branch : null,
       targetMode: restore ? (restore.targetMode || "first") : (heroId === "lubu" ? "special" : "first"),
       forge: restore ? { ...restore.forge } : { str: 0, agi: 0, luk: 0, eye: 0 },
@@ -447,10 +448,9 @@
 
     for (const t of towers) {
       if (t.heroId === "liubei") {
-        const pad = state.stage.pads[t.padId];
-        const nexusMult = pad && pad.rune === "nexus" ? 1.25 : 1.0;
-        const brMult = t.branch === "A" ? 1.15 : 1.0;
-        t.effAuraRange = HEROES.liubei.range * nexusMult * brMult;
+        const brMult = t.branch === "A" ? 1.18 : 1.0;
+        const lvRange = 1 + (t.level - 1) * 0.03;
+        t.effAuraRange = HEROES.liubei.range * brMult * lvRange;
       }
     }
 
@@ -513,30 +513,23 @@
 
     for (const t of towers) {
       const h = HEROES[t.heroId];
-      const pad = state.stage.pads[t.padId];
-      const runeId = pad ? pad.rune : "normal";
       const buffs = [];
-
-      const lvMult = 1 + (t.level - 1) * 0.30;
+      // Lv.1 -> Lv.10 成長曲線（單核練高階可化身武聖戰神！）
+      const lvMult = 1 + (t.level - 1) * 0.28 + (t.level >= 8 ? 0.35 : 0) + (t.level >= 10 ? 0.55 : 0);
       let dmg = h.dmg * lvMult * (1 + t.forge.str * 0.18);
-      let rate = h.rate * (1 + (t.level - 1) * 0.06) * (1 + t.forge.agi * 0.14);
+      let rate = h.rate * (1 + (t.level - 1) * 0.07 + (t.level >= 8 ? 0.12 : 0)) * (1 + t.forge.agi * 0.14);
       let range = h.range * (1 + (t.level - 1) * 0.03) * (1 + t.forge.eye * 0.11);
-      let crit = h.crit + t.forge.luk * 0.07;
-      let critMult = 1.9 + t.forge.luk * 0.18;
+      let crit = h.crit + (t.level - 1) * 0.015 + t.forge.luk * 0.07;
+      let critMult = 1.9 + (t.level >= 10 ? 0.45 : 0) + t.forge.luk * 0.18;
       let armorBreak = h.armorBreak || 0;
-      let canSee = !!h.trueSight || t.forge.eye >= 2;
+      let canSee = !!h.trueSight || t.forge.eye >= 2 || t.level >= 10;
       let execPct = h.executePct || 0;
       let shieldBonusMult = 1.0;
       let chokeMult = 1.0;
       let cardArmorPen = 0, cardSlow = 0, cardAntiHeal = 0;
 
-      // 符文加成（簡短標籤）
-      if (runeId === "vanguard") { shieldBonusMult += 0.35; armorBreak = Math.min(0.85, armorBreak + 0.15); buffs.push({ cls: "", text: "⚔️破陣+35%" }); }
-      else if (runeId === "watch") { range *= 1.22; buffs.push({ cls: "blue", text: "👁️程+22%" }); }
-      else if (runeId === "swift") { rate *= 1.18; buffs.push({ cls: "jade", text: "💨速+18%" }); }
-      else if (runeId === "nexus") { rate *= 1.12; buffs.push({ cls: "", text: "✨聚靈" }); }
-      else if (runeId === "lone") { critMult += 0.35; buffs.push({ cls: "red", text: "🔥暴傷+35%" }); }
-      else if (runeId === "choke") { chokeMult = 1.25; buffs.push({ cls: "red", text: "💥咽喉+25%" }); }
+      if (t.level >= 10) buffs.push({ cls: "red", text: "👑無雙滿級" });
+      else if (t.level >= 8) buffs.push({ cls: "", text: "🌟武聖真氣" });
 
       // RO 雙卡槽裝備加成！
       for (const cid of t.cards) {
@@ -863,6 +856,33 @@
     tower.recentHits.push({ t: state.time, dmg: amount });
   }
 
+  function getUpgradeCost(tower) {
+    if (tower.level >= ECON.maxLevel) return 0;
+    const h = HEROES[tower.heroId];
+    const full = Math.round(h.cost * (0.75 + tower.level * 0.48));
+    const need = EXP_TABLE[tower.level] || 999999;
+    const ratio = Math.min(0.85, (tower.exp || 0) / need);
+    return Math.max(15, Math.round(full * (1 - ratio * 0.75)));
+  }
+
+  function grantHeroExp(tower, amount) {
+    if (!tower || amount <= 0 || tower.level >= ECON.maxLevel) return;
+    tower.exp = (tower.exp || 0) + amount;
+    let leveled = false;
+    while (tower.level < ECON.maxLevel && tower.exp >= EXP_TABLE[tower.level]) {
+      tower.exp -= EXP_TABLE[tower.level];
+      tower.level++;
+      leveled = true;
+    }
+    if (leveled) {
+      recalcBondsAndStats();
+      playSfx("build");
+      addRing(tower.x, tower.y, 76, "#ffe066", 4.5);
+      addFloatText(tower.x, tower.y - 108, `⬆️ Lv.${tower.level}!`, "#ffe66d", 17, true);
+      if (state.drawerMode === "pad" && state.selectedPadId === tower.padId) renderDrawer();
+    }
+  }
+
   function killEnemy(e, killer) {
     if (e.dead) return;
     e.dead = true;
@@ -871,16 +891,26 @@
 
     const def = ENEMIES[e.type];
     let reward = def.gold;
+    const baseExp = def.exp || 10;
     for (const lb of state.towers) {
       if (lb.heroId === "liubei" && Math.hypot(lb.x - e.x, lb.y - e.y) <= lb.effAuraRange) {
-        reward += lb.branch === "B" ? 8 : 4;
+        reward += lb.branch === "B" ? 6 : 3;
+        if (!killer || lb.id !== killer.id) grantHeroExp(lb, Math.round(baseExp * 0.35));
+      }
+    }
+    if (killer) {
+      grantHeroExp(killer, baseExp);
+      for (const ally of state.towers) {
+        if (ally.id !== killer.id && Math.hypot(ally.x - e.x, ally.y - e.y) <= 210) {
+          grantHeroExp(ally, Math.round(baseExp * 0.25));
+        }
       }
     }
     state.gold += reward;
     addFloatText(e.x, e.y - 30, `+🍖${reward}`, "#ffdf6e", 13, false);
     addSparks(e.x, e.y - 28, def.boss ? "#ff8844" : "#f6c95b", def.boss ? 24 : 8);
 
-    // v1.9 RO 怪物掉卡判定！
+    // v2.0 RO 怪物掉卡判定！
     if (def.dropCard && CARDS[def.dropCard] && Math.random() < (def.dropRate || 0)) {
       const card = CARDS[def.dropCard];
       state.cardBag.push(card.id);
@@ -927,7 +957,7 @@
 
     if (t.heroId === "guanyu") {
       const isDragon = t.atkCount % 3 === 0;
-      const rad = (h.splash + (t.branch === "B" ? 22 : 0)) * (isDragon ? 1.32 : 1.0);
+      const rad = (h.splash + (t.branch === "B" ? 22 : 0) + (t.level >= 8 ? 24 : 0)) * (isDragon ? 1.32 : 1.0);
       state.skillFx.push({ kind: "crescent", x: target.x, y: target.y - 26, angle: aimAngle, radius: rad * 0.72, dragon: isDragon, life: 0.30, maxLife: 0.30 });
       for (const e of state.enemies) {
         if (e.dead) continue;
@@ -952,7 +982,7 @@
       else { t.rampTargetId = target.id; t.rampStacks = 0; }
       const distToTgt = Math.hypot(target.x - t.x, (target.y - 28) - (t.y - 44));
       state.skillFx.push({ kind: "spearThrust", x: t.x, y: t.y - 44, angle: aimAngle, len: Math.max(90, distToTgt + 48), life: 0.18, maxLife: 0.18 });
-      const maxPierce = (h.pierce || 3) + (t.branch === "A" ? 2 : 0);
+      const maxPierce = (h.pierce || 3) + (t.branch === "A" ? 2 : 0) + (t.level >= 8 ? 2 : 0);
       let hitCount = 0;
       const ux = Math.cos(aimAngle), uy = Math.sin(aimAngle);
       for (const e of state.enemies) {
@@ -995,7 +1025,7 @@
     }
 
     if (t.heroId === "zhuge") {
-      const maxChain = h.chain + (t.branch === "A" ? 2 : 0);
+      const maxChain = h.chain + (t.branch === "A" ? 2 : 0) + (t.level >= 8 ? 2 : 0);
       const hitSet = new Set();
       let cur = target, prevX = t.x, prevY = t.y - 48;
       for (let i = 0; i < maxChain && cur; i++) {
@@ -1374,13 +1404,12 @@
 
     const pad = state.stage.pads[state.selectedPadId];
     if (!pad) return;
-    const rune = RUNES[pad.rune] || RUNES.normal;
     const tower = state.towers.find(t => t.padId === pad.id);
 
-    // 1. 空石座：極簡選角（零廢話，只有數值＋1行連攜）
+    // 1. 空石座：完全自由部署（不限角色、可多英雄也可單核練等）
     if (!tower) {
-      drawerTitle.textContent = `${rune.icon} ${pad.tag}`;
-      drawerSub.textContent = rune.stat;
+      drawerTitle.textContent = `部署犬將 · #${pad.id + 1}`;
+      drawerSub.textContent = "自由點位｜可單核練至Lv.10或多將成軍";
 
       const prevHero = HEROES[state.previewHeroId] || HEROES.guanyu;
       drawerBody.innerHTML = `
@@ -1429,14 +1458,19 @@
       return;
     }
 
-    // 2. 已部署犬將：極簡總覽 + RO 武器雙卡槽 + 單行索敵 + 單行鍛煉
+    // 2. 已部署犬將：極簡總覽 + EXP 實戰升等條 + RO 武器雙卡槽
     const h = HEROES[tower.heroId];
-    const upCost = tower.level < 5 ? Math.round(h.cost * (0.85 + tower.level * 0.52)) : 0;
+    const upCost = getUpgradeCost(tower);
+    const needExp = EXP_TABLE[tower.level] || 999999;
+    const expPct = tower.level >= ECON.maxLevel ? 100 : Math.min(100, Math.round(((tower.exp || 0) / needExp) * 100));
+    const expHtml = tower.level >= ECON.maxLevel
+      ? `<div class="expWrap"><div class="expBarTrack"><div class="expBarFill" style="width:100%"></div></div><span class="expTxt">MAX Lv.10</span></div>`
+      : `<div class="expWrap"><div class="expBarTrack"><div class="expBarFill" style="width:${expPct}%"></div></div><span class="expTxt">EXP ${Math.round(tower.exp || 0)}/${needExp}</span></div>`;
     const refundGold = Math.round(tower.spent * (!tower.fought ? 1.0 : 0.8));
     const moveText = state.phase === "prep" ? "🔄 移位" : `🔄 🍖${ECON.moveCostBattle}`;
 
     drawerTitle.textContent = `${h.fullName} Lv.${tower.level}`;
-    drawerSub.textContent = `${rune.icon} ${pad.tag} · ${h.combo}`;
+    drawerSub.textContent = `#${pad.id + 1}石座 · ${h.combo}`;
 
     const buffsHtml = tower.buffs.length
       ? `<div class="buffList">${tower.buffs.map(b => `<span class="buffChip ${b.cls}">${b.text}</span>`).join("")}</div>`
@@ -1518,14 +1552,15 @@
             <div class="statPill"><span>射程</span>🎯${Math.round(tower.effRange)}</div>
             <div class="statPill"><span>暴擊</span>💥${Math.round(tower.effCrit * 100)}%</div>
           </div>
+          ${expHtml}
           ${buffsHtml}
         </div>
       </div>
 
       <div class="actionRow3">
-        ${tower.level < 5
+        ${tower.level < ECON.maxLevel
           ? `<button id="btnUpgrade" class="primaryBtn" ${state.gold < upCost ? "disabled" : ""}>⬆️ Lv.${tower.level + 1} 🍖${upCost}</button>`
-          : `<button class="primaryBtn" disabled>✨ 滿級</button>`}
+          : `<button class="primaryBtn" disabled>👑 Lv.10</button>`}
         <button id="btnMoveTower" class="primaryBtn moveBtn">${moveText}</button>
         <button id="btnSell" class="primaryBtn danger">♻️ +🍖${refundGold}</button>
       </div>
@@ -1564,8 +1599,8 @@
     const bUp = document.getElementById("btnUpgrade");
     if (bUp) {
       bUp.onclick = () => {
-        if (state.gold < upCost || tower.level >= 5) return;
-        state.gold -= upCost; tower.spent += upCost; tower.level++;
+        if (state.gold < upCost || tower.level >= ECON.maxLevel) return;
+        state.gold -= upCost; tower.spent += upCost; tower.exp = 0; tower.level++;
         recalcBondsAndStats(); playSfx("build");
         addRing(tower.x, tower.y, 72, "#ffe066", 4);
         updateHud(); renderDrawer(); autoSave();
@@ -1968,7 +2003,7 @@
     const raw = localStorage.getItem(SAVE_KEY);
     if (raw) {
       const obj = JSON.parse(raw);
-      if (obj && obj.v === 19) loaded = applySerializableState(obj);
+      if (obj && obj.v === 20) loaded = applySerializableState(obj);
     }
   } catch (e) {}
   if (!loaded) startStage("courtyard", true);
