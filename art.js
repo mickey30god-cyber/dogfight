@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v3.3 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v3.5 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -511,68 +511,90 @@ window.TD_ART = (function () {
     }
   }
 
+  // v3.5 無框、小巧、去背武將「吼出來」招式提示（絕不擋場、沒有對話框！）
   function drawCutInBanner(ctx, ci, viewW, viewH) {
     const p = 1 - ci.life / ci.maxLife;
-    const enter = Math.min(1, p / 0.16);
-    const exit = p > 0.78 ? Math.max(0, 1 - (p - 0.78) / 0.22) : 1;
+    const enter = Math.min(1, p / 0.14);
+    const exit = p > 0.72 ? Math.max(0, 1 - (p - 0.72) / 0.28) : 1;
     const alpha = enter * exit;
     if (alpha <= 0.01) return;
 
-    const bh = Math.min(72, Math.max(54, viewH * 0.085));
-    const by = Math.max(54, viewH * 0.13);
-    const slideX = (1 - enter) * -90 + (1 - exit) * 90;
+    // 停在畫面左上方小巧區塊（完全不佔中路戰場！）
+    const baseX = Math.max(48, Math.min(76, viewW * 0.15));
+    const baseY = Math.max(76, Math.min(104, viewH * 0.11));
+    const popScale = enter < 1 ? (0.65 + 0.45 * Math.sin(enter * Math.PI * 0.65)) : 1.0;
+    // 吼叫微震（只動頭像與文字，螢幕絕不震動）
+    const roarVib = p < 0.35 ? Math.sin(p * 85) * 2.2 * (1 - p / 0.35) : 0;
 
     ctx.save();
     ctx.globalAlpha = alpha;
-    ctx.translate(slideX, 0);
 
-    // 水墨斜切底帶
-    const bg = ctx.createLinearGradient(0, by, viewW, by);
-    bg.addColorStop(0, "rgba(12, 16, 14, 0.0)");
-    bg.addColorStop(0.12, "rgba(14, 20, 16, 0.88)");
-    bg.addColorStop(0.5, "rgba(26, 22, 16, 0.94)");
-    bg.addColorStop(0.88, "rgba(14, 20, 16, 0.88)");
-    bg.addColorStop(1, "rgba(12, 16, 14, 0.0)");
-    ctx.fillStyle = bg;
-    ctx.fillRect(0, by, viewW, bh);
+    // 1. 背後柔和放射氣勢光線（無方框、無邊線）
+    drawGlow(ctx, baseX, baseY, 48, ci.color || "#f6c95b", alpha * 0.48);
+    ctx.save();
+    ctx.translate(baseX, baseY);
+    ctx.globalCompositeOperation = "lighter";
+    ctx.strokeStyle = ci.color || "#ffe066";
+    for (let i = 0; i < 8; i++) {
+      const a = -0.75 + i * 0.22;
+      const r1 = 22 + (i % 2) * 8;
+      const r2 = 44 + (i % 3) * 14 + p * 12;
+      ctx.globalAlpha = alpha * (0.25 + (i % 2) * 0.2);
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
+      ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
+      ctx.stroke();
+    }
+    ctx.restore();
 
-    // 上下流金邊線
-    const goldG = ctx.createLinearGradient(0, by, viewW, by);
-    goldG.addColorStop(0, "rgba(246, 201, 91, 0)");
-    goldG.addColorStop(0.2, "#ffe58a");
-    goldG.addColorStop(0.5, "#ffffff");
-    goldG.addColorStop(0.8, "#ffe58a");
-    goldG.addColorStop(1, "rgba(246, 201, 91, 0)");
-    ctx.fillStyle = goldG;
-    ctx.fillRect(0, by, viewW, 2.5);
-    ctx.fillRect(0, by + bh - 2.5, viewW, 2.5);
-
-    // 英雄頭像＋光暈
-    const cx = viewW * 0.5;
+    // 2. 純去背武將頭像探出吼招（已經過 processCutout 去背！）
     const sp = spriteCache[ci.heroId];
-    const iconX = Math.max(46, cx - 120);
-    drawGlow(ctx, iconX, by + bh / 2, bh * 0.72, ci.color || "#f6c95b", 0.55);
     if (sp && sp.ready && sp.img) {
       const iw = sp.img.naturalWidth || sp.img.width || 100;
       const ih = sp.img.naturalHeight || sp.img.height || 100;
-      const sc = (bh * 1.15) / Math.max(iw, ih);
+      const targetSz = 66;
+      const sc = (targetSz / Math.max(iw, ih)) * popScale;
       const dw = iw * sc, dh = ih * sc;
-      ctx.drawImage(sp.img, iconX - dw / 2, by + bh / 2 - dh / 2, dw, dh);
+      ctx.save();
+      ctx.translate(baseX + roarVib, baseY + roarVib * 0.5);
+      ctx.rotate(-0.08 + roarVib * 0.012);
+      ctx.drawImage(sp.img, -dw / 2, -dh / 2, dw, dh);
+      ctx.restore();
     }
 
-    // 招式大字
-    ctx.textAlign = "center";
+    // 3. 旁邊直接浮出斜向書法喊招大字（無底盒、像從嘴邊吼出來！）
+    const txtX = baseX + 34 + (1 - enter) * -18 + roarVib;
+    const txtY = baseY - 2;
+    ctx.save();
+    ctx.translate(txtX, txtY);
+    ctx.rotate(-0.05);
+    ctx.textAlign = "left";
     ctx.textBaseline = "middle";
-    ctx.font = `900 ${Math.round(bh * 0.42)}px sans-serif`;
-    ctx.lineWidth = 5;
-    ctx.strokeStyle = "rgba(16, 14, 10, 0.92)";
-    ctx.strokeText(`⚡ ${ci.name}`, cx + 18, by + bh * 0.42);
-    ctx.fillStyle = "#ffe88a";
-    ctx.fillText(`⚡ ${ci.name}`, cx + 18, by + bh * 0.42);
 
-    ctx.font = `800 ${Math.round(bh * 0.21)}px sans-serif`;
-    ctx.fillStyle = "#e6f0e4";
-    ctx.fillText(ci.sub || "無雙奧義發動", cx + 18, by + bh * 0.78);
+    // 淡墨筆刷飛白光暈（純文字襯底，絕非方框）
+    const swG = ctx.createLinearGradient(0, 0, 145, 0);
+    swG.addColorStop(0, "rgba(18, 16, 12, 0.58)");
+    swG.addColorStop(0.7, "rgba(18, 16, 12, 0.22)");
+    swG.addColorStop(1, "rgba(18, 16, 12, 0)");
+    ctx.fillStyle = swG;
+    ctx.beginPath();
+    ctx.ellipse(62, 2, 74, 15, -0.02, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.font = "900 20px sans-serif";
+    ctx.lineWidth = 5;
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "rgba(18, 12, 8, 0.94)";
+    ctx.strokeText(`${ci.name}！`, 0, 0);
+
+    const tg = ctx.createLinearGradient(0, -11, 0, 11);
+    tg.addColorStop(0, "#ffffff");
+    tg.addColorStop(0.45, "#ffe57f");
+    tg.addColorStop(1, "#ff9e3d");
+    ctx.fillStyle = tg;
+    ctx.fillText(`${ci.name}！`, 0, 0);
+    ctx.restore();
 
     ctx.restore();
   }
@@ -940,42 +962,76 @@ window.TD_ART = (function () {
       ctx.beginPath(); ctx.ellipse(0, 0, 44 + Math.sin(time * 12) * 3, 25, 0, 0, Math.PI * 2); ctx.stroke();
     }
 
-    // v3.2 等級進化光環：Lv.2翠綠 / Lv.4碧青雙環 / Lv.7輝金陣法 / Lv.10無雙赤金神環
-    if (t.level >= 2) {
-      const lv = t.level;
-      const haloR = 36 + Math.min(9, lv - 1) * 3.2;
-      const pulse = 0.5 + 0.5 * Math.sin(time * (lv >= 7 ? 5 : 3.2) + t.padId);
-      const colMain = lv >= 10 ? "rgba(255, 92, 108, 0.42)"
-        : lv >= 7 ? "rgba(255, 216, 88, 0.40)"
-        : lv >= 4 ? "rgba(72, 208, 255, 0.34)"
-        : "rgba(78, 222, 152, 0.28)";
-      const colRing = lv >= 10 ? "#ff808e"
-        : lv >= 7 ? "#ffe066"
-        : lv >= 4 ? "#6ee2ff"
-        : "#68f0aa";
-      const aura = ctx.createRadialGradient(0, -28, 6, 0, -28, haloR + 18);
-      aura.addColorStop(0, colMain);
-      aura.addColorStop(1, "rgba(0, 0, 0, 0)");
-      ctx.fillStyle = aura;
-      ctx.beginPath(); ctx.arc(0, -28, haloR + 18, 0, Math.PI * 2); ctx.fill();
+    // v3.5 質感升級：柔和流光地面法陣 + 真 2.5D 前後景流光靈火（徹底拿掉粗糙虛線圈與菱形片！）
+    const lv = t.level;
+    const isHigh = lv >= 2;
+    const haloCol = lv >= 10 ? "#ff687a" : lv >= 7 ? "#ffd859" : lv >= 4 ? "#5cd8ff" : "#5ef0a8";
+    const haloR = 32 + Math.min(9, lv - 1) * 2.6;
 
-      // 腳底旋轉等級光環
+    // 1. 柔和地面法陣（多層淡流光弧，在角色身後）
+    if (isHigh) {
+      const pulse = 0.5 + 0.5 * Math.sin(time * (lv >= 7 ? 4.2 : 2.8) + t.padId);
+      drawGlow(ctx, 0, -4, haloR * 1.15, haloCol, 0.20 + pulse * 0.12);
+
       ctx.save();
-      ctx.scale(1, 0.56);
-      ctx.rotate(time * (lv >= 10 ? 2.2 : 1.2) + t.padId);
-      ctx.strokeStyle = colRing;
-      ctx.globalAlpha = 0.65 + pulse * 0.3;
-      ctx.lineWidth = lv >= 7 ? 3.2 : 2.2;
-      ctx.setLineDash(lv >= 7 ? [14, 8] : [10, 8]);
-      ctx.beginPath(); ctx.arc(0, 0, haloR, 0, Math.PI * 2); ctx.stroke();
-      if (lv >= 4) {
-        ctx.lineWidth = 1.6;
-        ctx.setLineDash([]);
-        ctx.globalAlpha = 0.42 + pulse * 0.25;
-        ctx.beginPath(); ctx.arc(0, 0, haloR - 7, 0, Math.PI * 2); ctx.stroke();
+      ctx.scale(1, 0.54);
+      ctx.globalCompositeOperation = "lighter";
+      // 柔和內光圈
+      ctx.strokeStyle = haloCol;
+      ctx.globalAlpha = 0.34 + pulse * 0.16;
+      ctx.lineWidth = 2.0;
+      ctx.beginPath(); ctx.arc(0, 0, haloR * 0.78, 0, Math.PI * 2); ctx.stroke();
+
+      // 兩段漸隱弧光慢速流動（像網遊精細法陣，而非粗糙虛線！）
+      const arcRot = time * (lv >= 10 ? 1.8 : 1.0) + t.padId;
+      for (let k = 0; k < 2; k++) {
+        const a0 = arcRot + k * Math.PI;
+        ctx.strokeStyle = haloCol;
+        ctx.globalAlpha = 0.65 + pulse * 0.2;
+        ctx.lineWidth = lv >= 7 ? 3.0 : 2.2;
+        ctx.lineCap = "round";
+        ctx.beginPath(); ctx.arc(0, 0, haloR, a0, a0 + 1.35); ctx.stroke();
+        // 弧頭白熱亮點
+        const hx = Math.cos(a0 + 1.35) * haloR, hy = Math.sin(a0 + 1.35) * haloR;
+        ctx.fillStyle = "#ffffff";
+        ctx.globalAlpha = 0.85;
+        ctx.beginPath(); ctx.arc(hx, hy, 2.8, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }
+
+    // 2. 預計算 2.5D 環繞靈火（帶弧形流光拖尾，分前後景遮擋角色！）
+    const wispCnt = lv >= 10 ? 3 : (lv >= 5 || (t.weaponTier || 0) >= 3 ? 2 : 0);
+    const drawWisps = (frontHalf) => {
+      if (wispCnt <= 0) return;
+      const wSpd = lv >= 8 ? 2.4 : 1.8;
+      const rx = 38 + Math.min(8, lv - 4) * 1.8;
+      const ry = 13;
+      const cy = -baseSize * 0.44;
+      ctx.save();
+      ctx.globalCompositeOperation = "lighter";
+      for (let i = 0; i < wispCnt; i++) {
+        const ang = time * wSpd + (i * Math.PI * 2) / wispCnt + t.padId;
+        const isFront = Math.sin(ang) >= 0;
+        if (isFront !== frontHalf) continue;
+        // 繪製漸細弧光拖尾（6 段）
+        for (let s = 5; s >= 0; s--) {
+          const sa = ang - s * 0.16;
+          const sx = Math.cos(sa) * rx;
+          const sy = cy + Math.sin(sa) * ry + Math.sin(sa * 2) * 3;
+          const frac = (6 - s) / 6;
+          ctx.globalAlpha = frac * (frontHalf ? 0.85 : 0.45);
+          ctx.fillStyle = s === 0 ? "#ffffff" : haloCol;
+          ctx.beginPath();
+          ctx.arc(sx, sy, (s === 0 ? 4.2 : 3.2 * frac), 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      ctx.restore();
+    };
+
+    // 繪製背後半圈靈火
+    drawWisps(false);
 
     // 2.5D 動態地面影子（躍起越高影子越收縮，立體感瞬間出來）
     const shScale = Math.max(0.55, 1 + jumpY / 60);
@@ -1014,34 +1070,23 @@ window.TD_ART = (function () {
     }
     ctx.restore();
 
-    // Lv.4+ 上升靈氣微粒（網遊高階強化氛圍）
-    if (t.level >= 4) {
-      const moteCnt = t.level >= 10 ? 7 : (t.level >= 7 ? 5 : 3);
-      const moteCol = t.level >= 10 ? "#ff7a88" : (t.level >= 7 ? "#ffe066" : "#6ee2ff");
+    // 繪製前景半圈靈火（真正從身體前方掠過！）
+    drawWisps(true);
+
+    // Lv.4+ 柔和上升星屑微粒
+    if (lv >= 4) {
+      const moteCnt = lv >= 10 ? 6 : (lv >= 7 ? 4 : 2);
       ctx.save();
       ctx.globalCompositeOperation = "lighter";
       for (let m = 0; m < moteCnt; m++) {
-        const prog = ((time * 0.85 + m / moteCnt + t.padId * 0.17) % 1);
-        const mx = Math.sin(prog * 6 + m * 2.1) * 26;
+        const prog = ((time * 0.78 + m / moteCnt + t.padId * 0.17) % 1);
+        const mx = Math.sin(prog * 5 + m * 2.1) * 24;
         const my = -8 - prog * (baseSize * 0.85);
-        ctx.globalAlpha = Math.sin(prog * Math.PI) * 0.85;
-        ctx.fillStyle = moteCol;
-        ctx.beginPath(); ctx.arc(mx, my, 2.2 + (m % 2), 0, Math.PI * 2); ctx.fill();
+        ctx.globalAlpha = Math.sin(prog * Math.PI) * 0.78;
+        ctx.fillStyle = haloCol;
+        ctx.beginPath(); ctx.arc(mx, my, 2.0 + (m % 2), 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
-    }
-
-    if (t.level >= 5 || (t.weaponTier || 0) >= 3) {
-      const cnt = t.level >= 8 ? 5 : 3;
-      const bladeCol = t.level >= 10 ? "#ff6b78" : (t.level >= 8 ? "#ffe066" : "#7cf2c0");
-      for (let i = 0; i < cnt; i++) {
-        const ang = time * (t.level >= 8 ? 4.0 : 3.2) + (i * Math.PI * 2) / cnt;
-        const bx = Math.cos(ang) * 46, by = -46 + Math.sin(ang) * 18;
-        ctx.save(); ctx.translate(bx, by); ctx.rotate(ang + Math.PI / 2);
-        ctx.fillStyle = bladeCol; ctx.strokeStyle = "#194a38"; ctx.lineWidth = 1.5;
-        ctx.beginPath(); ctx.moveTo(0, -10); ctx.lineTo(5, 4); ctx.lineTo(0, 10); ctx.lineTo(-5, 4); ctx.closePath();
-        ctx.fill(); ctx.stroke(); ctx.restore();
-      }
     }
 
     const badgeY = -baseSize + 14;
@@ -1077,7 +1122,7 @@ window.TD_ART = (function () {
       const bounce = Math.sin(time * 7) * 4;
       ctx.font = "18px sans-serif";
       ctx.fillText("🌟", 0, badgeY - 34 + bounce);
-    } else if (ragePct >= 1 && !state.autoUlt) {
+    } else if (ragePct >= 1 && state.autoUltMode === "off") {
       const bounce = Math.sin(time * 8) * 3.5;
       ctx.font = "16px sans-serif";
       ctx.fillText("⚡", 0, badgeY - 33 + bounce);
@@ -1173,25 +1218,24 @@ window.TD_ART = (function () {
       const alpha = Math.max(0, 1 - p);
 
       if (fx.kind === "crescent") {
-        // 關羽：多層疊加翡翠月牙刀氣＋白熱刀鋒＋青龍光暈
-        drawGlow(ctx, fx.x, fx.y, fx.radius * (fx.dragon ? 1.25 : 0.85), fx.dragon ? "#4dffaa" : "#22d484", alpha * 0.45);
+        // 關羽：真・實心漸細彎月刀鋒（非單純圓弧線條！）
+        drawGlow(ctx, fx.x, fx.y, fx.radius * (fx.dragon ? 1.35 : 0.95), fx.dragon ? "#4dffaa" : "#22d484", alpha * 0.50);
         ctx.save(); ctx.translate(fx.x, fx.y); ctx.rotate(fx.angle);
         ctx.globalCompositeOperation = "lighter";
         ctx.globalAlpha = alpha;
-        const r = fx.radius * (0.62 + p * 0.48);
-        ctx.lineCap = "round";
-        // 外層柔光火焰弧
-        ctx.strokeStyle = fx.dragon ? "#28e88c" : "#1ac978";
-        ctx.lineWidth = (fx.dragon ? 26 : 18) * alpha;
-        ctx.beginPath(); ctx.arc(0, 0, r, -1.05, 1.05); ctx.stroke();
-        // 中層亮翠刀芒
-        ctx.strokeStyle = fx.dragon ? "#9effcf" : "#5cf5b2";
-        ctx.lineWidth = (fx.dragon ? 13 : 9) * alpha;
-        ctx.beginPath(); ctx.arc(0, 0, r + 2, -0.92, 0.92); ctx.stroke();
-        // 核心白熱刃口
-        ctx.strokeStyle = "#ffffff";
-        ctx.lineWidth = (fx.dragon ? 5 : 3.5) * alpha;
-        ctx.beginPath(); ctx.arc(0, 0, r + 4, -0.75, 0.75); ctx.stroke();
+        const r = fx.radius * (0.58 + p * 0.52);
+        const thick = (fx.dragon ? 26 : 17) * (0.45 + 0.55 * alpha);
+        const cg = ctx.createRadialGradient(-thick * 0.5, 0, r * 0.65, 0, 0, r + 6);
+        cg.addColorStop(0, "rgba(30, 220, 130, 0.0)");
+        cg.addColorStop(0.55, fx.dragon ? "rgba(72, 255, 175, 0.78)" : "rgba(36, 228, 142, 0.68)");
+        cg.addColorStop(0.88, "#c8ffe6");
+        cg.addColorStop(1, "#ffffff");
+        ctx.fillStyle = cg;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, -1.12, 1.12, false);
+        ctx.arc(-thick, 0, r * 0.96, 1.02, -1.02, true);
+        ctx.closePath();
+        ctx.fill();
         ctx.restore();
       } else if (fx.kind === "spearThrust") {
         // 趙雲：破空圓錐氣流＋電光銀槍貫穿
@@ -1231,20 +1275,23 @@ window.TD_ART = (function () {
         }
         ctx.restore();
       } else if (fx.kind === "halberdCross") {
-        // 呂布：猩紅魔氣雙重十字血刃＋白熱核心
-        drawGlow(ctx, fx.x, fx.y, fx.radius * 1.25, "#ff2a4b", alpha * 0.62);
+        // 呂布：銳利漸細菱形十字血刃（兩端尖銳＋白熱中脊）
+        drawGlow(ctx, fx.x, fx.y, fx.radius * 1.35, "#ff2a4b", alpha * 0.68);
         ctx.save(); ctx.translate(fx.x, fx.y);
         ctx.globalCompositeOperation = "lighter";
         ctx.globalAlpha = alpha;
-        const sz = fx.radius * (0.52 + p * 0.62);
+        const sz = fx.radius * (0.55 + p * 0.68);
+        const w = (11 + 5 * (1 - p)) * alpha;
         [-0.68, 0.68].forEach(rot => {
           ctx.save(); ctx.rotate(rot);
-          ctx.strokeStyle = "#ff1e42"; ctx.lineWidth = 16 * alpha; ctx.lineCap = "round";
-          ctx.beginPath(); ctx.moveTo(-sz, 0); ctx.lineTo(sz, 0); ctx.stroke();
-          ctx.strokeStyle = "#ff8fa3"; ctx.lineWidth = 8 * alpha;
-          ctx.beginPath(); ctx.moveTo(-sz * 0.9, 0); ctx.lineTo(sz * 0.9, 0); ctx.stroke();
-          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3.5 * alpha;
-          ctx.beginPath(); ctx.moveTo(-sz * 0.78, 0); ctx.lineTo(sz * 0.78, 0); ctx.stroke();
+          ctx.fillStyle = "#ff2446";
+          ctx.beginPath();
+          ctx.moveTo(-sz, 0); ctx.quadraticCurveTo(0, -w * 1.4, sz, 0); ctx.quadraticCurveTo(0, w * 1.4, -sz, 0);
+          ctx.fill();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath();
+          ctx.moveTo(-sz * 0.82, 0); ctx.quadraticCurveTo(0, -w * 0.45, sz * 0.82, 0); ctx.quadraticCurveTo(0, w * 0.45, -sz * 0.82, 0);
+          ctx.fill();
           ctx.restore();
         });
         ctx.restore();
@@ -1363,21 +1410,49 @@ window.TD_ART = (function () {
       ctx.strokeStyle = "#ffffff";
       ctx.lineWidth = Math.max(1.6, (b.width || 4) * 0.36 * a);
       ctx.stroke();
+
+      // 閃電分叉細電弧（更有真天雷感！）
+      if (b.jagged && pts.length >= 4) {
+        ctx.strokeStyle = "#d4f6ff";
+        ctx.lineWidth = 1.4 * a;
+        ctx.globalAlpha = a * 0.72;
+        const mid = pts[2];
+        ctx.beginPath();
+        ctx.moveTo(mid.x, mid.y);
+        ctx.lineTo(mid.x + (Math.random() - 0.5) * 44, mid.y + (Math.random() - 0.5) * 36);
+        ctx.stroke();
+      }
     }
     ctx.restore();
   }
 
   function drawParticles(ctx, state) {
     ctx.save();
+    ctx.globalCompositeOperation = "lighter";
     for (const pt of state.particles) {
       const a = Math.max(0, pt.life / pt.maxLife);
       ctx.globalAlpha = a;
       if (pt.ring) {
-        ctx.strokeStyle = pt.color; ctx.lineWidth = pt.lineWidth || 3;
-        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r * (1.25 - a * 0.75), 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = pt.color; ctx.lineWidth = (pt.lineWidth || 3) * (0.4 + a * 0.6);
+        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r * (1.28 - a * 0.78), 0, Math.PI * 2); ctx.stroke();
       } else {
-        ctx.fillStyle = pt.color;
-        ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r * a, 0, Math.PI * 2); ctx.fill();
+        const vx = pt.vx || 0, vy = pt.vy || 0;
+        const spd = Math.hypot(vx, vy);
+        if (spd > 28) {
+          const tail = Math.min(18, spd * 0.09);
+          ctx.strokeStyle = pt.color;
+          ctx.lineWidth = Math.max(1.5, pt.r * a * 0.85);
+          ctx.lineCap = "round";
+          ctx.beginPath();
+          ctx.moveTo(pt.x, pt.y);
+          ctx.lineTo(pt.x - (vx / spd) * tail, pt.y - (vy / spd) * tail);
+          ctx.stroke();
+          ctx.fillStyle = "#ffffff";
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r * a * 0.45, 0, Math.PI * 2); ctx.fill();
+        } else {
+          ctx.fillStyle = pt.color;
+          ctx.beginPath(); ctx.arc(pt.x, pt.y, pt.r * a, 0, Math.PI * 2); ctx.fill();
+        }
       }
     }
     ctx.restore();

@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v3.2 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v3.5 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -649,3 +649,57 @@ html, body {
   background: rgba(255, 255, 255, 0.12);
   color: #ffe58a; font-size: 10px; font-weight: 800; cursor: pointer;
 }
+
+/* ---------- v3.5 升級天賦(被動) 與 無雙必殺(主動) 視覺分家 ---------- */
+.talentSection {
+  margin-top: 7px;
+  padding: 7px 8px;
+  border-radius: 11px;
+  background: linear-gradient(180deg, #effaf4, #e1f2e8);
+  border: 1.6px solid #59b389;
+}
+.talentHeader {
+  display: flex; align-items: center; justify-content: space-between;
+  font-size: 11px; font-weight: 900; color: #16593e; margin-bottom: 5px;
+}
+.talentPickRow {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+}
+.talentBtn {
+  padding: 6px 7px; border-radius: 9px;
+  border: 1.8px solid #2b8a63;
+  background: #ffffff;
+  text-align: left; cursor: pointer;
+  box-shadow: 0 2px 6px rgba(24, 94, 65, 0.12);
+}
+.talentBtn:active { transform: scale(0.96); }
+.talentBtn b { display: block; font-size: 11.5px; color: #124a33; }
+.talentBtn span { display: block; font-size: 10px; font-weight: 800; color: #2d7a59; margin-top: 2px; }
+.talentDoneList { display: flex; flex-wrap: wrap; gap: 4px; }
+.talentTag {
+  font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 6px;
+  background: #ffffff; color: #185c40; border: 1px solid #76c9a2;
+}
+.talentHint { font-size: 10px; font-weight: 700; color: #4d7864; }
+
+.ultSection {
+  margin-top: 8px;
+  padding: 8px 9px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #3b131c 0%, #240c12 100%);
+  border: 2px solid #f0b949;
+  color: #fff5db;
+  box-shadow: 0 5px 14px rgba(40, 8, 14, 0.35);
+}
+.ultSectionHead {
+  display: flex; align-items: center; justify-content: space-between; gap: 6px;
+  font-size: 11.5px; font-weight: 900; color: #ffe388; margin-bottom: 5px;
+}
+.ultModeBtn {
+  height: 22px; padding: 0 8px; border-radius: 999px;
+  border: 1px solid rgba(255, 224, 128, 0.65);
+  background: rgba(255, 255, 255, 0.12); color: #ffe89e;
+  font-size: 10px; font-weight: 800; cursor: pointer; white-space: nowrap;
+}
+.ultModeBtn.m-auto { background: #26785b; border-color: #8cf2c8; color: #fff; }
+.ultModeBtn.m-boss { background: #a84214; border-color: #ffd37a; color: #fff8dc; }

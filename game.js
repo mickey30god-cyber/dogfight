@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v3.4 — 極簡清晰介面 × RO 怪物掉卡雙卡槽
+   犬關羽：墨影塔防 v3.5 — 極簡清晰介面 × RO 怪物掉卡雙卡槽
    ========================================================= */
 (function () {
   window.onerror = function (msg, url, line) {
@@ -189,7 +189,7 @@
     previewHeroId: "guanyu",
     movingTowerId: null,
     pickingSlotIdx: null, // 正在挑選卡片的槽位 (0 或 1)
-    autoUlt: true,
+    autoUltMode: "boss", // "auto" | "boss" | "off" (預設僅對王自動開大，留怒氣打王超爽！)
     showCutIn: true,
     autoWave: false,
     autoWaveTimer: 0,
@@ -528,7 +528,7 @@
       rampTargetId: null, rampStacks: 0,
       buffs: [],
       effDmg: h.dmg, effRate: h.rate, effRange: h.range, effAuraRange: h.range,
-      effCrit: h.crit, effCritMult: 1.9, effArmorBreak: h.armorBreak || 0,
+      effCrit: h.crit, effCritMult: 1.9, effArmorBreak: h.armorBreak || 0, effMagBreak: h.magBreak || 0,
       cardArmorPen: 0, cardSlow: 0, cardAntiHeal: 0,
       canSeeStealth: !!h.trueSight, adjTaoyuan: false, adjLubuExec: h.executePct || 0,
       shieldBonusMult: 1.0, chokeMult: 1.0
@@ -554,7 +554,18 @@
     return idx < state.stage.waves.length ? state.stage.waves[idx] : makeEndlessWave(idx);
   }
 
-  // v3.2 六大犬將專屬【無雙奧義】釋放引擎
+  // v3.5 控場抗性與免控保護（封殺全張飛永控王，頭目暈眩減半＋解暈後 4 秒免控霸體）
+  function applyStun(e, dur) {
+    if (!e || e.dead || e.stunImmune > 0) return;
+    const isBoss = !!ENEMIES[e.type].boss;
+    const effDur = dur * (isBoss ? 0.45 : 1.0);
+    if (effDur > e.stunTimer) {
+      e.stunTimer = effDur;
+      e.pendingImmune = isBoss ? 4.0 : 2.2;
+    }
+  }
+
+  // v3.5 六大犬將專屬【無雙必殺】釋放引擎
   function castUltimate(t) {
     if (!t || (t.rage || 0) < 100 || state.phase === "over") return false;
     const h = HEROES[t.heroId];
@@ -581,10 +592,12 @@
         const boss = pickBossOrStrong();
         if (boss) {
           state.skillFx.push({ kind: "crescent", x: boss.x, y: boss.y - 20, angle: 0, radius: 120, dragon: true, life: 0.42, maxLife: 0.42 });
-          boss.stunTimer = Math.max(boss.stunTimer, 1.8);
+          applyStun(boss, 1.8);
           boss.armorBrokenTimer = Math.max(boss.armorBrokenTimer, 8.0);
           boss.armorBreakVal = Math.max(boss.armorBreakVal, 0.75);
-          damageEnemy(boss, t.effDmg * 9.0, "true", t, true, { shredShield: true });
+          boss.magBrokenTimer = Math.max(boss.magBrokenTimer, 8.0);
+          boss.magBreakVal = Math.max(boss.magBreakVal, 0.45);
+          damageEnemy(boss, t.effDmg * 10.0, "true", t, true, { shredShield: true });
         }
       } else {
         const rad = 360;
@@ -597,7 +610,9 @@
             ultHit++;
             e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 6.0);
             e.armorBreakVal = Math.max(e.armorBreakVal, 0.70);
-            damageEnemy(e, t.effDmg * 3.8, "true", t, true, { silent: true, shredShield: true });
+            e.magBrokenTimer = Math.max(e.magBrokenTimer, 6.0);
+            e.magBreakVal = Math.max(e.magBreakVal, 0.40);
+            damageEnemy(e, t.effDmg * 4.2, "true", t, true, { silent: true, shredShield: true });
           }
         }
       }
@@ -609,7 +624,7 @@
           for (let i = 0; i < 5; i++) {
             const ang = Math.atan2(boss.y - t.y, boss.x - t.x) + (i - 2) * 0.08;
             state.skillFx.push({ kind: "spearThrust", x: t.x, y: t.y - 44, angle: ang, len: Math.hypot(boss.x - t.x, boss.y - t.y) + 40, life: 0.25, maxLife: 0.25 });
-            damageEnemy(boss, t.effDmg * 1.64, "phys", t, i === 0, { silent: i > 0, shredShield: true });
+            damageEnemy(boss, t.effDmg * 1.80, "phys", t, i === 0, { silent: i > 0, shredShield: true });
           }
         }
       } else {
@@ -618,7 +633,7 @@
         for (const e of alive.slice(0, 8)) {
           const ang = Math.atan2(e.y - t.y, e.x - t.x);
           state.skillFx.push({ kind: "spearThrust", x: t.x, y: t.y - 44, angle: ang, len: Math.hypot(e.x - t.x, e.y - t.y) + 30, life: 0.24, maxLife: 0.24 });
-          damageEnemy(e, t.effDmg * 2.2, "phys", t, true, { silent: true, shredShield: true });
+          damageEnemy(e, t.effDmg * 2.4, "phys", t, true, { silent: true, shredShield: true });
         }
       }
     } else if (t.heroId === "zhangfei") {
@@ -627,20 +642,22 @@
         const boss = pickBossOrStrong();
         if (boss) {
           state.skillFx.push({ kind: "groundSlam", x: boss.x, y: boss.y, radius: 165, seed: 2.1, life: 0.45, maxLife: 0.45 });
-          boss.stunTimer = Math.max(boss.stunTimer, 3.0);
+          applyStun(boss, 2.6);
           boss.antiHealTimer = Math.max(boss.antiHealTimer, 8.0);
           boss.antiHealPct = 1.0;
-          damageEnemy(boss, t.effDmg * 7.2, "true", t, true, { shredShield: true });
+          damageEnemy(boss, t.effDmg * 6.5, "true", t, true, { shredShield: true });
         }
       } else {
-        addRing(400, 720, 420, "#ff7844", 6);
+        addRing(t.x, t.y, 340, "#ff7844", 6);
         state.skillFx.push({ kind: "groundSlam", x: t.x, y: t.y, radius: 260, seed: 1.2, life: 0.48, maxLife: 0.48 });
         for (const e of alive) {
-          e.stunTimer = Math.max(e.stunTimer, 2.0);
-          e.antiHealTimer = Math.max(e.antiHealTimer, 6.0);
-          e.antiHealPct = 1.0;
-          if (e.stealth) { e.revealed = true; e.revealTimer = Math.max(e.revealTimer, 6.0); }
-          damageEnemy(e, t.effDmg * 2.4, "phys", t, false, { silent: true });
+          if (Math.hypot(e.x - t.x, e.y - t.y) <= 340) {
+            applyStun(e, 1.8);
+            e.antiHealTimer = Math.max(e.antiHealTimer, 6.0);
+            e.antiHealPct = 1.0;
+            if (e.stealth) { e.revealed = true; e.revealTimer = Math.max(e.revealTimer, 5.0); }
+            damageEnemy(e, t.effDmg * 2.0, "phys", t, false, { silent: true });
+          }
         }
       }
     } else if (t.heroId === "zhuge") {
@@ -654,7 +671,7 @@
           boss.shockSource = t;
           for (let i = 0; i < 5; i++) {
             state.beams.push({ x1: boss.x + (i - 2) * 18, y1: boss.y - 240, x2: boss.x, y2: boss.y - 24, color: "#7ce8ff", width: 6.5, jagged: true, life: 0.34, maxLife: 0.34 });
-            damageEnemy(boss, t.effDmg * 1.56, "lightning", t, i === 0, { silent: i > 0 });
+            damageEnemy(boss, t.effDmg * 1.65, "lightning", t, i === 0, { silent: i > 0 });
           }
         }
       } else if (alive.length > 0) {
@@ -666,7 +683,7 @@
           e.slowFactor = Math.max(e.slowFactor, 0.45);
           e.shockTimer = Math.max(e.shockTimer, 5.0);
           e.shockSource = t;
-          damageEnemy(e, t.effDmg * 2.2, "lightning", t, false, { silent: true });
+          damageEnemy(e, t.effDmg * 2.3, "lightning", t, false, { silent: true });
         }
       }
     } else if (t.heroId === "lubu") {
@@ -677,7 +694,7 @@
           const tgt = targets[i];
           state.beams.push({ x1: tgt.x, y1: tgt.y - 240, x2: tgt.x, y2: tgt.y - 20, color: "#ff2a4b", width: 6.5, jagged: false, life: 0.30, maxLife: 0.30 });
           state.skillFx.push({ kind: "halberdCross", x: tgt.x, y: tgt.y - 28, radius: 75, life: 0.36, maxLife: 0.36 });
-          damageEnemy(tgt, t.effDmg * 2.9, "true", t, true, { silent: i > 0, shredShield: true });
+          damageEnemy(tgt, t.effDmg * 3.4, "true", t, true, { silent: i > 0, shredShield: true });
         }
       } else {
         const sorted = [...alive].sort((a, b) => (b.hp + b.shield) - (a.hp + a.shield));
@@ -699,7 +716,7 @@
           if (ally.id !== t.id) {
             ally.moveBoostTimer = Math.max(ally.moveBoostTimer || 0, 7.0);
             if (Math.hypot(ally.x - t.x, ally.y - t.y) <= t.effAuraRange + 80) {
-              ally.rage = Math.min(100, (ally.rage || 0) + 50);
+              ally.rage = Math.min(100, (ally.rage || 0) + 20);
             }
           }
         }
@@ -843,6 +860,7 @@
       let crit = h.crit + (t.level - 1) * 0.01 + (hasRelic("r_crit") ? 0.12 : 0);
       let critMult = 1.85 + (t.level >= 10 ? 0.30 : 0) + (hasRelic("r_crit") ? 0.35 : 0);
       let armorBreak = h.armorBreak || 0;
+      let magBreak = h.magBreak || 0;
       let canSee = !!h.trueSight;
       let execPct = h.executePct || 0;
       let shieldBonusMult = 1.0;
@@ -906,19 +924,18 @@
       // Lv.3 / Lv.6 / Lv.9 技能 2 選 1 加成
       if (t.heroId === "guanyu") {
         if (hasSkill(t, 3, "A")) { crit += 0.15; critMult += 0.35; }
-        if (hasSkill(t, 3, "B")) { armorBreak = Math.min(0.85, armorBreak + 0.20); }
+        if (hasSkill(t, 3, "B")) { armorBreak = Math.min(0.85, armorBreak + 0.15); magBreak = Math.min(0.55, magBreak + 0.15); }
         if (hasSkill(t, 9, "A")) { rateAdd += 0.25; critMult += 0.50; }
       } else if (t.heroId === "zhaoyun") {
         if (hasSkill(t, 3, "A")) rateAdd += 0.20;
         if (hasSkill(t, 3, "B")) rangeAdd += 0.16;
-        if (hasSkill(t, 6, "B")) shieldBonusMult += 0.80;
+        if (hasSkill(t, 6, "B")) shieldBonusMult += 0.90;
       } else if (t.heroId === "zhangfei") {
-        if (hasSkill(t, 6, "B")) armorBreak = Math.min(0.85, armorBreak + 0.45);
-        if (hasSkill(t, 9, "A")) dmgAdd += 0.35;
-        if (hasSkill(t, 9, "B")) rateAdd += 0.28;
+        if (hasSkill(t, 9, "A")) dmgAdd += 0.30;
+        if (hasSkill(t, 9, "B")) rateAdd += 0.25;
       } else if (t.heroId === "zhuge") {
-        if (hasSkill(t, 3, "A")) dmgAdd += 0.28;
-        if (hasSkill(t, 3, "B")) rangeAdd += 0.18;
+        if (hasSkill(t, 3, "A")) dmgAdd += 0.25;
+        if (hasSkill(t, 3, "B")) rangeAdd += 0.16;
         if (hasSkill(t, 9, "A")) crit += 0.18;
       } else if (t.heroId === "lubu") {
         if (hasSkill(t, 3, "A")) execPct = 0.25;
@@ -979,6 +996,7 @@
       t.effCrit = Math.min(0.75, crit);
       t.effCritMult = critMult;
       t.effArmorBreak = armorBreak;
+      t.effMagBreak = magBreak;
       t.canSeeStealth = canSee;
       t.adjLubuExec = execPct;
       t.shieldBonusMult = shieldBonusMult;
@@ -1068,9 +1086,9 @@
   function spawnEnemy(type) {
     const def = ENEMIES[type];
     const p0 = state.stage.path[0];
-    // v3.2 曲線：確保中後期必須鋪 8~15 隻犬將協同作戰！
-    const lateBoost = state.waveIdx >= 8 ? 1.18 : 1.0;
-    const waveScale = Math.pow(1.23, state.waveIdx) * lateBoost * (state.stage.hpScale || 1.0);
+    // v3.5 精調曲線：6 將各司其職、單將海必敗、5 關皆可穩過
+    const lateBoost = state.waveIdx >= 9 ? 1.03 : 1.0;
+    const waveScale = Math.pow(1.172, state.waveIdx) * lateBoost * (state.stage.hpScale || 1.0);
     const maxHp = Math.round(def.hp * waveScale);
     const maxShield = def.shield ? Math.round(def.shield * waveScale) : 0;
     state.enemies.push({
@@ -1079,11 +1097,12 @@
       hp: maxHp, maxHp, shield: maxShield, maxShield,
       speed: def.speed, armor: def.armor || 0, magRes: def.magRes || 0,
       armorBrokenTimer: 0, armorBreakVal: 0,
+      magBrokenTimer: 0, magBreakVal: 0,
       shockTimer: 0, shockSource: null,
       stealth: !!def.stealth, revealed: false, revealTimer: 0,
       healer: !!def.healer, healCd: 2.0,
       slowTimer: 0, slowFactor: 0,
-      stunTimer: 0, antiHealTimer: 0, antiHealPct: 0,
+      stunTimer: 0, stunImmune: 0, pendingImmune: 0, antiHealTimer: 0, antiHealPct: 0,
       vulnTimer: 0, vulnMult: 1, bleedTimer: 0, bleedDps: 0,
       poisonTimer: 0, poisonStacks: 0, poisonDps: 0, poisonSource: null,
       spawnInvuln: 1.05, // 出門下階梯 1.05 秒霸體保護，防止堵門秒殺！
@@ -1149,7 +1168,7 @@
     state.skillFx.push({ kind: "halberdCross", x: enemy.x, y: enemy.y - 28, radius: 58, life: 0.35, maxLife: 0.35 });
     addFloatText(enemy.x, enemy.y - 88, "⚔️ 破盾追擊!", "#ff5c72", 15, true);
     playSfx("combo");
-    damageEnemy(enemy, lubu.effDmg * 0.95, "true", lubu, true, { noCombo: true });
+    damageEnemy(enemy, lubu.effDmg * 1.10, "true", lubu, true, { noCombo: true });
   }
 
   function damageEnemy(e, rawDmg, dmgType, tower, isCrit, opts) {
@@ -1161,7 +1180,7 @@
     if (tower && (tower.heroId === "zhaoyun" || tower.heroId === "zhangfei") && e.armorBrokenTimer > 0) dmg *= 1.25;
     if (e.vulnTimer > 0) dmg *= e.vulnMult;
     if (e.onSlip && dmgType === "lightning") dmg *= 1.45;
-    if (tower && tower.heroId === "lubu" && (ENEMIES[e.type].boss || ENEMIES[e.type].special)) dmg *= (hasSkill(tower, 6, "A") ? 1.80 : 1.35);
+    if (tower && tower.heroId === "lubu" && (ENEMIES[e.type].boss || ENEMIES[e.type].special)) dmg *= (hasSkill(tower, 6, "A") ? 1.85 : 1.40);
     if (tower && tower.heroId === "zhangfei" && hasSkill(tower, 9, "B") && e.stunTimer > 0) dmg *= 1.50;
 
     if (e.spawnInvuln > 0) return;
@@ -1245,13 +1264,14 @@
       if (dmgType === "true" || isCrit || opts.shredShield) {
         shieldDmg *= isCrit ? 1.65 : 1.4;
       } else if (dmgType === "phys") {
-        const minChip = (tower && tower.heroId === "zhaoyun") ? e.maxShield * 0.075 : e.maxShield * 0.04;
-        shieldDmg = Math.max(minChip, shieldDmg * 0.45);
+        const isZy = tower && tower.heroId === "zhaoyun";
+        const minChip = e.maxShield * (isZy ? 0.085 : 0.035);
+        shieldDmg = Math.max(minChip, shieldDmg * (isZy ? 0.65 : 0.40));
       }
       e.shield -= shieldDmg;
       if (e.shield <= 0) {
         const overflow = -e.shield;
-        e.shield = 0; e.stunTimer = Math.max(e.stunTimer, 0.72);
+        e.shield = 0; applyStun(e, 0.72);
         addRing(e.x, e.y - 32, 58, "#7be0ff", 4.5);
         addFloatText(e.x, e.y - 68, "💥 碎盾!", "#7be0ff", 16, true);
         triggerShake(5.5);
@@ -1270,26 +1290,33 @@
         const effArmor = Math.max(0, e.armor * (1 - Math.min(0.95, breakP + penP)));
         dmg *= (1 - effArmor);
       } else if (dmgType === "lightning" && e.magRes > 0) {
-        dmg *= (1 - e.magRes);
+        const mb = e.magBrokenTimer > 0 ? e.magBreakVal : 0;
+        const effMag = Math.max(0, e.magRes * (1 - Math.min(0.90, mb)));
+        dmg *= (1 - effMag);
       }
       e.hp -= dmg;
     }
 
     e.hitFlash = 0.08;
-    recordDamage(tower, dmg);
+    if (opts.shareTower && tower && opts.shareTower.id !== tower.id) {
+      recordDamage(tower, dmg * 0.5);
+      recordDamage(opts.shareTower, dmg * 0.5);
+    } else {
+      recordDamage(tower, dmg);
+    }
 
     if (!opts.noCombo && dmgType === "phys" && e.shockTimer > 0 && !e.dead) {
       e.shockTimer = 0;
       const src = e.shockSource || tower;
       const thunderMult = hasRelic("r_thunder") ? 1.75 : 1.0;
       const burstRad = hasRelic("r_thunder") ? 100 : 74;
-      const burstDmg = (src ? src.effDmg : 36) * (e.onSlip ? 1.45 : 1.0) * (hasSkill(src, 6, "B") ? 1.85 : 1.15) * thunderMult * (tower ? (tower.wolongComboBoost || 1.0) : 1.0);
+      const burstDmg = (src ? src.effDmg : 30) * (e.onSlip ? 1.45 : 1.0) * (hasSkill(src, 6, "B") ? 1.75 : 1.10) * thunderMult * (tower ? (tower.wolongComboBoost || 1.0) : 1.0);
       state.skillFx.push({ kind: "shockBurst", x: e.x, y: e.y - 24, radius: burstRad, life: 0.28, maxLife: 0.28 });
       addFloatText(e.x, e.y - 74, "⚡ 引雷!", "#7be8ff", 15, true);
       playSfx("combo");
       for (const oe of state.enemies) {
         if (!oe.dead && Math.hypot(oe.x - e.x, oe.y - e.y) <= burstRad) {
-          damageEnemy(oe, burstDmg, "lightning", src, false, { silent: true, noCombo: true });
+          damageEnemy(oe, burstDmg, "lightning", tower, false, { silent: true, noCombo: true, shareTower: src });
         }
       }
     }
@@ -1356,7 +1383,7 @@
     for (const lb of state.towers) {
       if (lb.heroId === "liubei" && Math.hypot(lb.x - e.x, lb.y - e.y) <= lb.effAuraRange) {
         reward += hasSkill(lb, 3, "B") ? 3 : 1;
-        if (!killer || lb.id !== killer.id) grantHeroExp(lb, Math.round(baseExp * 0.35));
+        if (!killer || lb.id !== killer.id) grantHeroExp(lb, Math.round(baseExp * 0.40));
       }
     }
     // 🦝 爆裂浣熊亡語：若未被暈眩，死亡炸裂讓周圍敵軍短暫狂奔加速 2 秒！
@@ -1373,8 +1400,8 @@
       const lbExpBoost = state.towers.some(lb => lb.heroId === "liubei" && hasSkill(lb, 9, "B") && Math.hypot(lb.x - killer.x, lb.y - killer.y) <= lb.effAuraRange) ? 1.5 : 1.0;
       grantHeroExp(killer, Math.round(baseExp * lbExpBoost));
       for (const ally of state.towers) {
-        if (ally.id !== killer.id && Math.hypot(ally.x - e.x, ally.y - e.y) <= 210) {
-          grantHeroExp(ally, Math.round(baseExp * 0.25));
+        if (ally.id !== killer.id && Math.hypot(ally.x - e.x, ally.y - e.y) <= 280) {
+          grantHeroExp(ally, Math.round(baseExp * 0.35));
         }
       }
     }
@@ -1384,7 +1411,7 @@
 
     // v3.2 RO 怪物掉卡判定！
     if (killer) {
-      const rGain = (def.boss ? 28 : 5.5) * (hasRelic("r_rage") ? 1.45 : 1.0) * (1 + (killer.cardRageBonus || 0));
+      const rGain = (def.boss ? 12 : 0.6) * (hasRelic("r_rage") ? 1.35 : 1.0) * (1 + (killer.cardRageBonus || 0));
       killer.rage = Math.min(100, (killer.rage || 0) + rGain);
     }
     const effDropRate = Math.min(1.0, (def.dropRate || 0) * (hasRelic("r_lucky") ? 1.8 : 1.0));
@@ -1436,7 +1463,7 @@
     if (cp && !isDoubleProc) {
       // 🐗 重甲山豬卡：每 4 擊震暈目標 0.8 秒
       if (cp.stunEvery > 0 && t.atkCount % cp.stunEvery === 0 && !target.dead) {
-        target.stunTimer = Math.max(target.stunTimer, cp.stunDur);
+        applyStun(target, cp.stunDur);
         addFloatText(target.x, target.y - 66, "🐗 撞暈!", "#ffd166", 13.5, true);
       }
       // 🐯 金虎魔將卡：每 3 擊爆發 140px 紫焰真傷震波 + 破甲 60%
@@ -1476,7 +1503,9 @@
         if (e.id === target.id || Math.hypot(e.x - target.x, e.y - target.y) <= rad) {
           const isMain = e.id === target.id;
           e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 5.5);
-          e.armorBreakVal = Math.max(e.armorBreakVal, t.effArmorBreak || 0.50);
+          e.armorBreakVal = Math.max(e.armorBreakVal, t.effArmorBreak || 0.60);
+          e.magBrokenTimer = Math.max(e.magBrokenTimer, 5.5);
+          e.magBreakVal = Math.max(e.magBreakVal, t.effMagBreak || 0.35);
           if (hasSkill(t, 6, "B")) { e.slowTimer = Math.max(e.slowTimer, 3.0); e.slowFactor = Math.max(e.slowFactor, 0.35); }
           const dtype = (isDragon && hasSkill(t, 6, "A")) ? "true" : "phys";
           damageEnemy(e, baseDmg * (isDragon ? (isMain ? 1.45 : 1.0) : (isMain ? 1.0 : 0.70)), dtype, t, isCrit && isMain, { silent: !isMain, shredShield: isDragon });
@@ -1514,29 +1543,28 @@
     }
 
     if (t.heroId === "zhangfei") {
-      const rad = h.splash * (hasSkill(t, 3, "B") ? 1.30 : 1.0) * (hasSkill(t, 9, "A") ? 1.25 : 1.0);
+      const rad = h.splash * (hasSkill(t, 3, "B") ? 1.25 : 1.0) * (hasSkill(t, 9, "A") ? 1.20 : 1.0);
       state.skillFx.push({ kind: "groundSlam", x: target.x, y: target.y - 8, radius: rad, seed: Math.random() * 3, life: 0.36, maxLife: 0.36 });
-      triggerShake(4.8);
       const zfCap = (h.maxTargets || 6) + (hasSkill(t, 3, "B") ? 2 : 0);
       let zfHits = 0;
       for (const e of state.enemies) {
         if (e.dead || zfHits >= zfCap) continue;
         if (e.id === target.id || Math.hypot(e.x - target.x, e.y - target.y) <= rad) {
-          e.antiHealTimer = Math.max(e.antiHealTimer, 5.0 * t.chokeMult);
+          e.antiHealTimer = Math.max(e.antiHealTimer, (hasSkill(t, 6, "B") ? 6.0 : 5.0) * t.chokeMult);
           e.antiHealPct = Math.max(e.antiHealPct, Math.min(1.0, (hasSkill(t, 3, "B") ? 1.0 : 0.80) * t.chokeMult));
-          if (hasSkill(t, 6, "B")) { e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 4.5); e.armorBreakVal = Math.max(e.armorBreakVal, 0.45); }
-          const stunP = Math.min(0.75, (hasSkill(t, 3, "A") ? 0.48 : h.stunChance) * t.chokeMult);
-          if (Math.random() < stunP) e.stunTimer = Math.max(e.stunTimer, (hasSkill(t, 3, "A") ? 1.0 : 0.75) * t.chokeMult);
-          if (hasSkill(t, 6, "A")) { e.bleedTimer = 5.0; e.bleedDps = t.effDmg * 0.38; }
-          damageEnemy(e, baseDmg * (e.id === target.id ? 1 : 0.75), "phys", t, isCrit && e.id === target.id, { silent: e.id !== target.id });
+          if (hasSkill(t, 6, "B")) { e.slowTimer = Math.max(e.slowTimer, 3.0); e.slowFactor = Math.max(e.slowFactor, 0.35); }
+          const stunP = Math.min(0.65, (hasSkill(t, 3, "A") ? 0.36 : h.stunChance) * t.chokeMult);
+          if (Math.random() < stunP) applyStun(e, (hasSkill(t, 3, "A") ? 0.9 : 0.7) * t.chokeMult);
+          if (hasSkill(t, 6, "A")) { e.bleedTimer = 5.0; e.bleedDps = t.effDmg * 0.35; }
+          damageEnemy(e, baseDmg * (e.id === target.id ? 1 : 0.72), "phys", t, isCrit && e.id === target.id, { silent: e.id !== target.id });
           zfHits++;
         }
       }
-      if ((hasSkill(t, 3, "A") || t.adjTaoyuan) && t.atkCount % 3 === 0) {
+      if ((hasSkill(t, 3, "A") || t.adjTaoyuan) && t.atkCount % 4 === 0) {
         addRing(t.x, t.y, t.effRange, "#ff8b4d", 4.5);
         for (const e of state.enemies) {
           if (!e.dead && e.stealth && Math.hypot(e.x - t.x, e.y - t.y) <= t.effRange) {
-            e.revealed = true; e.revealTimer = Math.max(e.revealTimer, 5.0);
+            e.revealed = true; e.revealTimer = Math.max(e.revealTimer, 4.0);
           }
         }
       }
@@ -1544,7 +1572,7 @@
     }
 
     if (t.heroId === "zhuge") {
-      const maxChain = h.chain + (hasSkill(t, 3, "A") ? 2 : 0) + (hasSkill(t, 9, "A") ? 3 : 0);
+      const maxChain = h.chain + (hasSkill(t, 3, "A") ? 2 : 0) + (hasSkill(t, 9, "A") ? 2 : 0);
       const hitSet = new Set();
       let cur = target, prevX = t.x, prevY = t.y - 48;
       for (let i = 0; i < maxChain && cur; i++) {
@@ -1555,7 +1583,7 @@
         cur.shockTimer = Math.max(cur.shockTimer, 4.0);
         cur.shockSource = t;
         if (hasSkill(t, 3, "B")) { cur.vulnTimer = Math.max(cur.vulnTimer, 3.4); cur.vulnMult = Math.max(cur.vulnMult, 1.30); }
-        if (cur.onSlip && hasSkill(t, 6, "A")) cur.stunTimer = Math.max(cur.stunTimer, 0.55);
+        if (cur.onSlip && hasSkill(t, 6, "A")) applyStun(cur, 0.55);
         damageEnemy(cur, baseDmg * (i === 0 ? 1 : 0.80), "lightning", t, isCrit && i === 0, { silent: i > 0 });
         prevX = cur.x; prevY = cur.y - 32;
         let next = null, bestD = 185;
@@ -1625,6 +1653,7 @@
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
       if (e.slowTimer > 0) { e.slowTimer -= step; if (e.slowTimer <= 0) e.slowFactor = 0; }
       if (e.armorBrokenTimer > 0) { e.armorBrokenTimer -= step; if (e.armorBrokenTimer <= 0) e.armorBreakVal = 0; }
+      if (e.magBrokenTimer > 0) { e.magBrokenTimer -= step; if (e.magBrokenTimer <= 0) e.magBreakVal = 0; }
       if (e.shockTimer > 0) { e.shockTimer -= step; if (e.shockTimer <= 0) e.shockSource = null; }
       if (e.antiHealTimer > 0) { e.antiHealTimer -= step; if (e.antiHealTimer <= 0) e.antiHealPct = 0; }
       if (e.vulnTimer > 0) { e.vulnTimer -= step; if (e.vulnTimer <= 0) e.vulnMult = 1; }
@@ -1681,7 +1710,8 @@
         if (dx * dx + dy * dy <= 1) { e.onSlip = true; break; }
       }
 
-      if (e.stunTimer > 0) { e.stunTimer -= step; continue; }
+      if (e.stunTimer > 0) { e.stunTimer -= step; if (e.stunTimer <= 0 && e.pendingImmune > 0) { e.stunImmune = e.pendingImmune; e.pendingImmune = 0; } continue; }
+      if (e.stunImmune > 0) e.stunImmune = Math.max(0, e.stunImmune - step);
 
       if (e.hasteTimer > 0) e.hasteTimer = Math.max(0, e.hasteTimer - step);
       const spd = e.speed * (1 - e.slowFactor) * (e.onSlip ? 1.40 : 1.0) * (e.hasteTimer > 0 ? 1.35 : 1.0);
@@ -1716,9 +1746,13 @@
       if (t.moveBoostTimer > 0) t.moveBoostTimer = Math.max(0, t.moveBoostTimer - step);
       while (t.recentHits.length && state.time - t.recentHits[0].t > 5) t.recentHits.shift();
 
-      // 滿怒自動釋放無雙奧義（場上有敵軍時自動開大！）
-      if (state.autoUlt && (t.rage || 0) >= 100 && state.enemies.length > 0) {
-        castUltimate(t);
+      // v3.5 三段自動無雙：全自動 / 僅對王開大 / 手動
+      if ((t.rage || 0) >= 100 && state.enemies.length > 0) {
+        if (state.autoUltMode === "auto") {
+          castUltimate(t);
+        } else if (state.autoUltMode === "boss" && state.enemies.some(e => !e.dead && e.spawnInvuln <= 0 && ENEMIES[e.type].boss)) {
+          castUltimate(t);
+        }
       }
 
       t.cd -= step;
@@ -1726,9 +1760,9 @@
         const tgt = pickTarget(t);
         if (tgt) {
           fireTower(t, tgt);
-          // 普攻累積無雙怒氣（依角色原始攻速自動平衡充能節奏）
-          const baseGain = Math.min(18, Math.max(5, 11 / Math.max(0.55, HEROES[t.heroId].rate)));
-          t.rage = Math.min(100, (t.rage || 0) + baseGain * (hasRelic("r_rage") ? 1.45 : 1.0) * (1 + (t.cardRageBonus || 0)));
+          // v3.5 降頻無雙充能（一場關鍵時刻開大，不再每幾秒狂炸！）
+          const baseGain = Math.min(2.8, Math.max(0.8, 1.5 / Math.max(0.55, HEROES[t.heroId].rate)));
+          t.rage = Math.min(100, (t.rage || 0) + baseGain * (hasRelic("r_rage") ? 1.35 : 1.0) * (1 + (t.cardRageBonus || 0)));
           let effSpd = t.effRate;
           if (t.heroId === "zhaoyun") effSpd *= (1 + t.rampStacks * 0.045);
           if (state.snackTimer > 0) effSpd *= 1.45;
@@ -2162,30 +2196,36 @@
       ? `<div class="buffList">${tower.buffs.map(b => `<span class="buffChip ${b.cls}">${b.text}</span>`).join("")}</div>`
       : "";
 
-    // 置頂技能 2 選 1（Lv.3 / Lv.6 / Lv.9 有未選點數時立刻顯示在最上方！）
+    // 📘 升級天賦（被動：Lv.3 / Lv.6 / Lv.9 免費 2 選 1，與無雙主動大招徹底分區！）
     const pendingLv = getNextPendingSkillLv(tower);
-    let skillPickHtml = "";
-    if (pendingLv && h.skills && h.skills[pendingLv]) {
-      const pair = h.skills[pendingLv];
-      skillPickHtml = `
-        <div class="skillPickWrap">
-          <div class="skillPickTitle">🌟 Lv.${pendingLv} 升級技能（免費 2 選 1）</div>
-          <div class="branchRow">
-            <button class="branchBtn" data-sk-lv="${pendingLv}" data-sk-ch="A"><b>${pair.A.name}</b><span>${pair.A.stat}</span></button>
-            <button class="branchBtn" data-sk-lv="${pendingLv}" data-sk-ch="B"><b>${pair.B.name}</b><span>${pair.B.stat}</span></button>
-          </div>
-        </div>
-      `;
-    }
-
-    // 已選技能短標籤列表
     const pickedTags = [3, 6, 9]
       .filter(lv => tower.skills && tower.skills[lv] && h.skills[lv])
       .map(lv => {
         const sk = h.skills[lv][tower.skills[lv]];
-        return `<span class="buffChip jade">Lv.${lv} ${sk.name}</span>`;
+        return `<span class="talentTag">Lv.${lv} ${sk.name}（${sk.stat}）</span>`;
       }).join("");
-    const pickedSkillsHtml = pickedTags ? `<div class="buffList" style="margin-top:5px">${pickedTags}</div>` : "";
+    let talentSectionHtml = "";
+    if (pendingLv && h.skills && h.skills[pendingLv]) {
+      const pair = h.skills[pendingLv];
+      talentSectionHtml = `
+        <div class="talentSection">
+          <div class="talentHeader"><span>📘 升級天賦（被動・免費2選1）</span><span>Lv.${pendingLv}解鎖</span></div>
+          <div class="talentPickRow">
+            <button class="talentBtn" data-sk-lv="${pendingLv}" data-sk-ch="A"><b>${pair.A.name}</b><span>${pair.A.stat}</span></button>
+            <button class="talentBtn" data-sk-lv="${pendingLv}" data-sk-ch="B"><b>${pair.B.name}</b><span>${pair.B.stat}</span></button>
+          </div>
+          ${pickedTags ? `<div class="talentDoneList" style="margin-top:5px">${pickedTags}</div>` : ""}
+        </div>
+      `;
+    } else {
+      const nextLvHint = tower.level < 3 ? "Lv.3" : tower.level < 6 ? "Lv.6" : tower.level < 9 ? "Lv.9" : "全解鎖";
+      talentSectionHtml = `
+        <div class="talentSection">
+          <div class="talentHeader"><span>📘 升級天賦（被動）</span><span class="talentHint">${nextLvHint === "全解鎖" ? "已全習得" : nextLvHint + " 解鎖新天賦"}</span></div>
+          ${pickedTags ? `<div class="talentDoneList">${pickedTags}</div>` : `<div class="talentHint">打怪升至 Lv.3 / 6 / 9 解鎖永久被動強化</div>`}
+        </div>
+      `;
+    }
 
     // 武器雙卡槽 HTML
     const renderSlot = (idx) => {
@@ -2254,9 +2294,6 @@
         </div>
       </div>
 
-      ${skillPickHtml}
-      ${pickedSkillsHtml}
-
       <div class="weaponBar">
         <span>🗡️ <b>${curWName}</b>（T${curTier}/4）</span>
         <span>${nextWt ? nextWt.stat : "👑 頂階神兵"}</span>
@@ -2270,30 +2307,30 @@
         <button id="btnSell" class="primaryBtn danger">♻️ +🍖${refundGold}</button>
       </div>
 
-      ${(!tower.ultChoice && h.ults) ? `
-        <div class="ultPickCard">
-          <div class="ultPickTitle">⚡ 選擇無雙技能（2 選 1・遇王必備）</div>
+      ${talentSectionHtml}
+
+      <div class="ultSection">
+        <div class="ultSectionHead">
+          <span>🔥 無雙必殺（主動大招）</span>
+          <div style="display:flex;gap:4px">
+            ${(tower.ultChoice && h.ults) ? `<button id="btnSwitchUlt" class="ultSwitchBtn">切換</button>` : ""}
+            <button id="btnToggleAutoUlt" class="ultModeBtn m-${state.autoUltMode}">${state.autoUltMode === "boss" ? "👑 僅對王開" : state.autoUltMode === "auto" ? "⚡ 自動開" : "✋ 手動開"}</button>
+          </div>
+        </div>
+        ${(!tower.ultChoice && h.ults) ? `
           <div class="ultPickRow">
             <button class="ultPickBtn" data-ult-ch="A"><b>${h.ults.A.name}</b><span>${h.ults.A.stat}</span></button>
             <button class="ultPickBtn" data-ult-ch="B"><b>${h.ults.B.name}</b><span>${h.ults.B.stat}</span></button>
           </div>
-        </div>
-      ` : `
-        <div class="ultBox">
-          <div class="ultTop">
-            <span>⚡ 無雙【${(h.ults && h.ults[tower.ultChoice || "A"] ? h.ults[tower.ultChoice || "A"] : h.ult).name}】</span>
-            <div style="display:flex;gap:4px">
-              ${h.ults ? `<button id="btnSwitchUlt" class="ultSwitchBtn">切換</button>` : ""}
-              <button id="btnToggleAutoUlt" class="ultAutoBtn ${state.autoUlt ? "on" : ""}">自動：${state.autoUlt ? "開" : "關"}</button>
-            </div>
-          </div>
+        ` : `
+          <div style="font-size:12px;font-weight:900;color:#fff4c2">${(h.ults && h.ults[tower.ultChoice || "A"] ? h.ults[tower.ultChoice || "A"] : h.ult).name}</div>
           <div class="ultDesc">${(h.ults && h.ults[tower.ultChoice || "A"] ? h.ults[tower.ultChoice || "A"] : h.ult).stat}</div>
-          <div class="ultRow">
-            <div class="ultBarTrack"><div class="ultBarFill ${ultReady ? "ready" : ""}" style="width:${rageVal}%"></div></div>
-            <button id="btnCastUlt" class="ultCastBtn" ${ultReady ? "" : "disabled"}>${ultReady ? "⚡ 釋放!" : rageVal + "%"}</button>
-          </div>
+        `}
+        <div class="ultRow">
+          <div class="ultBarTrack"><div class="ultBarFill ${ultReady ? "ready" : ""}" style="width:${rageVal}%"></div></div>
+          <button id="btnCastUlt" class="ultCastBtn" ${ultReady ? "" : "disabled"}>${ultReady ? "🔥 釋放!" : rageVal + "%"}</button>
         </div>
-      `}
+      </div>
 
       <div class="secLabel"><span>🃏 武器雙卡槽</span><span>背包 ${state.cardBag.length}</span></div>
       <div class="cardSlotRow">
@@ -2334,12 +2371,7 @@
     const bSwUlt = document.getElementById("btnSwitchUlt");
     if (bSwUlt) bSwUlt.onclick = () => { tower.ultChoice = null; renderDrawer(); autoSave(); };
     const bAutoU = document.getElementById("btnToggleAutoUlt");
-    if (bAutoU) bAutoU.onclick = () => {
-      state.autoUlt = !state.autoUlt;
-      const setBtn = document.getElementById("btnAutoUlt");
-      if (setBtn) { setBtn.textContent = state.autoUlt ? "⚡ 自動奧義：開" : "⚡ 自動奧義：關"; setBtn.classList.toggle("on", state.autoUlt); }
-      renderDrawer();
-    };
+    if (bAutoU) bAutoU.onclick = () => cycleAutoUltMode();
 
     // 選擇 Lv.3 / Lv.6 / Lv.9 技能 2 選 1
     drawerBody.querySelectorAll("[data-sk-lv]").forEach(btn => {
@@ -2780,12 +2812,17 @@
   };
   document.getElementById("btnWarnSummary").onclick = () => { closePopovers(); openCodexModal(); };
 
-  document.getElementById("btnAutoUlt").onclick = (e) => {
-    state.autoUlt = !state.autoUlt;
-    e.currentTarget.textContent = state.autoUlt ? "⚡ 自動奧義" : "⚡ 手動奧義";
-    e.currentTarget.classList.toggle("on", state.autoUlt);
+  function cycleAutoUltMode() {
+    state.autoUltMode = state.autoUltMode === "boss" ? "auto" : (state.autoUltMode === "auto" ? "off" : "boss");
+    const setBtn = document.getElementById("btnAutoUlt");
+    if (setBtn) {
+      setBtn.textContent = state.autoUltMode === "boss" ? "👑 僅王開大" : (state.autoUltMode === "auto" ? "⚡ 全自動大" : "✋ 手動開大");
+      setBtn.classList.toggle("on", state.autoUltMode !== "off");
+    }
+    showToast(state.autoUltMode === "boss" ? "👑 無雙模式：僅對王自動開大" : (state.autoUltMode === "auto" ? "⚡ 無雙模式：滿怒自動開大" : "✋ 無雙模式：手動點擊釋放"));
     if (state.drawerMode === "pad") renderDrawer();
-  };
+  }
+  document.getElementById("btnAutoUlt").onclick = cycleAutoUltMode;
   document.getElementById("btnCutIn").onclick = (e) => {
     state.showCutIn = !state.showCutIn;
     if (!state.showCutIn) state.cutIn = null;
@@ -2889,7 +2926,7 @@
           const fill = drawerBody.querySelector(".ultBarFill");
           const btn = document.getElementById("btnCastUlt");
           if (fill) { fill.style.width = rVal + "%"; fill.classList.toggle("ready", rVal >= 100); }
-          if (btn) { btn.disabled = rVal < 100; btn.textContent = rVal >= 100 ? "⚡ 釋放!" : rVal + "%"; }
+          if (btn) { btn.disabled = rVal < 100; btn.textContent = rVal >= 100 ? "🔥 釋放!" : rVal + "%"; }
         }
       }
     }
