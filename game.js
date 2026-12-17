@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v4.2 — 三國犬軍團 × 雙模式割草 × 主公養角
+   犬關羽：墨影塔防 v4.3 — 三國犬軍團 × 雙模式割草 × 主公養角
    ========================================================= */
 (function () {
   window.onerror = function (msg, url, line) {
@@ -17,7 +17,7 @@
     MODE_B_FIELD, makeEndlessWave, getUnitDef
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v4.2";
+  const APP_VERSION = window.TD_APP_VERSION || "v4.3";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -162,7 +162,7 @@
   function submitLeaderboardEntry(nick, finalScore, win) {
     const cleanNick = (nick || activeLordName || "").trim().slice(0, 12) || "無名主公";
     const waveReached = win && !state.endlessMode ? state.stage.waves.length : (state.waveIdx + 1);
-    const modeTag = state.gameMode === "B" ? "[野戰]" : "[九曲]";
+    const modeTag = state.gameMode === "B" ? "[野戰]" : "[塔防]";
     const entry = {
       id: Date.now() + "_" + Math.floor(Math.random() * 999),
       nick: cleanNick,
@@ -267,13 +267,19 @@
   }
 
   let bossAlertTimer = null;
+  function clearToastBox() {
+    const box = document.getElementById("toastBox");
+    if (box) box.innerHTML = "";
+  }
+
   function showBossAlert(bossName) {
     const el = document.getElementById("bossAlert");
     if (!el) return;
-    el.textContent = `⚠️ 頭目降臨：${bossName}！`;
+    clearToastBox();
+    el.textContent = `⚠️ 頭目降臨：${bossName}`;
     el.classList.remove("hidden");
     clearTimeout(bossAlertTimer);
-    bossAlertTimer = setTimeout(() => el.classList.add("hidden"), 2500);
+    bossAlertTimer = setTimeout(() => el.classList.add("hidden"), 1900);
   }
 
   // =========================================================
@@ -396,17 +402,21 @@
     canvas.height = Math.round(cam.viewH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const topSafe = 40, botSafe = isB ? 168 : 66;
+    const topSafe = 40, botSafe = isB ? 166 : 62;
     const availH = Math.max(220, cam.viewH - topSafe - botSafe);
-    cam.baseScale = Math.min(cam.viewW / MAP_W, availH / MAP_H);
-    if (document.body.classList.contains("fullStage") && cam.viewW >= 700) {
-      cam.baseScale = Math.min((cam.viewW / MAP_W) * 0.98, (availH / MAP_H) * 1.45);
-    }
+    // v4.3 地圖永遠鎖定左右 100% 滿版（零左右黑邊！）
+    cam.baseScale = cam.viewW / MAP_W;
     cam.scale = cam.baseScale * cam.zoom;
     if (resetView) {
       cam.zoom = 1.0; cam.scale = cam.baseScale;
-      cam.x = (cam.viewW - MAP_W * cam.scale) / 2;
-      cam.y = MAP_H * cam.scale <= availH ? topSafe + (availH - MAP_H * cam.scale) / 2 : topSafe;
+      cam.x = 0;
+      const mh = MAP_H * cam.scale;
+      if (mh <= availH) {
+        cam.y = topSafe + (availH - mh) / 2;
+      } else {
+        // 預設居中對齊主戰場（y=720），上下可平滑微拖
+        cam.y = topSafe + availH / 2 - 720 * cam.scale;
+      }
     }
     clampCam(); updateZoomBtn();
     if (isWideDocked() && state.drawerMode === "none") {
@@ -422,9 +432,18 @@
   function clampCam() {
     cam.scale = cam.baseScale * cam.zoom;
     const mw = MAP_W * cam.scale, mh = MAP_H * cam.scale;
-    const mx = 36, my = 64;
-    cam.x = mw <= cam.viewW ? (cam.viewW - mw) / 2 : Math.min(mx, Math.max(cam.viewW - mw - mx, cam.x));
-    cam.y = mh <= cam.viewH ? (cam.viewH - mh) / 2 : Math.min(my, Math.max(cam.viewH - mh - my, cam.y));
+    const isB = state.gameMode === "B";
+    const topSafe = 40, botSafe = isB ? 166 : 62;
+    const availH = Math.max(220, cam.viewH - topSafe - botSafe);
+    // 左右滿版不留黑邊（縮放 > 1 時才允許左右平移）
+    cam.x = mw <= cam.viewW + 1 ? (cam.viewW - mw) / 2 : Math.min(0, Math.max(cam.viewW - mw, cam.x));
+    if (mh <= availH) {
+      cam.y = topSafe + (availH - mh) / 2;
+    } else {
+      const maxY = topSafe;
+      const minY = cam.viewH - botSafe - mh;
+      cam.y = Math.min(maxY, Math.max(minY, cam.y));
+    }
   }
 
   function focusWorldPoint(wx, wy) {
@@ -451,14 +470,25 @@
     if (btn) btn.textContent = `🔍 ${cam.zoom.toFixed(1)}x`;
   }
 
+  let toastFadeTimer = null, toastRemoveTimer = null;
   function showToast(msg, cls) {
     const box = document.getElementById("toastBox");
     if (!box) return;
+    // 若頭目警示或移防指示條正在顯示，不疊加打擾視線
+    const bEl = document.getElementById("bossAlert");
+    if (bEl && !bEl.classList.contains("hidden") && cls !== "cardDrop") return;
+    if (moveBanner && !moveBanner.classList.contains("hidden")) return;
+
+    clearTimeout(toastFadeTimer);
+    clearTimeout(toastRemoveTimer);
+    box.innerHTML = "";
     const el = document.createElement("div");
     el.className = "toastItem" + (cls ? " " + cls : "");
     el.textContent = msg;
     box.appendChild(el);
-    setTimeout(() => el.remove(), 2400);
+    const dur = cls === "cardDrop" ? 1950 : 1450;
+    toastFadeTimer = setTimeout(() => el.classList.add("fadeOut"), dur - 240);
+    toastRemoveTimer = setTimeout(() => { if (el.parentNode) el.remove(); }, dur);
   }
 
   // =========================================================
@@ -497,7 +527,7 @@
     const playMain = document.getElementById("titlePlayMain");
     const playSub = document.getElementById("titlePlaySub");
     const stagesBtn = document.getElementById("btnTitleStages");
-    const modeLabel = state.gameMode === "B" ? "三國野戰" : "九曲突擊";
+    const modeLabel = state.gameMode === "B" ? "三國野戰" : "武將塔防";
     if (hasProgress) {
       if (playMain) playMain.textContent = "⚔️ 繼續征戰";
       if (playSub) playSub.textContent = `[${modeLabel}] ${state.stage.shortName}・第 ${state.waveIdx + 1} 波`;
@@ -548,6 +578,7 @@
     const u = getUnitDef(t.heroId);
     const fee = (state.phase === "prep" || hasRelic("r_swiftmv")) ? "免費" : `💰${ECON.moveCostBattle}`;
     moveBannerText.textContent = `🏃 移防【${u.name}】(${fee})：點目標戰位`;
+    clearToastBox();
     moveBanner.classList.remove("hidden");
   }
 
@@ -558,6 +589,7 @@
     state.aimingUltTowerId = t.id;
     closeDrawer(true);
     moveBannerText.textContent = `🎯 點戰場任一位置，讓【${HEROES[t.heroId].name}】衝陣開無雙！`;
+    clearToastBox();
     moveBanner.classList.remove("hidden");
   }
 
@@ -645,7 +677,7 @@
     autoSave();
     if (ART.ensureStageMap) ART.ensureStageMap(state.stage);
     if (ART.ensureWaveEnemies) ART.ensureWaveEnemies(state.stage, 0);
-    if (!silent) showToast(`🚩 [${state.gameMode === "B" ? "三國野戰" : "九曲突擊"}] ${st.name}`);
+    if (!silent) showToast(`🚩 [${state.gameMode === "B" ? "三國野戰" : "武將塔防"}] ${st.name}`);
   }
 
   function makeSerializableRun() {
@@ -716,6 +748,11 @@
           const pos = { id: -1, x: Number(td.x) || MODE_B_FIELD.campX, y: Number(td.y) || (MODE_B_FIELD.campY - 120) };
           state.towers.push(createUnitInstance(pos, td.heroId, td));
         } else {
+          // v4.3 模式 A 回歸純武將塔防：若舊存檔有小兵則自動退回銅錢！
+          if (td.isSoldier || SOLDIERS[td.heroId]) {
+            state.gold += Number(td.spent) || 50;
+            continue;
+          }
           const pad = state.activePads[td.padId];
           if (!pad) continue;
           state.towers.push(createUnitInstance(pad, td.heroId, td));
@@ -770,6 +807,7 @@
       effDmgRed: u.dmgRed || 0, effThorns: u.thorns || 0,
       hitFlash: 0, respawnTimer: 0,
       leaderId: null, scatterTimer: 0, scatterX: pad.x, scatterY: pad.y,
+      lockedEnemyId: null, kiteTimer: 0, kiteCd: 0, kiteDirX: 0, kiteDirY: 1,
       exp: restore ? (restore.exp || 0) : 0,
       skills: restore && restore.skills ? { ...restore.skills } : { 3: null, 6: null, 9: null },
       ultChoice: restore ? (restore.ultChoice || null) : null,
@@ -953,6 +991,36 @@
     }
   }
 
+  // v4.3 模式 A 專用：銅錢特訓升等（戰鬥經驗＋銅錢雙軌升級，讓 A 模式銅錢有爽快去處！）
+  function getHeroTrainCost(unit) {
+    if (!unit || unit.level >= ECON.maxLevel) return 0;
+    const need = EXP_TABLE[unit.level] || 100;
+    const ratio = Math.min(0.65, ((unit.exp || 0) / need) * 0.65);
+    return Math.max(25, Math.round((55 + unit.level * 35) * (1 - ratio)));
+  }
+
+  function trainHeroWithGold(unit) {
+    if (!unit || unit.level >= ECON.maxLevel) return false;
+    const cost = getHeroTrainCost(unit);
+    if (state.gold < cost) {
+      showToast(`銅錢不足（特訓需 💰${cost}）`);
+      return false;
+    }
+    state.gold -= cost;
+    unit.spent += cost;
+    unit.exp = 0;
+    unit.level++;
+    recalcBondsAndStats();
+    playSfx("build");
+    addRing(unit.x, unit.y, 74, "#ffe066", 4.5);
+    const hasNewSk = getNextPendingSkillLv(unit) !== null;
+    addFloatText(unit.x, unit.y - 98, hasNewSk ? `🌟 Lv.${unit.level} 天賦解鎖!` : `⬆️ Lv.${unit.level}!`, "#ffe66d", 16, true);
+    updateHud();
+    renderDrawer();
+    autoSave();
+    return true;
+  }
+
   function hasSkill(t, lv, choice) { return !!(t && !t.isSoldier && t.skills && t.skills[lv] === choice); }
   function getNextPendingSkillLv(t) {
     if (!t || t.isSoldier) return null;
@@ -1024,7 +1092,7 @@
     playSfx("combo");
     addRing(t.x, t.y - 20, 86, h.color || "#ffe46b", 4);
     addFloatText(t.x, t.y - 115, `⚡ ${uInfo.name}!`, "#ffe66d", 17, true);
-    if (state.showCutIn) state.cutIn = { heroId: t.heroId, name: uInfo.name, sub: h.fullName, color: h.color, life: 0.92, maxLife: 0.92 };
+    if (state.showCutIn) state.cutIn = { heroId: t.heroId, name: uInfo.name, sub: h.fullName, color: h.color, life: 0.76, maxLife: 0.76 };
     updateHud();
     if (state.drawerMode === "pad" && state.selectedPadId === t.padId) renderDrawer();
     return true;
@@ -1201,10 +1269,12 @@
     const hasZhaoyun = hasHero("zhaoyun"), hasLubu = hasHero("lubu");
     const hasZhuge = hasHero("zhuge"), hasLiubei = hasHero("liubei");
 
-    // 統帥光環狀態橫標
-    if (hasGuanyu || hasZhangfei) activeBadges.push({ text: "🛡️ 前排統帥｜重盾兵大強化", gold: hasGuanyu && hasZhangfei });
-    if (hasZhaoyun || hasLubu)    activeBadges.push({ text: "⚔️ 中排統帥｜長槍兵大強化", gold: hasZhaoyun && hasLubu });
-    if (hasZhuge || hasLiubei)    activeBadges.push({ text: "🏹 後排統帥｜弓弩兵大強化", gold: hasZhuge && hasLiubei });
+    // 統帥光環狀態橫標（僅模式 B 顯示）
+    if (state.gameMode === "B") {
+      if (hasGuanyu || hasZhangfei) activeBadges.push({ text: "🛡️ 前排統帥｜重盾營大強化", gold: hasGuanyu && hasZhangfei });
+      if (hasZhaoyun || hasLubu)    activeBadges.push({ text: "⚔️ 中排統帥｜長槍營大強化", gold: hasZhaoyun && hasLubu });
+      if (hasZhuge || hasLiubei)    activeBadges.push({ text: "🏹 後排統帥｜弓弩營大強化", gold: hasZhuge && hasLiubei });
+    }
 
     for (const t of towers) {
       if (!t.isSoldier && t.heroId === "liubei") {
@@ -1647,7 +1717,7 @@
   // 戰鬥傷害、雙幣掉落與 55% 全圖均分經驗
   // =========================================================
   function addFloatText(x, y, text, color, size, big) {
-    if (state.floatTexts.length > 48 && !big) return; // 60FPS 割草效能保護池
+    if (state.floatTexts.length >= (big ? 28 : 15)) return; // 精簡跳字不擋戰場視線
     state.floatTexts.push({
       x: x + (Math.random() - 0.5) * 22, y,
       vx: (Math.random() - 0.5) * 24, vy: big ? -58 : -40,
@@ -1801,13 +1871,14 @@
     let goldReward = def.gold + (killer ? (killer.soldierKillGold || 0) : 0);
     state.score += (def.pts || 15) * (state.endlessMode ? 2 : 1);
 
-    // 軍威成長（擊殺推進解鎖唯一犬武將！）
-    const prevSlots = getUnlockedHeroSlots();
-    state.might += def.boss ? 15 : (def.special ? 2 : 1);
-    const newSlots = getUnlockedHeroSlots();
-    if (newSlots > prevSlots) {
-      showToast(`👑 軍威達標！已解鎖第 ${newSlots} 位犬武將迎請名額！`, "cardDrop");
-      playSfx("meat");
+    if (state.gameMode === "B") {
+      const prevSlots = getUnlockedHeroSlots();
+      state.might += def.boss ? 15 : (def.special ? 2 : 1);
+      const newSlots = getUnlockedHeroSlots();
+      if (newSlots > prevSlots) {
+        showToast(`👑 軍威達標！解鎖第 ${newSlots} 位犬將名額`, "cardDrop");
+        playSfx("meat");
+      }
     }
 
     // 劉備掉錢光環
@@ -2168,85 +2239,122 @@
       }
 
       if (state.gameMode === "B") {
-        // ---- 模式 B：全體自由移動 AI（近戰貼臉・中距拉打・遠距風箏・隨將作戰・無雙散開！）----
+        // ---- v4.3 模式 B 穩定走位 AI：目標鎖定＋站定輸出緩衝區，徹底根治來回抽搐！----
         const uDef = getUnitDef(t.heroId);
         const moveSpd = (uDef.moveSpeed || 138) * spdBonusRelic * (state.feastTimer > 0 ? 1.25 : 1.0);
+        if (t.kiteCd > 0) t.kiteCd = Math.max(0, t.kiteCd - dt);
         let vx = 0, vy = 0;
 
         if (t.scatterTimer > 0) {
           t.scatterTimer -= dt;
           const dx = t.scatterX - t.x, dy = t.scatterY - t.y;
           const d = Math.hypot(dx, dy);
-          if (d > 8) {
+          if (d > 10) {
             const sp = moveSpd * 1.95;
             vx = (dx / d) * sp; vy = (dy / d) * sp;
           }
+        } else if (t.kiteTimer > 0) {
+          // 正在執行一次乾淨的拉打後撤（不半途回頭抖動！）
+          t.kiteTimer -= dt;
+          vx = (t.kiteDirX || 0) * moveSpd * 1.05;
+          vy = (t.kiteDirY || 1) * moveSpd * 1.05;
         } else {
           const leader = (t.isSoldier && t.leaderId)
             ? state.towers.find(x => x.id === t.leaderId && !(x.respawnTimer > 0))
             : null;
 
-          let nearest = null, bestScore = 1e9;
-          for (const e of aliveEnemies) {
-            if (e.stealth && !e.revealed && !t.canSeeStealth) continue;
-            if (uDef.row === "front" && ENEMIES[e.type].flying) continue;
-            const d = Math.hypot(e.x - t.x, e.y - t.y);
-            let sc = d;
-            if (uDef.row === "front" && e.y > 860) sc -= 180;
-            if (uDef.row === "back" && ENEMIES[e.type].flying) sc -= 140;
-            if (leader && Math.hypot(e.x - leader.x, e.y - leader.y) < 220) sc -= 110;
-            if (sc < bestScore) { bestScore = sc; nearest = e; }
+          // 1. 黏著目標鎖定（目前目標還活著且在合理範圍就不亂換人！）
+          let target = t.lockedEnemyId ? aliveEnemies.find(e => e.id === t.lockedEnemyId) : null;
+          if (target) {
+            const td = Math.hypot(target.x - t.x, target.y - t.y);
+            const unseen = target.stealth && !target.revealed && !t.canSeeStealth;
+            const badFly = uDef.row === "front" && ENEMIES[target.type].flying;
+            if (unseen || badFly || td > Math.max(t.effRange * 1.25, 220)) target = null;
+          }
+          if (!target) {
+            let bestScore = 1e9;
+            for (const e of aliveEnemies) {
+              if (e.stealth && !e.revealed && !t.canSeeStealth) continue;
+              if (uDef.row === "front" && ENEMIES[e.type].flying) continue;
+              const d = Math.hypot(e.x - t.x, e.y - t.y);
+              let sc = d;
+              if (uDef.row === "front" && e.y > 860) sc -= 180;
+              if (uDef.row === "back" && ENEMIES[e.type].flying) sc -= 140;
+              if (leader && Math.hypot(e.x - leader.x, e.y - leader.y) < 220) sc -= 95;
+              if (sc < bestScore) { bestScore = sc; target = e; }
+            }
+            t.lockedEnemyId = target ? target.id : null;
           }
 
-          if (nearest) {
-            const dx = nearest.x - t.x, dy = nearest.y - t.y;
+          if (target) {
+            const dx = target.x - t.x, dy = target.y - t.y;
             const dist = Math.hypot(dx, dy) || 1;
-            const ideal = uDef.idealDist || 50;
-            const retreat = uDef.retreatDist || 0;
+            const isFront = uDef.row === "front";
+            const isMid = uDef.row === "mid";
 
-            if (retreat > 0 && dist < retreat) {
-              const awayX = -(dx / dist), awayY = Math.max(0.35, -(dy / dist));
-              const al = Math.hypot(awayX, awayY) || 1;
-              vx = (awayX / al) * moveSpd * 1.05;
-              vy = (awayY / al) * moveSpd * 1.05;
-            } else if (dist > ideal + 14) {
-              vx = (dx / dist) * moveSpd;
-              vy = (dy / dist) * moveSpd;
+            if (isFront) {
+              // 前排近戰：貼到 62px 內或正在扛怪就穩穩站定肉搏，不再扭動！
+              if (t.blockingCount === 0 && dist > 62) {
+                vx = (dx / dist) * moveSpd;
+                vy = (dy / dist) * moveSpd;
+              }
+            } else if (isMid) {
+              // 中距長槍：敵人貼近 < 60px 且冷卻完 → 俐落後撤一步；70~185px 內直接站定戳人！
+              if (dist < 60 && t.kiteCd <= 0 && t.y < MODE_B_FIELD.maxY - 35) {
+                const ax = -(dx / dist), ay = Math.max(0.45, -(dy / dist));
+                const al = Math.hypot(ax, ay) || 1;
+                t.kiteDirX = ax / al; t.kiteDirY = ay / al;
+                t.kiteTimer = 0.40; t.kiteCd = 1.50;
+                vx = t.kiteDirX * moveSpd; vy = t.kiteDirY * moveSpd;
+              } else if (dist > 185) {
+                vx = (dx / dist) * moveSpd;
+                vy = (dy / dist) * moveSpd;
+              }
+            } else {
+              // 遠距弓策：地面敵人逼近 < 94px 才俐落拉打一次；否則只要在射程內就原地穩射！
+              if (!ENEMIES[target.type].flying && dist < 94 && t.kiteCd <= 0 && t.y < MODE_B_FIELD.maxY - 30) {
+                const ax = -(dx / dist), ay = Math.max(0.50, -(dy / dist));
+                const al = Math.hypot(ax, ay) || 1;
+                t.kiteDirX = ax / al; t.kiteDirY = ay / al;
+                t.kiteTimer = 0.46; t.kiteCd = 1.70;
+                vx = t.kiteDirX * moveSpd; vy = t.kiteDirY * moveSpd;
+              } else if (dist > t.effRange * 0.90) {
+                vx = (dx / dist) * moveSpd;
+                vy = (dy / dist) * moveSpd;
+              }
             }
 
-            if (leader && !leader.ultDash) {
-              const slotAng = ((t.squadSlot || 0) - 1.5) * 0.65;
-              const ringR = uDef.row === "front" ? 56 : 64;
-              const anchorX = leader.x + Math.sin(slotAng) * ringR;
-              const anchorY = leader.y + (uDef.row === "front" ? -18 : 24) + Math.cos(slotAng) * 22;
-              const adx = anchorX - t.x, ady = anchorY - t.y;
-              const ad = Math.hypot(adx, ady);
-              if (ad > 125) {
-                vx = vx * 0.45 + (adx / ad) * moveSpd * 0.80;
-                vy = vy * 0.45 + (ady / ad) * moveSpd * 0.80;
+            // 只有真正離主將太遠 (>215px) 且未在近戰扛線時才慢慢靠攏主將，絕不與戰鬥站位拔河！
+            if (leader && !leader.ultDash && t.blockingCount === 0 && Math.hypot(vx, vy) < 10) {
+              const ad = Math.hypot(leader.x - t.x, leader.y - t.y);
+              if (ad > 215) {
+                vx = ((leader.x - t.x) / ad) * moveSpd * 0.85;
+                vy = ((leader.y - t.y) / ad) * moveSpd * 0.85;
               }
             }
           } else {
+            // 整備期：安穩歸位到大營前陣列（到位 20px 內立即停步不抖動）
             let fx, fy;
             if (leader) {
               const slotAng = ((t.squadSlot || 0) - 1.5) * 0.72;
               fx = leader.x + Math.sin(slotAng) * 62;
               fy = leader.y + (uDef.row === "front" ? -24 : 28) + Math.cos(slotAng) * 18;
             } else {
-              const slot = t.isSoldier ? (t.squadSlot || 0) : (Object.keys(HEROES).indexOf(t.heroId));
+              const slot = t.isSoldier ? (t.squadSlot || 0) : Object.keys(HEROES).indexOf(t.heroId);
               fx = 180 + ((slot * 115) % 460);
               fy = uDef.row === "front" ? 820 : (uDef.row === "mid" ? 930 : 1030);
             }
             const dx = fx - t.x, dy = fy - t.y, d = Math.hypot(dx, dy);
-            if (d > 14) { vx = (dx / d) * moveSpd * 0.9; vy = (dy / d) * moveSpd * 0.9; }
+            if (d > 20) { vx = (dx / d) * moveSpd * 0.88; vy = (dy / d) * moveSpd * 0.88; }
           }
 
+          // 輕柔防重疊（縮窄至 28px，只在真的重疊時微推，不造成原地跳動）
           for (const o of state.towers) {
             if (o.id === t.id || o.respawnTimer > 0) continue;
             const ox = t.x - o.x, oy = t.y - o.y;
             const od = Math.hypot(ox, oy);
-            if (od > 0.1 && od < 42) {
-              const push = ((42 - od) / 42) * 105;
+            if (od > 0.1 && od < 28) {
+              const push = ((28 - od) / 28) * 75;
               vx += (ox / od) * push;
               vy += (oy / od) * push;
             }
@@ -2254,12 +2362,12 @@
         }
 
         const vMag = Math.hypot(vx, vy);
-        if (vMag > 10) {
+        if (vMag > 24) {
           t.x = Math.max(MODE_B_FIELD.minX, Math.min(MODE_B_FIELD.maxX, t.x + vx * step));
           t.y = Math.max(MODE_B_FIELD.minY, Math.min(MODE_B_FIELD.maxY, t.y + vy * step));
           t.targetX = t.x; t.targetY = t.y;
           t.isMoving = true;
-          if (Math.abs(vx) > 8) t.facing = vx >= 0 ? 1 : -1;
+          if (Math.abs(vx) > 12) t.facing = vx >= 0 ? 1 : -1;
         } else {
           t.isMoving = false;
         }
@@ -2668,7 +2776,7 @@
   function updateHud() {
     const lord = getActiveLord();
     const stTag = document.getElementById("stageNameShort");
-    if (stTag) stTag.textContent = `📍 [${state.gameMode === "B" ? "野戰" : "九曲"}] ${state.stage.shortName}`;
+    if (stTag) stTag.textContent = `📍 [${state.gameMode === "B" ? "野戰" : "塔防"}] ${state.stage.shortName}`;
 
     const curGold = Math.floor(state.gold);
     const goldEl = document.getElementById("valGold");
@@ -2709,17 +2817,22 @@
     const scEl = document.getElementById("valScore");
     if (scEl) scEl.textContent = Math.round(state.score || 0).toLocaleString();
 
-    // 軍威進度徽章
+    // 軍威進度徽章（僅模式 B 顯示；模式 A 純武將塔防直接隱藏！）
     const mp = document.getElementById("mightPill");
     if (mp) {
-      const unlocked = getUnlockedHeroSlots();
-      const deployedH = state.towers.filter(t => !t.isSoldier).length;
-      const nxtTh = getNextHeroMightThreshold();
-      const canSummonMore = unlocked > deployedH;
-      mp.classList.toggle("ready", canSummonMore);
-      if (canSummonMore) mp.textContent = `👑 可請犬將(${deployedH}/${unlocked})`;
-      else if (nxtTh !== null) mp.textContent = `👑 軍威 ${state.might}/${nxtTh}`;
-      else mp.textContent = `👑 六將全開(${deployedH}/6)`;
+      if (state.gameMode !== "B") {
+        mp.classList.add("hidden");
+      } else {
+        mp.classList.remove("hidden");
+        const unlocked = getUnlockedHeroSlots();
+        const deployedH = state.towers.filter(t => !t.isSoldier).length;
+        const nxtTh = getNextHeroMightThreshold();
+        const canSummonMore = unlocked > deployedH;
+        mp.classList.toggle("ready", canSummonMore);
+        if (canSummonMore) mp.textContent = `👑 可請犬將(${deployedH}/${unlocked})`;
+        else if (nxtTh !== null) mp.textContent = `👑 軍威 ${state.might}/${nxtTh}`;
+        else mp.textContent = `👑 六將全開(${deployedH}/6)`;
+      }
     }
 
     const { gain } = calcInterestPreview();
@@ -2917,7 +3030,7 @@
   }
 
   function renderOverviewPanel() {
-    const modeName = state.gameMode === "B" ? "三國野戰" : "九曲突擊";
+    const modeName = state.gameMode === "B" ? "三國野戰" : "武將塔防";
     drawerTitle.textContent = `軍帳司令台・${state.stage.shortName}`;
     drawerSub.textContent = `[${modeName}] 已派 ${state.towers.length}/${state.activePads.length} 單位`;
 
@@ -2935,7 +3048,7 @@
       </div>
       <div class="secLabel"><span>🐕 場上軍團（點選操作／衝陣）</span><span>${state.towers.length} 位</span></div>
       ${sorted.length === 0
-        ? `<div class="stageFeat" style="text-align:center">點左側地圖任意 <b>+</b> 戰位先部署普通犬兵！<br>累積軍威即可迎請唯一犬武將！</div>`
+        ? `<div class="stageFeat" style="text-align:center">${state.gameMode === "B" ? "點下方兵營招兵出戰，累積軍威迎請犬武將！" : "點左側地圖任意 <b>+</b> 石座部署三國犬武將！"}</div>`
         : sorted.map(t => {
             const u = getUnitDef(t.heroId);
             return `
@@ -2973,54 +3086,30 @@
       unit = state.towers.find(t => t.padId === pad.id);
     }
 
-    // 1. 空戰位：上方「普通犬兵（前中後排）」＋ 下方「軍威迎請唯一犬武將」
+    // 1. 模式 A 空石座：純粹三國六大犬武將自由佈陣（無小兵・無軍威鎖！）
     if (!unit) {
-      const rowTxt = (pad.row === "front" ? "🛡️ 城外前排" : (pad.row === "mid" ? "⚔️ 城下中排" : "🏹 後排位"));
-      const unlockedSlots = getUnlockedHeroSlots();
-      const deployedHeroes = state.towers.filter(t => !t.isSoldier);
-      const deployedIds = new Set(deployedHeroes.map(t => t.heroId));
-      const canSummonHero = unlockedSlots > deployedHeroes.length;
-      const nxtTh = getNextHeroMightThreshold();
-
-      drawerTitle.textContent = `部署軍團 · #${pad.id + 1} (${rowTxt})`;
-      drawerSub.textContent = "先鋪犬兵累積軍威，再迎請唯一犬武將統帥！";
+      drawerTitle.textContent = `部署犬武將 · 戰位 #${pad.id + 1}`;
+      drawerSub.textContent = "點選任意犬武將出陣（相鄰部署觸發桃園／虎將／臥龍羈絆）";
 
       drawerBody.innerHTML = `
-        <div class="secLabel" style="margin-top:2px"><span>🛡️ 普通犬兵（可重複・1～3階）</span><span>花💰銅錢</span></div>
-        <div class="soldierGrid3">
-          ${Object.values(SOLDIERS).map(s => `
-            <button class="soldierCard ${pad.row === s.row ? "recommended" : ""} ${state.gold < s.cost ? "cantAfford" : ""}" data-build-uid="${s.id}">
-              <img class="soldierThumb" src="${ART.getPortrait(s.sprite, "hero", 1)}" alt="${s.name}">
-              <span class="sName">${s.shortName}</span>
-              <span class="sRow">${s.rowLabel}${pad.row === s.row ? "★推" : ""}</span>
-              <span class="sCost">💰${s.cost}</span>
-            </button>
-          `).join("")}
-        </div>
-
-        <div class="secLabel">
-          <span>👑 迎請唯一犬武將（${deployedHeroes.length}/${unlockedSlots}名額）</span>
-          <span>${canSummonHero ? "✅ 可迎請!" : (nxtTh ? `軍威 ${state.might}/${nxtTh}` : "全已上場")}</span>
-        </div>
         <div class="heroGrid">
           ${Object.values(HEROES).map(h => {
-            const isOut = deployedIds.has(h.id);
-            const locked = !isOut && !canSummonHero;
             const metaLv = getHeroMetaLv(h.id);
+            const effStartDmg = Math.round(h.dmg * (1 + (metaLv - 1) * 0.08));
             return `
-              <button class="heroCard ${isOut ? "deployedHero" : ""} ${locked ? "lockedHero" : ""} ${!isOut && !locked && state.gold < h.cost ? "cantAfford" : ""}" data-build-uid="${h.id}">
+              <button class="heroCard ${state.gold < h.cost ? "cantAfford" : ""}" data-build-uid="${h.id}">
                 <div class="heroCardTop">
                   <img class="heroThumb" src="${ART.getPortrait(h.sprite, "hero", 3)}" alt="${h.name}">
                   <div class="heroMeta">
                     <div class="heroTopLine">
-                      <span class="heroName">${h.name}</span>
-                      <span class="heroCost">${isOut ? "已上場" : (locked ? "🔒軍威" : `💰${h.cost}`)}</span>
+                      <span class="heroName">${h.fullName}</span>
+                      <span class="heroCost">💰${h.cost}</span>
                     </div>
-                    <div class="heroTag">${h.rowLabel} · 養將Lv.${metaLv}</div>
+                    <div class="heroTag">${h.tdTag || h.tag}</div>
                   </div>
                 </div>
                 <div class="heroMiniStats">
-                  <span>⚔️${Math.round(h.dmg * (1 + (metaLv - 1) * 0.08))}</span><span>⚡${h.rate}</span><span>🎯${h.range}</span>
+                  <span>⚔️${effStartDmg}</span><span>⚡${h.rate}</span><span>🎯${h.range}</span><span>🍖Lv.${metaLv}</span>
                 </div>
               </button>
             `;
@@ -3031,23 +3120,15 @@
       drawerBody.querySelectorAll("[data-build-uid]").forEach(btn => {
         btn.onclick = () => {
           const uid = btn.dataset.buildUid;
-          const u = getUnitDef(uid);
+          const u = HEROES[uid];
           if (!u) return;
-          const isHero = !!HEROES[uid];
-          if (isHero) {
-            if (deployedIds.has(uid)) { showToast(`${u.name} 已在戰場上（唯一犬將）`); return; }
-            if (!canSummonHero) { showToast(`軍威不足（需達 ${nxtTh} 解鎖下一位武將名額）`); return; }
-          }
           if (state.gold < u.cost) { showToast(`銅錢不足（需 💰${u.cost}）`); return; }
-
           state.gold -= u.cost;
           const inst = createUnitInstance(pad, uid);
           state.towers.push(inst);
-          if (!isHero) state.might += 2; // 部署小兵也會小幅提升軍威！
           recalcBondsAndStats();
           playSfx("build");
-          addRing(pad.x, pad.y, isHero ? 88 : 62, isHero ? "#ffe066" : "#7ce8ff", 4.5);
-          if (isHero) showToast(`👑 【${u.fullName}】親臨戰陣！${u.commanderBuff}`, "cardDrop");
+          addRing(pad.x, pad.y, 82, u.color || "#ffe066", 4.5);
           updateHud(); autoSave(); closeDrawer();
         };
       });
@@ -3168,13 +3249,16 @@
         </div>
       </div>
 
-      <div class="cmdAuraBox">👑 <b>統帥光環</b>：${u.commanderBuff}</div>
-
       ${state.gameMode === "B"
-        ? `<div class="weaponBar"><span>❤️ 血量 <b>${Math.ceil(unit.hp)}/${unit.maxHp}</b></span><span>🛡️ 減傷 ${Math.round((unit.effDmgRed || 0) * 100)}% · 自由衝鋒中</span></div>`
-        : `<div class="btnRow2" style="margin-top:6px">
-             <button id="btnMoveTower" class="primaryBtn moveBtn" style="margin-top:0;min-height:36px">${moveText}</button>
-             <button id="btnSell" class="primaryBtn danger" style="margin-top:0;min-height:36px">♻️ 退場 +💰${refundGold}</button>
+        ? `<div class="cmdAuraBox">👑 <b>統帥光環</b>：${u.commanderBuff}</div>
+           <div class="weaponBar"><span>❤️ 血量 <b>${Math.ceil(unit.hp)}/${unit.maxHp}</b></span><span>🛡️ 減傷 ${Math.round((unit.effDmgRed || 0) * 100)}% · 自由衝鋒中</span></div>`
+        : `<div class="cmdAuraBox">${u.tdTag || u.tag}</div>
+           <div class="actionRow3">
+             ${unit.level < ECON.maxLevel
+               ? `<button id="btnTrainHero" class="primaryBtn weaponBtn" ${state.gold < getHeroTrainCost(unit) ? "disabled" : ""}>⬆️ 特訓Lv.${unit.level + 1} 💰${getHeroTrainCost(unit)}</button>`
+               : `<button class="primaryBtn weaponBtn w-t4" disabled>👑 Lv.10滿級</button>`}
+             <button id="btnMoveTower" class="primaryBtn moveBtn">${moveText}</button>
+             <button id="btnSell" class="primaryBtn danger">♻️ +💰${refundGold}</button>
            </div>`}
 
       ${talentSectionHtml}
@@ -3228,6 +3312,8 @@
         updateHud(); renderDrawer(); autoSave();
       };
     });
+    const bTrain = document.getElementById("btnTrainHero");
+    if (bTrain) bTrain.onclick = () => trainHeroWithGold(unit);
     const bMvH = document.getElementById("btnMoveTower");
     if (bMvH) bMvH.onclick = () => enterMoveMode(unit.id);
     const bSellH = document.getElementById("btnSell");
@@ -3457,7 +3543,7 @@
     modalTitle.textContent = `🗺️ 關卡進度（已解鎖 ${unlockedCnt}/${STAGES.length} 關）`;
     modalBody.innerHTML = `
       <div class="stageFeat" style="margin-top:0;margin-bottom:8px;text-align:center">
-        目前模式：<b>${state.gameMode === "B" ? "⚔️ 模式 B・三國群英野戰" : "🗺️ 模式 A・精簡九曲突擊"}</b><br>
+        目前模式：<b>${state.gameMode === "B" ? "⚔️ 模式 B・三國群英野戰" : "🗺️ 模式 A・三國武將塔防"}</b><br>
         🚩 過完本關（第 10 波魔王）即可解鎖下一關！
       </div>
       ${STAGES.map(st => {
@@ -3555,7 +3641,7 @@
         <div class="manualSec">
           <h3>🎮 雙模式自由選擇（共用主公存檔、鮮肉與永久養將）</h3>
           <ul class="manualList">
-            <li><b>🗺️ 模式 A・九曲突擊</b>：縮短精簡四折緊湊路線（每關 <b>10 波</b>），擊殺經驗 <b>55% 全圖均分</b>給場上全員，徹底解決後排沒經驗問題。</li>
+            <li><b>🗺️ 模式 A・三國武將塔防</b>：純粹六大犬武將佈陣塔防（無小兵・無軍威鎖），點石座直接請將！除戰鬥與全圖 <b>55% 均分經驗</b>外，還可直接花 <b>💰 銅錢特訓升等</b>衝天賦、湊桃園／虎將／臥龍羈絆！</li>
             <li><b>⚔️ 模式 B・三國群英野戰</b>：純淨開闊三國戰場！小兵與武將全場自由走位——<b>🛡️ 重盾營（高血560＋45%～65%減傷＋反傷嘲諷）</b>貼臉硬扛、<b>⚔️ 長槍營（中距拉打高貫穿）</b>與<b>🏹 弓弩營（遠距風箏玻璃砲）</b>在後方狂轟！點底部兵營即可<b>全營同步升階（1→5階）</b>；武將出場後同排小兵自動跟隨護衛，放無雙時<b>📣 軍令散開</b>空出舞台！小兵負傷倒地 <b>5 秒</b>於蜀漢大營自動滿血重整歸陣。</li>
           </ul>
         </div>

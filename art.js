@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v4.2 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v4.3 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -538,7 +538,7 @@ window.TD_ART = (function () {
 
     // 停在畫面左上方小巧區塊（完全不佔中路戰場！）
     const baseX = Math.max(48, Math.min(76, viewW * 0.15));
-    const baseY = Math.max(76, Math.min(104, viewH * 0.11));
+    const baseY = Math.max(88, Math.min(114, viewH * 0.12));
     const popScale = enter < 1 ? (0.65 + 0.45 * Math.sin(enter * Math.PI * 0.65)) : 1.0;
     // 吼叫微震（只動頭像與文字，螢幕絕不震動）
     const roarVib = p < 0.35 ? Math.sin(p * 85) * 2.2 * (1 - p / 0.35) : 0;
@@ -650,12 +650,9 @@ window.TD_ART = (function () {
     ctx.fillStyle = g;
     ctx.beginPath(); ctx.ellipse(0, 0, 128, 52, 0, 0, Math.PI * 2); ctx.fill();
 
-    ctx.strokeStyle = campFlash ? "#ff6b6b" : `rgba(246, 201, 91, ${0.52 + pulse * 0.30})`;
-    ctx.lineWidth = 2.6;
-    ctx.setLineDash([12, 8]);
-    ctx.lineDashOffset = -time * 22;
+    ctx.strokeStyle = campFlash ? "#ff6b6b" : `rgba(246, 201, 91, ${0.42 + pulse * 0.22})`;
+    ctx.lineWidth = 2.0;
     ctx.beginPath(); ctx.ellipse(0, 0, 94, 36, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.setLineDash([]);
 
     // 兩側飄揚三國軍旗（左「漢」、右「蜀」）
     for (const [fx, ch] of [[-114, "漢"], [114, "蜀"]]) {
@@ -689,17 +686,7 @@ window.TD_ART = (function () {
 
     ctx.restore();
 
-    // 3. 武將親衛跟隨細金線（一眼看出小兵正護衛哪位主將）
-    for (const t of state.towers) {
-      if (t.respawnTimer > 0 || !t.isSoldier || !t.leaderId || (t.scatterTimer || 0) > 0) continue;
-      const leader = state.towers.find(x => x.id === t.leaderId && !(x.respawnTimer > 0));
-      if (!leader || leader.ultDash) continue;
-      ctx.strokeStyle = "rgba(255, 224, 128, 0.16)";
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([4, 6]);
-      ctx.beginPath(); ctx.moveTo(t.x, t.y); ctx.lineTo(leader.x, leader.y); ctx.stroke();
-    }
-    ctx.setLineDash([]);
+
     ctx.restore();
   }
 
@@ -871,7 +858,7 @@ window.TD_ART = (function () {
       }
     }
 
-    for (const link of state.bondLinks) {
+    if (state.gameMode !== "B") for (const link of state.bondLinks) {
       ctx.strokeStyle = link.color;
       ctx.lineWidth = link.thick || 4;
       ctx.globalAlpha = 0.74 + 0.2 * Math.sin(time * 4.5);
@@ -990,13 +977,7 @@ window.TD_ART = (function () {
         ctx.font = "900 17px sans-serif";
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText("+", 0, -1);
-        if (pad.row) {
-          const rTxt = pad.onWall ? "城頭" : (pad.row === "front" ? "前" : (pad.row === "mid" ? "中" : "後"));
-          ctx.globalAlpha = 0.85;
-          ctx.fillStyle = pad.row === "front" ? "#ffe388" : (pad.row === "mid" ? "#ffb899" : "#9ee6ff");
-          ctx.font = "900 9.5px sans-serif";
-          ctx.fillText(rTxt, 0, 10.5);
-        }
+
       }
 
       if (isSel) {

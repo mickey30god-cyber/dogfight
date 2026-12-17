@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v4.2 — 三國自由野戰軍團 × 盾攻分化 × 兵營升階
+   犬關羽：墨影塔防 v4.3 — 三國自由野戰軍團 × 盾攻分化 × 兵營升階
    純三國動物／妖獸軍團（13種生物）× 3營5階犬兵 × 6大唯一犬將
    ========================================================= */
 window.TD_DATA = (function () {
@@ -116,7 +116,7 @@ window.TD_DATA = (function () {
       id: "guanyu", name: "關羽", fullName: "貴賓・關羽",
       row: "front", rowLabel: "重盾統帥", sprite: "guanyu",
       maxHp: 1350, dmgRed: 0.48, moveSpeed: 156, idealDist: 52, retreatDist: 0,
-      tag: "🐉 武聖雙破・率領重盾營", combo: "重盾營隨行護衛・血+30%/攻+30%・雙破甲",
+      tag: "🐉 武聖雙破・率領重盾營", tdTag: "🐉 橫掃雙破甲・每3擊青龍刀氣", combo: "重盾營隨行護衛・血+30%/攻+30%・雙破甲",
       commanderBuff: "率領🛡️重盾營：血+30%・攻+30%・阻擋+1",
       ult: { name: "青龍偃月破", stat: "[散開衝陣] 小兵散開・單騎 460%真傷雙破" },
       ults: {
@@ -135,7 +135,7 @@ window.TD_DATA = (function () {
       id: "zhaoyun", name: "趙雲", fullName: "黃金獵犬・趙雲",
       row: "mid", rowLabel: "長槍統帥", sprite: "zhaoyun",
       maxHp: 760, dmgRed: 0.24, moveSpeed: 170, idealDist: 132, retreatDist: 76,
-      tag: "⚡ 碎盾銀槍・率領長槍營", combo: "長槍營隨行突刺・速+25%/破盾+50%",
+      tag: "⚡ 碎盾銀槍・率領長槍營", tdTag: "⚡ 高速直線貫穿・專碎厚盾", combo: "長槍營隨行突刺・速+25%/破盾+50%",
       commanderBuff: "率領⚔️長槍營：攻速+25%・破盾+50%・貫穿+1",
       ult: { name: "七進七出", stat: "[散開衝陣] 小兵散開・穿梭怪群5.5秒狂速" },
       ults: {
@@ -154,7 +154,7 @@ window.TD_DATA = (function () {
       id: "zhangfei", name: "張飛", fullName: "柴犬・張飛",
       row: "front", rowLabel: "重盾統帥", sprite: "zhangfei",
       maxHp: 1520, dmgRed: 0.54, moveSpeed: 152, idealDist: 46, retreatDist: 0,
-      tag: "💥 萬夫重坦・率領重盾營", combo: "重盾營隨行壓陣・減傷+10%/暈率+15%/封療",
+      tag: "💥 萬夫重坦・率領重盾營", tdTag: "💥 震地群暈・封鎖敵軍治療", combo: "重盾營隨行壓陣・減傷+10%/暈率+15%/封療",
       commanderBuff: "率領🛡️重盾營：血+35%・封療60%・暈率+15%",
       ult: { name: "長坂斷橋吼", stat: "[散開衝陣] 小兵散開・躍入敵陣震暈1.8s" },
       ults: {
@@ -173,7 +173,7 @@ window.TD_DATA = (function () {
       id: "zhuge", name: "諸葛亮", fullName: "邊牧・諸葛亮",
       row: "back", rowLabel: "弓弩統帥", sprite: "zhuge",
       maxHp: 560, dmgRed: 0.15, moveSpeed: 146, idealDist: 238, retreatDist: 148,
-      tag: "👁️ 臥龍天雷・率領弓弩營", combo: "弓弩營結陣隨行・全獲👁️反隱與感電",
+      tag: "👁️ 臥龍天雷・率領弓弩營", tdTag: "👁️ 全圖反隱・連鎖感電緩速", combo: "弓弩營結陣隨行・全獲👁️反隱與感電",
       commanderBuff: "率領🏹弓弩營：射程+25%・永久👁️反隱・附感電",
       ult: { name: "七星落雷陣", stat: "[散開衝陣] 小兵散開・降 10 道天雷緩速" },
       ults: {
@@ -192,7 +192,7 @@ window.TD_DATA = (function () {
       id: "lubu", name: "呂布", fullName: "柯基・呂布",
       row: "mid", rowLabel: "長槍統帥", sprite: "lubu",
       maxHp: 880, dmgRed: 0.28, moveSpeed: 166, idealDist: 138, retreatDist: 74,
-      tag: "⚔️ 鬼神真傷・率領長槍營", combo: "長槍營隨行斬將・暴+15%/無視物防",
+      tag: "⚔️ 鬼神真傷・率領長槍營", tdTag: "⚔️ 無視防禦真傷・破盾追擊斬王", combo: "長槍營隨行斬將・暴+15%/無視物防",
       commanderBuff: "率領⚔️長槍營：攻+30%・暴+15%・無視30%防",
       ult: { name: "無雙天下", stat: "[散開斬王] 小兵散開・躍殺頭目 3 連真傷戟" },
       ults: {
@@ -211,7 +211,7 @@ window.TD_DATA = (function () {
       id: "liubei", name: "劉備", fullName: "薩摩耶・劉備",
       row: "back", rowLabel: "弓弩統帥", sprite: "liubei",
       maxHp: 680, dmgRed: 0.20, moveSpeed: 150, idealDist: 220, retreatDist: 138,
-      tag: "✨ 仁德回血・率領弓弩營", combo: "光環持續治療周圍友軍・弓弩營攻+25%/掉錢",
+      tag: "✨ 仁德回血・率領弓弩營", tdTag: "✨ 全場增傷加速光環・殺敵掉錢", combo: "光環持續治療周圍友軍・弓弩營攻+25%/掉錢",
       commanderBuff: "率領🏹弓弩營：攻+25%・速+18%・全軍持續回血",
       ult: { name: "仁德天降", stat: "[散開振奮] 全軍回血50%・攻+40%・+💰55" },
       ults: {
