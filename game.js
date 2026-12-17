@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v3.3 — 極簡清晰介面 × RO 怪物掉卡雙卡槽
+   犬關羽：墨影塔防 v3.4 — 極簡清晰介面 × RO 怪物掉卡雙卡槽
    ========================================================= */
 (function () {
   window.onerror = function (msg, url, line) {
@@ -18,8 +18,32 @@
   const CAMP_KEY = "dogGuanyu_campaign_v32";
   const LB_KEY = "dogGuanyu_lb_v30";
   const NICK_KEY = "dogGuanyu_nick_v30";
+  // 填入你的 Google Apps Script 網頁應用程式網址，即刻開啟跨人即時雲端排行榜！
+  const CLOUD_LB_URL = "";
 
   let leaderboard = [];
+  let cloudLbLoading = false;
+  let cloudLbReady = false;
+
+  async function syncCloudLeaderboard(forceRender) {
+    if (!CLOUD_LB_URL) return;
+    cloudLbLoading = true;
+    try {
+      const res = await fetch(CLOUD_LB_URL + "?t=" + Date.now(), { method: "GET" });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data)) {
+          leaderboard = data.sort((a, b) => Number(b.score) - Number(a.score)).slice(0, 60);
+          cloudLbReady = true;
+          saveLeaderboard();
+        }
+      }
+    } catch (e) {}
+    cloudLbLoading = false;
+    if (forceRender && !modalOverlay.classList.contains("hidden") && modalTitle.textContent.includes("排行榜")) {
+      openLeaderboardModal(true);
+    }
+  }
   try {
     const rawLb = localStorage.getItem(LB_KEY);
     if (rawLb) leaderboard = JSON.parse(rawLb);
@@ -61,8 +85,13 @@
     leaderboard.push(entry);
     leaderboard.sort((a, b) => b.score - a.score);
     saveLeaderboard();
-    if (window.TD_CLOUD_LEADERBOARD && typeof window.TD_CLOUD_LEADERBOARD.submit === "function") {
-      try { window.TD_CLOUD_LEADERBOARD.submit(entry); } catch (e) {}
+    if (CLOUD_LB_URL) {
+      fetch(CLOUD_LB_URL, {
+        method: "POST",
+        mode: "no-cors",
+        headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify(entry)
+      }).then(() => setTimeout(() => syncCloudLeaderboard(false), 1200)).catch(() => {});
     }
     return entry;
   }
@@ -161,6 +190,7 @@
     movingTowerId: null,
     pickingSlotIdx: null, // 正在挑選卡片的槽位 (0 或 1)
     autoUlt: true,
+    showCutIn: true,
     autoWave: false,
     autoWaveTimer: 0,
     relics: [],           // 已獲得的主公錦囊 ID
@@ -535,7 +565,7 @@
     playSfx("combo");
     addRing(t.x, t.y - 20, 110, "#ffe46b", 5);
     addFloatText(t.x, t.y - 122, `⚡ ${uInfo.name}!`, "#ffe66d", 17, true);
-    state.cutIn = { heroId: t.heroId, name: uInfo.name, sub: h.fullName, color: h.color, life: 0.92, maxLife: 0.92 };
+    if (state.showCutIn) state.cutIn = { heroId: t.heroId, name: uInfo.name, sub: h.fullName, color: h.color, life: 0.92, maxLife: 0.92 };
 
     const alive = state.enemies.filter(e => !e.dead && e.spawnInvuln <= 0);
     const pickBossOrStrong = () => {
@@ -2402,17 +2432,21 @@
   // =========================================================
   // 極簡彈窗（關卡 / 卡片背包 / 圖鑑 / 存檔）
   // =========================================================
-  function openLeaderboardModal() {
-    modalTitle.textContent = "🏆 武聖積分排行榜";
+  function openLeaderboardModal(skipFetch) {
+    if (CLOUD_LB_URL && !skipFetch) syncCloudLeaderboard(true);
+    modalTitle.textContent = CLOUD_LB_URL ? "🏆 武聖全球即時排行榜" : "🏆 武聖積分排行榜";
     const isEndlessTab = state.lbTab === "endless";
     const list = leaderboard.filter(x => isEndlessTab ? x.endless : !x.endless).slice(0, 15);
+    const statusTxt = CLOUD_LB_URL
+      ? (cloudLbLoading ? "⏳ 同步雲端戰績中…" : "🌐 已連線雲端即時排行")
+      : "本機紀錄（填入 Apps Script 網址即開啟雲端連線）";
     modalBody.innerHTML = `
       <div class="dpsTabs">
         <button class="dpsTab ${!isEndlessTab ? "active" : ""}" data-lbt="stage">🗺️ 關卡通關榜</button>
         <button class="dpsTab ${isEndlessTab ? "active" : ""}" data-lbt="endless">♾️ 無盡試煉榜</button>
       </div>
       <div style="font-size:11px;color:#556051;font-weight:700;margin-bottom:7px;text-align:center">
-        目前積分：🏆 ${Math.round(state.score).toLocaleString()}｜結算可輸入暱稱登榜（本機紀錄，支援日後擴接雲端）
+        目前積分：🏆 ${Math.round(state.score).toLocaleString()}｜${statusTxt}
       </div>
       ${list.length === 0
         ? `<div style="text-align:center;padding:22px;font-size:12.5px;color:#666f60">尚無上榜紀錄，打完一局搶下第一名吧！</div>`
@@ -2751,6 +2785,12 @@
     e.currentTarget.textContent = state.autoUlt ? "⚡ 自動奧義" : "⚡ 手動奧義";
     e.currentTarget.classList.toggle("on", state.autoUlt);
     if (state.drawerMode === "pad") renderDrawer();
+  };
+  document.getElementById("btnCutIn").onclick = (e) => {
+    state.showCutIn = !state.showCutIn;
+    if (!state.showCutIn) state.cutIn = null;
+    e.currentTarget.textContent = state.showCutIn ? "🎬 奧義提示" : "🎬 提示：關";
+    e.currentTarget.classList.toggle("on", state.showCutIn);
   };
   document.getElementById("btnSound").onclick = (e) => {
     state.soundEnabled = !state.soundEnabled;

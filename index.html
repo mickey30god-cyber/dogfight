@@ -3,10 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="guanyu.png">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1e241d">
-<title>犬關羽：墨影塔防 v3.3</title>
+<title>犬關羽：墨影塔防 v3.4</title>
 <link rel="stylesheet" href="style.css?v=3.2">
 </head>
 <body>
@@ -53,6 +56,7 @@
       <div class="menuGrid2">
         <button id="btnAutoWaveMenu" class="popRowBtn">🔁 連續出波：關</button>
         <button id="btnAutoUlt" class="popRowBtn on">⚡ 自動奧義</button>
+        <button id="btnCutIn" class="popRowBtn on">🎬 奧義提示</button>
         <button id="btnSound" class="popRowBtn on">🔊 音效開</button>
         <button id="btnFps" class="popRowBtn">🔋 60FPS</button>
       </div>
@@ -136,6 +140,13 @@
 
 <script src="data.js?v=3.2"></script>
 <script src="art.js?v=3.3"></script>
-<script src="game.js?v=3.3"></script>
+<script src="game.js?v=3.4"></script>
+<script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("./sw.js").catch(() => {});
+  });
+}
+</script>
 </body>
 </html>
