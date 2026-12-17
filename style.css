@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v4.0 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v4.1 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -1173,109 +1173,173 @@ html, body {
 .mPill.jade { background: #dff7eb; color: #155c40; border-color: #6cc99f; }
 .mPill.purple { background: #f2e4ff; color: #5b1d8f; border-color: #c492f5; }
 
-/* ---------- v4.0 精簡不擋畫面通知 ＋ 雙模式切換 ＋ 召武將鈕 ＋ 養角營帳 ---------- */
-#toastBox {
-  top: calc(var(--sat) + 40px);
-  width: auto;
-  max-width: min(76vw, 260px);
+/* ---------- v4.0 主公橫幅、雙模式切換、雙幣 HUD、練武堂、犬兵分組 ---------- */
+.lordBannerBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 224, 128, 0.78);
+  background: rgba(20, 30, 24, 0.88);
+  color: #fff6dc;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  backdrop-filter: blur(6px);
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.36);
 }
-.toastItem {
-  padding: 4px 11px;
+.lordBannerBtn:active { transform: scale(0.95); }
+.lordMeatTag {
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: rgba(184, 74, 39, 0.85);
+  color: #ffe8c8;
   font-size: 11px;
-  background: rgba(16, 24, 18, 0.84);
-  border-width: 1.2px;
-  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.bossAlert {
-  top: calc(var(--sat) + 40px);
-  padding: 3px 12px;
-  font-size: 11.5px;
-  border-width: 1.4px;
-  background: rgba(145, 22, 28, 0.88);
+.lordSwitchHint { font-size: 10.5px; color: #ffe08a; opacity: 0.9; }
+
+.modeSwitchBox {
+  width: min(92vw, 356px);
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.modeCard {
+  padding: 7px 8px;
+  border-radius: 12px;
+  border: 1.8px solid rgba(245, 237, 217, 0.28);
+  background: rgba(18, 26, 20, 0.82);
+  color: #e6dec8;
+  text-align: left;
+  cursor: pointer;
+  backdrop-filter: blur(5px);
+  transition: transform 0.1s, border-color 0.15s, background 0.15s;
+}
+.modeCard:active { transform: scale(0.96); }
+.modeCard.active {
+  border-color: #ffe480;
+  background: linear-gradient(135deg, rgba(39, 114, 86, 0.92), rgba(24, 68, 52, 0.92));
+  color: #fffdf4;
+  box-shadow: 0 0 14px rgba(246, 201, 91, 0.36);
+}
+.modeCard b { display: block; font-size: 12px; font-weight: 900; }
+.modeCard span { display: block; font-size: 9.8px; font-weight: 700; opacity: 0.88; margin-top: 2px; line-height: 1.25; }
+
+.titleMidRow {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.titleCta.meatBtn {
+  background: linear-gradient(135deg, rgba(168, 62, 26, 0.92), rgba(112, 34, 14, 0.92));
+  border-color: #ffcf7d;
+  color: #fff6e6;
 }
 
-.hudStat.meat b { color: #ffb37a; }
+.hudStat.meat b { color: #ffad78; }
 
-.lordPill {
-  display: inline-flex; align-items: center; gap: 3px;
-  height: 26px; padding: 0 10px; border-radius: 999px;
-  background: linear-gradient(135deg, #5e3b14, #3d240b);
-  border: 1.4px solid #ffd57a; color: #fff6dc;
-  font-size: 11px; font-weight: 900; cursor: pointer;
+.botLeftBtns {
+  display: flex;
+  gap: 6px;
+  pointer-events: none;
 }
-.lordPill:active { transform: scale(0.95); }
-
-.modeSwitchRow {
-  width: min(92vw, 350px);
-  display: grid; grid-template-columns: 1fr 1fr; gap: 7px;
+.actBtn.drum {
+  background: linear-gradient(135deg, #256b96, #174463);
+  border-color: #8ee0ff;
+  color: #f4fbff;
+  min-width: 84px;
+  padding: 4px 10px;
 }
-.modeBtn {
-  padding: 7px 8px; border-radius: 12px;
-  border: 1.8px solid rgba(246, 201, 91, 0.38);
-  background: rgba(20, 28, 22, 0.82); color: #dce6d8;
-  cursor: pointer; text-align: center; transition: transform 0.1s, border-color 0.15s;
-}
-.modeBtn:active { transform: scale(0.96); }
-.modeBtn b { display: block; font-size: 12px; color: #fff4d2; }
-.modeBtn span { display: block; font-size: 9.8px; color: #b9c9b6; margin-top: 2px; font-weight: 700; }
-.modeBtn.active {
-  background: linear-gradient(135deg, rgba(38, 122, 90, 0.94), rgba(22, 74, 54, 0.96));
-  border-color: #ffe694;
-  box-shadow: 0 0 14px rgba(246, 201, 91, 0.34);
-}
-.modeBtn.active span { color: #ffe8a6; }
-
-.titleRow2 { display: grid; grid-template-columns: 1.15fr 1fr; gap: 7px; }
-.titleCta.secondary.campBtn {
-  border-color: #ffb870;
-  background: linear-gradient(135deg, rgba(138, 62, 22, 0.92), rgba(86, 36, 12, 0.94));
-  color: #fff6e0;
+.actBtn.snack { min-width: 102px; padding: 4px 10px; }
+@media (max-width: 390px) {
+  .actBtn.drum { min-width: 72px; padding: 4px 7px; }
+  .actBtn.snack { min-width: 88px; padding: 4px 7px; }
+  .actBtn.start { min-width: 100px; padding: 4px 8px; }
 }
 
-#bottomActions { gap: 6px; }
-.actBtn { padding: 4px 10px; min-height: 40px; }
-.actBtn.snack { min-width: 96px; }
-.actBtn.summon {
-  background: linear-gradient(135deg, #b87a14, #7d4a08);
-  border-color: #ffe488; color: #fff9e6; min-width: 96px;
+.miniChip.might {
+  background: rgba(34, 42, 36, 0.9);
+  border-color: rgba(246, 201, 91, 0.72);
+  color: #ffe899;
 }
-.actBtn.summon.ready { animation: pulseGold 1.3s infinite; }
-.actBtn.start { min-width: 106px; }
-.miniChip.valor { background: rgba(46, 54, 86, 0.88); border-color: #8fd3ff; color: #e2f4ff; }
+.miniChip.might.ready {
+  background: linear-gradient(135deg, #c97b12, #8a4a06);
+  border-color: #fff2a8;
+  color: #fffdf5;
+  animation: pulseGold 1.3s infinite;
+}
 
-/* 養角營帳 & 主公名冊 */
-.campHeroCard {
-  display: flex; align-items: center; gap: 9px; padding: 8px 9px; margin-bottom: 7px;
-  border-radius: 11px; background: var(--parch-card); border: 1.6px solid rgba(158, 124, 62, 0.45);
+/* 抽屜：犬兵 vs 唯一犬武將分組 */
+.soldierGrid3 {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
 }
-.campHeroMeta { flex: 1; min-width: 0; }
-.campHeroMeta b { font-size: 13px; color: var(--ink); }
-.campHeroMeta .sub { font-size: 10.5px; font-weight: 800; color: #266b51; margin-top: 2px; }
-.campUpBtn {
-  min-width: 82px; height: 34px; padding: 0 8px; border-radius: 9px;
-  border: 1.8px solid #f6c95b; background: linear-gradient(135deg, #c45824, #873210);
-  color: #fff8e6; font-size: 11.5px; font-weight: 900; cursor: pointer; flex-shrink: 0;
+.soldierCard {
+  display: flex; flex-direction: column; align-items: center; text-align: center;
+  padding: 6px 4px; border-radius: 10px;
+  background: var(--parch-card); border: 1.8px solid rgba(158, 124, 62, 0.42);
+  cursor: pointer;
 }
-.campUpBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+.soldierCard:active { transform: scale(0.95); }
+.soldierCard.recommended { border-color: #2b8a63; background: #effbf5; box-shadow: 0 2px 8px rgba(38, 120, 91, 0.18); }
+.soldierCard.cantAfford { opacity: 0.52; }
+.soldierThumb {
+  width: 46px; height: 46px; border-radius: 9px;
+  background: radial-gradient(circle, #fff9e8, #dfd0ae);
+  border: 1.4px solid var(--gold); object-fit: contain;
+}
+.soldierCard .sName { font-size: 11.5px; font-weight: 900; color: var(--ink); margin-top: 3px; }
+.soldierCard .sRow { font-size: 9.5px; font-weight: 800; color: #266b51; }
+.soldierCard .sCost { font-size: 11px; font-weight: 900; color: #9c6208; margin-top: 2px; }
+
+.heroCard.lockedHero {
+  opacity: 0.52;
+  background: #ede4cf;
+  border-style: dashed;
+}
+.heroCard.deployedHero {
+  opacity: 0.58;
+  background: #e5f2eb;
+  border-color: #59b389;
+}
+.cmdAuraBox {
+  margin-top: 6px; padding: 5px 8px; border-radius: 9px;
+  background: linear-gradient(135deg, #fff5d6, #f5e2ad);
+  border: 1.4px solid #d4a13e;
+  font-size: 10.8px; font-weight: 800; color: #6b4104;
+}
+.ultDashBtn {
+  height: 29px; padding: 0 9px; border-radius: 8px;
+  border: 1.5px solid #8ee0ff;
+  background: linear-gradient(135deg, #1d6ea8, #12446b);
+  color: #fff; font-size: 11px; font-weight: 900; cursor: pointer; white-space: nowrap;
+}
+.ultDashBtn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+/* 養將練武堂 & 主公名冊彈窗 */
+.barracksCard {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 9px; margin-bottom: 7px;
+  border-radius: 11px; background: var(--parch-card);
+  border: 1.5px solid rgba(158, 124, 62, 0.42);
+}
+.barracksMeta { flex: 1; min-width: 0; }
+.barracksMeta b { display: block; font-size: 13px; color: var(--ink); }
+.barracksMeta span { display: block; font-size: 10.5px; font-weight: 800; color: #266b51; margin-top: 2px; }
+.barracksUpBtn {
+  min-height: 36px; padding: 4px 10px; border-radius: 9px;
+  border: 1.6px solid #ffd57a;
+  background: linear-gradient(135deg, #b84a27, #852812);
+  color: #fff8eb; font-size: 11.5px; font-weight: 900; cursor: pointer; white-space: nowrap;
+}
+.barracksUpBtn:disabled { opacity: 0.46; cursor: not-allowed; }
+
 .lordRow {
   display: flex; align-items: center; justify-content: space-between; gap: 8px;
   padding: 8px 10px; margin-bottom: 6px; border-radius: 10px;
-  background: var(--parch-card); border: 1.6px solid rgba(158, 124, 62, 0.4);
+  background: var(--parch-card); border: 1.6px solid rgba(158, 124, 62, 0.42);
 }
 .lordRow.active { border-color: var(--jade); background: #effbf5; }
-.soldierCardRow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
-.soldierBtn {
-  display: flex; flex-direction: column; align-items: center; gap: 3px;
-  padding: 7px 5px; border-radius: 11px; background: var(--parch-card);
-  border: 2px solid rgba(158, 124, 62, 0.45); cursor: pointer; text-align: center;
-}
-.soldierBtn:active { transform: scale(0.96); }
-.soldierBtn.rec { border-color: #277d5e; background: #effbf5; box-shadow: 0 0 8px rgba(42, 168, 112, 0.25); }
-.soldierBtn.cantAfford { opacity: 0.52; }
-.soldierBtn img { width: 52px; height: 52px; object-fit: contain; }
-.soldierBtn .sName { font-size: 12px; font-weight: 900; color: var(--ink); }
-.soldierBtn .sCost { font-size: 11px; font-weight: 900; color: #9c6208; }
-.soldierBtn .sSub { font-size: 9.5px; font-weight: 800; color: #366651; }
