@@ -9,54 +9,71 @@
 <link rel="apple-touch-icon" href="guanyu.png">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1e241d">
-<meta name="app-version" content="v3.7">
-<title>犬關羽：墨影塔防 v3.7</title>
-<link rel="stylesheet" href="style.css?v=3.7">
+<meta name="app-version" content="v4.0">
+<title>犬關羽：墨影無雙 v4.0</title>
+<link rel="stylesheet" href="style.css?v=4.0">
 </head>
 <body>
 <div id="errBanner" role="alert"></div>
 
 <div id="app">
-  <!-- v3.6 進遊戲啟動主畫面（採用現有竹林底圖與六大犬將圖資） -->
+  <!-- v4.0 啟動主畫面（主公帳號・雙模式選擇・營帳養角・自動追版） -->
   <section id="titleScreen" class="titleScreen" aria-label="遊戲主畫面">
     <div class="titleBackdrop"></div>
     <div class="titleVignette"></div>
     <div class="titleContent">
       <div class="titleTopPills">
-        <span class="verBadge" id="titleVerBadge">v3.7</span>
-        <span class="updPill checking" id="titleUpdatePill">🔄 檢查更新中…</span>
+        <span class="verBadge" id="titleVerBadge">v4.0</span>
+        <span class="updPill checking" id="titleUpdatePill">🔄 檢查更新…</span>
+        <button class="lordPill" id="btnTitleLord" title="切換或新增主公">👤 <b id="titleLordName">未冊封</b></button>
+        <span class="starBadge" id="titleMeatBadge">🍖 0</span>
         <span class="starBadge" id="titleStarBadge">⭐ 0/15</span>
       </div>
 
       <div class="titleLogoWrap">
-        <div class="titleKicker">三國犬將・HD-2D 水墨戰略塔防</div>
-        <h1 class="titleMain">犬關羽：墨影塔防</h1>
+        <div class="titleKicker">三國犬軍團・RPG 養角 × 無雙割草</div>
+        <h1 class="titleMain">犬關羽：墨影無雙</h1>
       </div>
 
       <div class="titleHeroStage" aria-hidden="true">
         <div class="titleHeroGlow"></div>
-        <img class="tHero h-far-l" src="lubu.png?img=312" alt="">
-        <img class="tHero h-mid-l" src="zhangfei.png?img=312" alt="">
-        <img class="tHero h-mid-r" src="zhuge.png?img=312" alt="">
-        <img class="tHero h-far-r" src="liubei.png?img=312" alt="">
-        <img class="tHero h-near-r" src="zhaoyun.png?img=312" alt="">
-        <img class="tHero h-center" src="guanyu.png?img=312" alt="犬關羽">
+        <img class="tHero h-far-l" src="lubu.png?img=400" alt="">
+        <img class="tHero h-mid-l" src="zhangfei.png?img=400" alt="">
+        <img class="tHero h-mid-r" src="zhuge.png?img=400" alt="">
+        <img class="tHero h-far-r" src="liubei.png?img=400" alt="">
+        <img class="tHero h-near-r" src="zhaoyun.png?img=400" alt="">
+        <img class="tHero h-center" src="guanyu.png?img=400" alt="犬關羽">
+      </div>
+
+      <!-- 雙模式自由切換（模式A 九曲短道 / 模式B 正面三排割草） -->
+      <div class="modeSwitchRow" role="group" aria-label="選擇遊戲模式">
+        <button id="btnModeA" class="modeBtn active">
+          <b>🗺️ 模式 A・九曲突擊</b>
+          <span>10波短道・自由衝陣</span>
+        </button>
+        <button id="btnModeB" class="modeBtn">
+          <b>⚔️ 模式 B・三排割草</b>
+          <span>正面4線・前盾中槍後弓</span>
+        </button>
       </div>
 
       <div class="titleActions">
         <button id="btnTitlePlay" class="titleCta primary">
           <span class="ctaMain" id="titlePlayMain">⚔️ 開始征戰</span>
-          <span class="ctaSub" id="titlePlaySub">第一關・竹林九曲陣</span>
+          <span class="ctaSub" id="titlePlaySub">第一關・竹林截擊</span>
         </button>
-        <button id="btnTitleStages" class="titleCta secondary">🗺️ 選擇關卡（共 5 關）</button>
+        <div class="titleRow2">
+          <button id="btnTitleCamp" class="titleCta secondary campBtn">🏕️ 營帳養角（🍖升等）</button>
+          <button id="btnTitleStages" class="titleCta secondary">🗺️ 關卡（1/5）</button>
+        </div>
         <div class="titleSubRow">
           <button id="btnTitleLb" class="titleMiniBtn">🏆 全球排行</button>
           <button id="btnTitleCodex" class="titleMiniBtn">📖 說明書</button>
-          <button id="btnTitleSave" class="titleMiniBtn">💾 讀取存檔</button>
+          <button id="btnTitleSwitchLord" class="titleMiniBtn">🔄 切換主公</button>
         </div>
       </div>
 
-      <div class="titleFootNote">點擊「開始征戰」進入戰場・版本 v3.7</div>
+      <div class="titleFootNote">主公自動雲端存檔・版本 v4.0</div>
     </div>
   </section>
 
@@ -64,14 +81,16 @@
   <div id="stageWrap">
     <canvas id="gameCanvas"></canvas>
 
-    <!-- v3.7 極簡一體玻璃頂欄（只留肉乾・氣血・波數＋精簡控制，徹底告別雜亂） -->
+    <!-- v4.0 極簡一體玻璃頂欄（雙幣 💰銅錢＋🍖鮮肉＋❤️氣血＋🚩波數） -->
     <header id="topBar">
       <div class="hudBar" aria-label="戰況狀態">
-        <div class="hudStat gold" title="肉乾"><span class="ico">🍖</span><b id="valGold">250</b></div>
+        <div class="hudStat gold" title="局內銅錢（買兵／召將）"><span class="ico">💰</span><b id="valCoins">240</b></div>
         <span class="hudSep"></span>
-        <div class="hudStat hp" title="氣血"><span class="ico">❤️</span><b id="valHp">20</b></div>
+        <div class="hudStat meat" title="永久鮮肉（局外養角／局內犒賞）"><span class="ico">🍖</span><b id="valMeat">0</b></div>
         <span class="hudSep"></span>
-        <div class="hudStat wave" title="波數"><span class="ico">🚩</span><b id="valWave">1/15</b></div>
+        <div class="hudStat hp" title="關門氣血"><span class="ico">❤️</span><b id="valHp">20</b></div>
+        <span class="hudSep"></span>
+        <div class="hudStat wave" title="波數"><span class="ico">🚩</span><b id="valWave">1/10</b></div>
       </div>
 
       <div class="hudCtrlGroup">
@@ -82,13 +101,13 @@
       </div>
     </header>
 
-    <!-- 頭目登場警示橫幅（不擋操作，2.2秒淡出） -->
+    <!-- 細長精簡頭目警示條（絕不擋視野，1.5秒自動淡出） -->
     <div id="bossAlert" class="bossAlert hidden"></div>
 
-    <!-- 右上角「☰」展開軍務選單（頂部顯示關卡與積分，戰中不可隨意換關） -->
+    <!-- 右上角「☰」軍務選單 -->
     <div id="menuPopover" class="miniPopover rightPop hidden">
       <div class="menuStatusBar">
-        <span id="stageNameShort" class="menuStageTag">📍 竹林九曲</span>
+        <span id="stageNameShort" class="menuStageTag">📍 竹林截擊</span>
         <span class="menuScoreTag">🏆 <b id="valScore">0</b></span>
       </div>
       <div class="menuGrid2">
@@ -96,7 +115,7 @@
         <button id="btnDps" class="popRowBtn">📊 戰報</button>
         <button id="btnLeaderboard" class="popRowBtn">🏆 排行</button>
         <button id="btnCodex" class="popRowBtn">📖 說明書</button>
-        <button id="btnSave" class="popRowBtn">💾 存檔</button>
+        <button id="btnCampInGame" class="popRowBtn">🏕️ 養角營帳</button>
         <button id="btnRestartStage" class="popRowBtn">🔄 重開本關</button>
         <button id="btnZoomCycle" class="popRowBtn">🔍 1.0x</button>
         <button id="btnCamReset" class="popRowBtn">🎯 歸位</button>
@@ -105,39 +124,41 @@
       <div class="menuGrid2">
         <button id="btnAutoWaveMenu" class="popRowBtn">🔁 連續出波：關</button>
         <button id="btnAutoUlt" class="popRowBtn on">👑 僅王開大</button>
-        <button id="btnCutIn" class="popRowBtn on">🎬 奧義提示</button>
+        <button id="btnCutIn" class="popRowBtn on">🎬 吼招提示</button>
         <button id="btnSound" class="popRowBtn on">🔊 音效開</button>
         <button id="btnFps" class="popRowBtn">🔋 60FPS</button>
         <button id="btnCheckUpdate" class="popRowBtn">🆕 檢查更新</button>
       </div>
       <button id="btnBackTitle" class="popRowBtn fullRowBtn">🏠 儲存並回主畫面</button>
-      <div class="menuVerFooter">版本 v3.7 · 啟動自動追版</div>
+      <div class="menuVerFooter">主公：<span id="menuLordName">無名</span> · v4.0</div>
     </div>
 
-    <!-- 移動調度提示條 -->
+    <!-- 移動／衝鋒調度提示條 -->
     <div id="moveBanner" class="moveBanner hidden">
-      <span id="moveBannerText">🔄 點目標石座移動／互換</span>
+      <span id="moveBannerText">🏃 點地圖任意位置奔跑移防</span>
       <button id="btnCancelMove" class="cancelMoveBtn">取消</button>
     </div>
 
-    <!-- 左下角動態微浮標（絕不佔上方空間，僅在有狀態時顯示） -->
+    <!-- 左下角動態微浮標 -->
     <div id="cornerBadges">
-      <button id="econPill" class="miniChip econ">🔥0 +🍖0</button>
+      <button id="econPill" class="miniChip econ">🔥0 +💰0</button>
+      <button id="valorPill" class="miniChip valor">🎖️軍威 0</button>
       <button id="btnBondSummary" class="miniChip bond hidden">✨0</button>
       <button id="btnRelicBag" class="miniChip relicBag hidden">🎴0</button>
-      <button id="btnCardBag" class="miniChip cardBag hidden">🃏0</button>
-      <button id="btnWarnSummary" class="miniChip warn hidden">⚠️</button>
-      <button id="btnUltAll" class="miniChip ultAll hidden">🔥 全軍齊放</button>
+      <button id="btnUltAll" class="miniChip ultAll hidden">🔥 齊衝無雙</button>
     </div>
 
-    <!-- 羈絆向上展開小浮卡 -->
     <div id="bondPopover" class="miniPopover bottomPop hidden"></div>
 
-    <!-- 底部極簡動作列 -->
+    <!-- 底部極簡 3 鍵動作列（犒賞三軍 / 召犬武將 / 下一波） -->
     <div id="bottomActions">
-      <button id="btnSnack" class="actBtn snack">
-        <span class="actMain" id="snackMain">🥩 灑肉乾</span>
-        <span class="actSub" id="snackCdText">破隱+55%速</span>
+      <button id="btnMorale" class="actBtn snack">
+        <span class="actMain" id="moraleMain">🔥 犒賞三軍</span>
+        <span class="actSub" id="moraleSub">🍖20 士氣狂熱</span>
+      </button>
+      <button id="btnSummonHero" class="actBtn summon">
+        <span class="actMain" id="summonMain">👑 召武將</span>
+        <span class="actSub" id="summonSub">0/6 已出陣</span>
       </button>
       <button id="btnNextWave" class="actBtn start">
         <span class="actMain" id="nextWaveMain">⚔️ 第 1 波</span>
@@ -145,28 +166,28 @@
       </button>
     </div>
 
-    <!-- 輕量 Toast -->
+    <!-- 單則精簡 Toast（最多顯示 1 條、絕不堆疊擋場） -->
     <div id="toastBox"></div>
   </div>
 
-  <!-- 軍帳抽屜（直立：底部輕量滑出；Z Fold 展開／寬螢幕：右側常駐軍帳司令台） -->
+  <!-- 軍帳抽屜 -->
   <aside id="drawer" class="hidden" aria-label="軍帳">
     <div id="drawerHandle" class="drawerHandle"><span></span></div>
     <div class="drawerHead">
       <div class="drawerTitleWrap">
-        <div id="drawerTitle" class="drawerTitle">軍帳總覽</div>
-        <div id="drawerSub" class="drawerSub">點選石座一鍵部署犬將</div>
+        <div id="drawerTitle" class="drawerTitle">軍帳司令台</div>
+        <div id="drawerSub" class="drawerSub">點石座派小兵・積軍威召武將</div>
       </div>
       <div class="drawerNav">
-        <button id="btnPrevPad" class="navMini" title="上一塔位 (Q)">◀</button>
-        <button id="btnNextPad" class="navMini" title="下一塔位 (E)">▶</button>
+        <button id="btnPrevPad" class="navMini" title="上一單位 (Q)">◀</button>
+        <button id="btnNextPad" class="navMini" title="下一單位 (E)">▶</button>
         <button id="btnCloseDrawer" class="navMini closeBtn" title="關閉／總覽">✕</button>
       </div>
     </div>
     <div id="drawerBody" class="drawerBody"></div>
   </aside>
 
-  <!-- 通用彈窗（關卡 / 錦囊3選1 / 排行榜 / 卡片背包 / 圖鑑 / 存檔） -->
+  <!-- 通用彈窗（主公名冊 / 養角營帳 / 關卡 / 錦囊 / 排行 / 說明書） -->
   <div id="modalOverlay" class="modalOverlay hidden">
     <div class="modalCard">
       <div class="modalHead">
@@ -177,7 +198,7 @@
     </div>
   </div>
 
-  <!-- 結算層（含積分明細、暱稱登記上榜與無盡試煉入口） -->
+  <!-- 結算層 -->
   <div id="endOverlay" class="modalOverlay hidden">
     <div class="modalCard endCard">
       <div id="endBadge" class="endBadge">🏆</div>
@@ -191,12 +212,12 @@
   </div>
 </div>
 
-<script src="data.js?v=3.5"></script>
-<script src="art.js?v=3.5"></script>
-<script src="game.js?v=3.7"></script>
+<script src="data.js?v=4.0"></script>
+<script src="art.js?v=4.0"></script>
+<script src="game.js?v=4.0"></script>
 <script>
 (function () {
-  const APP_VER = "v3.7";
+  const APP_VER = "v4.0";
   window.TD_APP_VERSION = APP_VER;
   let swReg = null;
   let reloading = false;
@@ -225,7 +246,7 @@
   async function doHardReload(remoteVer) {
     if (reloading) return;
     reloading = true;
-    setUpdatePill("updating", remoteVer ? `🆕 發現 ${remoteVer}，更新中…` : "🔄 正在套用最新版…");
+    setUpdatePill("updating", remoteVer ? `🆕 更新 ${remoteVer}…` : "🔄 套用新版…");
     try {
       sessionStorage.setItem("dg_last_upd_ts", String(Date.now()));
       if ("caches" in window) {
@@ -240,23 +261,13 @@
     try {
       if (swReg) await swReg.update().catch(() => {});
       const remoteVer = await fetchRemoteVersion();
-      if (!silentCheck) {
-        await doHardReload(remoteVer);
-        return true;
-      }
-      if (!remoteVer) {
-        setUpdatePill("offline", `📦 離線模式 ${APP_VER}`);
-        return false;
-      }
+      if (!silentCheck) { await doHardReload(remoteVer); return true; }
+      if (!remoteVer) { setUpdatePill("offline", `📦 離線 ${APP_VER}`); return false; }
       if (remoteVer !== APP_VER) {
-        // 防止 CDN 剛切換尚未同步時連續重整（10 秒冷卻保護）
         const lastTs = Number(sessionStorage.getItem("dg_last_upd_ts") || 0);
-        if (Date.now() - lastTs > 10000) {
-          await doHardReload(remoteVer);
-          return true;
-        }
+        if (Date.now() - lastTs > 10000) { await doHardReload(remoteVer); return true; }
       }
-      setUpdatePill("latest", `✅ 已是最新版 ${APP_VER}`);
+      setUpdatePill("latest", `✅ 最新 ${APP_VER}`);
       return false;
     } catch (e) {
       setUpdatePill("offline", `✅ ${APP_VER}`);
@@ -280,12 +291,7 @@
     });
   }
 
-  // 1. 進入遊戲啟動瞬間立即自動檢查更新！
-  window.addEventListener("DOMContentLoaded", () => {
-    window.TD_FORCE_UPDATE(true);
-  });
-
-  // 2. 從背景喚醒桌面 App 時再次自動檢查更新！
+  window.addEventListener("DOMContentLoaded", () => { window.TD_FORCE_UPDATE(true); });
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) {
       if (swReg) swReg.update().catch(() => {});

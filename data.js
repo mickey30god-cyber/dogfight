@@ -1,501 +1,457 @@
 /* =========================================================
-   犬關羽：墨影塔防 v3.5 — 連續開波 × 大軍平衡重構 × 質變 RO 靈魂卡
+   犬關羽：墨影無雙 v4.0 — 雙模式 × 犬兵軍團 × 唯一武將衝陣 × 純生物圖鑑
    ========================================================= */
 window.TD_DATA = (function () {
   const MAP_W = 800;
   const MAP_H = 1440;
 
   const ECON = {
-    startGold: 250,
+    startCoins: 240,
     startHp: 20,
     maxLevel: 10,
+    maxMetaLevel: 30,
     baseInterestRate: 0.08,
-    baseInterestCap: 35,
+    baseInterestCap: 40,
     streakCapStep: 5,
-    maxInterestCap: 75,
+    maxInterestCap: 85,
     leakInterestRate: 0.04,
-    leakInterestCap: 18,
-    perfectBonusBase: 14,
-    earlyMaxBonus: 70,
-    snackCooldown: 28,
-    snackDuration: 6.0,
-    adjDist: 170,
-    moveCostBattle: 20,
+    leakInterestCap: 20,
+    perfectBonusBase: 18,
+    earlyMaxBonus: 75,
+    moraleMeatCost: 20,     // 局內花 20 鮮肉「犒賞三軍」大爆士氣
+    moraleDuration: 10.0,
+    moraleCooldown: 18,
+    drumCooldown: 26,       // 沒鮮肉時免費「擊鼓破隱」保底
+    drumDuration: 5.5,
+    adjDist: 185,
+    heroMoveCost: 0,        // 犬武將戰場自由奔跑移防免費（有短 CD 防洗）
     autoWaveDelay: 1.8
   };
 
-  // 打怪升等經驗表（Lv.1 -> Lv.10）
-  const EXP_TABLE = [0, 95, 195, 330, 510, 740, 1020, 1360, 1780, 2300, 999999];
+  // 局內實戰升等經驗表（Lv.1 -> Lv.10，全場共享 55% 經驗！）
+  const EXP_TABLE = [0, 85, 175, 290, 440, 640, 880, 1180, 1540, 1980, 999999];
 
-  // 4 階專屬神兵武器進階表（採加法疊加，數值收斂防止單核膨脹！）
-  const WEAPON_TIERS = [
-    { tier: 0, label: "凡鐵", cost: 0,   dmg: 0,    rate: 0,    range: 0,    crit: 0,    critMult: 0,    stat: "基礎武器" },
-    { tier: 1, label: "精鋼", cost: 95,  dmg: 0.22, rate: 0.07, range: 0.03, crit: 0.02, critMult: 0,    stat: "攻+22%・速+7%" },
-    { tier: 2, label: "秘銀", cost: 185, dmg: 0.46, rate: 0.14, range: 0.06, crit: 0.05, critMult: 0.10, stat: "攻+46%・速+14%・暴+5%" },
-    { tier: 3, label: "翡翠", cost: 310, dmg: 0.74, rate: 0.22, range: 0.09, crit: 0.09, critMult: 0.22, stat: "攻+74%・速+22%・程+9%" },
-    { tier: 4, label: "無雙", cost: 490, dmg: 1.08, rate: 0.30, range: 0.12, crit: 0.14, critMult: 0.38, stat: "攻+108%・速+30%・暴傷+38%" }
-  ];
+  // 局外「營帳養角」消耗鮮肉公式（Lv.1 -> Lv.30）
+  function getMetaUpgradeCost(curLv) {
+    return Math.round(18 + curLv * 14 + Math.pow(curLv, 1.45) * 3.2);
+  }
 
-  // 10 種主公錦囊（破第 5 / 10 / 15... 波頭目 3 選 1）
-  const RELICS = [
-    { id: "r_thunder", icon: "⚡", name: "雷霆萬鈞", stat: "感電引雷傷害 +75%・爆炸範圍 +35%" },
-    { id: "r_lucky",   icon: "🃏", name: "掉寶幸運星", stat: "怪物掉卡機率 ×1.8（並立贈隨機藍卡1張）" },
-    { id: "r_smith",   icon: "🗡️", name: "神兵特惠", stat: "神兵武器購買費用 -25%" },
-    { id: "r_rage",    icon: "🔥", name: "怒氣狂潮", stat: "全軍無雙奧義充能速度 +45%" },
-    { id: "r_exp",     icon: "📈", name: "武聖特訓", stat: "全軍打怪獲取經驗 +50%" },
-    { id: "r_rich",    icon: "💰", name: "財源滾滾", stat: "利息上限升至 110・立即獲 +🍖120" },
-    { id: "r_shred",   icon: "💥", name: "破甲風暴", stat: "對破甲／護盾目標傷害 +30%" },
-    { id: "r_snack",   icon: "🥩", name: "御膳肉乾", stat: "灑肉乾冷卻 -35%・持續 +2.5 秒" },
-    { id: "r_swiftmv", icon: "🔄", name: "疾行軍令", stat: "戰中移防免費・移防後攻速 +45%(5秒)" },
-    { id: "r_crit",    icon: "👑", name: "無雙暴走", stat: "全軍暴擊率 +12%・暴擊傷害 +35%" }
-  ];
-
-  // v3.2 RO 靈魂質變卡片（超稀有掉落，每張直接改變該犬將的戰鬥機制！）
-  const CARDS = {
-    card_rat: {
-      id: "card_rat", name: "黃巾鼠兵卡", icon: "🐭", rarity: "common",
-      stat: "【連擊偷肉】25%機率雙連擊・殺敵+🍖3",
-      eff: { doubleHit: 0.25, killGold: 3 }
+  // 三排普通犬兵（每種 3 階進化，各吃對應犬武將統帥光環！）
+  const SOLDIERS = {
+    shield: {
+      id: "shield", row: "shield", name: "重盾犬兵", shortName: "前排盾兵",
+      sprite: "soldier_shield", color: "#c9953b",
+      cost: 45, dmg: 26, range: 132, rate: 0.92, crit: 0.10,
+      blockCap: 3, splash: 68, maxTargets: 4, stunChance: 0.14, armorBreak: 0.20,
+      role: "🛡️ 前排扛線・阻擋反擊",
+      commanderNames: "關羽 / 張飛",
+      tiers: [
+        { tier: 1, name: "木盾步犬",   cost: 0,   dmgM: 1.00, rateM: 1.00, rangeM: 1.00, block: 3, splash: 68,  stun: 0.14, ab: 0.20, stat: "阻擋3敵・小橫掃" },
+        { tier: 2, name: "獸面重盾犬", cost: 75,  dmgM: 1.55, rateM: 1.15, rangeM: 1.08, block: 5, splash: 82,  stun: 0.24, ab: 0.35, stat: "阻擋5敵・盾擊震暈" },
+        { tier: 3, name: "金甲鐵衛犬", cost: 145, dmgM: 2.35, rateM: 1.32, rangeM: 1.16, block: 8, splash: 102, stun: 0.34, ab: 0.50, stat: "阻擋8敵・範圍破甲50%" }
+      ]
     },
-    card_slime: {
-      id: "card_slime", name: "泡泡史萊姆卡", icon: "🫧", rarity: "common",
-      stat: "【黏泡陷阱】命中爆開85px緩速泡(緩35%)",
-      eff: { splashSlow: 0.35, splashSlowRad: 85 }
+    spear: {
+      id: "spear", row: "spear", name: "長槍犬兵", shortName: "中排槍兵",
+      sprite: "soldier_spear", color: "#4da6e8",
+      cost: 55, dmg: 22, range: 195, rate: 1.58, crit: 0.14,
+      pierce: 2, shieldMult: 1.45,
+      role: "⚔️ 中排貫穿・極速碎盾",
+      commanderNames: "趙雲 / 呂布",
+      tiers: [
+        { tier: 1, name: "竹槍輕犬",   cost: 0,   dmgM: 1.00, rateM: 1.00, rangeM: 1.00, pierce: 2, shieldM: 1.45, stat: "貫穿2敵・碎盾+45%" },
+        { tier: 2, name: "赤纓長槍犬", cost: 85,  dmgM: 1.55, rateM: 1.18, rangeM: 1.10, pierce: 3, shieldM: 2.00, stat: "貫穿3敵・碎盾×2" },
+        { tier: 3, name: "破甲龍騎槍", cost: 160, dmgM: 2.30, rateM: 1.36, rangeM: 1.18, pierce: 5, shieldM: 2.65, stat: "貫穿5敵・無視35%物防" }
+      ]
     },
-    card_cat: {
-      id: "card_cat", name: "影爪黑貓卡", icon: "🐱", rarity: "rare",
-      stat: "【夜視影殺】永久👁️反隱・對潛行/高速+65%傷",
-      eff: { trueSight: true, fastBonus: 0.65 }
-    },
-    card_boar: {
-      id: "card_boar", name: "重甲山豬卡", icon: "🐗", rarity: "rare",
-      stat: "【破城撞擊】無視60%物防・每4擊震暈0.8秒",
-      eff: { armorPen: 0.60, stunEvery: 4, stunDur: 0.8 }
-    },
-    card_fox: {
-      id: "card_fox", name: "白狐道醫卡", icon: "🦊", rarity: "rare",
-      stat: "【妖狐詛咒】命中100%封療＋易傷+30%(3秒)",
-      eff: { antiHeal: 1.0, vulnBonus: 1.30 }
-    },
-    card_raccoon: {
-      id: "card_raccoon", name: "爆裂浣熊卡", icon: "🦝", rarity: "rare",
-      stat: "【符桶濺射】攻擊附75px範圍爆炸(45%傷)＋碎盾+100%",
-      eff: { splashDmg: 0.45, splashRad: 75, shieldMult: 1.0 }
-    },
-    card_clipper: {
-      id: "card_clipper", name: "機械指甲剪卡", icon: "✂️", rarity: "rare",
-      stat: "【剪甲真傷】每次命中附敵方最大血量2.5%真傷",
-      eff: { hpPctTrue: 0.025 }
-    },
-    card_shield: {
-      id: "card_shield", name: "護盾泡澡球卡", icon: "🛡️", rarity: "rare",
-      stat: "【震盪充能】怒氣獲取+55%・碎盾傷害+85%",
-      eff: { rageBonus: 0.55, shieldMult: 0.85 }
-    },
-    card_assassin: {
-      id: "card_assassin", name: "隱形跳蚤卡", icon: "👻", rarity: "rare",
-      stat: "【嗜血狂襲】暴率+20%・暴擊立刻縮短35%冷卻",
-      eff: { crit: 0.20, critCdReset: 0.35 }
-    },
-    card_medic: {
-      id: "card_medic", name: "醫療針筒兵卡", icon: "💉", rarity: "rare",
-      stat: "【劇毒針劑】命中疊加劇毒流血(最高5層真傷)",
-      eff: { poisonStack: 0.28 }
-    },
-    card_boss_dryer: {
-      id: "card_boss_dryer", name: "吹水機校尉卡", icon: "🔥", rarity: "epic",
-      stat: "【烈風火鏈】普攻彈射3敵烈風(60%傷)＋暴傷+60%",
-      eff: { fireChain: 3, critMult: 0.60 }
-    },
-    card_boss_clipper: {
-      id: "card_boss_clipper", name: "剪指甲將軍卡", icon: "⚔️", rarity: "epic",
-      stat: "【巨剪處決】無視75%物防・對殘血(<35%)傷×2",
-      eff: { armorPen: 0.75, lowHpMult: 2.0 }
-    },
-    card_boss_tiger: {
-      id: "card_boss_tiger", name: "金虎魔將卡", icon: "🐯", rarity: "legend",
-      stat: "【魔虎無雙】每3擊爆140px紫焰震波(180%真傷+破甲)",
-      eff: { tigerNova: true, dmg: 0.25 }
-    },
-    card_boss_vet: {
-      id: "card_boss_vet", name: "墨影魔王卡", icon: "👑", rarity: "legend",
-      stat: "【魔王威壓】👁️反隱・程+22%・放奧義返還40%怒氣",
-      eff: { trueSight: true, range: 0.22, ultRefund: 40 }
+    archer: {
+      id: "archer", row: "archer", name: "弓弩犬兵", shortName: "後排弓兵",
+      sprite: "soldier_archer", color: "#3cb878",
+      cost: 60, dmg: 20, range: 265, rate: 1.38, crit: 0.16,
+      arrows: 1, trueSight: false,
+      role: "🏹 後排遠射・三階反隱火箭",
+      commanderNames: "諸葛亮 / 劉備",
+      tiers: [
+        { tier: 1, name: "竹弓獵犬",   cost: 0,   dmgM: 1.00, rateM: 1.00, rangeM: 1.00, arrows: 1, trueSight: false, fireSplash: 0,  stat: "遠程覆蓋・跨道狙擊" },
+        { tier: 2, name: "連弩獵犬兵", cost: 90,  dmgM: 1.45, rateM: 1.18, rangeM: 1.10, arrows: 2, trueSight: false, fireSplash: 0,  stat: "雙箭齊發・射程+10%" },
+        { tier: 3, name: "奇門神機犬", cost: 170, dmgM: 2.05, rateM: 1.32, rangeM: 1.20, arrows: 3, trueSight: true,  fireSplash: 62, stat: "三連火箭・👁️反隱爆破" }
+      ]
     }
   };
 
-  // 六大三國犬將（v3.5 平衡重構：關羽獨佔雙破、張飛純控場封療、諸葛軍師、趙雲碎盾、呂布斬王）
+  // 10 種主公錦囊（破第 5 / 10 / 15... 波頭目 3 選 1）
+  const RELICS = [
+    { id: "r_thunder", icon: "⚡", name: "雷霆萬鈞", stat: "引雷連攜傷害 +75%・範圍 +35%" },
+    { id: "r_meat",    icon: "🍖", name: "豐盛軍糧", stat: "戰場鮮肉掉落 +60%・立即獲 +🍖35" },
+    { id: "r_troop",   icon: "🛡️", name: "精銳練兵", stat: "全場小兵升階費用 -25%・攻 +20%" },
+    { id: "r_rage",    icon: "🔥", name: "無雙沸騰", stat: "全武將怒氣充能 +45%" },
+    { id: "r_exp",     icon: "📈", name: "武聖特訓", stat: "全軍實戰經驗 +50%" },
+    { id: "r_rich",    icon: "💰", name: "財源滾滾", stat: "銅錢利息上限升至 120・立獲 +💰120" },
+    { id: "r_shred",   icon: "💥", name: "破甲風暴", stat: "對破甲／護盾敵軍傷害 +30%" },
+    { id: "r_morale",  icon: "🥁", name: "酒肉豪情", stat: "犒賞三軍持續 +4 秒・冷卻 -30%" },
+    { id: "r_swiftmv", icon: "🏃", name: "疾行衝陣", stat: "武將奔跑移速 +60%・移防後速 +35%(5s)" },
+    { id: "r_crit",    icon: "👑", name: "無雙暴走", stat: "全軍暴擊 +12%・暴傷 +35%" }
+  ];
+
+  // 六大唯一犬武將（每場各限 1 隻・可自由移動・可衝入怪物群放無雙・強化對應排小兵！）
   const HEROES = {
     guanyu: {
-      id: "guanyu", name: "關羽", fullName: "貴賓・關羽",
-      tag: "🐉 雙破甲・6敵刀氣", combo: "破物防60%+降魔抗35% → 全隊增傷",
-      weapons: ["木柄刀", "精鋼刀", "秘銀偃月", "翡翠青龍刀", "無雙青龍戟"],
-      ult: { name: "青龍偃月破", stat: "[清場] 範圍420%真傷・雙破" },
+      id: "guanyu", row: "shield", name: "關羽", fullName: "貴賓・關羽",
+      tag: "🐉 統帥盾兵・雙破刀氣", combo: "統帥全場前排盾兵攻+25%/破甲+20%",
+      cmdLabel: "🛡️ 盾兵統帥：全場盾兵攻+25%・雙破",
+      reqValor: 18, cost: 110, color: "#22a86e",
+      ult: { name: "青龍偃月破", stat: "[清場] 衝入怪群雙重青龍斬・雙破" },
       ults: {
-        A: { name: "青龍偃月破", stat: "[清場] 範圍420%真傷・雙破" },
-        B: { name: "單騎武聖斬", stat: "[斬王] 鎖王1000%真傷・暈1.8s" }
+        A: { name: "青龍偃月破", stat: "[清場] 衝入怪群480%真傷・雙破" },
+        B: { name: "單騎武聖斬", stat: "[斬王] 飛撲鎖王1050%真傷・暈2s" }
       },
-      cost: 65, color: "#22a86e",
-      dmg: 58, range: 186, rate: 0.96, crit: 0.18, splash: 84, maxTargets: 6, armorBreak: 0.60, magBreak: 0.35, dmgType: "phys",
+      dmg: 72, range: 190, rate: 1.02, crit: 0.20, splash: 92, maxTargets: 7, armorBreak: 0.60, magBreak: 0.35, dmgType: "phys",
       skills: {
         3: { A: { name: "青龍暴斬", stat: "暴+15%・暴傷+35%" }, B: { name: "武聖雙破", stat: "雙破75%/50%・+2敵" } },
         6: { A: { name: "真傷刀氣", stat: "3擊青龍改真傷" },     B: { name: "寒霜偃月", stat: "刀氣附緩速35%" } },
         9: { A: { name: "武聖狂斬", stat: "速+25%・暴傷+50%" }, B: { name: "青龍連波", stat: "每2擊放大刀氣" } }
       }
     },
-    zhaoyun: {
-      id: "zhaoyun", name: "趙雲", fullName: "黃金獵犬・趙雲",
-      tag: "⚡ 碎盾王・貫穿槍", combo: "極速碎盾 → 呂布跨場追擊",
-      weapons: ["鐵頭槍", "精鋼長槍", "秘銀亮槍", "翡翠龍膽槍", "無雙涯角槍"],
-      ult: { name: "七進七出", stat: "[清場] 5.5秒極速貫穿連斬" },
-      ults: {
-        A: { name: "七進七出", stat: "[清場] 5.5秒極速貫穿連斬" },
-        B: { name: "龍膽破王槍", stat: "[斬王] 鎖王5連刺900%・碎盾" }
-      },
-      cost: 60, color: "#3888db",
-      dmg: 19, range: 190, rate: 1.95, crit: 0.14, pierce: 3, dmgType: "phys",
-      skills: {
-        3: { A: { name: "百鳥朝鳳", stat: "速+20%・貫穿+2" },   B: { name: "龍膽穿雲", stat: "程+16%・易傷+35%" } },
-        6: { A: { name: "七進疊速", stat: "連刺疊速上限提高" }, B: { name: "銀槍碎盾", stat: "碎盾傷害+90%" } },
-        9: { A: { name: "雙龍貫日", stat: "每3擊傷害175%" },    B: { name: "雷龍穿刺", stat: "普攻附35%雷傷" } }
-      }
-    },
     zhangfei: {
-      id: "zhangfei", name: "張飛", fullName: "柴犬・張飛",
-      tag: "💥 控場・封療6敵", combo: "群暈+封療80% · 打破甲+25%",
-      weapons: ["粗鐵矛", "精鋼蛇矛", "秘銀蛇矛", "翡翠丈八矛", "無雙破軍矛"],
-      ult: { name: "長坂斷橋吼", stat: "[清場] 周圍震暈1.8s・破隱封療" },
+      id: "zhangfei", row: "shield", name: "張飛", fullName: "柴犬・張飛",
+      tag: "💥 統帥盾兵・震地封療", combo: "統帥全場前排盾兵阻擋+2・暈率+12%",
+      cmdLabel: "🛡️ 盾兵統帥：全場盾兵阻擋+2・暈+12%",
+      reqValor: 24, cost: 115, color: "#d94b2b",
+      ult: { name: "長坂斷橋吼", stat: "[清場] 躍入敵陣震地暈1.8s・破隱封療" },
       ults: {
-        A: { name: "長坂斷橋吼", stat: "[清場] 周圍震暈1.8s・破隱封療" },
-        B: { name: "萬夫裂地吼", stat: "[斬王] 鎖王650%真傷・封療8s" }
+        A: { name: "長坂斷橋吼", stat: "[清場] 躍入敵陣震暈1.8s・破隱封療" },
+        B: { name: "萬夫裂地吼", stat: "[斬王] 飛砸頭目720%真傷・封療8s" }
       },
-      cost: 65, color: "#d94b2b",
-      dmg: 46, range: 166, rate: 0.78, crit: 0.10, splash: 84, maxTargets: 6, stunChance: 0.28, antiHeal: 0.80, dmgType: "phys",
+      dmg: 58, range: 175, rate: 0.84, crit: 0.12, splash: 95, maxTargets: 7, stunChance: 0.28, antiHeal: 0.85, dmgType: "phys",
       skills: {
         3: { A: { name: "當陽震吼", stat: "暈率36%・4擊破隱" }, B: { name: "丈八裂矛", stat: "範圍+25%・100%封療" } },
         6: { A: { name: "赤墨流血", stat: "附5秒流血真傷" },    B: { name: "鎮軍重壓", stat: "附緩速35%・封療延長" } },
         9: { A: { name: "萬夫莫敵", stat: "攻+30%・範圍+20%" }, B: { name: "連環震地", stat: "速+25%・打暈+50%" } }
       }
     },
-    zhuge: {
-      id: "zhuge", name: "諸葛亮", fullName: "邊牧・諸葛亮",
-      tag: "👁️ 反隱・感電緩速", combo: "掛感電 → 物理命中爆引雷",
-      weapons: ["竹紙扇", "白鶴羽扇", "秘銀羽扇", "翡翠八卦扇", "無雙七星扇"],
-      ult: { name: "七星落雷陣", stat: "[清場] 全場10道天雷・感電緩速" },
+    zhaoyun: {
+      id: "zhaoyun", row: "spear", name: "趙雲", fullName: "黃金獵犬・趙雲",
+      tag: "⚡ 統帥槍兵・極速碎盾", combo: "統帥全場中排槍兵攻速+24%・碎盾+40%",
+      cmdLabel: "⚔️ 槍兵統帥：全場槍兵速+24%・碎盾+40%",
+      reqValor: 20, cost: 105, color: "#3888db",
+      ult: { name: "七進七出", stat: "[清場] 閃襲怪群極速貫穿連斬5.5s" },
       ults: {
-        A: { name: "七星落雷陣", stat: "[清場] 全場10道天雷・感電緩速" },
-        B: { name: "八陣天牢雷", stat: "[斬王] 鎖王5連雷825%・易傷50%" }
+        A: { name: "七進七出", stat: "[清場] 衝鋒怪群極速貫穿連斬5.5s" },
+        B: { name: "龍膽破王槍", stat: "[斬王] 貼臉鎖王5連刺960%・碎盾" }
       },
-      cost: 75, color: "#228be6",
-      dmg: 26, range: 215, rate: 0.98, crit: 0.10, chain: 4, trueSight: true, slow: 0.34, dmgType: "lightning",
+      dmg: 26, range: 205, rate: 2.05, crit: 0.16, pierce: 4, dmgType: "phys",
+      skills: {
+        3: { A: { name: "百鳥朝鳳", stat: "速+20%・貫穿+2" },   B: { name: "龍膽穿雲", stat: "程+16%・易傷+35%" } },
+        6: { A: { name: "七進疊速", stat: "連刺疊速上限提高" }, B: { name: "銀槍碎盾", stat: "碎盾傷害+90%" } },
+        9: { A: { name: "雙龍貫日", stat: "每3擊傷害175%" },    B: { name: "雷龍穿刺", stat: "普攻附35%雷傷" } }
+      }
+    },
+    lubu: {
+      id: "lubu", row: "spear", name: "呂布", fullName: "柯基・呂布",
+      tag: "⚔️ 統帥槍兵・無雙真傷", combo: "統帥全場中排槍兵暴+15%・碎盾自動落戟",
+      cmdLabel: "⚔️ 槍兵統帥：全場槍兵暴+15%・斬殺增傷",
+      reqValor: 42, cost: 145, color: "#b0253f",
+      ult: { name: "無雙天下", stat: "[斬王] 凌空躍砸3連超巨真傷戟" },
+      ults: {
+        A: { name: "無雙天下", stat: "[斬王] 凌空躍砸頭目3連超巨真傷戟" },
+        B: { name: "鬼神滅世戟", stat: "[清場] 衝入怪陣6道猩紅真傷戟" }
+      },
+      dmg: 138, range: 255, rate: 0.64, crit: 0.26, executePct: 0.20, dmgType: "true",
+      skills: {
+        3: { A: { name: "鬼神斬殺", stat: "26%斬殺・殺敵加速" }, B: { name: "方天滅世", stat: "暴傷+50%・4敵濺射" } },
+        6: { A: { name: "弒神真戟", stat: "對王/特種傷+45%" },   B: { name: "赤兔狂奔", stat: "速+25%・程+12%" } },
+        9: { A: { name: "雙重天罰", stat: "每2擊雙重畫戟" },     B: { name: "鬼神降臨", stat: "斬殺34%・碎盾翻倍" } }
+      }
+    },
+    zhuge: {
+      id: "zhuge", row: "archer", name: "諸葛亮", fullName: "邊牧・諸葛亮",
+      tag: "👁️ 統帥弓兵・反隱天雷", combo: "統帥全場後排弓兵👁️反隱・射程+20%",
+      cmdLabel: "🏹 弓兵統帥：全場弓兵👁️反隱・程+20%",
+      reqValor: 26, cost: 120, color: "#228be6",
+      ult: { name: "七星落雷陣", stat: "[清場] 踏陣引12道天雷・感電緩速" },
+      ults: {
+        A: { name: "七星落雷陣", stat: "[清場] 凌空引12道天雷・感電緩速" },
+        B: { name: "八陣天牢雷", stat: "[斬王] 鎖王5連天雷880%・易傷50%" }
+      },
+      dmg: 32, range: 235, rate: 1.02, crit: 0.12, chain: 5, trueSight: true, slow: 0.36, dmgType: "lightning",
       skills: {
         3: { A: { name: "九霄狂雷", stat: "連鎖+2・雷傷+25%" }, B: { name: "奇門八卦", stat: "程+16%・易傷+30%" } },
         6: { A: { name: "寒風麻痺", stat: "緩45%・冰道必暈" },  B: { name: "引雷增幅", stat: "引雷連攜+65%" } },
         9: { A: { name: "臥龍天劫", stat: "連鎖+2・暴率+18%" }, B: { name: "八陣神算", stat: "鄰位友軍速+18%" } }
       }
     },
-    lubu: {
-      id: "lubu", name: "呂布", fullName: "柯基・呂布",
-      tag: "⚔️ 真傷・斬王特種", combo: "獨行速+25% · 碎盾自動落戟",
-      weapons: ["短鐵戟", "精鋼月戟", "秘銀畫戟", "翡翠方天戟", "無雙鬼神戟"],
-      ult: { name: "無雙天下", stat: "[斬王] 鎖王3連超巨真傷戟" },
-      ults: {
-        A: { name: "無雙天下", stat: "[斬王] 鎖王3連超巨真傷戟" },
-        B: { name: "鬼神滅世戟", stat: "[清場] 6道猩紅真傷戟破盾" }
-      },
-      cost: 85, color: "#b0253f",
-      dmg: 118, range: 252, rate: 0.60, crit: 0.25, executePct: 0.18, dmgType: "true",
-      skills: {
-        3: { A: { name: "鬼神斬殺", stat: "25%斬殺・殺敵加速" }, B: { name: "方天滅世", stat: "暴傷+50%・4敵濺射" } },
-        6: { A: { name: "弒神真戟", stat: "對王/特種傷+45%" },   B: { name: "赤兔狂奔", stat: "速+25%・程+12%" } },
-        9: { A: { name: "雙重天罰", stat: "每2擊雙重畫戟" },     B: { name: "鬼神降臨", stat: "斬殺32%・碎盾翻倍" } }
-      }
-    },
     liubei: {
-      id: "liubei", name: "劉備", fullName: "薩摩耶・劉備",
-      tag: "✨ 光環・招財增援", combo: "周圍+22%攻/+16%速 · 殺敵+🍖1",
-      weapons: ["木雙劍", "精鋼雙劍", "秘銀雌雄劍", "翡翠仁德劍", "無雙漢帝劍"],
-      ult: { name: "仁德天降", stat: "[增益] +🍖45・全軍攻+35%" },
+      id: "liubei", row: "archer", name: "劉備", fullName: "薩摩耶・劉備",
+      tag: "✨ 統帥弓兵・招財光環", combo: "統帥全場後排弓兵攻+25%・周圍友軍雙增",
+      cmdLabel: "🏹 弓兵統帥：全場弓兵攻+25%・殺敵+💰",
+      reqValor: 15, cost: 100, color: "#e09f24",
+      ult: { name: "仁德天降", stat: "[增益] 衝陣鼓舞+💰60・全軍攻+38%" },
       ults: {
-        A: { name: "仁德天降", stat: "[增益] +🍖45・全軍攻+35%・補怒" },
-        B: { name: "漢帝討逆令", stat: "[決戰] 全軍攻+45%速+25%・補30%怒" }
+        A: { name: "仁德天降", stat: "[增益] +💰60・全軍攻+38%・補怒" },
+        B: { name: "漢帝討逆令", stat: "[決戰] 全軍攻+48%速+28%・補35%怒" }
       },
-      cost: 60, color: "#e09f24",
-      dmg: 14, range: 215, rate: 0.90, crit: 0.08, auraAtk: 0.22, auraSpd: 0.16, goldBonus: 1, dmgType: "phys",
+      dmg: 22, range: 235, rate: 0.96, crit: 0.10, auraAtk: 0.24, auraSpd: 0.18, goldBonus: 2, dmgType: "phys",
       skills: {
-        3: { A: { name: "仁德盛世", stat: "光環+35%攻/+24%速" }, B: { name: "漢室財源", stat: "殺敵+🍖3・波末+🍖35" } },
-        6: { A: { name: "桃園軍鼓", stat: "光環友軍暴+14%" },    B: { name: "聚財大陣", stat: "光環+25%・肉乾CD-30%" } },
-        9: { A: { name: "昭烈皇威", stat: "光環+50%攻/+34%速" }, B: { name: "萬民歸心", stat: "光環友軍經驗+50%" } }
+        3: { A: { name: "仁德盛世", stat: "光環+36%攻/+25%速" }, B: { name: "漢室財源", stat: "殺敵+💰3・波末+💰40" } },
+        6: { A: { name: "桃園軍鼓", stat: "光環友軍暴+14%" },    B: { name: "聚財大陣", stat: "光環+25%・士氣CD-30%" } },
+        9: { A: { name: "昭烈皇威", stat: "光環+52%攻/+35%速" }, B: { name: "萬民歸心", stat: "光環友軍經驗+50%" } }
       }
     }
   };
 
-  // 16 種敵軍（大幅下修掉卡率至稀有水準：小怪 0.35%、特種 1.5~2.2%、頭目必掉 100%！強化血量與雙抗分化）
+  // 13 種純生物／動物妖獸敵軍（徹底告別吹風機與指甲剪！）
   const ENEMIES = {
     rat: {
       id: "rat", name: "🐭 黃巾鼠兵", sprite: "enemy_rat",
-      hp: 105, speed: 96, gold: 3, exp: 7, pts: 15, dmg: 1, scale: 0.86,
-      dropCard: "card_rat", dropRate: 0.0035,
-      tag: "極速鼠海", counter: "人海衝鋒｜需多隻犬將接力清場"
+      hp: 82, speed: 94, coins: 4, meat: 0.18, exp: 7, pts: 15, dmg: 1, scale: 0.84,
+      anim: "sprint", tag: "割草鼠海", counter: "成群衝鋒｜盾兵橫掃＋弓兵清屏"
+    },
+    wolf: {
+      id: "wolf", name: "🐺 疾風灰狼賊", sprite: "enemy_wolf",
+      hp: 195, speed: 126, coins: 7, meat: 0.35, exp: 14, pts: 28, dmg: 1, scale: 0.96,
+      anim: "sprint", tag: "極速雙匕突襲", counter: "高速突進｜前排重盾犬阻擋＋諸葛緩速"
     },
     cat: {
-      id: "cat", name: "🐱 影爪黑貓刺客", sprite: "enemy_cat",
-      hp: 255, speed: 124, gold: 8, exp: 18, pts: 45, dmg: 2, stealth: true, scale: 0.96, special: "assassin",
-      dropCard: "card_cat", dropRate: 0.018,
-      tag: "超速潛行・離開視野再隱", counter: "剋星：沿途多點佈👁️諸葛 / 🐱黑貓卡 / 🥩灑肉乾"
+      id: "cat", name: "🐱 影爪黑貓", sprite: "enemy_cat",
+      hp: 215, speed: 118, coins: 8, meat: 0.45, exp: 16, pts: 38, dmg: 2, stealth: true, scale: 0.94, special: "assassin",
+      anim: "sprint", tag: "潛行刺客", counter: "剋星：👁️諸葛亮 / 3階弓兵 / 犒賞破隱"
+    },
+    bat: {
+      id: "bat", name: "🦇 夜影蝙蝠", sprite: "enemy_bat",
+      hp: 205, speed: 112, coins: 8, meat: 0.45, exp: 16, pts: 40, dmg: 2, stealth: true, flying: true, scale: 0.98, special: "assassin",
+      anim: "fly", tag: "低空潛行飛襲", counter: "無視前排阻擋｜須靠👁️諸葛＋後排弓兵擊落"
+    },
+    snake: {
+      id: "snake", name: "🐍 碧鱗毒蛇兵", sprite: "enemy_snake",
+      hp: 310, speed: 84, coins: 8, meat: 0.45, exp: 16, pts: 34, dmg: 2, armor: 0.25, magRes: 0.28, scale: 1.02,
+      anim: "sprint", tag: "雙抗毒刃", counter: "雙抗均衡｜關羽武聖雙破＋引雷連攜"
     },
     boar: {
       id: "boar", name: "🐗 重甲山豬衛", sprite: "enemy_boar",
-      hp: 580, speed: 58, gold: 9, exp: 20, pts: 42, dmg: 2, armor: 0.62, scale: 1.12,
-      dropCard: "card_boar", dropRate: 0.018,
-      tag: "62%超厚物防", counter: "剋星：🐉關羽破甲 / 👁️天雷 / ⚔️呂布真傷"
+      hp: 520, speed: 58, coins: 10, meat: 0.55, exp: 20, pts: 42, dmg: 2, armor: 0.58, scale: 1.12,
+      anim: "heavy", tag: "58%厚甲衝鋒", counter: "剋星：🐉關羽破甲 / 3階長槍 / ⚔️呂布真傷"
     },
-    fox: {
-      id: "fox", name: "🦊 白狐道醫", sprite: "enemy_fox",
-      hp: 360, speed: 70, gold: 10, exp: 22, pts: 48, dmg: 2, magRes: 0.50, healer: true, scale: 1.04, special: "medic",
-      dropCard: "card_fox", dropRate: 0.022,
-      tag: "50%魔抗・玉符強奶", counter: "剋星：💥張飛封療 / ⚔️呂布自動專切"
+    turtle: {
+      id: "turtle", name: "🐢 鐵甲巨龜衛", sprite: "enemy_turtle",
+      hp: 490, shield: 480, speed: 50, coins: 12, meat: 0.65, exp: 22, pts: 48, dmg: 2, armor: 0.62, scale: 1.14, special: "shield",
+      anim: "heavy", tag: "62%鐵殼＋厚盾", counter: "超硬前排｜⚡趙雲＆中排長槍極速碎盾"
     },
     raccoon: {
       id: "raccoon", name: "🦝 爆裂浣熊兵", sprite: "enemy_raccoon",
-      hp: 340, shield: 420, speed: 66, gold: 10, exp: 22, pts: 48, dmg: 2, scale: 1.06, special: "shield", bombHaste: true,
-      dropCard: "card_raccoon", dropRate: 0.020,
-      tag: "厚盾・亡語加速", counter: "死後炸藥讓周圍加速｜💥張飛暈殺或⚡趙雲碎盾"
+      hp: 310, shield: 380, speed: 68, coins: 10, meat: 0.55, exp: 20, pts: 44, dmg: 2, scale: 1.04, special: "shield", bombHaste: true,
+      anim: "caster", tag: "護盾・亡語加速", counter: "死後炸藥加速周圍｜張飛暈殺或長槍碎盾"
+    },
+    fox: {
+      id: "fox", name: "🦊 白狐道醫", sprite: "enemy_fox",
+      hp: 330, speed: 70, coins: 11, meat: 0.60, exp: 22, pts: 48, dmg: 2, magRes: 0.48, healer: true, scale: 1.04, special: "medic",
+      anim: "caster", tag: "強奶22%・魔抗", counter: "剋星：💥張飛封療 / ⚔️呂布自動專切"
+    },
+    crow: {
+      id: "crow", name: "🐦‍⬛ 鬼火烏鴉妖道", sprite: "enemy_crow",
+      hp: 360, shield: 220, speed: 66, coins: 12, meat: 0.65, exp: 24, pts: 52, dmg: 2, magRes: 0.55, healer: true, scale: 1.06, special: "medic",
+      anim: "caster", tag: "55%魔抗・鬼火療癒", counter: "高魔抗妖師｜物理長槍＋張飛封療壓制"
+    },
+    boss_bear: {
+      id: "boss_bear", name: "🐻 黑熊魔將", sprite: "boss_bear",
+      hp: 4600, shield: 1700, speed: 48, coins: 110, meat: 16, exp: 200, pts: 520, dmg: 6, armor: 0.48, magRes: 0.25, boss: true, scale: 1.82,
+      anim: "heavy", tag: "重裝狼牙棒頭目", counter: "半血狂暴衝陣｜關羽破甲＋全軍衝陣無雙"
     },
     boss_tiger: {
       id: "boss_tiger", name: "🐯 金虎魔將", sprite: "boss_tiger",
-      hp: 8800, shield: 2800, speed: 48, gold: 180, exp: 320, pts: 750, dmg: 10, armor: 0.44, magRes: 0.34, boss: true, scale: 1.92,
-      dropCard: "card_boss_tiger", dropRate: 1.0,
-      tag: "獸軍大將・必掉金卡", counter: "半血紫焰狂暴再盾｜須全線集火＋奧義連發"
+      hp: 7600, shield: 2600, speed: 52, coins: 160, meat: 24, exp: 300, pts: 780, dmg: 9, armor: 0.44, magRes: 0.36, boss: true, scale: 1.92,
+      anim: "heavy", tag: "獸軍大統帥", counter: "高防高盾半血紫焰｜趙雲碎盾＋呂布斬殺"
     },
-    slime: {
-      id: "slime", name: "泡泡史萊姆", sprite: "enemy_slime",
-      hp: 135, speed: 80, gold: 4, exp: 8, pts: 15, dmg: 1, scale: 0.88,
-      dropCard: "card_slime", dropRate: 0.004,
-      tag: "成群前排", counter: "剋星：🐉關羽 / 💥張飛"
-    },
-    dryer: {
-      id: "dryer", name: "憤怒吹風機", sprite: "enemy_dryer",
-      hp: 240, speed: 102, gold: 6, exp: 12, pts: 24, dmg: 1, scale: 0.96, magRes: 0.55,
-      tag: "高速・55%高魔抗", counter: "諸葛電不太動｜剋星：💥張飛暈眩 / ⚡趙雲"
-    },
-    clipper: {
-      id: "clipper", name: "機械指甲剪", sprite: "enemy_clipper",
-      hp: 500, speed: 62, gold: 8, exp: 18, pts: 38, dmg: 2, armor: 0.58, scale: 1.06,
-      dropCard: "card_clipper", dropRate: 0.016,
-      tag: "58%高物防", counter: "剋星：🐉關羽破甲 / 👁️天雷 / ⚔️呂布"
-    },
-    shadow: {
-      id: "shadow", name: "墨影兵卒", sprite: "enemy_shadow",
-      hp: 390, speed: 84, gold: 7, exp: 14, pts: 30, dmg: 1, armor: 0.32, magRes: 0.32, scale: 1.02,
-      tag: "雙抗精銳", counter: "剋星：✨劉備光環＋⚡感電引雷"
-    },
-    shield: {
-      id: "shield", name: "🛡️ 護盾泡澡球", sprite: "enemy_shield",
-      hp: 310, shield: 400, speed: 66, gold: 9, exp: 20, pts: 42, dmg: 2, scale: 1.04, special: "shield",
-      dropCard: "card_shield", dropRate: 0.018,
-      tag: "厚盾減傷", counter: "剋星：⚡趙雲碎盾 → ⚔️呂布追擊"
-    },
-    assassin: {
-      id: "assassin", name: "👻 隱形跳蚤刺客", sprite: "enemy_assassin",
-      hp: 255, speed: 118, gold: 9, exp: 20, pts: 44, dmg: 2, stealth: true, scale: 0.92, special: "assassin",
-      dropCard: "card_assassin", dropRate: 0.018,
-      tag: "極速潛行", counter: "剋星：👁️諸葛亮 / 🐱黑貓卡 / 🥩灑肉乾"
-    },
-    medic: {
-      id: "medic", name: "💉 醫療針筒兵", sprite: "enemy_medic",
-      hp: 345, speed: 68, gold: 10, exp: 22, pts: 45, dmg: 2, magRes: 0.35, healer: true, scale: 1.02, special: "medic",
-      dropCard: "card_medic", dropRate: 0.020,
-      tag: "群體強奶22%", counter: "剋星：💥張飛封療 / ⚔️呂布自動專切"
-    },
-    boss_dryer: {
-      id: "boss_dryer", name: "🔥 吹水機校尉", sprite: "enemy_dryer",
-      hp: 4500, shield: 1800, speed: 56, gold: 105, exp: 180, pts: 450, dmg: 5, magRes: 0.45, boss: true, scale: 1.65,
-      dropCard: "card_boss_dryer", dropRate: 1.0,
-      tag: "魔抗頭目・必掉紫卡", counter: "半血狂暴再盾｜物理主將＋奧義集火"
-    },
-    boss_clipper: {
-      id: "boss_clipper", name: "⚔️ 剪指甲將軍", sprite: "enemy_clipper",
-      hp: 9800, shield: 3400, speed: 50, gold: 145, exp: 260, pts: 600, dmg: 7, armor: 0.56, boss: true, scale: 1.75,
-      dropCard: "card_boss_clipper", dropRate: 1.0,
-      tag: "重甲頭目・必掉紫卡", counter: "58%重甲｜須🐉關羽破甲＋👁️天雷＋⚔️呂布"
-    },
-    boss_vet: {
-      id: "boss_vet", name: "👑 墨影魔王", sprite: "boss_vet",
-      hp: 9800, shield: 3200, speed: 46, gold: 260, exp: 420, pts: 950, dmg: 12, armor: 0.38, magRes: 0.36,
-      healer: true, boss: true, scale: 1.9,
-      dropCard: "card_boss_vet", dropRate: 1.0,
-      tag: "終極魔王・必掉金卡", counter: "半血強奶再盾｜多將縱深圍殺＋🔄移位追擊"
+    boss_dragon: {
+      id: "boss_dragon", name: "🐉 墨焰魔龍王", sprite: "boss_dragon",
+      hp: 10800, shield: 3600, speed: 48, coins: 240, meat: 36, exp: 420, pts: 1150, dmg: 12, armor: 0.40, magRes: 0.42, healer: true, flying: true, boss: true, scale: 2.05,
+      anim: "fly", tag: "終極飛空魔龍", counter: "盤空強奶雙抗｜後排弓陣＋六將齊發無雙！"
     }
   };
 
-  function makeWaves(theme) {
-    const isAnimal = theme === "animal" || theme === "snow";
-    const isAllStar = theme === "allstar";
-    const sw = isAnimal ? "rat" : "slime";
-    const st = isAnimal ? "cat" : "assassin";
-    const tk = isAnimal ? "boar" : "clipper";
-    const hl = isAnimal ? "fox" : "medic";
-    const sh = isAnimal ? "raccoon" : "shield";
-    const b10 = (isAnimal || isAllStar) ? "boss_tiger" : "boss_clipper";
-    const b15 = theme === "animal" ? "boss_tiger" : "boss_vet";
-
+  // v4.0 緊湊 10 波割草節奏（每關 10 波：W5 中頭目、W10 終極頭目！高密度脆皮鼠海＋菁英交錯）
+  function makeWaves(stageIdx) {
+    const b5 = stageIdx <= 2 ? "boss_bear" : "boss_tiger";
+    const b10 = stageIdx === 1 ? "boss_bear" : (stageIdx <= 3 ? "boss_tiger" : "boss_dragon");
+    const w10Extra = stageIdx >= 5 ? [{ t: "boss_tiger", n: 1, iv: 2.4 }] : [];
     return [
-      { groups: [{ t: "rat", n: 24, iv: 0.34 }] },
-      { groups: [{ t: sw, n: 18, iv: 0.32 }, { t: sh, n: 6, iv: 0.52 }, { t: "rat", n: 16, iv: 0.28 }] },
-      { groups: [{ t: "dryer", n: 16, iv: 0.32 }, { t: hl, n: 5, iv: 0.65 }, { t: "rat", n: 22, iv: 0.25 }] },
-      { groups: [{ t: "shadow", n: 16, iv: 0.35 }, { t: st, n: 14, iv: 0.38 }, { t: "boar", n: 7, iv: 0.52 }] },
-      { groups: [{ t: sh, n: 8, iv: 0.45 }, { t: "boss_dryer", n: 1, iv: 1.2 }, { t: hl, n: 5, iv: 0.62 }, { t: "rat", n: 28, iv: 0.22 }] },
-      { groups: [{ t: tk, n: 16, iv: 0.42 }, { t: sh, n: 12, iv: 0.44 }, { t: hl, n: 6, iv: 0.58 }, { t: "rat", n: 24, iv: 0.22 }] },
-      { groups: [{ t: "cat", n: 18, iv: 0.32 }, { t: "dryer", n: 22, iv: 0.24 }, { t: "raccoon", n: 10, iv: 0.45 }] },
-      { groups: [{ t: "boar", n: 16, iv: 0.40 }, { t: "fox", n: 9, iv: 0.52 }, { t: "shield", n: 12, iv: 0.42 }, { t: "shadow", n: 18, iv: 0.28 }] },
-      { groups: [{ t: "cat", n: 22, iv: 0.26 }, { t: "assassin", n: 16, iv: 0.28 }, { t: "rat", n: 36, iv: 0.16 }] },
-      { groups: [{ t: "raccoon", n: 10, iv: 0.42 }, { t: b10, n: 1, iv: 1.4 }, { t: "fox", n: 7, iv: 0.54 }, { t: "boar", n: 14, iv: 0.38 }, { t: "cat", n: 16, iv: 0.30 }] },
-      { groups: [{ t: "rat", n: 55, iv: 0.14 }, { t: "raccoon", n: 16, iv: 0.38 }, { t: "cat", n: 18, iv: 0.28 }] },
-      { groups: [{ t: "boar", n: 20, iv: 0.34 }, { t: "clipper", n: 16, iv: 0.36 }, { t: "fox", n: 11, iv: 0.46 }, { t: "shadow", n: 20, iv: 0.26 }] },
-      { groups: [{ t: "dryer", n: 30, iv: 0.20 }, { t: "raccoon", n: 18, iv: 0.34 }, { t: "cat", n: 24, iv: 0.24 }] },
-      { groups: [{ t: "boss_dryer", n: 2, iv: 1.8 }, { t: "boss_clipper", n: 1, iv: 2.0 }, { t: "boar", n: 18, iv: 0.32 }, { t: "fox", n: 10, iv: 0.44 }, { t: "cat", n: 18, iv: 0.26 }] },
+      { groups: [{ t: "rat", n: 26, iv: 0.28 }, { t: "wolf", n: 5, iv: 0.55 }] },
+      { groups: [{ t: "rat", n: 24, iv: 0.24 }, { t: "raccoon", n: 6, iv: 0.50 }, { t: "wolf", n: 10, iv: 0.38 }] },
+      { groups: [{ t: "snake", n: 14, iv: 0.34 }, { t: "fox", n: 5, iv: 0.62 }, { t: "rat", n: 28, iv: 0.20 }] },
+      { groups: [{ t: "cat", n: 12, iv: 0.34 }, { t: "bat", n: 10, iv: 0.40 }, { t: "boar", n: 8, iv: 0.48 }] },
+      { groups: [{ t: "turtle", n: 6, iv: 0.52 }, { t: b5, n: 1, iv: 1.4 }, { t: "fox", n: 5, iv: 0.58 }, { t: "rat", n: 34, iv: 0.16 }] },
+      { groups: [{ t: "boar", n: 14, iv: 0.38 }, { t: "turtle", n: 10, iv: 0.45 }, { t: "crow", n: 6, iv: 0.55 }, { t: "wolf", n: 16, iv: 0.26 }] },
+      { groups: [{ t: "bat", n: 18, iv: 0.28 }, { t: "cat", n: 16, iv: 0.28 }, { t: "snake", n: 18, iv: 0.26 }, { t: "raccoon", n: 10, iv: 0.42 }] },
+      { groups: [{ t: "turtle", n: 14, iv: 0.38 }, { t: "crow", n: 9, iv: 0.48 }, { t: "fox", n: 8, iv: 0.50 }, { t: "boar", n: 14, iv: 0.34 }] },
+      { groups: [{ t: "rat", n: 65, iv: 0.11 }, { t: "wolf", n: 26, iv: 0.18 }, { t: "bat", n: 18, iv: 0.24 }, { t: "raccoon", n: 14, iv: 0.34 }] },
       { groups: [
-        { t: "raccoon", n: 14, iv: 0.36 },
-        { t: b15, n: 1, iv: 1.6 },
-        ...(isAllStar ? [{ t: "boss_tiger", n: 1, iv: 2.0 }] : []),
-        { t: "fox", n: 10, iv: 0.46 },
-        { t: "boar", n: 16, iv: 0.34 },
-        { t: "cat", n: 22, iv: 0.24 },
-        { t: "rat", n: 36, iv: 0.14 }
+        { t: "turtle", n: 10, iv: 0.42 },
+        { t: b10, n: 1, iv: 1.6 },
+        ...w10Extra,
+        { t: "crow", n: 8, iv: 0.50 },
+        { t: "boar", n: 14, iv: 0.34 },
+        { t: "bat", n: 16, iv: 0.26 },
+        { t: "rat", n: 45, iv: 0.12 }
       ] }
     ];
   }
 
   function makeEndlessWave(waveIdx) {
-    const k = waveIdx - 14;
+    const k = waveIdx - 9;
     const isBoss = (waveIdx + 1) % 5 === 0;
-    const iv = Math.max(0.12, 0.26 - k * 0.008);
+    const iv = Math.max(0.10, 0.24 - k * 0.008);
     const groups = [
-      { t: "rat", n: 30 + Math.min(40, k * 3), iv: Math.max(0.10, iv - 0.04) },
-      { t: "raccoon", n: 12 + Math.min(18, k * 2), iv: iv + 0.08 },
-      { t: "boar", n: 14 + Math.min(22, k * 2), iv: iv + 0.05 },
-      { t: "cat", n: 16 + Math.min(26, k * 2), iv },
-      { t: "fox", n: 8 + Math.min(12, k), iv: iv + 0.12 }
+      { t: "rat", n: 38 + Math.min(50, k * 4), iv: Math.max(0.08, iv - 0.05) },
+      { t: "wolf", n: 16 + Math.min(24, k * 2), iv: iv },
+      { t: "turtle", n: 10 + Math.min(18, k * 2), iv: iv + 0.10 },
+      { t: "bat", n: 14 + Math.min(22, k * 2), iv: iv + 0.02 },
+      { t: "crow", n: 7 + Math.min(12, k), iv: iv + 0.14 }
     ];
     if (isBoss) {
       const cyc = ((waveIdx + 1) / 5) % 3;
-      const bType = cyc === 0 ? "boss_vet" : (cyc === 1 ? "boss_tiger" : "boss_clipper");
-      groups.splice(2, 0, { t: bType, n: 1 + Math.floor(k / 8), iv: 1.6 });
+      const bType = cyc === 0 ? "boss_dragon" : (cyc === 1 ? "boss_bear" : "boss_tiger");
+      groups.splice(2, 0, { t: bType, n: 1 + Math.floor(k / 10), iv: 1.8 });
     }
     return { groups };
   }
 
-  function gridPads(ys, xs, extras) {
-    const out = [];
+  // 模式 B 共用三排陣地格子（4 條兵道 × 前中後 3 排 = 12 戰略陣位）
+  const FRONTIER_LANES = [175, 325, 475, 625];
+  function makeModeBPads() {
+    const pads = [];
     let id = 0;
-    for (const y of ys) for (const x of xs) out.push({ id: id++, x, y });
-    if (extras) for (const [x, y] of extras) out.push({ id: id++, x, y });
-    return out;
+    const rows = [
+      { y: 650, row: "shield", label: "前排盾牆" },
+      { y: 845, row: "spear",  label: "中排槍陣" },
+      { y: 1040, row: "archer", label: "後排弓陣" }
+    ];
+    for (const r of rows) {
+      for (let li = 0; li < FRONTIER_LANES.length; li++) {
+        pads.push({ id: id++, x: FRONTIER_LANES[li], y: r.y, row: r.row, lane: li });
+      }
+    }
+    return pads;
   }
 
+  // 5 大關（模式 A 路線精簡縮短約 35%＋12 精華石座；模式 B 直接切換正面三排防線！）
   const STAGES = [
     {
-      id: "bamboo_zig", index: 1, name: "第一關・竹林九曲陣", shortName: "竹林九曲",
-      mapSprite: "map_bamboo_arena", unlocked: true, startGold: 250,
-      mechanicLabel: "📐 六層直角長道（4480px）｜22 座自由石座｜鼠貓獸軍登場",
+      id: "bamboo_zig", index: 1, name: "第一關・竹林截擊", shortName: "竹林截擊",
+      mapSprite: "map_bamboo_arena", startCoins: 240,
+      mechanicLabel: "🎋 緊湊三折短道｜10波快節奏｜黑熊魔將鎮守",
       mechanicType: "bamboo", hpScale: 1.0,
       path: [
-        { x: 400, y: 215 }, { x: 400, y: 270 }, { x: 115, y: 270 }, { x: 115, y: 440 },
-        { x: 685, y: 440 }, { x: 685, y: 610 }, { x: 115, y: 610 }, { x: 115, y: 780 },
-        { x: 685, y: 780 }, { x: 685, y: 950 }, { x: 115, y: 950 }, { x: 115, y: 1120 },
-        { x: 685, y: 1120 }, { x: 685, y: 1275 }, { x: 400, y: 1275 }
-      ],
-      pads: gridPads([355, 525, 695, 865, 1035], [210, 340, 465, 595], [[240, 1198], [560, 1198]]),
-      slipZones: [],
-      waves: makeWaves("classic")
-    },
-    {
-      id: "bamboo_coil", index: 2, name: "第二關・竹林回字盤龍", shortName: "回字盤龍",
-      mapSprite: "map_bamboo_arena", unlocked: true, startGold: 265,
-      mechanicLabel: "🐉 同底圖異路線！雙梳折返陣｜21 座自由石座｜金虎魔將鎮關",
-      mechanicType: "bamboo", hpScale: 1.12,
-      path: [
-        { x: 400, y: 215 }, { x: 400, y: 275 }, { x: 685, y: 275 }, { x: 685, y: 735 },
-        { x: 525, y: 735 }, { x: 525, y: 425 }, { x: 275, y: 425 }, { x: 275, y: 735 },
-        { x: 115, y: 735 }, { x: 115, y: 905 }, { x: 685, y: 905 }, { x: 685, y: 1275 },
-        { x: 525, y: 1275 }, { x: 525, y: 1065 }, { x: 275, y: 1065 }, { x: 275, y: 1275 },
-        { x: 400, y: 1275 }
+        { x: 400, y: 230 }, { x: 400, y: 310 },
+        { x: 145, y: 310 }, { x: 145, y: 575 },
+        { x: 655, y: 575 }, { x: 655, y: 865 },
+        { x: 145, y: 865 }, { x: 145, y: 1140 },
+        { x: 400, y: 1140 }, { x: 400, y: 1245 }
       ],
       pads: [
-        { id: 0, x: 210, y: 350 }, { id: 1, x: 340, y: 350 }, { id: 2, x: 465, y: 350 }, { id: 3, x: 605, y: 350 },
-        { id: 4, x: 195, y: 510 }, { id: 5, x: 400, y: 510 }, { id: 6, x: 605, y: 510 },
-        { id: 7, x: 195, y: 645 }, { id: 8, x: 400, y: 645 }, { id: 9, x: 605, y: 645 },
-        { id: 10, x: 210, y: 820 }, { id: 11, x: 340, y: 820 }, { id: 12, x: 465, y: 820 }, { id: 13, x: 595, y: 820 },
-        { id: 14, x: 210, y: 985 }, { id: 15, x: 340, y: 985 }, { id: 16, x: 465, y: 985 }, { id: 17, x: 605, y: 985 },
-        { id: 18, x: 195, y: 1170 }, { id: 19, x: 400, y: 1170 }, { id: 20, x: 605, y: 1170 }
+        { id: 0, x: 265, y: 442 }, { id: 1, x: 400, y: 442 }, { id: 2, x: 535, y: 442 },
+        { id: 3, x: 265, y: 720 }, { id: 4, x: 400, y: 720 }, { id: 5, x: 535, y: 720 },
+        { id: 6, x: 265, y: 1002 }, { id: 7, x: 400, y: 1002 }, { id: 8, x: 535, y: 1002 },
+        { id: 9, x: 150, y: 720 }, { id: 10, x: 650, y: 442 }, { id: 11, x: 650, y: 1002 }
       ],
+      modeBPads: makeModeBPads(),
       slipZones: [],
-      waves: makeWaves("animal")
+      waves: makeWaves(1)
     },
     {
-      id: "maple_fort", index: 3, name: "第三關・楓棧雙折營", shortName: "楓棧雙折",
-      mapSprite: "map_maple_fort", unlocked: true, startGold: 280,
-      mechanicLabel: "🍁 秋楓木棧雙折迷宮（4200px）｜22 座自由石座｜全獸軍壓境",
-      mechanicType: "maple", hpScale: 1.22,
+      id: "bamboo_coil", index: 2, name: "第二關・盤龍短陣", shortName: "盤龍短陣",
+      mapSprite: "map_bamboo_arena", startCoins: 260,
+      mechanicLabel: "🐉 回字核心交叉道｜全軍火力極易集中｜金虎魔將出陣",
+      mechanicType: "bamboo", hpScale: 1.15,
       path: [
-        { x: 400, y: 215 }, { x: 400, y: 275 }, { x: 120, y: 275 }, { x: 120, y: 605 },
-        { x: 285, y: 605 }, { x: 285, y: 435 }, { x: 680, y: 435 }, { x: 680, y: 605 },
-        { x: 445, y: 605 }, { x: 445, y: 770 }, { x: 120, y: 770 }, { x: 120, y: 940 },
-        { x: 680, y: 940 }, { x: 680, y: 1110 }, { x: 120, y: 1110 }, { x: 120, y: 1275 },
-        { x: 400, y: 1275 }
+        { x: 400, y: 230 }, { x: 400, y: 300 },
+        { x: 650, y: 300 }, { x: 650, y: 710 },
+        { x: 320, y: 710 }, { x: 320, y: 480 },
+        { x: 150, y: 480 }, { x: 150, y: 980 },
+        { x: 640, y: 980 }, { x: 640, y: 1220 }, { x: 400, y: 1220 }
       ],
       pads: [
-        { id: 0, x: 205, y: 355 }, { id: 1, x: 365, y: 355 }, { id: 2, x: 525, y: 355 }, { id: 3, x: 635, y: 355 },
-        { id: 4, x: 202, y: 515 }, { id: 5, x: 365, y: 520 }, { id: 6, x: 515, y: 520 }, { id: 7, x: 620, y: 520 },
-        { id: 8, x: 205, y: 688 }, { id: 9, x: 365, y: 688 }, { id: 10, x: 535, y: 688 }, { id: 11, x: 645, y: 688 },
-        { id: 12, x: 215, y: 855 }, { id: 13, x: 345, y: 855 }, { id: 14, x: 475, y: 855 }, { id: 15, x: 600, y: 855 },
-        { id: 16, x: 215, y: 1025 }, { id: 17, x: 345, y: 1025 }, { id: 18, x: 475, y: 1025 }, { id: 19, x: 600, y: 1025 },
-        { id: 20, x: 265, y: 1192 }, { id: 21, x: 535, y: 1192 }
+        { id: 0, x: 260, y: 385 }, { id: 1, x: 485, y: 420 }, { id: 2, x: 485, y: 585 },
+        { id: 3, x: 235, y: 600 }, { id: 4, x: 265, y: 845 }, { id: 5, x: 400, y: 845 },
+        { id: 6, x: 545, y: 845 }, { id: 7, x: 265, y: 1110 }, { id: 8, x: 400, y: 1110 },
+        { id: 9, x: 535, y: 1110 }, { id: 10, x: 550, y: 230 }, { id: 11, x: 650, y: 845 }
       ],
+      modeBPads: makeModeBPads(),
       slipZones: [],
-      waves: makeWaves("animal")
+      waves: makeWaves(2)
     },
     {
-      id: "snow_pass", index: 4, name: "第四關・寒松冰道雪關", shortName: "寒松雪關",
-      mapSprite: "map_snow_pass", unlocked: true, startGold: 295,
-      mechanicLabel: "❄️ 三處結冰滑道｜敵速 +40% · ⚡雷傷＆引雷 +45%",
-      mechanicType: "snow", hpScale: 1.26,
+      id: "maple_fort", index: 3, name: "第三關・楓棧扼道", shortName: "楓棧扼道",
+      mapSprite: "map_maple_fort", startCoins: 280,
+      mechanicLabel: "🍁 秋楓快攻短棧｜蝙蝠＆灰狼高速壓境｜金虎魔將鎮關",
+      mechanicType: "maple", hpScale: 1.28,
       path: [
-        { x: 400, y: 215 }, { x: 400, y: 275 }, { x: 635, y: 275 }, { x: 635, y: 440 },
-        { x: 165, y: 440 }, { x: 165, y: 610 }, { x: 635, y: 610 }, { x: 635, y: 780 },
-        { x: 165, y: 780 }, { x: 165, y: 950 }, { x: 635, y: 950 }, { x: 635, y: 1120 },
-        { x: 165, y: 1120 }, { x: 165, y: 1275 }, { x: 400, y: 1275 }
+        { x: 400, y: 230 }, { x: 400, y: 310 },
+        { x: 155, y: 310 }, { x: 155, y: 660 },
+        { x: 410, y: 660 }, { x: 410, y: 475 },
+        { x: 655, y: 475 }, { x: 655, y: 925 },
+        { x: 165, y: 925 }, { x: 165, y: 1220 }, { x: 400, y: 1220 }
       ],
-      pads: gridPads([358, 525, 695, 865, 1035], [245, 350, 455, 555], [[295, 1198], [505, 1198]]),
+      pads: [
+        { id: 0, x: 280, y: 425 }, { id: 1, x: 280, y: 560 }, { id: 2, x: 535, y: 375 },
+        { id: 3, x: 535, y: 600 }, { id: 4, x: 280, y: 790 }, { id: 5, x: 415, y: 790 },
+        { id: 6, x: 545, y: 790 }, { id: 7, x: 285, y: 1065 }, { id: 8, x: 420, y: 1065 },
+        { id: 9, x: 555, y: 1065 }, { id: 10, x: 155, y: 790 }, { id: 11, x: 655, y: 1065 }
+      ],
+      modeBPads: makeModeBPads(),
+      slipZones: [],
+      waves: makeWaves(3)
+    },
+    {
+      id: "snow_pass", index: 4, name: "第四關・寒松雪道", shortName: "寒松雪道",
+      mapSprite: "map_snow_pass", startCoins: 300,
+      mechanicLabel: "❄️ 雙冰道加速＋⚡雷傷 +45%｜墨焰魔龍王初登場",
+      mechanicType: "snow", hpScale: 1.38,
+      path: [
+        { x: 400, y: 230 }, { x: 400, y: 310 },
+        { x: 635, y: 310 }, { x: 635, y: 585 },
+        { x: 165, y: 585 }, { x: 165, y: 880 },
+        { x: 635, y: 880 }, { x: 635, y: 1185 }, { x: 400, y: 1185 }
+      ],
+      pads: [
+        { id: 0, x: 270, y: 445 }, { id: 1, x: 400, y: 445 }, { id: 2, x: 525, y: 445 },
+        { id: 3, x: 270, y: 730 }, { id: 4, x: 400, y: 730 }, { id: 5, x: 525, y: 730 },
+        { id: 6, x: 270, y: 1030 }, { id: 7, x: 400, y: 1030 }, { id: 8, x: 525, y: 1030 },
+        { id: 9, x: 165, y: 445 }, { id: 10, x: 635, y: 730 }, { id: 11, x: 165, y: 1030 }
+      ],
+      modeBPads: makeModeBPads(),
       slipZones: [
-        { x: 400, y: 440, r: 64 },
-        { x: 400, y: 780, r: 66 },
-        { x: 400, y: 1120, r: 64 }
+        { x: 400, y: 585, r: 66 },
+        { x: 400, y: 880, r: 66 }
       ],
-      waves: makeWaves("snow")
+      waves: makeWaves(4)
     },
     {
-      id: "red_cliff", index: 5, name: "第五關・赤壁九轉炎寨", shortName: "赤壁炎寨",
-      mapSprite: "map_maple_fort", unlocked: true, startGold: 320,
-      mechanicLabel: "🔥 七層超長迷宮（5145px）｜24 石座｜雙魔王終極會戰",
-      mechanicType: "maple", hpScale: 1.18,
+      id: "red_cliff", index: 5, name: "第五關・赤壁炎寨", shortName: "赤壁炎寨",
+      mapSprite: "map_maple_fort", startCoins: 330,
+      mechanicLabel: "🔥 赤壁終極決戰｜魔龍王×金虎雙魔王聯手壓境",
+      mechanicType: "maple", hpScale: 1.50,
       path: [
-        { x: 400, y: 210 }, { x: 400, y: 265 }, { x: 110, y: 265 }, { x: 110, y: 415 },
-        { x: 690, y: 415 }, { x: 690, y: 565 }, { x: 110, y: 565 }, { x: 110, y: 715 },
-        { x: 690, y: 715 }, { x: 690, y: 865 }, { x: 110, y: 865 }, { x: 110, y: 1015 },
-        { x: 690, y: 1015 }, { x: 690, y: 1165 }, { x: 110, y: 1165 }, { x: 110, y: 1295 },
-        { x: 400, y: 1295 }
+        { x: 400, y: 225 }, { x: 400, y: 300 },
+        { x: 140, y: 300 }, { x: 140, y: 545 },
+        { x: 660, y: 545 }, { x: 660, y: 795 },
+        { x: 140, y: 795 }, { x: 140, y: 1045 },
+        { x: 660, y: 1045 }, { x: 660, y: 1235 }, { x: 400, y: 1235 }
       ],
-      pads: gridPads([340, 490, 640, 790, 940, 1090], [215, 340, 465, 590]),
+      pads: [
+        { id: 0, x: 265, y: 420 }, { id: 1, x: 400, y: 420 }, { id: 2, x: 535, y: 420 },
+        { id: 3, x: 265, y: 670 }, { id: 4, x: 400, y: 670 }, { id: 5, x: 535, y: 670 },
+        { id: 6, x: 265, y: 920 }, { id: 7, x: 400, y: 920 }, { id: 8, x: 535, y: 920 },
+        { id: 9, x: 265, y: 1150 }, { id: 10, x: 400, y: 1150 }, { id: 11, x: 535, y: 1150 }
+      ],
+      modeBPads: makeModeBPads(),
       slipZones: [],
-      waves: makeWaves("allstar")
+      waves: makeWaves(5)
     }
   ];
 
   return {
-    MAP_W, MAP_H, ECON, EXP_TABLE, WEAPON_TIERS, RELICS, CARDS, HEROES, ENEMIES, STAGES,
-    makeEndlessWave,
+    MAP_W, MAP_H, ECON, EXP_TABLE, FRONTIER_LANES,
+    SOLDIERS, RELICS, HEROES, ENEMIES, STAGES,
+    getMetaUpgradeCost, makeEndlessWave,
     getStage: (id) => STAGES.find(s => s.id === id) || STAGES[0]
   };
 })();

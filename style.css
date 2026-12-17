@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v3.7 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v4.0 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -1172,3 +1172,110 @@ html, body {
 .mPill.blue { background: #e0f3ff; color: #16517d; border-color: #7cc2f0; }
 .mPill.jade { background: #dff7eb; color: #155c40; border-color: #6cc99f; }
 .mPill.purple { background: #f2e4ff; color: #5b1d8f; border-color: #c492f5; }
+
+/* ---------- v4.0 精簡不擋畫面通知 ＋ 雙模式切換 ＋ 召武將鈕 ＋ 養角營帳 ---------- */
+#toastBox {
+  top: calc(var(--sat) + 40px);
+  width: auto;
+  max-width: min(76vw, 260px);
+}
+.toastItem {
+  padding: 4px 11px;
+  font-size: 11px;
+  background: rgba(16, 24, 18, 0.84);
+  border-width: 1.2px;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.28);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bossAlert {
+  top: calc(var(--sat) + 40px);
+  padding: 3px 12px;
+  font-size: 11.5px;
+  border-width: 1.4px;
+  background: rgba(145, 22, 28, 0.88);
+}
+
+.hudStat.meat b { color: #ffb37a; }
+
+.lordPill {
+  display: inline-flex; align-items: center; gap: 3px;
+  height: 26px; padding: 0 10px; border-radius: 999px;
+  background: linear-gradient(135deg, #5e3b14, #3d240b);
+  border: 1.4px solid #ffd57a; color: #fff6dc;
+  font-size: 11px; font-weight: 900; cursor: pointer;
+}
+.lordPill:active { transform: scale(0.95); }
+
+.modeSwitchRow {
+  width: min(92vw, 350px);
+  display: grid; grid-template-columns: 1fr 1fr; gap: 7px;
+}
+.modeBtn {
+  padding: 7px 8px; border-radius: 12px;
+  border: 1.8px solid rgba(246, 201, 91, 0.38);
+  background: rgba(20, 28, 22, 0.82); color: #dce6d8;
+  cursor: pointer; text-align: center; transition: transform 0.1s, border-color 0.15s;
+}
+.modeBtn:active { transform: scale(0.96); }
+.modeBtn b { display: block; font-size: 12px; color: #fff4d2; }
+.modeBtn span { display: block; font-size: 9.8px; color: #b9c9b6; margin-top: 2px; font-weight: 700; }
+.modeBtn.active {
+  background: linear-gradient(135deg, rgba(38, 122, 90, 0.94), rgba(22, 74, 54, 0.96));
+  border-color: #ffe694;
+  box-shadow: 0 0 14px rgba(246, 201, 91, 0.34);
+}
+.modeBtn.active span { color: #ffe8a6; }
+
+.titleRow2 { display: grid; grid-template-columns: 1.15fr 1fr; gap: 7px; }
+.titleCta.secondary.campBtn {
+  border-color: #ffb870;
+  background: linear-gradient(135deg, rgba(138, 62, 22, 0.92), rgba(86, 36, 12, 0.94));
+  color: #fff6e0;
+}
+
+#bottomActions { gap: 6px; }
+.actBtn { padding: 4px 10px; min-height: 40px; }
+.actBtn.snack { min-width: 96px; }
+.actBtn.summon {
+  background: linear-gradient(135deg, #b87a14, #7d4a08);
+  border-color: #ffe488; color: #fff9e6; min-width: 96px;
+}
+.actBtn.summon.ready { animation: pulseGold 1.3s infinite; }
+.actBtn.start { min-width: 106px; }
+.miniChip.valor { background: rgba(46, 54, 86, 0.88); border-color: #8fd3ff; color: #e2f4ff; }
+
+/* 養角營帳 & 主公名冊 */
+.campHeroCard {
+  display: flex; align-items: center; gap: 9px; padding: 8px 9px; margin-bottom: 7px;
+  border-radius: 11px; background: var(--parch-card); border: 1.6px solid rgba(158, 124, 62, 0.45);
+}
+.campHeroMeta { flex: 1; min-width: 0; }
+.campHeroMeta b { font-size: 13px; color: var(--ink); }
+.campHeroMeta .sub { font-size: 10.5px; font-weight: 800; color: #266b51; margin-top: 2px; }
+.campUpBtn {
+  min-width: 82px; height: 34px; padding: 0 8px; border-radius: 9px;
+  border: 1.8px solid #f6c95b; background: linear-gradient(135deg, #c45824, #873210);
+  color: #fff8e6; font-size: 11.5px; font-weight: 900; cursor: pointer; flex-shrink: 0;
+}
+.campUpBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+.lordRow {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; margin-bottom: 6px; border-radius: 10px;
+  background: var(--parch-card); border: 1.6px solid rgba(158, 124, 62, 0.4);
+}
+.lordRow.active { border-color: var(--jade); background: #effbf5; }
+.soldierCardRow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.soldierBtn {
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 7px 5px; border-radius: 11px; background: var(--parch-card);
+  border: 2px solid rgba(158, 124, 62, 0.45); cursor: pointer; text-align: center;
+}
+.soldierBtn:active { transform: scale(0.96); }
+.soldierBtn.rec { border-color: #277d5e; background: #effbf5; box-shadow: 0 0 8px rgba(42, 168, 112, 0.25); }
+.soldierBtn.cantAfford { opacity: 0.52; }
+.soldierBtn img { width: 52px; height: 52px; object-fit: contain; }
+.soldierBtn .sName { font-size: 12px; font-weight: 900; color: var(--ink); }
+.soldierBtn .sCost { font-size: 11px; font-weight: 900; color: #9c6208; }
+.soldierBtn .sSub { font-size: 9.5px; font-weight: 800; color: #366651; }

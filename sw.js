@@ -1,5 +1,5 @@
-/* 犬關羽：墨影塔防 PWA Service Worker v3.7 (開機自動追版) */
-const CACHE_NAME = "dogguanyu-pwa-v37";
+/* 犬關羽：墨影無雙 PWA Service Worker v4.0 (開機自動追版) */
+const CACHE_NAME = "dogguanyu-pwa-v40";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
@@ -18,7 +18,6 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // HTML / JS / CSS / manifest 強制繞過 HTTP 快取直接抓最新（離線才退回快取）
   const isCode = event.request.mode === "navigate" ||
     /\.(?:html|js|css|json)$/i.test(url.pathname) ||
     url.pathname.endsWith("/");
