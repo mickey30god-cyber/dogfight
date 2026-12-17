@@ -6,8 +6,8 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1e241d">
-<title>犬關羽：墨影塔防 v2.1</title>
-<link rel="stylesheet" href="style.css?v=2.1">
+<title>犬關羽：墨影塔防 v2.2</title>
+<link rel="stylesheet" href="style.css?v=2.2">
 </head>
 <body>
 <div id="errBanner" role="alert"></div>
@@ -23,7 +23,7 @@
         <button id="btnStage" class="resPill stagePill" title="關卡">
           <span class="ico">🗺️</span><span id="stageNameShort">東嶺關</span>
         </button>
-        <div class="resPill gold"><span class="ico">🍖</span><b id="valGold">200</b></div>
+        <div class="resPill gold"><span class="ico">🍖</span><b id="valGold">220</b></div>
         <div class="resPill hp"><span class="ico">❤️</span><b id="valHp">20</b></div>
         <div class="resPill wave"><span class="ico">🚩</span><b id="valWave">1/15</b></div>
       </div>
@@ -38,11 +38,12 @@
       </div>
     </header>
 
-    <!-- 單行迷你狀態條（利息 / 羈絆 / 掉卡背包 / 敵情圖示 / 縮放） -->
+    <!-- 單行迷你狀態條（利息 / 羈絆 / 錦囊 / 掉卡背包 / 敵情 / 縮放） -->
     <div id="subHudBar">
       <div class="subHudLeft">
         <button id="econPill" class="miniChip econ">🔥0 +🍖0</button>
         <button id="btnBondSummary" class="miniChip bond hidden">✨0 ▾</button>
+        <button id="btnRelicBag" class="miniChip relicBag hidden">🎴0</button>
         <button id="btnCardBag" class="miniChip cardBag hidden">🃏0</button>
         <button id="btnWarnSummary" class="miniChip warn hidden">⚠️</button>
       </div>
@@ -57,6 +58,7 @@
 
     <!-- 設定輕量浮卡 -->
     <div id="settingsPopover" class="miniPopover rightPop hidden">
+      <button id="btnAutoUlt" class="popRowBtn on">⚡ 自動奧義：開</button>
       <button id="btnSound" class="popRowBtn on">🔊 音效：開</button>
       <button id="btnShake" class="popRowBtn on">📳 震屏：開</button>
       <button id="btnFps" class="popRowBtn">🔋 60 FPS</button>
@@ -84,7 +86,7 @@
     <div id="toastBox"></div>
   </div>
 
-  <!-- 懸浮軍帳抽屜（極簡數據＋卡槽，零冗長文字） -->
+  <!-- 懸浮軍帳抽屜（極簡數據＋神兵＋奧義＋卡槽） -->
   <aside id="drawer" class="hidden" aria-label="軍帳">
     <div id="drawerHandle" class="drawerHandle"><span></span></div>
     <div class="drawerHead">
@@ -101,7 +103,7 @@
     <div id="drawerBody" class="drawerBody"></div>
   </aside>
 
-  <!-- 通用彈窗（關卡 / 卡片背包 / 精簡圖鑑 / 存檔） -->
+  <!-- 通用彈窗（關卡 / 錦囊三選一 / 卡片背包 / 圖鑑 / 存檔） -->
   <div id="modalOverlay" class="modalOverlay hidden">
     <div class="modalCard">
       <div class="modalHead">
@@ -112,7 +114,7 @@
     </div>
   </div>
 
-  <!-- 結算層 -->
+  <!-- 結算層（支援通關後開啟無盡試煉） -->
   <div id="endOverlay" class="modalOverlay hidden">
     <div class="modalCard endCard">
       <div id="endBadge" class="endBadge">🏆</div>
@@ -124,8 +126,8 @@
   </div>
 </div>
 
-<script src="data.js?v=2.1"></script>
-<script src="art.js?v=2.1"></script>
-<script src="game.js?v=2.1"></script>
+<script src="data.js?v=2.2"></script>
+<script src="art.js?v=2.2"></script>
+<script src="game.js?v=2.2"></script>
 </body>
 </html>

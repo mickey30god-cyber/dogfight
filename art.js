@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v2.1 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v2.2 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -97,18 +97,22 @@ window.TD_ART = (function () {
 
   function loadSprite(key, isMap) {
     if (spriteCache[key]) return;
-    spriteCache[key] = { img: null, ready: false, isMap: !!isMap };
+    spriteCache[key] = { img: null, rawSrc: null, ready: false, isMap: !!isMap };
     const exts = isMap ? [".jpg", ".png", ".webp"] : [".png", ".jpg", ".webp"];
     let attempt = 0;
     function tryNext() {
       if (attempt >= exts.length) return;
-      const src = `${key}${exts[attempt++]}?v=1.8`;
+      const src = `${key}${exts[attempt++]}?v=2.2`;
       const img = new Image();
-      img.crossOrigin = "anonymous";
       img.onload = () => {
+        spriteCache[key].rawSrc = src;
         spriteCache[key].img = isMap ? img : processCutout(img);
         spriteCache[key].ready = true;
-        delete thumbCache[key];
+        // 清除所有同前綴的頭像快取，避免殘留載入前的預設圖
+        const prefix = key + "_";
+        Object.keys(thumbCache).forEach(ck => {
+          if (ck === key || ck.startsWith(prefix)) delete thumbCache[ck];
+        });
         if (onSpriteLoadedCb) onSpriteLoadedCb(key);
       };
       img.onerror = tryNext;
@@ -141,6 +145,9 @@ window.TD_ART = (function () {
     const cacheKey = `${key}_${lv || 1}`;
     if (thumbCache[cacheKey]) return thumbCache[cacheKey];
 
+    const sp = spriteCache[key];
+    const hasImg = !!(sp && sp.ready && sp.img);
+
     const c = document.createElement("canvas");
     c.width = 112; c.height = 112;
     const ctx = c.getContext("2d");
@@ -148,10 +155,11 @@ window.TD_ART = (function () {
     g.addColorStop(0, "#fffaf0"); g.addColorStop(1, "#e2d3b1");
     ctx.fillStyle = g; ctx.fillRect(0, 0, 112, 112);
 
-    const sp = spriteCache[key];
-    if (sp && sp.ready && sp.img) {
-      const sc = Math.min(98 / sp.img.width, 98 / sp.img.height);
-      const dw = sp.img.width * sc, dh = sp.img.height * sc;
+    if (hasImg) {
+      const iw = sp.img.naturalWidth || sp.img.width || 100;
+      const ih = sp.img.naturalHeight || sp.img.height || 100;
+      const sc = Math.min(96 / iw, 96 / ih);
+      const dw = iw * sc, dh = ih * sc;
       ctx.drawImage(sp.img, (112 - dw) / 2, (112 - dh) / 2 + 2, dw, dh);
     } else if (kind === "enemy") {
       drawFallbackEnemy(ctx, key, 56, 66, 36);
@@ -160,11 +168,14 @@ window.TD_ART = (function () {
     }
 
     if (lv && lv >= 3) {
-      ctx.strokeStyle = lv >= 5 ? "#f5be3d" : "#3ba57b";
+      ctx.strokeStyle = lv >= 8 ? "#f5be3d" : "#3ba57b";
       ctx.lineWidth = 4; ctx.strokeRect(3, 3, 106, 106);
     }
-    const url = c.toDataURL("image/png");
-    thumbCache[cacheKey] = url;
+
+    let url = "";
+    try { url = c.toDataURL("image/png"); } catch (e) { url = (sp && sp.rawSrc) || ""; }
+    // 只有真正載入完手繪圖資才寫入快取，絕不把預設圓圈鎖死在快取裡！
+    if (hasImg && url) thumbCache[cacheKey] = url;
     return url;
   }
 
@@ -640,11 +651,22 @@ window.TD_ART = (function () {
       ctx.font = "12px sans-serif";
       ctx.fillText(icons, 0, badgeY - 17);
     }
-    // 若有未點的 Lv.3 / Lv.6 / Lv.9 技能 2 選 1，頭頂跳動 🌟 提醒！
+    // 迷你怒氣條（在 Lv 銘牌正下方）
+    const ragePct = Math.min(1, Math.max(0, (t.rage || 0) / 100));
+    ctx.fillStyle = "rgba(18, 22, 18, 0.85)";
+    ctx.fillRect(-20, badgeY + 9, 40, 4);
+    ctx.fillStyle = ragePct >= 1 ? "#ff8c42" : "#4cc3ff";
+    ctx.fillRect(-20, badgeY + 9, 40 * ragePct, 4);
+
+    // 頭頂跳動提示（優先顯示 🌟 未選技能，否則手動滿怒顯示 ⚡）
     if (t.hasPendingSkill) {
       const bounce = Math.sin(time * 7) * 4;
       ctx.font = "18px sans-serif";
       ctx.fillText("🌟", 0, badgeY - 34 + bounce);
+    } else if (ragePct >= 1 && !state.autoUlt) {
+      const bounce = Math.sin(time * 8) * 3.5;
+      ctx.font = "16px sans-serif";
+      ctx.fillText("⚡", 0, badgeY - 33 + bounce);
     }
     ctx.restore();
   }

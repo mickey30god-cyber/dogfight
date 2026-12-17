@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v2.1 — 極簡清晰 UI + RO 怪物掉卡雙卡槽
+   犬關羽：墨影塔防 v2.2 — 極簡清晰 UI + RO 怪物掉卡雙卡槽
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -327,7 +327,7 @@ html, body {
   margin: 8px 0 4px; display: flex; align-items: center; justify-content: space-between;
 }
 
-/* ---------- v2.1 RO 武器雙卡槽 ---------- */
+/* ---------- v2.2 RO 武器雙卡槽 ---------- */
 .cardSlotRow { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .cardSlot {
   min-height: 44px; padding: 5px 7px; border-radius: 10px;
@@ -499,7 +499,7 @@ html, body {
   #drawer { max-height: 58dvh; }
 }
 
-/* ---------- v2.1 英雄實戰經驗條 (EXP) ---------- */
+/* ---------- v2.2 英雄實戰經驗條 (EXP) ---------- */
 .expWrap {
   margin-top: 4px;
   display: flex;
@@ -525,7 +525,7 @@ html, body {
   white-space: nowrap;
 }
 
-/* ---------- v2.1 神兵進階鈕 & 三層技能覺醒樣式 ---------- */
+/* ---------- v2.2 神兵進階鈕 & 三層技能覺醒樣式 ---------- */
 .weaponBtn {
   background: linear-gradient(135deg, #b87a14, #7d4c08) !important;
   border-color: #ffe28a !important;
@@ -588,3 +588,119 @@ html, body {
   padding: 2px 6px;
   border-radius: 6px;
 }
+
+/* ---------- v2.2 英雄無雙奧義 & 主公錦囊 3 選 1 ---------- */
+.miniChip.relicBag {
+  background: linear-gradient(135deg, #a63429, #6e1c14);
+  border-color: #ffd37a;
+  color: #fff6dc;
+}
+.ultBox {
+  margin-top: 7px;
+  padding: 7px 8px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(28, 42, 34, 0.92), rgba(20, 32, 26, 0.94));
+  border: 1.5px solid #d4a13e;
+  color: #fff5db;
+}
+.ultTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 900;
+}
+.ultDesc {
+  font-size: 10.5px;
+  color: #d7e4d4;
+  margin-top: 2px;
+  font-weight: 700;
+}
+.ultRow {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-top: 6px;
+}
+.ultBarTrack {
+  flex: 1;
+  height: 10px;
+  border-radius: 99px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+  border: 1px solid rgba(255, 224, 128, 0.35);
+}
+.ultBarFill {
+  height: 100%;
+  border-radius: 99px;
+  background: linear-gradient(90deg, #3fb8ff, #ffd859);
+  transition: width 0.15s;
+}
+.ultBarFill.ready {
+  background: linear-gradient(90deg, #ff7a3b, #ffe46b);
+}
+.ultCastBtn {
+  height: 30px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1.5px solid #ffe480;
+  background: linear-gradient(135deg, #d95c24, #9c2b16);
+  color: #fff;
+  font-size: 11.5px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.ultCastBtn:disabled {
+  opacity: 0.45;
+  background: #47524a;
+  border-color: #7c8a80;
+  cursor: not-allowed;
+}
+.ultAutoBtn {
+  height: 22px;
+  padding: 0 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 226, 138, 0.55);
+  background: rgba(255, 255, 255, 0.1);
+  color: #f6e7c1;
+  font-size: 10px;
+  font-weight: 800;
+  cursor: pointer;
+}
+.ultAutoBtn.on {
+  background: #277d5e;
+  color: #fff;
+  border-color: #8df2c8;
+}
+
+/* 主公錦囊 3 選 1 卡片 */
+.relicPickList {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.relicChoiceCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 11px 12px;
+  border-radius: 13px;
+  border: 2px solid #d4a13e;
+  background: linear-gradient(135deg, #fffdf4, #f5e5bd);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.1s, border-color 0.15s;
+}
+.relicChoiceCard:active { transform: scale(0.97); }
+.relicChoiceCard:hover { border-color: #26785b; background: #effbf5; }
+.relicIco {
+  width: 44px; height: 44px; border-radius: 11px;
+  background: linear-gradient(135deg, #275e49, #1b4234);
+  border: 1.5px solid #f6c95b;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 22px; flex-shrink: 0;
+}
+.relicMeta b { display: block; font-size: 14px; color: #1e241d; }
+.relicMeta span { display: block; font-size: 12px; font-weight: 800; color: #266b51; margin-top: 2px; }

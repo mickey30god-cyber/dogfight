@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v2.1 — 一鍵部署 × 專屬神兵 × 三層技能2選1
+   犬關羽：墨影塔防 v2.2 — 無雙奧義 × 主公錦囊3選1 × 無盡試煉
    ========================================================= */
 window.TD_DATA = (function () {
   const MAP_W = 800;
@@ -26,13 +26,27 @@ window.TD_DATA = (function () {
   // 純實戰打怪升等經驗表（Lv.1 -> Lv.10，Lv.3 / Lv.6 / Lv.9 解鎖技能 2 選 1）
   const EXP_TABLE = [0, 55, 115, 200, 310, 450, 620, 840, 1120, 1480, 999999];
 
-  // 4 階神兵武器進階表（花肉乾購買，與打怪升等徹底分工！）
+  // 4 階專屬神兵武器進階表（花肉乾購買）
   const WEAPON_TIERS = [
     { tier: 0, label: "凡鐵", cost: 0,   dmg: 0,    rate: 0,    range: 0,    crit: 0,    critMult: 0,    stat: "基礎武器" },
     { tier: 1, label: "精鋼", cost: 85,  dmg: 0.28, rate: 0.10, range: 0.05, crit: 0.03, critMult: 0,    stat: "攻+28%・速+10%" },
     { tier: 2, label: "秘銀", cost: 160, dmg: 0.62, rate: 0.20, range: 0.10, crit: 0.08, critMult: 0.15, stat: "攻+62%・速+20%・暴+8%" },
     { tier: 3, label: "翡翠", cost: 265, dmg: 1.05, rate: 0.30, range: 0.16, crit: 0.14, critMult: 0.30, stat: "攻+105%・速+30%・程+16%" },
     { tier: 4, label: "無雙", cost: 420, dmg: 1.65, rate: 0.42, range: 0.22, crit: 0.20, critMult: 0.55, stat: "攻+165%・速+42%・暴傷+55%" }
+  ];
+
+  // v2.2 主公錦囊（打倒第 5 / 10 / 15... 波頭目彈出 3 選 1 全軍詞條！）
+  const RELICS = [
+    { id: "r_thunder", icon: "⚡", name: "雷霆萬鈞", stat: "感電引雷傷害 +80%・爆炸範圍 +40%" },
+    { id: "r_lucky",   icon: "🃏", name: "掉寶幸運星", stat: "所有怪物掉卡機率翻倍（×2）" },
+    { id: "r_smith",   icon: "🗡️", name: "神兵特惠", stat: "神兵武器購買費用 -25%" },
+    { id: "r_rage",    icon: "🔥", name: "怒氣狂潮", stat: "全軍無雙奧義充能速度 +55%" },
+    { id: "r_exp",     icon: "📈", name: "武聖特訓", stat: "全軍打怪獲取經驗 +55%" },
+    { id: "r_rich",    icon: "💰", name: "財源滾滾", stat: "利息上限拉高至 150・立即獲 +🍖120" },
+    { id: "r_shred",   icon: "💥", name: "破甲風暴", stat: "對破甲／護盾目標傷害 +35%" },
+    { id: "r_snack",   icon: "🥩", name: "御膳肉乾", stat: "灑肉乾冷卻 -40%・持續 +3 秒" },
+    { id: "r_swiftmv", icon: "🔄", name: "疾行軍令", stat: "戰中移防免費・移防後攻速 +55%（5秒）" },
+    { id: "r_crit",    icon: "👑", name: "無雙暴走", stat: "全軍暴擊率 +14%・暴擊傷害 +40%" }
   ];
 
   // RO 怪物卡片資料庫（武器雙卡槽自由插拔）
@@ -71,142 +85,87 @@ window.TD_DATA = (function () {
     }
   };
 
-  // 六大三國犬將：專屬 4 階神兵名 + Lv.3 / Lv.6 / Lv.9 三層技能 2 選 1
+  // 六大三國犬將：專屬神兵 + 專屬無雙奧義 + Lv.3/6/9 三層技能 2 選 1
   const HEROES = {
     guanyu: {
       id: "guanyu", name: "關羽", fullName: "貴賓・關羽",
       tag: "🐉 破甲・大刀氣", combo: "掛50%破甲 → 趙雲/張飛 +25%傷",
       weapons: ["木柄刀", "精鋼刀", "秘銀偃月", "翡翠青龍刀", "無雙青龍戟"],
+      ult: { name: "青龍偃月破", stat: "超大範圍 420% 真傷・破甲 70%（6秒）" },
       cost: 75, color: "#22a86e",
       dmg: 48, range: 185, rate: 0.96, crit: 0.20, splash: 78, armorBreak: 0.50, dmgType: "phys",
       skills: {
-        3: {
-          A: { name: "青龍暴斬", stat: "暴+18% · 暴傷+40%" },
-          B: { name: "武聖威壓", stat: "範圍+30% · 破甲70%" }
-        },
-        6: {
-          A: { name: "真傷青龍波", stat: "3擊青龍改真傷碎盾" },
-          B: { name: "偃月寒霜", stat: "刀氣附35%緩速3秒" }
-        },
-        9: {
-          A: { name: "武聖狂斬", stat: "攻速+35% · 暴傷+60%" },
-          B: { name: "青龍滅世", stat: "每2擊放超大青龍波" }
-        }
+        3: { A: { name: "青龍暴斬", stat: "暴+18% · 暴傷+40%" }, B: { name: "武聖威壓", stat: "範圍+30% · 破甲70%" } },
+        6: { A: { name: "真傷青龍波", stat: "3擊青龍改真傷碎盾" }, B: { name: "偃月寒霜", stat: "刀氣附35%緩速3秒" } },
+        9: { A: { name: "武聖狂斬", stat: "攻速+35% · 暴傷+60%" }, B: { name: "青龍滅世", stat: "每2擊放超大青龍波" } }
       }
     },
     zhaoyun: {
       id: "zhaoyun", name: "趙雲", fullName: "黃金獵犬・趙雲",
       tag: "⚡ 極速・碎盾", combo: "碎盾 → 呂布自動跨場追擊",
       weapons: ["鐵頭槍", "精鋼長槍", "秘銀亮槍", "翡翠龍膽槍", "無雙涯角槍"],
+      ult: { name: "七進七出", stat: "6秒攻速 +130%・銀槍貫穿全排碎盾" },
       cost: 70, color: "#3888db",
       dmg: 22, range: 215, rate: 2.40, crit: 0.14, pierce: 3, dmgType: "phys",
       skills: {
-        3: {
-          A: { name: "百鳥朝鳳", stat: "速+30% · 貫穿+2敵" },
-          B: { name: "龍膽穿雲", stat: "程+22% · 單體易傷+35%" }
-        },
-        6: {
-          A: { name: "七進極速", stat: "連刺疊速上限+90%" },
-          B: { name: "銀槍碎盾", stat: "碎盾傷害+80%" }
-        },
-        9: {
-          A: { name: "雙龍貫日", stat: "每3擊雙重銀槍貫穿" },
-          B: { name: "雷龍穿刺", stat: "普攻附35%額外雷傷" }
-        }
+        3: { A: { name: "百鳥朝鳳", stat: "速+30% · 貫穿+2敵" }, B: { name: "龍膽穿雲", stat: "程+22% · 單體易傷+35%" } },
+        6: { A: { name: "七進極速", stat: "連刺疊速上限+90%" }, B: { name: "銀槍碎盾", stat: "碎盾傷害+80%" } },
+        9: { A: { name: "雙龍貫日", stat: "每3擊雙重銀槍貫穿" }, B: { name: "雷龍穿刺", stat: "普攻附35%額外雷傷" } }
       }
     },
     zhangfei: {
       id: "zhangfei", name: "張飛", fullName: "柴犬・張飛",
       tag: "💥 暈眩・封療", combo: "80%封療 · 打破甲 +25%傷",
       weapons: ["粗鐵矛", "精鋼蛇矛", "秘銀蛇矛", "翡翠丈八矛", "無雙破軍矛"],
+      ult: { name: "長坂斷橋吼", stat: "全場震暈 2 秒・100%封療・破隱" },
       cost: 75, color: "#d94b2b",
       dmg: 54, range: 165, rate: 0.82, crit: 0.12, splash: 88, stunChance: 0.36, antiHeal: 0.80, dmgType: "phys",
       skills: {
-        3: {
-          A: { name: "當陽雷吼", stat: "暈48%/1秒 · 3擊破隱" },
-          B: { name: "丈八裂矛", stat: "範圍+30% · 100%封療" }
-        },
-        6: {
-          A: { name: "赤墨流血", stat: "5秒高傷流血真傷" },
-          B: { name: "重錘碎甲", stat: "命中額外破甲45%" }
-        },
-        9: {
-          A: { name: "萬夫莫敵", stat: "攻+45% · 範圍再+25%" },
-          B: { name: "連環震地", stat: "速+38% · 對暈怪+50%傷" }
-        }
+        3: { A: { name: "當陽雷吼", stat: "暈48%/1秒 · 3擊破隱" }, B: { name: "丈八裂矛", stat: "範圍+30% · 100%封療" } },
+        6: { A: { name: "赤墨流血", stat: "5秒高傷流血真傷" }, B: { name: "重錘碎甲", stat: "命中額外破甲45%" } },
+        9: { A: { name: "萬夫莫敵", stat: "攻+45% · 範圍再+25%" }, B: { name: "連環震地", stat: "速+38% · 對暈怪+50%傷" } }
       }
     },
     zhuge: {
       id: "zhuge", name: "諸葛亮", fullName: "邊牧・諸葛亮",
       tag: "👁️ 反隱・引雷", combo: "掛感電 → 物理命中引雷爆",
       weapons: ["竹紙扇", "白鶴羽扇", "秘銀羽扇", "翡翠八卦扇", "無雙七星扇"],
+      ult: { name: "七星落雷陣", stat: "全場狂劈 10 道天雷・全體感電緩速" },
       cost: 85, color: "#228be6",
       dmg: 33, range: 245, rate: 1.10, crit: 0.12, chain: 4, trueSight: true, slow: 0.34, dmgType: "lightning",
       skills: {
-        3: {
-          A: { name: "九霄狂雷", stat: "連鎖+2 · 雷傷+35%" },
-          B: { name: "奇門八卦", stat: "程+25% · 掛易傷+30%" }
-        },
-        6: {
-          A: { name: "寒風麻痺", stat: "緩45% · 滑道必暈" },
-          B: { name: "感電增幅", stat: "引雷連攜傷害+65%" }
-        },
-        9: {
-          A: { name: "臥龍天劫", stat: "連鎖+3 · 暴率+22%" },
-          B: { name: "八陣神算", stat: "鄰位友軍速再+22%" }
-        }
+        3: { A: { name: "九霄狂雷", stat: "連鎖+2 · 雷傷+35%" }, B: { name: "奇門八卦", stat: "程+25% · 掛易傷+30%" } },
+        6: { A: { name: "寒風麻痺", stat: "緩45% · 滑道必暈" }, B: { name: "感電增幅", stat: "引雷連攜傷害+65%" } },
+        9: { A: { name: "臥龍天劫", stat: "連鎖+3 · 暴率+22%" }, B: { name: "八陣神算", stat: "鄰位友軍速再+22%" } }
       }
     },
     lubu: {
       id: "lubu", name: "呂布", fullName: "柯基・呂布",
       tag: "⚔️ 真傷・斬殺", combo: "獨行速+30% · 碎盾自動落戟",
       weapons: ["短鐵戟", "精鋼月戟", "秘銀畫戟", "翡翠方天戟", "無雙鬼神戟"],
+      ult: { name: "無雙天下", stat: "鎖定最強／頭目連降 3 記超巨真傷戟" },
       cost: 95, color: "#b0253f",
       dmg: 96, range: 275, rate: 0.60, crit: 0.28, executePct: 0.20, dmgType: "true",
       skills: {
-        3: {
-          A: { name: "鬼神斬殺", stat: "28%斬殺 · 殺敵速+60%" },
-          B: { name: "方天滅世", stat: "暴傷+60% · 十字濺射" }
-        },
-        6: {
-          A: { name: "弒神真戟", stat: "對頭目/特種再+45%傷" },
-          B: { name: "赤兔狂奔", stat: "攻速+35% · 射程+15%" }
-        },
-        9: {
-          A: { name: "雙重天罰", stat: "每2擊雙重天降畫戟" },
-          B: { name: "鬼神降臨", stat: "斬殺線35% · 碎盾翻倍" }
-        }
+        3: { A: { name: "鬼神斬殺", stat: "28%斬殺 · 殺敵速+60%" }, B: { name: "方天滅世", stat: "暴傷+60% · 十字濺射" } },
+        6: { A: { name: "弒神真戟", stat: "對頭目/特種再+45%傷" }, B: { name: "赤兔狂奔", stat: "攻速+35% · 射程+15%" } },
+        9: { A: { name: "雙重天罰", stat: "每2擊雙重天降畫戟" }, B: { name: "鬼神降臨", stat: "斬殺線35% · 碎盾翻倍" } }
       }
     },
     liubei: {
       id: "liubei", name: "劉備", fullName: "薩摩耶・劉備",
       tag: "✨ 光環・招財", combo: "周圍+30%攻/+22%速 · 殺敵+🍖3",
       weapons: ["木雙劍", "精鋼雙劍", "秘銀雌雄劍", "翡翠仁德劍", "無雙漢帝劍"],
+      ult: { name: "仁德天降", stat: "立刻 +🍖45 · 全軍攻+35%（6秒）・幫鄰位補30%怒" },
       cost: 65, color: "#e09f24",
       dmg: 14, range: 225, rate: 0.95, crit: 0.08, auraAtk: 0.30, auraSpd: 0.22, goldBonus: 3, dmgType: "phys",
       skills: {
-        3: {
-          A: { name: "仁德盛世", stat: "光環+45%攻/+32%速" },
-          B: { name: "漢室財源", stat: "殺敵+🍖6 · 波末+🍖35" }
-        },
-        6: {
-          A: { name: "桃園軍鼓", stat: "光環友軍暴率+16%" },
-          B: { name: "聚財大陣", stat: "光環程+30% · 肉乾CD-30%" }
-        },
-        9: {
-          A: { name: "昭烈皇威", stat: "光環升至+65%攻/+45%速" },
-          B: { name: "萬民歸心", stat: "光環友軍經驗+50%" }
-        }
+        3: { A: { name: "仁德盛世", stat: "光環+45%攻/+32%速" }, B: { name: "漢室財源", stat: "殺敵+🍖6 · 波末+🍖35" } },
+        6: { A: { name: "桃園軍鼓", stat: "光環友軍暴率+16%" }, B: { name: "聚財大陣", stat: "光環程+30% · 肉乾CD-30%" } },
+        9: { A: { name: "昭烈皇威", stat: "光環升至+65%攻/+45%速" }, B: { name: "萬民歸心", stat: "光環友軍經驗+50%" } }
       }
     }
   };
-
-  const FORGE_ITEMS = [
-    { id: "str", icon: "💪", short: "剛力", max: 5, baseCost: 35, stepCost: 22, stat: "攻+18%" },
-    { id: "agi", icon: "💨", short: "疾風", max: 5, baseCost: 35, stepCost: 22, stat: "速+14%" },
-    { id: "luk", icon: "✨", short: "破陣", max: 5, baseCost: 38, stepCost: 24, stat: "暴+7%" },
-    { id: "eye", icon: "👁️", short: "鷹眼", max: 4, baseCost: 35, stepCost: 24, stat: "程+11%/+2反隱" }
-  ];
 
   const ENEMIES = {
     slime: {
@@ -241,32 +200,32 @@ window.TD_DATA = (function () {
       id: "assassin", name: "👻 隱形跳蚤刺客", sprite: "enemy_assassin",
       hp: 190, speed: 112, gold: 18, exp: 22, dmg: 2, stealth: true, scale: 0.94, special: "assassin",
       dropCard: "card_assassin", dropRate: 0.15,
-      tag: "極速隱形", counter: "剋星：👁️諸葛亮 / 鷹眼+2 / 🥩灑肉乾"
+      tag: "極速隱形", counter: "剋星：👁️諸葛亮 / 🥩灑肉乾 / 💥張飛奧義"
     },
     medic: {
       id: "medic", name: "💉 醫療針筒兵", sprite: "enemy_medic",
       hp: 240, speed: 64, gold: 19, exp: 24, dmg: 2, healer: true, scale: 1.04, special: "medic",
       dropCard: "card_medic", dropRate: 0.16,
-      tag: "群體強奶22%", counter: "剋星：💥張飛封療 / ⚔️呂布【特種】"
+      tag: "群體強奶22%", counter: "剋星：💥張飛封療 / ⚔️呂布自動專切"
     },
     boss_dryer: {
       id: "boss_dryer", name: "🔥 吹水機校尉", sprite: "enemy_dryer",
       hp: 2600, shield: 1050, speed: 52, gold: 120, exp: 160, dmg: 5, boss: true, scale: 1.65,
       dropCard: "card_boss_dryer", dropRate: 1.0,
-      tag: "第5波頭目・必掉紫卡", counter: "半血狂暴再盾｜開🥩灑肉乾集火"
+      tag: "頭目・必掉紫卡", counter: "半血狂暴再盾｜開奧義集火"
     },
     boss_clipper: {
       id: "boss_clipper", name: "⚔️ 剪指甲將軍", sprite: "enemy_clipper",
       hp: 6200, shield: 2100, speed: 46, gold: 175, exp: 240, dmg: 7, armor: 0.50, boss: true, scale: 1.75,
       dropCard: "card_boss_clipper", dropRate: 1.0,
-      tag: "第10波頭目・必掉紫卡", counter: "50%重甲｜須🐉關羽破甲＋⚔️呂布真傷"
+      tag: "重甲頭目・必掉紫卡", counter: "50%重甲｜須🐉關羽破甲＋⚔️呂布真傷"
     },
     boss_vet: {
       id: "boss_vet", name: "👑 墨影魔王", sprite: "boss_vet",
       hp: 13800, shield: 4500, speed: 42, gold: 320, exp: 400, dmg: 12, armor: 0.30, magRes: 0.25,
       healer: true, boss: true, scale: 1.9,
       dropCard: "card_boss_vet", dropRate: 1.0,
-      tag: "第15波魔王・必掉金卡", counter: "半血強奶再盾｜💥張飛封療＋🔄移位追擊"
+      tag: "終極魔王・必掉金卡", counter: "半血強奶再盾｜💥張飛封療＋🔄移位追擊"
     }
   };
 
@@ -291,11 +250,29 @@ window.TD_DATA = (function () {
     ];
   }
 
+  // 無盡試煉動態波次生成器（第 16 波起無限衝層！）
+  function makeEndlessWave(waveIdx) {
+    const k = waveIdx - 14; // wave 16 => k=1
+    const isBoss = (waveIdx + 1) % 5 === 0;
+    const iv = Math.max(0.18, 0.34 - k * 0.01);
+    const groups = [
+      { t: "shield", n: 10 + Math.min(14, k * 2), iv: iv + 0.08 },
+      { t: "clipper", n: 12 + Math.min(18, k * 2), iv: iv + 0.04 },
+      { t: "assassin", n: 12 + Math.min(20, k * 2), iv },
+      { t: "medic", n: 6 + Math.min(10, k), iv: iv + 0.14 }
+    ];
+    if (isBoss) {
+      const bType = ((waveIdx + 1) / 5) % 3 === 0 ? "boss_vet" : (((waveIdx + 1) / 5) % 2 === 0 ? "boss_clipper" : "boss_dryer");
+      groups.splice(1, 0, { t: bType, n: 1 + Math.floor(k / 10), iv: 1.8 });
+    }
+    return { groups };
+  }
+
   const STAGES = [
     {
       id: "courtyard", index: 1, name: "第一關・東嶺關九曲陣", shortName: "東嶺關",
       mapSprite: "map_courtyard", unlocked: true, startGold: 220,
-      mechanicLabel: "📐 九曲幾何長道（3191px）｜14 座自由石座",
+      mechanicLabel: "📐 九曲幾何長道｜14 座自由石座｜♾️ 通關解鎖無盡",
       mechanicType: "classic",
       path: [
         { x: 400, y: 195 }, { x: 400, y: 248 }, { x: 110, y: 248 },
@@ -350,7 +327,8 @@ window.TD_DATA = (function () {
   ];
 
   return {
-    MAP_W, MAP_H, ECON, EXP_TABLE, WEAPON_TIERS, CARDS, HEROES, FORGE_ITEMS, ENEMIES, STAGES,
+    MAP_W, MAP_H, ECON, EXP_TABLE, WEAPON_TIERS, RELICS, CARDS, HEROES, ENEMIES, STAGES,
+    makeEndlessWave,
     getStage: (id) => STAGES.find(s => s.id === id) || STAGES[0]
   };
 })();
