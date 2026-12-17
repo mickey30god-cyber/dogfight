@@ -9,21 +9,21 @@
 <link rel="apple-touch-icon" href="guanyu.png">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1e241d">
-<meta name="app-version" content="v4.4">
-<title>犬關羽：墨影塔防 v4.4</title>
-<link rel="stylesheet" href="style.css?v=4.4">
+<meta name="app-version" content="v5.0">
+<title>犬關羽：墨影塔防 v5.0</title>
+<link rel="stylesheet" href="style.css?v=5.0">
 </head>
 <body>
 <div id="errBanner" role="alert"></div>
 
 <div id="app">
-  <!-- v4.4 進遊戲啟動主畫面（雙模式選擇＋主公名號＋局外養將練武堂） -->
+  <!-- v5.0 進遊戲啟動主畫面（雙模式選擇＋主公名號＋局外養將練武堂） -->
   <section id="titleScreen" class="titleScreen" aria-label="遊戲主畫面">
     <div class="titleBackdrop"></div>
     <div class="titleVignette"></div>
     <div class="titleContent">
       <div class="titleTopPills">
-        <span class="verBadge" id="titleVerBadge">v4.4</span>
+        <span class="verBadge" id="titleVerBadge">v5.0</span>
         <span class="updPill checking" id="titleUpdatePill">🔄 檢查更新中…</span>
         <span class="starBadge" id="titleStarBadge">⭐ 0/15</span>
       </div>
@@ -35,18 +35,34 @@
       </button>
 
       <div class="titleLogoWrap">
-        <div class="titleKicker">三國犬軍團・雙模式割草 RPG</div>
+        <div class="titleKicker">魏蜀吳三國陣營・君主輔助・宿敵踢館</div>
         <h1 class="titleMain">犬關羽：墨影塔防</h1>
       </div>
 
-      <div class="titleHeroStage" aria-hidden="true">
-        <div class="titleHeroGlow"></div>
-        <img class="tHero h-far-l" src="soldier_shield.png?img=400" alt="">
-        <img class="tHero h-mid-l" src="zhangfei.png?img=400" alt="">
-        <img class="tHero h-mid-r" src="zhuge.png?img=400" alt="">
-        <img class="tHero h-far-r" src="soldier_archer.png?img=400" alt="">
-        <img class="tHero h-near-r" src="zhaoyun.png?img=400" alt="">
-        <img class="tHero h-center" src="guanyu.png?img=400" alt="犬關羽">
+      <div class="titleHeroStage" id="titleHeroStage" aria-hidden="true">
+        <div class="titleHeroGlow" id="titleHeroGlow"></div>
+        <img class="tHero h-far-l" id="tHero0" src="assets/heroes/shu/huangzhong.png?img=500" alt="">
+        <img class="tHero h-mid-l" id="tHero1" src="assets/heroes/shu/zhangfei.png?img=500" alt="">
+        <img class="tHero h-mid-r" id="tHero2" src="assets/heroes/shu/zhuge.png?img=500" alt="">
+        <img class="tHero h-far-r" id="tHero3" src="assets/heroes/shu/machao.png?img=500" alt="">
+        <img class="tHero h-near-r" id="tHero4" src="assets/heroes/shu/zhaoyun.png?img=500" alt="">
+        <img class="tHero h-center" id="tHero5" src="assets/heroes/shu/guanyu.png?img=500" alt="犬關羽">
+      </div>
+
+      <!-- v5.0 選擇出征陣營（魏・蜀・吳） -->
+      <div class="factionSwitchBox" role="radiogroup" aria-label="選擇三國陣營">
+        <button id="btnFacShu" class="factionCard f-shu active" data-faction="shu">
+          <b>🟢 蜀漢</b>
+          <span>五虎封神・劉備純輔</span>
+        </button>
+        <button id="btnFacWei" class="factionCard f-wei" data-faction="wei">
+          <b>🔵 曹魏</b>
+          <span>冰咒處決・曹操純輔</span>
+        </button>
+        <button id="btnFacWu" class="factionCard f-wu" data-faction="wu">
+          <b>🔴 東吳</b>
+          <span>赤壁連爆・孫權純輔</span>
+        </button>
       </div>
 
       <!-- 模式 A / 模式 B 自由切換 -->
@@ -77,7 +93,7 @@
         </div>
       </div>
 
-      <div class="titleFootNote">本機多主公存檔・全球登榜排行・版本 v4.4</div>
+      <div class="titleFootNote">本機多主公存檔・全球登榜排行・版本 v5.0</div>
     </div>
   </section>
 
@@ -85,7 +101,7 @@
   <div id="stageWrap">
     <canvas id="gameCanvas"></canvas>
 
-    <!-- v4.4 極簡一體玻璃頂欄（💰銅錢・🍖鮮肉・❤️氣血・🚩波數） -->
+    <!-- v5.0 極簡一體玻璃頂欄（💰銅錢・🍖鮮肉・❤️氣血・🚩波數） -->
     <header id="topBar">
       <div class="hudBar" aria-label="戰況狀態">
         <div class="hudStat gold" title="局內銅錢（買兵／請將）"><span class="ico">💰</span><b id="valGold">220</b></div>
@@ -134,7 +150,7 @@
         <button id="btnCheckUpdate" class="popRowBtn">🆕 檢查更新</button>
       </div>
       <button id="btnBackTitle" class="popRowBtn fullRowBtn">🏠 儲存並回主畫面</button>
-      <div class="menuVerFooter">版本 v4.4 · 武將滿級發光版</div>
+      <div class="menuVerFooter">版本 v5.0 · 魏蜀吳三國陣營版</div>
     </div>
 
     <!-- 移動調度／指定衝陣提示條 -->
@@ -149,6 +165,7 @@
       <button id="econPill" class="miniChip econ">🔥0 +💰0</button>
       <button id="btnBondSummary" class="miniChip bond hidden">✨0</button>
       <button id="btnRelicBag" class="miniChip relicBag hidden">🎴0</button>
+      <button id="btnRivalWarn" class="miniChip rivalChip hidden">⚔️ 宿敵</button>
       <button id="btnWarnSummary" class="miniChip warn hidden">⚠️</button>
       <button id="btnUltAll" class="miniChip ultAll hidden">🔥 全軍齊放</button>
     </div>
@@ -156,7 +173,7 @@
     <!-- 羈絆向上展開小浮卡 -->
     <div id="bondPopover" class="miniPopover bottomPop hidden"></div>
 
-    <!-- v4.4 模式 B 專用：三國自由軍團指令列（一鍵出兵＋兵營整體升階＋六將迎請） -->
+    <!-- v5.0 模式 B 專用：三國自由軍團指令列（一鍵出兵＋兵營整體升階＋六將迎請） -->
     <div id="modeBBar" class="modeBBar hidden" aria-label="三國軍團指令列">
       <div class="bTroopRow" id="bTroopRow"></div>
       <div class="bHeroRow" id="bHeroRow"></div>
@@ -226,12 +243,12 @@
   </div>
 </div>
 
-<script src="data.js?v=4.4"></script>
-<script src="art.js?v=4.4"></script>
-<script src="game.js?v=4.4"></script>
+<script src="data.js?v=5.0"></script>
+<script src="art.js?v=5.0"></script>
+<script src="game.js?v=5.0"></script>
 <script>
 (function () {
-  const APP_VER = "v4.4";
+  const APP_VER = "v5.0";
   window.TD_APP_VERSION = APP_VER;
   let swReg = null;
   let reloading = false;

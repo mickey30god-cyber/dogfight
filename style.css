@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v4.4 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v5.0 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -1652,3 +1652,90 @@ body.modeB .miniPopover.bottomPop {
   .actBtn.start { min-width: 96px; }
   body.modeB #cornerBadges { bottom: calc(var(--sab) + 158px); }
 }
+
+/* ---------- v5.0 魏蜀吳三國陣營選擇・純輔助標記・宿敵預警 ---------- */
+.factionSwitchBox {
+  width: min(92vw, 356px);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.factionCard {
+  padding: 6px 5px;
+  border-radius: 11px;
+  border: 1.8px solid rgba(245, 237, 217, 0.25);
+  background: rgba(18, 26, 20, 0.84);
+  color: #e6dec8;
+  text-align: center;
+  cursor: pointer;
+  backdrop-filter: blur(5px);
+  transition: transform 0.1s, border-color 0.15s, background 0.15s, box-shadow 0.15s;
+}
+.factionCard:active { transform: scale(0.95); }
+.factionCard b { display: block; font-size: 12px; font-weight: 900; }
+.factionCard span { display: block; font-size: 9.2px; font-weight: 700; opacity: 0.88; margin-top: 1.5px; line-height: 1.2; }
+.factionCard.f-shu.active {
+  border-color: #7df2b8;
+  background: linear-gradient(135deg, rgba(28, 114, 78, 0.94), rgba(16, 66, 46, 0.94));
+  color: #fffdf4;
+  box-shadow: 0 0 14px rgba(82, 230, 158, 0.42);
+}
+.factionCard.f-wei.active {
+  border-color: #8cc8ff;
+  background: linear-gradient(135deg, rgba(36, 86, 158, 0.94), rgba(20, 48, 96, 0.94));
+  color: #fffdf4;
+  box-shadow: 0 0 14px rgba(102, 178, 255, 0.45);
+}
+.factionCard.f-wu.active {
+  border-color: #ffa682;
+  background: linear-gradient(135deg, rgba(168, 44, 34, 0.94), rgba(102, 22, 18, 0.94));
+  color: #fffdf4;
+  box-shadow: 0 0 14px rgba(255, 118, 86, 0.45);
+}
+
+/* 調整主畫面緊湊高度讓三國選擇＋雙模式＋主按鈕一屏全進不需捲動 */
+.titleContent { gap: clamp(6px, 1.4dvh, 13px); }
+.titleHeroStage { height: clamp(104px, 18dvh, 168px); }
+
+/* 7 將並排的模式 B 武將列 */
+.bHeroRow { grid-template-columns: repeat(7, 1fr); gap: 3px; }
+.bHeroBtn { padding: 3px 1px 4px; }
+.bHeroThumb { width: 22px; height: 22px; }
+.bHeroLbl { font-size: 8.6px; }
+.bHeroCost { font-size: 8px; }
+
+/* 純輔助君主卡片高亮（一眼辨識不攻擊專職奶盾） */
+.heroCard.supportCard {
+  border-color: #4eb883;
+  background: linear-gradient(180deg, #f3fcf6, #e6f5ec);
+}
+.heroCard.supportCard .heroTag { color: #166642; }
+
+/* 宿敵踢館預警微浮標 */
+.miniChip.rivalChip {
+  background: linear-gradient(135deg, #b81d2c, #6e0e18);
+  border-color: #ffe28a;
+  color: #fff8dc;
+  animation: pulseGold 1.2s infinite;
+}
+
+/* 練武堂三國分頁 */
+.barracksTabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 5px;
+  margin-bottom: 8px;
+}
+.barracksTab {
+  height: 31px;
+  border-radius: 8px;
+  border: 1.5px solid rgba(145, 118, 68, 0.45);
+  background: var(--parch-card);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.barracksTab.active.f-shu { background: #227d58; color: #fff; border-color: #ffe066; }
+.barracksTab.active.f-wei { background: #2c62b0; color: #fff; border-color: #ffe066; }
+.barracksTab.active.f-wu  { background: #b8332a; color: #fff; border-color: #ffe066; }

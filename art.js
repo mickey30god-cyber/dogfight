@@ -1,9 +1,9 @@
 /* =========================================================
-   犬關羽：墨影塔防 v4.4 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v5.0 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
-  const { MAP_W, MAP_H, SOLDIERS, HEROES, ENEMIES, MODE_B_FIELD, getUnitDef } = window.TD_DATA;
+  const { MAP_W, MAP_H, SPRITE_PATHS, FACTIONS, SOLDIERS, HEROES, RIVALS, ENEMIES, MODE_B_FIELD, getUnitDef, getEnemyDef, getFactionHeroes } = window.TD_DATA;
 
   const spriteCache = {};
   const thumbCache = {};
@@ -124,7 +124,7 @@ window.TD_ART = (function () {
     return out;
   }
 
-  const IMG_CACHE_VER = "400";
+  const IMG_CACHE_VER = "500";
   const IDB_NAME = "dogGuanyu_artCache_v1";
   const IDB_STORE = "blobs";
   const MAX_CONCURRENT = 3;
@@ -213,9 +213,31 @@ window.TD_ART = (function () {
     }
   }
 
+  function buildCandidateUrls(key, isMap) {
+    const urls = [];
+    const mapped = SPRITE_PATHS && SPRITE_PATHS[key];
+    if (isMap) {
+      for (const ext of [".jpg", ".jpeg", ".png", ".webp"]) urls.push(`${key}${ext}`);
+      for (const ext of [".jpg", ".png"]) urls.push(`assets/maps/${key}${ext}`);
+    } else {
+      if (mapped) {
+        urls.push(`${mapped}.png`);
+        urls.push(`${mapped}.webp`);
+      }
+      urls.push(`${key}.png`);
+      if (!mapped) {
+        urls.push(`assets/enemies/${key}.png`);
+        urls.push(`assets/heroes/neutral/${key}.png`);
+      }
+      urls.push(`${key}.jpg`);
+      urls.push(`${key}.webp`);
+    }
+    return urls;
+  }
+
   function runNetworkFetch(job) {
     const { key, isMap, cacheKey } = job;
-    const exts = isMap ? [".jpg", ".jpeg", ".png", ".webp"] : [".png", ".jpg", ".jpeg", ".webp"];
+    const candidates = buildCandidateUrls(key, isMap);
     let attempt = 0;
     let retried = false;
 
@@ -226,11 +248,11 @@ window.TD_ART = (function () {
     }
 
     function tryNext() {
-      if (attempt >= exts.length) {
+      if (attempt >= candidates.length) {
         if (!retried) {
           retried = true;
           attempt = 0;
-          setTimeout(tryNext, 1100);
+          setTimeout(tryNext, 1000);
           return;
         }
         spriteCache[key].failed = true;
@@ -238,8 +260,8 @@ window.TD_ART = (function () {
         finish(false);
         return;
       }
-      const ext = exts[attempt++];
-      const src = `${key}${ext}?img=${IMG_CACHE_VER}${retried ? "&r=1" : ""}`;
+      const basePath = candidates[attempt++];
+      const src = `${basePath}?img=${IMG_CACHE_VER}${retried ? "&r=1" : ""}`;
       const img = new Image();
       img.decoding = "async";
       img.onload = () => {
@@ -332,13 +354,15 @@ window.TD_ART = (function () {
   }
 
   // 嚴格懶載入：進場只抓「當前關卡底圖 + 6 犬將 + 前兩波敵軍」（省掉 60%+ 首屏流量！）
-  function preloadStageCore(stage, cb, errCb, waveIdx) {
+  function preloadStageCore(stage, cb, errCb, waveIdx, factionId) {
     if (cb) onSpriteLoadedCb = cb;
     if (errCb) onSpriteErrorCb = errCb;
     const st = stage || window.TD_DATA.STAGES[0];
     ensureStageMap(st);
-    Object.keys(SOLDIERS).forEach(k => loadSprite(k, false, 1));
-    Object.keys(HEROES).forEach(k => loadSprite(k, false, 1));
+    const facHeroes = getFactionHeroes(factionId || "shu");
+    facHeroes.forEach(h => loadSprite(h.sprite || h.id, false, 1));
+    loadSprite("lubu", false, 2);
+    Object.keys(SOLDIERS).forEach(k => loadSprite(k, false, 2));
     ensureWaveEnemies(st, waveIdx || 0);
   }
 
@@ -844,16 +868,18 @@ window.TD_ART = (function () {
   function drawSupportAurasAndLinks(ctx, state, time) {
     ctx.save();
     for (const t of state.towers) {
-      if (t.heroId === "liubei" && !(t.respawnTimer > 0)) {
-        const auraR = t.effAuraRange || t.effRange;
+      const defM = HEROES[t.heroId];
+      if (defM && defM.isSupport && !(t.respawnTimer > 0) && !(t.downTimer > 0)) {
+        const auraR = Math.min(420, t.effAuraRange || t.effRange);
+        const rgb = t.heroId === "caocao" ? "90, 168, 255" : (t.heroId === "sunquan" ? "255, 126, 76" : "255, 218, 92");
         const g = ctx.createRadialGradient(t.x, t.y, 14, t.x, t.y, auraR);
-        g.addColorStop(0, "rgba(255, 218, 92, 0.24)");
-        g.addColorStop(0.75, "rgba(255, 204, 72, 0.08)");
-        g.addColorStop(1, "rgba(255, 204, 72, 0)");
+        g.addColorStop(0, `rgba(${rgb}, 0.24)`);
+        g.addColorStop(0.75, `rgba(${rgb}, 0.08)`);
+        g.addColorStop(1, `rgba(${rgb}, 0)`);
         ctx.fillStyle = g;
         ctx.beginPath(); ctx.arc(t.x, t.y, auraR, 0, Math.PI * 2); ctx.fill();
 
-        ctx.strokeStyle = "rgba(255, 216, 92, 0.62)";
+        ctx.strokeStyle = `rgba(${rgb}, 0.64)`;
         ctx.lineWidth = 2.2; ctx.setLineDash([8, 8]);
         ctx.lineDashOffset = -time * 18;
         ctx.beginPath(); ctx.arc(t.x, t.y, auraR, 0, Math.PI * 2); ctx.stroke();
@@ -934,6 +960,28 @@ window.TD_ART = (function () {
           if (k === 0) ctx.moveTo(rx, ry); else ctx.lineTo(rx, ry);
         }
         ctx.closePath(); ctx.stroke();
+      } else if (z.kind === "frost") {
+        // 郭嘉 寒冰領域
+        drawGlow(ctx, 0, 0, z.r * 0.9, "#66e0ff", 0.30 * fade);
+        const fg = ctx.createRadialGradient(0, 0, 6, 0, 0, z.r);
+        fg.addColorStop(0, "rgba(210, 248, 255, 0.52)");
+        fg.addColorStop(0.6, "rgba(92, 200, 255, 0.32)");
+        fg.addColorStop(1, "rgba(60, 160, 235, 0)");
+        ctx.fillStyle = fg;
+        ctx.beginPath(); ctx.ellipse(0, 0, z.r, z.r * 0.66, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "rgba(180, 244, 255, 0.78)";
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.ellipse(0, 0, z.r * 0.85, z.r * 0.56, 0, 0, Math.PI * 2); ctx.stroke();
+      } else if (z.kind === "fire") {
+        // 周瑜 赤壁火牆
+        const pulse = 0.86 + 0.14 * Math.sin(time * 11 + z.id);
+        drawGlow(ctx, 0, 0, z.r * 0.95 * pulse, "#ff4818", 0.38 * fade);
+        const rg = ctx.createRadialGradient(0, 0, 6, 0, 0, z.r);
+        rg.addColorStop(0, "rgba(255, 224, 96, 0.60)");
+        rg.addColorStop(0.55, "rgba(245, 72, 24, 0.44)");
+        rg.addColorStop(1, "rgba(180, 20, 10, 0)");
+        ctx.fillStyle = rg;
+        ctx.beginPath(); ctx.ellipse(0, 0, z.r, z.r * 0.66, 0, 0, Math.PI * 2); ctx.fill();
       }
       ctx.restore();
     }
@@ -1332,7 +1380,10 @@ window.TD_ART = (function () {
       const iw = sp.img.naturalWidth || sp.img.width || 100, ih = sp.img.naturalHeight || sp.img.height || 100;
       const sc = baseSize / Math.max(iw, ih);
       const dw = iw * sc, dh = ih * sc;
-      if (t.hitFlash > 0) {
+      if (!isSoldier && (t.downTimer || 0) > 0) {
+        ctx.globalAlpha = 0.45;
+        ctx.filter = "grayscale(0.75) brightness(0.85)";
+      } else if (t.hitFlash > 0) {
         ctx.filter = "brightness(1.85) sepia(0.35)";
       } else if (isMaxHero) {
         const shimmer = 1.10 + 0.08 * Math.sin(time * 5.2 + t.id);
@@ -1403,17 +1454,35 @@ window.TD_ART = (function () {
       ctx.fillText(`▲${t.buffs.length}`, -bw / 2 - 11, badgeY);
     }
 
-    // 模式 B：我軍單位血條（重盾金藍厚血條 vs 槍弓綠血條，坦度差異一眼看穿！）
-    if (state.gameMode === "B" && (t.maxHp || 0) > 0) {
+    // 負傷休戰狀態（被宿敵武將擊倒時原地調息，君主治療可速拉起來！）
+    if (!isSoldier && (t.downTimer || 0) > 0) {
+      ctx.save();
+      ctx.fillStyle = "rgba(140, 22, 26, 0.90)";
+      roundRect(ctx, -38, -28, 76, 19, 9); ctx.fill();
+      ctx.strokeStyle = "#ffd57a"; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.fillStyle = "#fff8dc"; ctx.font = "900 10.5px sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(`💫休戰 ${t.downTimer.toFixed(1)}s`, 0, -18.5);
+      ctx.restore();
+    }
+
+    // 我軍血條與君主護盾條（模式 B 全顯；模式 A 受傷、有護盾或宿敵在場時顯示，平時保持零雜訊！）
+    const showHpBar = (t.maxHp || 0) > 0 && (state.gameMode === "B" || (t.hp < t.maxHp) || (t.shieldHp || 0) > 0 || (t.downTimer || 0) > 0);
+    if (showHpBar) {
       const uhpPct = Math.max(0, Math.min(1, (t.hp || 0) / t.maxHp));
-      const isTank = t.heroId === "soldier_shield" || t.heroId === "guanyu" || t.heroId === "zhangfei";
-      const hbw = isSoldier ? (isTank ? 44 : 34) : 50;
-      const hbh = isTank ? 5.5 : 4.2;
-      const hby = badgeY - 17;
+      const isTank = t.heroId === "soldier_shield" || def.row === "front";
+      const hbw = isSoldier ? (isTank ? 44 : 34) : 52;
+      const hbh = isTank ? 5.5 : 4.5;
+      const hby = badgeY - 18;
       ctx.fillStyle = "rgba(12, 16, 14, 0.88)";
       roundRect(ctx, -hbw / 2 - 1, hby - 1, hbw + 2, hbh + 2, 3); ctx.fill();
-      ctx.fillStyle = uhpPct < 0.3 ? "#ff5252" : (isTank ? "#4dd0e1" : "#5be38c");
+      ctx.fillStyle = uhpPct < 0.3 ? "#ff5252" : (def.isSupport ? "#ffe066" : (isTank ? "#4dd0e1" : "#5be38c"));
       roundRect(ctx, -hbw / 2, hby, hbw * uhpPct, hbh, 2); ctx.fill();
+      if ((t.shieldHp || 0) > 0) {
+        const shPct = Math.min(1, t.shieldHp / Math.max(1, t.maxHp * 0.55));
+        ctx.fillStyle = "#88e6ff";
+        roundRect(ctx, -hbw / 2, hby - 4.5, hbw * shPct, 3.2, 1.5); ctx.fill();
+      }
     }
     if (state.gameMode === "B" && (t.effBlock || 0) > 0 && (t.blockingCount || 0) > 0) {
       ctx.fillStyle = "rgba(18, 52, 42, 0.9)";
@@ -1444,10 +1513,11 @@ window.TD_ART = (function () {
   }
 
   function drawEnemy(ctx, e, state, time) {
-    const def = ENEMIES[e.type];
+    const def = getEnemyDef(e.type);
     if (!def) return;
+    const isRival = !!e.isRival;
     const sp = spriteCache[def.sprite];
-    const baseSize = (def.boss ? 138 : 72) * (def.scale || 1);
+    const baseSize = (isRival ? 104 : (def.boss ? 138 : 72)) * (def.scale || 1);
     const hitSquash = e.hitFlash > 0 ? 0.13 : 0;
 
     // 13 種生物專屬 2.5D 動態姿勢（飛翔、疾奔、扭行、重踏、撞盾搏鬥！）
@@ -1481,12 +1551,13 @@ window.TD_ART = (function () {
     ctx.translate(e.x + swayX, e.y);
     if (e.stealth && !e.revealed) ctx.globalAlpha = 0.26;
 
-    if (def.boss) {
+    if (def.boss || isRival) {
+      if (isRival) drawGlow(ctx, 0, -28, 68, def.color || "#ff2a4b", 0.45);
       ctx.save();
-      ctx.rotate(time * (e.enraged ? 2.4 : 1.1));
-      ctx.strokeStyle = e.enraged ? "rgba(255, 68, 88, 0.92)" : (e.type === "boss_dragon" ? "rgba(255, 92, 54, 0.85)" : "rgba(245, 130, 56, 0.80)");
-      ctx.lineWidth = e.enraged ? 4.2 : 3; ctx.setLineDash([12, 8]);
-      ctx.beginPath(); ctx.arc(0, 0, 54, 0, Math.PI * 2); ctx.stroke();
+      ctx.rotate(time * (e.enraged || isRival ? 2.4 : 1.1));
+      ctx.strokeStyle = isRival ? (def.color || "#ff2a4b") : (e.enraged ? "rgba(255, 68, 88, 0.92)" : (e.type === "boss_dragon" ? "rgba(255, 92, 54, 0.85)" : "rgba(245, 130, 56, 0.80)"));
+      ctx.lineWidth = (e.enraged || isRival) ? 4.2 : 3; ctx.setLineDash([12, 8]);
+      ctx.beginPath(); ctx.arc(0, 0, isRival ? 48 : 54, 0, Math.PI * 2); ctx.stroke();
       ctx.restore();
     }
 
@@ -1510,7 +1581,16 @@ window.TD_ART = (function () {
     }
     ctx.restore();
 
-    if (def.boss) {
+    if (isRival) {
+      const rw = 82;
+      const ry = -baseSize - hoverY - 12;
+      ctx.fillStyle = "rgba(148, 16, 26, 0.92)";
+      roundRect(ctx, -rw / 2, ry - 9, rw, 18, 9); ctx.fill();
+      ctx.strokeStyle = "#ffe066"; ctx.lineWidth = 1.8; ctx.stroke();
+      ctx.fillStyle = "#fff6dc"; ctx.font = "900 10px sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(`⚔️${def.name.replace(/^[^・]+・/, "")}`, 0, ry);
+    } else if (def.boss) {
       ctx.font = "20px sans-serif"; ctx.textAlign = "center";
       ctx.fillText(e.enraged ? "🔥" : "👑", 0, -baseSize - hoverY + 12);
     }
@@ -1526,10 +1606,10 @@ window.TD_ART = (function () {
     }
 
     ctx.globalAlpha = 1;
-    const barW = def.boss ? 96 : 48, barH = def.boss ? 8 : 5.5, barY = -baseSize - hoverY + 6;
+    const barW = (def.boss || isRival) ? 92 : 48, barH = (def.boss || isRival) ? 8 : 5.5, barY = -baseSize - hoverY + 6;
     ctx.fillStyle = "rgba(18, 22, 18, 0.85)";
     roundRect(ctx, -barW / 2 - 1, barY - 1, barW + 2, barH + 2, 4); ctx.fill();
-    ctx.fillStyle = def.boss ? "#e63946" : "#44c767";
+    ctx.fillStyle = isRival ? "#ff3b5c" : (def.boss ? "#e63946" : "#44c767");
     roundRect(ctx, -barW / 2, barY, barW * Math.max(0, e.hp / e.maxHp), barH, 3); ctx.fill();
 
     if (e.maxShield > 0 && e.shield > 0) {
@@ -1539,6 +1619,8 @@ window.TD_ART = (function () {
 
     let iconStr = "";
     if (e.stunTimer > 0) iconStr += "💫";
+    if (e.burnTimer > 0) iconStr += "🔥";
+    if (e.curseTimer > 0) iconStr += "🌑";
     if (e.shockTimer > 0) iconStr += "⚡";
     if (e.armorBrokenTimer > 0) iconStr += "🛡️⬇";
     if (e.onSlip) iconStr += "❄️";
@@ -1755,6 +1837,46 @@ window.TD_ART = (function () {
         ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
         ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 4 * alpha;
         ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      } else if (fx.kind === "fireNova") {
+        drawGlow(ctx, fx.x, fx.y, fx.radius * 1.15, "#ff5518", alpha * 0.72);
+        ctx.save(); ctx.translate(fx.x, fx.y);
+        ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = alpha;
+        const r = fx.radius * (0.3 + p * 0.85);
+        ctx.strokeStyle = "#ff6b22"; ctx.lineWidth = 10 * alpha;
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = "#ffe57a"; ctx.lineWidth = 4 * alpha;
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      } else if (fx.kind === "shadowBurst") {
+        drawGlow(ctx, fx.x, fx.y, fx.radius * 1.1, "#9c4dff", alpha * 0.70);
+        ctx.save(); ctx.translate(fx.x, fx.y);
+        ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = alpha;
+        const r = fx.radius * (0.28 + p * 0.85);
+        ctx.strokeStyle = "#b878ff"; ctx.lineWidth = 9 * alpha;
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.5 * alpha;
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.6, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      } else if (fx.kind === "frostNova") {
+        drawGlow(ctx, fx.x, fx.y, fx.radius * 1.1, "#66e2ff", alpha * 0.65);
+        ctx.save(); ctx.translate(fx.x, fx.y);
+        ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = alpha;
+        const r = fx.radius * (0.32 + p * 0.8);
+        ctx.strokeStyle = "#8ceeff"; ctx.lineWidth = 7 * alpha;
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+        for (let k = 0; k < 6; k++) {
+          const ang = (k * Math.PI) / 3 + p * 0.6;
+          ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(Math.cos(ang) * r, Math.sin(ang) * r); ctx.stroke();
+        }
+        ctx.restore();
+      } else if (fx.kind === "healWave") {
+        drawGlow(ctx, fx.x, fx.y, fx.radius * 0.65, fx.color || "#5ef0a8", alpha * 0.45);
+        ctx.save(); ctx.translate(fx.x, fx.y);
+        ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = alpha * 0.9;
+        const r = fx.radius * (0.25 + p * 0.82);
+        ctx.strokeStyle = fx.color || "#6df5b4"; ctx.lineWidth = 5 * alpha;
+        ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.62, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
       } else if (fx.kind === "benevolenceWave") {
         drawGlow(ctx, fx.x, fx.y, fx.radius * 0.55, "#ffd859", alpha * 0.35);
