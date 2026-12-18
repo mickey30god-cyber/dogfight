@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v8.2";
+  const APP_VERSION = window.TD_APP_VERSION || "v8.3";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -1315,7 +1315,7 @@
   };
 
   function isWideDocked() {
-    return window.innerWidth >= 700 && !document.body.classList.contains("fullStage");
+    return window.innerWidth >= 980 && !document.body.classList.contains("fullStage");
   }
 
   function syncViewportHeight() {
@@ -1343,7 +1343,7 @@
     canvas.height = Math.round(cam.viewH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const topSafe = 54, botSafe = isB ? 236 : 74;
+    const topSafe = 58, botSafe = isB ? 248 : 84;
     const availH = Math.max(240, cam.viewH - topSafe - botSafe);
     // 🖥️📱 v7.8.3 精準裁邊全景框：直接鎖定有效核心戰區，裁掉多餘屋頂、左右竹牆與底部空石板地！
     const playW = isB ? 735 : 665;
@@ -1371,7 +1371,7 @@
     cam.scale = cam.baseScale * cam.zoom;
     const mw = MAP_W * cam.scale, mh = MAP_H * cam.scale;
     const isB = state.gameMode === "B";
-    const topSafe = 54, botSafe = isB ? 236 : 74;
+    const topSafe = 58, botSafe = isB ? 248 : 84;
     const availH = Math.max(240, cam.viewH - topSafe - botSafe);
     const centerY = isB ? 665 : 712;
     if (cam.zoom <= 1.02) {
@@ -1689,7 +1689,7 @@
     state.padQuickPadId = null; state.padQuickMode = "actions"; state.padQuickChoices = [];
     const pqInitEl = document.getElementById("padQuickCard"); if (pqInitEl) pqInitEl.classList.add("hidden");
     state.formationId = "f_arrow"; state.formationLv = 1;
-    state.tactics = []; state.tacticKillMod = 0;
+    state.tactics = []; state.tacticKillMod = 0; state.pendingChoiceQueue = []; state.modalLockedChoice = false;
     const msEl = document.getElementById("monarchSpeechBar"); if (msEl) msEl.classList.add("hidden");
     const ltEl = document.getElementById("lootToastBox"); if (ltEl) ltEl.classList.add("hidden");
     if (state.gameMode === "B") {
@@ -1731,6 +1731,7 @@
       score: Math.round(state.score || 0),
       relics: [...state.relics],
       tactics: [...state.tactics],
+      pendingChoiceQueue: (state.pendingChoiceQueue || []).map(x => ({ ...x, choiceIds: [...(x.choiceIds || [])] })),
       modeASlots: state.modeASlots || 3,
       unlockedPads: [...(state.unlockedPads || [])],
       formationId: state.formationId || "f_arrow",
@@ -1780,6 +1781,8 @@
     state.scoreSubmitted = false;
     state.relics = Array.isArray(obj.relics) ? obj.relics.filter(rid => RELICS.some(r => r.id === rid)) : [];
     state.tactics = Array.isArray(obj.tactics) ? obj.tactics.filter(tid => TACTIC_CARDS.some(x => x.id === tid)) : [];
+    state.pendingChoiceQueue = Array.isArray(obj.pendingChoiceQueue) ? obj.pendingChoiceQueue.map(x => ({ ...x, choiceIds: [...(x.choiceIds || [])] })) : [];
+    state.modalLockedChoice = false;
     const legacyCnt = (Array.isArray(obj.unlockedPads) && obj.unlockedPads.length) ? obj.unlockedPads.length : 3;
     state.modeASlots = Math.min(ECON.maxModeASlots || 7, Math.max(ECON.initModeASlots || 3, Number(obj.modeASlots) || 3, legacyCnt));
     state.unlockedPads = (st.pads || []).map(p => p.id);
@@ -3485,8 +3488,8 @@
         const td = u.tiers[Math.min(u.tiers.length - 1, t.tier - 1)] || u.tiers[0];
         let hpAdd = (t.level - 1) * 0.08 + trHp + (hasRelic("r_medic") ? 0.30 : 0) + (state.gameMode === "B" ? 0.35 : 0);
         let dmgAdd = (t.level - 1) * 0.10 + trAtk;
-        let rateAdd = (t.level - 1) * 0.025 + trSpd + (hasZhouyu9B ? 0.20 : 0);
-        let rangeAdd = (t.level - 1) * 0.012;
+        let rateAdd = (t.level - 1) * 0.025 + trSpd + (hasZhouyu9B ? 0.20 : 0) + (hasRelic("r_haste") ? 0.22 : 0);
+        let rangeAdd = (t.level - 1) * 0.012 + (hasTactic("tc_reach") ? 0.15 : 0);
         let crit = u.crit + (t.tier - 1) * 0.03 + trCrit + (hasRelic("r_crit") ? 0.12 : 0);
         let critMult = 1.75 + trCritM + (hasRelic("r_crit") ? 0.35 : 0);
         let block = (td.block || u.block || 0) + ((state.gameMode === "B" && state.shieldWallOn && t.heroId === "soldier_shield") ? 4 : 0);
@@ -3544,13 +3547,13 @@
       const lvSteps = Math.max(0, t.level - 1);
       const spG = (HERO_SPECIALTY_GROWTH && HERO_SPECIALTY_GROWTH[t.heroId]) || { dmgAdd: 0.10 };
       let dmgAdd = 0.10 + mb.dmgAdd + lvSteps * (spG.dmgAdd || 0.06) + (upB.dmgAdd || 0) + (rkObj.dmgMul - 1) + trAtk;
-      let rateAdd = mb.rateAdd + lvSteps * (spG.rateAdd || 0.015) + (upB.rateAdd || 0) + rkObj.spdAdd + trSpd;
-      let rangeAdd = lvSteps * (spG.rangeAdd || 0.01) + (upB.rangeAdd || 0) + rkObj.rangeAdd;
+      let rateAdd = mb.rateAdd + lvSteps * (spG.rateAdd || 0.015) + (upB.rateAdd || 0) + rkObj.spdAdd + trSpd + (hasRelic("r_haste") ? 0.22 : 0);
+      let rangeAdd = lvSteps * (spG.rangeAdd || 0.01) + (upB.rangeAdd || 0) + rkObj.rangeAdd + (hasTactic("tc_reach") ? 0.15 : 0);
       let crit = (u.crit || 0) + lvSteps * (spG.critAdd || 0.01) + (upB.critAdd || 0) + rkObj.critAdd + mb.critAdd + trCrit + (hasRelic("r_crit") ? 0.12 : 0);
       let critMult = 1.85 + lvSteps * (spG.critMAdd || 0) + (upB.critMAdd || 0) + trCritM + (hasRelic("r_crit") ? 0.35 : 0);
       let armorBreak = u.armorBreak || 0;
       let magBreak = u.magBreak || 0;
-      let armorPen = trPen + lvSteps * (spG.penAdd || 0) + (upB.penAdd || 0) + rkObj.penAdd;
+      let armorPen = trPen + lvSteps * (spG.penAdd || 0) + (upB.penAdd || 0) + rkObj.penAdd + (hasRelic("r_pen") ? 0.24 : 0);
       t.upBossDmgAdd = lvSteps * (spG.bossDmgAdd || 0) + (upB.bossDmgAdd || 0);
       t.specHpAdd = lvSteps * (spG.hpAdd || 0) + (upB.hpAdd || 0);
       t.specRedAdd = lvSteps * (spG.redAdd || 0) + (upB.redAdd || 0);
@@ -3761,7 +3764,7 @@
   // 波次、利息、免費擂鼓與「耗鮮肉・犒賞三軍」
   // =========================================================
   function calcInterestPreview() {
-    const maxCap = hasRelic("r_rich") ? 110 : ECON.maxInterestCap;
+    const maxCap = hasRelic("r_rich") ? 68 : ECON.maxInterestCap;
     const cap = state.leakedThisWave ? ECON.leakInterestCap : Math.min(maxCap, ECON.baseInterestCap + state.streak * ECON.streakCapStep);
     const rate = state.leakedThisWave ? ECON.leakInterestRate : ECON.baseInterestRate;
     return { gain: Math.min(cap, Math.floor(state.gold * rate)), cap };
@@ -4047,6 +4050,7 @@
   }
 
   function openFormationModal() {
+    setModalChoiceLock(false);
     const curF = FORMATIONS[state.formationId] || FORMATIONS.f_arrow;
     const lv = state.formationLv || 1;
     const nextCost = lv < 5 ? FORMATION_COSTS[lv] : 0;
@@ -4100,37 +4104,114 @@
     modalOverlay.classList.remove("hidden");
   }
 
+  function setModalChoiceLock(locked) {
+    state.modalLockedChoice = !!locked;
+    const btnC = document.getElementById("btnCloseModal");
+    if (btnC) {
+      if (locked) {
+        btnC.textContent = "👀 看戰場";
+        btnC.classList.add("peekBtn");
+        btnC.title = "暫時收起以查看戰場（獎勵不會消失！）";
+      } else {
+        btnC.textContent = "✕";
+        btnC.classList.remove("peekBtn");
+        btnC.title = "關閉";
+      }
+    }
+  }
+
+  function renderPendingChoiceModal(entry) {
+    if (!entry) return;
+    if (entry.kind === "tactic") {
+      const picks = (entry.choiceIds || []).map(id => TACTIC_CARDS.find(x => x.id === id)).filter(Boolean);
+      if (!picks.length) {
+        state.pendingChoiceQueue = state.pendingChoiceQueue.filter(x => x !== entry);
+        updateHud(); return;
+      }
+      setModalChoiceLock(true);
+      modalTitle.textContent = `🎲 第 ${entry.waveNum} 波・流派戰術令 3 選 1`;
+      modalBody.innerHTML = `
+        <div class="stageFeat choiceHintBar">挑一張本局專屬流派（點「👀看戰場」可暫收，獎勵絕不消失！）</div>
+        <div class="relicPickList">
+          ${picks.map(c => `
+            <button class="relicChoiceCard" data-pick-tc="${c.id}">
+              <div class="relicIco">${c.icon}</div>
+              <div class="relicMeta"><b>${c.name}</b><span>${c.stat}</span></div>
+            </button>
+          `).join("")}
+        </div>
+      `;
+      modalBody.querySelectorAll("[data-pick-tc]").forEach(btn => {
+        btn.onclick = () => {
+          const cid = btn.dataset.pickTc;
+          const c = TACTIC_CARDS.find(x => x.id === cid);
+          if (!c) return;
+          if (!state.tactics.includes(cid)) state.tactics.push(cid);
+          state.pendingChoiceQueue = state.pendingChoiceQueue.filter(x => x !== entry);
+          setModalChoiceLock(false);
+          recalcBondsAndStats(); playSfx("meat");
+          modalOverlay.classList.add("hidden");
+          showToast(`🎲 啟用流派【${c.name}】！`, "cardDrop", true);
+          updateHud(); autoSave();
+          if (state.pendingChoiceQueue.length > 0) setTimeout(() => openNextPendingChoice(), 140);
+        };
+      });
+      modalOverlay.classList.remove("hidden");
+      return;
+    }
+
+    if (entry.kind === "relic") {
+      const picks = (entry.choiceIds || []).map(id => RELICS.find(x => x.id === id)).filter(Boolean);
+      if (!picks.length) {
+        state.pendingChoiceQueue = state.pendingChoiceQueue.filter(x => x !== entry);
+        updateHud(); return;
+      }
+      setModalChoiceLock(true);
+      modalTitle.textContent = `🎴 第 ${entry.waveNum} 波破王・主公錦囊 3 選 1`;
+      modalBody.innerHTML = `
+        <div class="stageFeat choiceHintBar">挑選一項主公錦囊（點「👀看戰場」可暫收，絕不會按錯消失！）</div>
+        <div class="relicPickList">
+          ${picks.map(r => `
+            <button class="relicChoiceCard" data-rid="${r.id}">
+              <div class="relicIco">${r.icon}</div>
+              <div class="relicMeta"><b>${r.name}</b><span>${r.stat}</span></div>
+            </button>
+          `).join("")}
+        </div>
+      `;
+      modalBody.querySelectorAll("[data-rid]").forEach(btn => {
+        btn.onclick = () => {
+          const rid = btn.dataset.rid;
+          const r = RELICS.find(x => x.id === rid);
+          if (!r) return;
+          if (!state.relics.includes(rid)) state.relics.push(rid);
+          if (rid === "r_rich") state.gold += 95;
+          state.pendingChoiceQueue = state.pendingChoiceQueue.filter(x => x !== entry);
+          setModalChoiceLock(false);
+          recalcBondsAndStats(); playSfx("meat");
+          modalOverlay.classList.add("hidden");
+          showToast(`🎴 獲得錦囊【${r.name}】！`, "cardDrop", true);
+          updateHud(); autoSave(true);
+          if (state.pendingChoiceQueue.length > 0) setTimeout(() => openNextPendingChoice(), 140);
+        };
+      });
+      modalOverlay.classList.remove("hidden");
+    }
+  }
+
+  function openNextPendingChoice() {
+    if (!state.pendingChoiceQueue || !state.pendingChoiceQueue.length) return;
+    renderPendingChoiceModal(state.pendingChoiceQueue[0]);
+  }
+
   function openTacticChoiceModal(clearedWaveNum) {
     const pool = TACTIC_CARDS.filter(c => !state.tactics.includes(c.id));
     if (!pool.length) return;
     const picked = [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
-    modalTitle.textContent = `🎲 第 ${clearedWaveNum} 波・流派戰術令 3 選 1`;
-    modalBody.innerHTML = `
-      <div class="stageFeat" style="margin-top:0;margin-bottom:8px;text-align:center">
-        挑一張本局專屬流派詞條，打造完全不同的通關套路！
-      </div>
-      <div class="relicPickList">
-        ${picked.map(c => `
-          <button class="relicChoiceCard" data-pick-tc="${c.id}">
-            <div class="relicIco">${c.icon}</div>
-            <div class="relicMeta"><b>${c.name}</b><span>${c.stat}</span></div>
-          </button>
-        `).join("")}
-      </div>
-    `;
-    modalBody.querySelectorAll("[data-pick-tc]").forEach(btn => {
-      btn.onclick = () => {
-        const cid = btn.dataset.pickTc;
-        const c = TACTIC_CARDS.find(x => x.id === cid);
-        if (!c) return;
-        state.tactics.push(cid);
-        recalcBondsAndStats(); playSfx("meat");
-        modalOverlay.classList.add("hidden");
-        showToast(`🎲 啟用流派【${c.name}】！`, "cardDrop", true);
-        updateHud(); autoSave();
-      };
-    });
-    modalOverlay.classList.remove("hidden");
+    const entry = { kind: "tactic", waveNum: clearedWaveNum, choiceIds: picked.map(x => x.id) };
+    state.pendingChoiceQueue.push(entry);
+    updateHud(); autoSave();
+    if (modalOverlay.classList.contains("hidden")) renderPendingChoiceModal(entry);
   }
 
   // 🛡️ v7.9 模式 B 第三戰法：盾兵固守（可切換「鐵壁盾牆」姿態！開啟：正面減傷82%・阻擋+4・格擋敵遠程彈｜代價：移速歸0・攻速40%）
@@ -4548,6 +4629,7 @@
     if (hasRelic("r_shred") && (e.armorBrokenTimer > 0 || e.shield > 0 || e.burnTimer > 0 || e.slowTimer > 0)) dmg *= 1.30;
     if (state.gameMode === "A" && state.formationId === "f_bagua") dmg *= (1 + 0.07 * (state.formationLv || 1));
     if (hasTactic("tc_bossbane") && ((getEnemyDef(e.type) || {}).boss || e.isRival)) dmg *= 1.38;
+    if (hasTactic("tc_reach") && tower && Math.hypot(e.x - tower.x, e.y - tower.y) >= 150) dmg *= 1.18;
     if (tower && (tower.upBossDmgAdd || 0) > 0 && ((getEnemyDef(e.type) || {}).boss || e.isRival)) dmg *= (1 + tower.upBossDmgAdd);
     if (hasTactic("tc_frost") && !opts.noCombo && Math.random() < 0.25) { e.slowTimer = Math.max(e.slowTimer, 2.5); e.slowFactor = Math.max(e.slowFactor, 0.35); }
     if (hasTactic("tc_vampgold") && isCrit && !opts.noCombo) { state.gold += 1; }
@@ -4627,7 +4709,7 @@
         const penP = tower ? (tower.effArmorPen || 0) : 0;
         dmg *= (1 - Math.max(0, e.armor * (1 - Math.min(0.95, breakP + penP))));
       } else if (dmgType === "lightning" && e.magRes > 0) {
-        const mb = (e.magBrokenTimer > 0 ? e.magBreakVal : 0) + burnResCut;
+        const mb = (e.magBrokenTimer > 0 ? e.magBreakVal : 0) + burnResCut + (hasRelic("r_pen") ? 0.24 : 0);
         dmg *= (1 - Math.max(0, e.magRes * (1 - Math.min(0.90, mb))));
       }
       if (tower) { if (!e.hitByIds) e.hitByIds = new Set(); e.hitByIds.add(tower.isEscort ? tower.ownerHeroId : tower.id); }
@@ -4636,6 +4718,14 @@
         dmg = Math.min(dmg, Math.max(45, e.maxHp * capPct));
       }
       e.hp -= dmg;
+      if (hasTactic("tc_execute") && e.hp > 0 && !opts.noCombo) {
+        const isBossEx = !!((getEnemyDef(e.type) || {}).boss || e.isRival || e.isArenaBoss);
+        const exThresh = isBossEx ? 0.06 : 0.14;
+        if (e.hp / Math.max(1, e.maxHp) <= exThresh) {
+          e.hp = 0;
+          addFloatText(e.x, e.y - 44, "💀斬殺!", "#ff5c77", 14, true);
+        }
+      }
     }
 
     e.hitFlash = 0.08;
@@ -4733,8 +4823,8 @@
     // 補足新增親衛小兵
     for (let slot = existing.length; slot < wantCnt; slot++) {
       const ang = slot === 0 ? -2.35 : -0.78;
-      const sx = hero.x + (slot === 0 ? -56 : 56);
-      const sy = hero.y + 30;
+      const sx = hero.x + (slot === 0 ? -62 : 62);
+      const sy = hero.y + 32;
       const inst = createUnitInstance({ id: -1, x: sx, y: sy }, sType);
       inst.isEscort = true;
       inst.ownerHeroId = hero.id;
@@ -4962,7 +5052,7 @@
 
     // 🎖️ v7.5 戰功分配：擊殺 100%・助攻(曾攻擊/負面/破隱) 50%・出戰保底分潤 15%！
     if (state.gameMode === "A") {
-      const baseMerit = (def.boss || e.isRival) ? 18 : (def.special ? 2.5 : 1.0);
+      const baseMerit = ((def.boss || e.isRival) ? 18 : (def.special ? 2.5 : 1.0)) * (hasRelic("r_merit") ? 1.55 : 1.0);
       const killerHeroId = killer ? (killer.isEscort ? killer.ownerHeroId : (!killer.isSoldier ? killer.id : null)) : null;
       const heroes = state.towers.filter(u => !u.isSoldier);
       const shareM = (baseMerit * 0.15) / Math.max(1, heroes.length);
@@ -6868,6 +6958,7 @@
 
   function finishGame(win) {
     state.phase = "over";
+    state.pendingChoiceQueue = []; state.modalLockedChoice = false;
     state.duel = null; state.shieldWallOn = false; state.volleyChargeTimer = 0; state.volleyWavesLeft = 0; const _dbFg = document.getElementById("duelBanner"); if (_dbFg) _dbFg.classList.add("hidden");
     cancelActionModes(); closeDrawer();
     endOverlay.classList.remove("hidden");
@@ -7091,6 +7182,16 @@
     const ep = document.getElementById("econPill");
     if (ep) ep.textContent = state.leakedThisWave ? `⚠️+💰${gain}` : `🔥${state.streak} +💰${gain}`;
 
+    const pendBtn = document.getElementById("btnPendingChoice");
+    if (pendBtn) {
+      const pCnt = (state.pendingChoiceQueue || []).length;
+      if (pCnt > 0 && !state.inTitle && state.phase !== "over") {
+        pendBtn.classList.remove("hidden");
+        pendBtn.textContent = pCnt > 1 ? `🎁 待選獎勵(${pCnt})` : "🎁 待選獎勵!";
+      } else {
+        pendBtn.classList.add("hidden");
+      }
+    }
     const relicBtn = document.getElementById("btnRelicBag");
     if (relicBtn) {
       const totalBag = state.relics.length + state.trophies.length;
@@ -7580,6 +7681,7 @@
   }
 
   function openHeroSkillModalB(unit) {
+    setModalChoiceLock(false);
     if (!unit || unit.isSoldier || unit.level >= ECON.maxLevel) return;
     const cost = (ECON.heroLvCosts && ECON.heroLvCosts[unit.level]) || 120;
     if (state.gold < cost) { showToast(`銅錢不足（需 💰${cost}）`, "", true); return; }
@@ -8091,6 +8193,7 @@
   // 各類彈窗（主公名冊 / 養將練武堂 / 關卡 / 錦囊 / 排行榜 / 完整說明書）
   // =========================================================
   function openLordManagerModal(forceCreate) {
+    setModalChoiceLock(false);
     modalTitle.textContent = forceCreate ? "📜 恭迎主公・建立名號" : "👤 主公名冊（本機多主公存檔）";
     const names = Object.keys(lordsMap);
     modalBody.innerHTML = `
@@ -8262,6 +8365,7 @@
   }
 
   function openBarracksModal() {
+    setModalChoiceLock(false);
     const lord = getActiveLord();
     ensureLordEquipData(lord);
     const bTab = (state.barracksTab === "armory" || FACTIONS[state.barracksTab]) ? state.barracksTab : state.faction;
@@ -8491,6 +8595,7 @@
   }
 
   function openLeaderboardModal(skipFetch) {
+    setModalChoiceLock(false);
     if (CLOUD_LB_URL && !skipFetch) syncCloudLeaderboard(true);
     modalTitle.textContent = "🏆 全球排行榜（v7.5 犬國無雙）";
     const isEndlessTab = state.lbTab === "endless";
@@ -8522,6 +8627,7 @@
   }
 
   function openStageModal() {
+    setModalChoiceLock(false);
     const lord = getActiveLord(); ensureLordEquipData(lord);
     if (state.gameMode === "B") {
       const curB = getActiveBountyTarget();
@@ -8619,34 +8725,14 @@
     const pool = RELICS.filter(r => !state.relics.includes(r.id));
     if (!pool.length) return;
     const shuffled = [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
-    modalTitle.textContent = `🎴 第 ${clearedWaveNum} 波破王・主公錦囊 3 選 1`;
-    modalBody.innerHTML = `
-      <div class="relicPickList">
-        ${shuffled.map(r => `
-          <button class="relicChoiceCard" data-rid="${r.id}">
-            <div class="relicIco">${r.icon}</div>
-            <div class="relicMeta"><b>${r.name}</b><span>${r.stat}</span></div>
-          </button>
-        `).join("")}
-      </div>
-    `;
-    modalBody.querySelectorAll("[data-rid]").forEach(btn => {
-      btn.onclick = () => {
-        const rid = btn.dataset.rid;
-        const r = RELICS.find(x => x.id === rid);
-        if (!r) return;
-        state.relics.push(rid);
-        if (rid === "r_rich") state.gold += 120;
-        recalcBondsAndStats(); playSfx("meat");
-        modalOverlay.classList.add("hidden");
-        showToast(`🎴 獲得錦囊【${r.name}】！`, "cardDrop");
-        updateHud(); autoSave(true);
-      };
-    });
-    modalOverlay.classList.remove("hidden");
+    const entry = { kind: "relic", waveNum: clearedWaveNum, choiceIds: shuffled.map(x => x.id) };
+    state.pendingChoiceQueue.push(entry);
+    updateHud(); autoSave(true);
+    if (modalOverlay.classList.contains("hidden")) renderPendingChoiceModal(entry);
   }
 
   function openRelicBagModal() {
+    setModalChoiceLock(false);
     modalTitle.textContent = `🎴 錦囊(${state.relics.length}) ＆ 🏆 宿敵戰利品(${state.trophies.length})`;
     const trophyObjs = state.trophies.map(tid => Object.values(RIVALS).find(r => r.trophy && r.trophy.id === tid)).filter(Boolean);
     modalBody.innerHTML = `
@@ -8747,6 +8833,7 @@
 
   // 完整 4 分頁說明書（同步 v4.0 雙模式、犬兵三階、衝陣無雙、13 動物妖獸、雙幣與主公存檔）
   function openCodexModal() {
+    setModalChoiceLock(false);
     modalTitle.textContent = `📖 說明書（${APP_VERSION}）`;
     const tab = (state.manualTab === "glossary" || state.manualTab === "log") ? state.manualTab : "quick";
     const tabsHtml = `
@@ -8961,7 +9048,7 @@
       return;
     }
 
-    const hitR = Math.max(58, 42 / cam.scale);
+    const hitR = Math.max(64, 48 / cam.scale);
     let best = null, bestD = hitR;
     for (const pad of state.activePads) {
       const d = Math.hypot(w.x - pad.x, w.y - pad.y);
@@ -9002,13 +9089,27 @@
     if (!activeLordName && Object.keys(lordsMap).length === 0) {
       showToast("請先建立一位主公名號！"); return;
     }
+    if (state.modalLockedChoice) {
+      setModalChoiceLock(false);
+      modalOverlay.classList.add("hidden");
+      showToast("🎁 三選一獎勵已暫存於左下角「🎁 待選獎勵」，隨時點開繼續選！", "cardDrop", true);
+      updateHud();
+      return;
+    }
     modalOverlay.classList.add("hidden");
   };
   modalOverlay.onclick = (e) => {
-    if (e.target === modalOverlay && (activeLordName || Object.keys(lordsMap).length > 0)) {
+    if (e.target !== modalOverlay) return;
+    if (state.modalLockedChoice) {
+      showToast("👆 請點選一張強化，或按右上「👀 看戰場」暫收（不會消失！）", "", true);
+      return;
+    }
+    if (activeLordName || Object.keys(lordsMap).length > 0) {
       modalOverlay.classList.add("hidden");
     }
   };
+  const _btnPending = document.getElementById("btnPendingChoice");
+  if (_btnPending) _btnPending.onclick = () => { unlockAudio(); openNextPendingChoice(); };
 
   document.getElementById("btnSpeed").onclick = (e) => {
     state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 3 : 1;
@@ -9214,7 +9315,7 @@
   window.addEventListener("keydown", (e) => {
     const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
     if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-    if (e.key === "Escape") { cancelActionModes(); closePopovers(); closeDrawer(); if (activeLordName) modalOverlay.classList.add("hidden"); return; }
+    if (e.key === "Escape") { cancelActionModes(); closePopovers(); closeDrawer(); if (state.modalLockedChoice) { setModalChoiceLock(false); modalOverlay.classList.add("hidden"); showToast("🎁 獎勵已暫存於左下角「🎁 待選獎勵」！"); updateHud(); return; } if (activeLordName) modalOverlay.classList.add("hidden"); return; }
     if (state.inTitle || !modalOverlay.classList.contains("hidden")) return;
     if (e.key === "q" || e.key === "Q") cyclePad(-1);
     else if (e.key === "e" || e.key === "E") cyclePad(1);

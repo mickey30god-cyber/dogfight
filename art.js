@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v8.2 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v8.3 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -657,14 +657,21 @@ window.TD_ART = (function () {
     const arenaSp = arenaKey ? spriteCache[arenaKey] : null;
     const mapSp = (arenaSp && arenaSp.ready && arenaSp.img) ? arenaSp : spriteCache[stage.mapSprite];
 
-    // 🖼️ v7.8.3 寬螢幕／折疊展開屏消除黑邊：以柔暗滿版延展底圖填滿視窗
-    if (mapSp && mapSp.ready && mapSp.img && MAP_W * cam.scale < viewW - 2) {
-      ctx.save();
-      ctx.globalAlpha = 0.34;
-      const covSc = Math.max(viewW / MAP_W, viewH / MAP_H);
-      const cw = MAP_W * covSc, ch = MAP_H * covSc;
-      ctx.drawImage(mapSp.img, (viewW - cw) / 2, (viewH - ch) / 2, cw, ch);
-      ctx.restore();
+    // 🖼️ v8.3 折疊機展開／寬螢幕護眼背景：徹底取消雙重底圖重疊！改用沉穩柔暗墨綠漸層＋柔和畫卷邊框
+    {
+      const bgGrad = ctx.createRadialGradient(viewW * 0.5, viewH * 0.48, Math.min(viewW, viewH) * 0.12, viewW * 0.5, viewH * 0.5, Math.max(viewW, viewH) * 0.78);
+      if (stage.mechanicType === "snow") {
+        bgGrad.addColorStop(0, "#18232d");
+        bgGrad.addColorStop(1, "#0b1016");
+      } else if (stage.mechanicType === "maple") {
+        bgGrad.addColorStop(0, "#211612");
+        bgGrad.addColorStop(1, "#0d0907");
+      } else {
+        bgGrad.addColorStop(0, "#152019");
+        bgGrad.addColorStop(1, "#090e0b");
+      }
+      ctx.fillStyle = bgGrad;
+      ctx.fillRect(0, 0, viewW, viewH);
     }
 
     const sx = 0, sy = 0;
@@ -676,9 +683,25 @@ window.TD_ART = (function () {
     // 1. 滿版手繪底圖（模式 B 優先使用三國專屬角鬥場底圖！）
     if (mapSp && mapSp.ready && mapSp.img) {
       ctx.drawImage(mapSp.img, 0, 0, MAP_W, MAP_H);
-      // 👁️ v8.0 護眼柔暗濾鏡：壓低過亮灰白石板對比，讓角色與路線清晰跳出、久看絕不傷眼
-      ctx.fillStyle = "rgba(12, 18, 14, 0.24)";
+      // 👁️ v8.3 護眼柔暗濾鏡：柔和壓暗石板地並於寬屏兩側加微暗收邊，角色更立體不刺眼
+      ctx.fillStyle = "rgba(10, 16, 12, 0.28)";
       ctx.fillRect(0, 0, MAP_W, MAP_H);
+      if (MAP_W * cam.scale < viewW - 4) {
+        const edgeL = ctx.createLinearGradient(0, 0, 38, 0);
+        edgeL.addColorStop(0, "rgba(8, 12, 10, 0.72)");
+        edgeL.addColorStop(1, "rgba(8, 12, 10, 0)");
+        ctx.fillStyle = edgeL; ctx.fillRect(0, 0, 38, MAP_H);
+        const edgeR = ctx.createLinearGradient(MAP_W - 38, 0, MAP_W, 0);
+        edgeR.addColorStop(0, "rgba(8, 12, 10, 0)");
+        edgeR.addColorStop(1, "rgba(8, 12, 10, 0.72)");
+        ctx.fillStyle = edgeR; ctx.fillRect(MAP_W - 38, 0, 38, MAP_H);
+        ctx.strokeStyle = "rgba(218, 178, 92, 0.34)";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(1.5, 0); ctx.lineTo(1.5, MAP_H);
+        ctx.moveTo(MAP_W - 1.5, 0); ctx.lineTo(MAP_W - 1.5, MAP_H);
+        ctx.stroke();
+      }
     } else {
       drawFallbackMap(ctx, stage);
     }
@@ -1302,7 +1325,7 @@ window.TD_ART = (function () {
       ctx.save();
       ctx.translate(pad.x, pad.y);
 
-      const rx = 44, ry = 25;
+      const rx = 48, ry = 27;
 
       // 落地柔影 + 2.5D 石座厚底邊（大尺寸更有立體戰台質感！）
       ctx.fillStyle = "rgba(8, 14, 10, 0.44)";
@@ -1333,9 +1356,9 @@ window.TD_ART = (function () {
 
         const lockTxt = nextExpandCost > 0 ? `🔒$${nextExpandCost}` : "🔒滿7將";
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.font = "900 14px sans-serif";
-        ctx.lineWidth = 3.2;
-        ctx.strokeStyle = "rgba(14, 12, 10, 0.88)";
+        ctx.font = "900 15.5px sans-serif";
+        ctx.lineWidth = 3.5;
+        ctx.strokeStyle = "rgba(14, 12, 10, 0.90)";
         ctx.strokeText(lockTxt, 0, 0.5);
         ctx.fillStyle = canBuy ? "#fff29e" : "#cfd6cc";
         ctx.fillText(lockTxt, 0, 0.5);
@@ -1389,7 +1412,7 @@ window.TD_ART = (function () {
         const pulse = 0.78 + 0.22 * Math.sin(time * 3.4 + pad.id);
         ctx.globalAlpha = pulse;
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.font = "900 26px sans-serif";
+        ctx.font = "900 30px sans-serif";
         ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(16, 48, 34, 0.72)";
         ctx.strokeText("+", 0, -0.5);
         ctx.fillStyle = "#fffef2";
@@ -1429,10 +1452,10 @@ window.TD_ART = (function () {
     const sp = (spriteCache[spKey] && spriteCache[spKey].ready) ? spriteCache[spKey] : spriteCache[baseKey];
     const isModeA = state.gameMode === "A";
     const baseSize = isSoldier
-      ? (t.isEscort ? (58 + ((t.tier || 1) - 1) * 2.5) : (78 + ((t.tier || 1) - 1) * 5.5))
+      ? (t.isEscort ? (62 + ((t.tier || 1) - 1) * 2.5) : (88 + ((t.tier || 1) - 1) * 5.5))
       : (isModeA
-          ? (152 + Math.min(4, t.level - 1) * 5.5 + Math.min(4, (t.meritRank || 1) - 1) * 2.5)
-          : (122 + Math.min(4, t.level - 1) * 4.5 + Math.min(4, (t.meritRank || 1) - 1) * 2.0));
+          ? (174 + Math.min(4, t.level - 1) * 6.0 + Math.min(4, (t.meritRank || 1) - 1) * 2.5)
+          : (136 + Math.min(4, t.level - 1) * 5.0 + Math.min(4, (t.meritRank || 1) - 1) * 2.0));
 
     // 1. 計算實際渲染位置（支援「奔跑移防」與「武將衝入怪群放無雙」！）
     let renderX = t.x, renderY = t.y;
@@ -1754,8 +1777,8 @@ window.TD_ART = (function () {
     const isMaxLv = !isSoldier && (isMaxHero || t.level >= 5);
     if (!t.isEscort) {
       const bigBadge = isModeA && !isSoldier;
-      const bw = isSoldier ? 44 : (bigBadge ? (isMaxLv ? 68 : 64) : (isMaxLv ? 58 : 54));
-      const bh = bigBadge ? 21 : 18;
+      const bw = isSoldier ? 48 : (bigBadge ? (isMaxLv ? 78 : 74) : (isMaxLv ? 66 : 62));
+      const bh = bigBadge ? 25 : 21;
       if (isMaxLv) {
         const mg = ctx.createLinearGradient(-bw / 2, badgeY - bh / 2, bw / 2, badgeY + bh / 2);
         mg.addColorStop(0, "#b86b08"); mg.addColorStop(0.5, "#ffe066"); mg.addColorStop(1, "#b86b08");
@@ -1769,7 +1792,7 @@ window.TD_ART = (function () {
         : "#ffd859");
       ctx.lineWidth = isMaxLv ? 2.2 : (isSoldier ? 1.4 : 2.0); ctx.stroke();
       ctx.fillStyle = isMaxLv ? "#3a1600" : (isSoldier ? "#fff6dc" : "#ffe680");
-      ctx.font = bigBadge ? "900 12px sans-serif" : "900 10.5px sans-serif";
+      ctx.font = bigBadge ? "900 13.5px sans-serif" : "900 11.5px sans-serif";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       if (isSoldier) {
         ctx.fillText(`Lv.${t.tier || 1}`, 0, badgeY - 0.5);
@@ -1911,7 +1934,7 @@ window.TD_ART = (function () {
       if (spriteCache[emKey] && spriteCache[emKey].ready) eSpKey = emKey;
     }
     const sp = (spriteCache[eSpKey] && spriteCache[eSpKey].ready) ? spriteCache[eSpKey] : spriteCache[def.sprite];
-    const modeAMulE = (state.gameMode === "A") ? 1.20 : 1.0;
+    const modeAMulE = (state.gameMode === "A") ? 1.32 : 1.12;
     const baseSize = (isRival ? 116 : (def.boss ? 152 : 85)) * modeAMulE * (def.scale || 1) * (hasTreasure ? 1.14 : 1.0);
     const hitSquash = e.hitFlash > 0 ? 0.13 : 0;
 
