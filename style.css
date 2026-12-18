@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.2 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v7.3 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -2153,3 +2153,92 @@ button, .bTroopRecruit, .bTroopUpBtn, .bHeroBtn, .bMonarchBtn, .actBtn, .hudCtrl
 }
 .slotExpandBanner b { font-size: 12.5px; color: #ffe680; display: block; }
 .slotExpandBanner span { font-size: 11px; color: #d8eadf; display: block; margin-top: 1px; }
+
+/* ---------- v7.3 頂欄零裁切 ＋ 零重疊系統提示 ＋ 模式B零破圖按鈕 ---------- */
+.hudBar {
+  padding: 0 8px;
+  gap: 6px;
+  max-width: calc(100% - 134px);
+}
+.hudStat { font-size: 12.5px; gap: 2.5px; }
+@media (max-width: 410px) {
+  .hudBar { padding: 0 7px; gap: 5px; max-width: calc(100% - 126px); }
+  .hudStat { font-size: 11.8px; }
+}
+
+/* 系統提示固定靠左上角（最多佔 56% 寬），絕不撞到右上角連斬 COMBO！ */
+#toastBox {
+  left: calc(var(--sal) + 8px);
+  top: calc(var(--sat) + 44px);
+  transform: none;
+  align-items: flex-start;
+  max-width: min(58vw, 240px);
+}
+.toastItem {
+  text-align: left;
+  font-size: 11.8px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  max-width: 100%;
+  background: rgba(16, 24, 18, 0.88);
+}
+
+/* 模式 B 三欄出兵鈕徹底修復破圖與截字（緊湊排布、不壓扁圖示） */
+.bCols3 { gap: 4px; }
+.bColGroup { padding: 3px; gap: 3px; }
+.bColSoldierRow { gap: 2.5px; }
+.bTroopRecruit {
+  padding: 3px 3px;
+  gap: 3px;
+  overflow: hidden;
+}
+.bTroopImg {
+  width: 24px; height: 24px;
+  border-radius: 5px;
+}
+.bTroopMeta { min-width: 0; overflow: hidden; }
+.bTroopName {
+  font-size: 10.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  overflow: visible;
+  text-overflow: clip;
+  letter-spacing: -0.2px;
+}
+.bTroopSub {
+  font-size: 9.8px;
+  font-weight: 900;
+  color: #ffe388;
+  white-space: nowrap;
+}
+.bTroopUpBtn {
+  width: 35px;
+  font-size: 8.8px;
+  padding: 2px 1px;
+  line-height: 1.12;
+}
+.bHeroThumb { width: 24px; height: 24px; }
+.bHeroLbl { font-size: 10.5px; }
+.bHeroCost { font-size: 9.5px; }
+
+/* 底部 3 顆軍令按鈕防換行防破版 */
+#bottomActions { gap: 5px; }
+.botLeftBtns { gap: 5px; }
+.actBtn { min-height: 42px; padding: 4px 9px; }
+.actMain { font-size: 13px; }
+.actSub { font-size: 10px; }
+.actBtn.guardBtn {
+  background: linear-gradient(135deg, #277d5e, #164f3b);
+  border-color: #7df2b8;
+  color: #fffdf4;
+  min-width: 104px;
+}
+@media (max-width: 390px) {
+  .bTroopImg { width: 20px; height: 20px; }
+  .bTroopName { font-size: 9.8px; }
+  .bTroopSub { font-size: 9px; }
+  .bTroopUpBtn { width: 32px; font-size: 8.2px; }
+  .actMain { font-size: 12px; }
+  .actSub { font-size: 9.2px; }
+  .actBtn { padding: 4px 7px; }
+}

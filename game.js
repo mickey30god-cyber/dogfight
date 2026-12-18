@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.2 — 軍令系統 × 四大職責分家 × 獨立通知大字體 × 低掉率高威無雙 × 持寶魔王 × 君主搞笑督戰 × 滿場風箏 × 雙模式割草 × 主公養角
+   犬關羽：墨影塔防 v7.3 — 零重疊戰場氣泡 × 6將全開 × 盾槍弓協同AI × 敵軍多路戰法 × 持寶魔王 × 君主搞笑督戰 × 滿場風箏 × 雙模式割草 × 主公養角
    ========================================================= */
 (function () {
   window.onerror = function (msg, url, line) {
@@ -14,15 +14,15 @@
   const ART = window.TD_ART;
   const {
     MAP_W, MAP_H, ECON, EXP_TABLE, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES,
-    MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getEquipImgUrl
+    MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v7.2";
+  const APP_VERSION = window.TD_APP_VERSION || "v7.3";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
-  const LB_KEY = "dogGuanyu_lb_v72";
-  const LB_SEASON_TAG = "v7.2";
+  const LB_KEY = "dogGuanyu_lb_v73";
+  const LB_SEASON_TAG = "v7.3";
   const CLOUD_LB_URL = "https://script.google.com/macros/s/AKfycbykMWWNVxH34YAAXMQRb_uc3TcvCT-2ufSDWRxqJ2MEsYakLtleC8Yi9YGVfIrQPxTi/exec";
 
   // =========================================================
@@ -592,6 +592,10 @@
     chargeOrderTimer: 0,
     volleyOrderCd: 0,
     volleyOrderTimer: 0,
+    guardOrderCd: 0,
+    guardOrderTimer: 0,
+    enemyTacticId: "three_way",
+    enemyTacticName: "三路齊攻",
     fireOilCd: 0,
     modeASlots: 3,
     formationId: "f_arrow",
@@ -1016,7 +1020,8 @@
     endOverlay.classList.add("hidden");
     modalOverlay.classList.add("hidden");
     state.chargeOrderCd = 0; state.chargeOrderTimer = 0;
-    state.volleyOrderCd = 0; state.volleyOrderTimer = 0; state.fireOilCd = 0;
+    state.volleyOrderCd = 0; state.volleyOrderTimer = 0; state.guardOrderCd = 0; state.guardOrderTimer = 0; state.fireOilCd = 0;
+    state.enemyTacticId = "three_way"; state.enemyTacticName = "三路齊攻";
     state.modeASlots = ECON.initModeASlots || 3;
     state.formationId = "f_arrow"; state.formationLv = 1;
     state.tactics = []; state.tacticKillMod = 0;
@@ -1331,14 +1336,15 @@
     const inst = createUnitInstance({ id: -1, x: MODE_B_FIELD.monarchX, y: MODE_B_FIELD.monarchY }, st.mid);
     inst.isSidelineMonarch = true;
     inst.facing = -1;
-    inst.speechBubble = st.mid === "liubei" ? "兄弟們別怕，我在旁邊幫你們哭！" : (st.mid === "caocao" ? "大局已定，孤來現場蹭戰功！" : "預算帶夠了，誰都別想加班！");
-    inst.speechTimer = 4.2;
+    inst.speechBubble = st.mid === "liubei" ? "兄弟們撐住，我在旁邊幫你們加油！" : (st.mid === "caocao" ? "大局已定，孤來現場蹭戰功！" : "預算帶夠了，誰都別想加班！");
+    inst.speechEffect = "👑 場邊督戰・全軍光環開啟";
+    inst.speechTimer = 5.5;
+    inst.speechIsBad = false;
     state.towers.push(inst);
     recalcBondsAndStats();
     inst.hp = inst.maxHp;
     playSfx("meat");
     addRing(inst.x, inst.y, 92, "#ffe066", 5);
-    showMonarchSpeechBar(st.mid, inst.speechBubble, "👑 親臨場邊督戰！全軍常駐光環開啟", false);
     updateHud();
     renderModeBBar();
   }
@@ -1350,7 +1356,8 @@
     const pool = isBad ? cfg.bad : cfg.good;
     const cmd = pool[Math.floor(Math.random() * pool.length)];
     m.speechBubble = cmd.say;
-    m.speechTimer = 4.5;
+    m.speechEffect = cmd.tag;
+    m.speechTimer = 5.5;
     m.speechIsBad = isBad;
     state.monarchModAtk = 0; state.monarchModSpd = 0; state.monarchModCrit = 0;
     state.monarchModTimer = cmd.dur || 4.0;
@@ -1373,7 +1380,7 @@
       for (const a of state.towers) if (!a.isSoldier && !a.isSidelineMonarch) a.rage = Math.min(100, (a.rage || 0) + rAmt);
     }
     addFloatText(m.x - 36, m.y - 88, cmd.tag, isBad ? "#ff99aa" : "#ffe66d", 13.5, true);
-    showMonarchSpeechBar(m.heroId, cmd.say, cmd.tag, isBad);
+    // 語錄改直接浮在右側君主旁邊氣泡（不擋頂欄與戰場中路！）
     playSfx(isBad ? "hit" : "coin");
   }
 
@@ -1425,33 +1432,39 @@
 
   function triggerFunnyEvent() {
     if (!FUNNY_EVENTS || !FUNNY_EVENTS.length) return;
-    const ev = FUNNY_EVENTS[Math.floor(Math.random() * FUNNY_EVENTS.length)];
-    const fe = { id: ev.id, life: ev.dur, maxLife: ev.dur, x: 400 + (Math.random() - 0.5) * 160, y: state.gameMode === "B" ? (580 + Math.random() * 180) : (560 + Math.random() * 280), didImpact: false };
+    // 外送狗仔滿場亂跑最受歡迎，權重拉高至 ~42%！
+    let ev = (Math.random() < 0.42)
+      ? FUNNY_EVENTS.find(x => x.id === "delivery")
+      : FUNNY_EVENTS[Math.floor(Math.random() * FUNNY_EVENTS.length)];
+    if (!ev) ev = FUNNY_EVENTS[0];
+
+    const fe = {
+      id: ev.id, life: ev.dur, maxLife: ev.dur,
+      x: 400 + (Math.random() - 0.5) * 160,
+      y: state.gameMode === "B" ? (540 + Math.random() * 160) : (560 + Math.random() * 280),
+      curX: 400, curY: 620, didImpact: false, didImpact2: false, targetHeroId: null
+    };
     state.funnyEvent = fe;
     state.funnyEventsCount++;
-    showFunnyBanner(ev, Math.max(5200, ev.dur * 1000));
 
     if (ev.id === "hoa_mute") {
       state.funnyMuteTimer = ev.dur;
     } else if (ev.id === "giant_bone") {
-      // 隨機挑 1 隻敵狼/鼠 + 1 隻我方近戰小兵/狗被大骨頭吸引發呆 2 秒！
       const ePick = state.enemies.find(e => !e.dead && !e.isArenaBoss && !(getEnemyDef(e.type) || {}).boss);
-      if (ePick) { ePick.stunTimer = Math.max(ePick.stunTimer, 2.0); addFloatText(ePick.x, ePick.y - 54, "🦴好香!!", "#ffe680", 14, true); }
+      if (ePick) { ePick.stunTimer = Math.max(ePick.stunTimer, 2.2); addFloatText(ePick.x, ePick.y - 54, "🦴好香!!", "#ffe680", 14, true); }
       const uPick = state.towers.find(t => !t.isSidelineMonarch && (t.heroId === "zhangfei" || t.heroId === "machao" || t.isSoldier));
-      if (uPick) { uPick.distractTimer = 1.9; addFloatText(uPick.x, uPick.y - 68, "🦴這骨頭好香!", "#ffe680", 14, true); }
+      if (uPick) { uPick.distractTimer = 2.0; addFloatText(uPick.x, uPick.y - 68, "🦴這骨頭好香!", "#ffe680", 14, true); }
     } else if (ev.id === "poach_hr") {
       const h = state.towers.find(t => !t.isSoldier && !t.isSidelineMonarch);
       if (h) {
+        fe.targetHeroId = h.id;
         h.rage = Math.min(100, (h.rage || 0) + 22);
         addFloatText(h.x, h.y - 78, "💢不屑一顧! +22%怒", "#ff8c52", 15, true);
         playSfx("combo");
       }
-    } else if (ev.id === "sudden_rain") {
-      const z = state.towers.find(t => t.heroId === "zhouyu" || t.heroId === "zhuge") || state.towers[0];
-      if (z) addFloatText(z.x, z.y - 76, z.heroId === "zhouyu" ? "🌧️我剛點的火欸!" : "🌧️這次真不是我借的風!", "#9eeeff", 14, true);
     } else if (ev.id === "pet_cam") {
-      for (const e of state.enemies) if (!e.dead) e.stunTimer = Math.max(e.stunTimer, 1.3);
-      for (const t of state.towers) if (!t.isSidelineMonarch) t.distractTimer = Math.max(t.distractTimer || 0, 1.3);
+      for (const e of state.enemies) if (!e.dead) e.stunTimer = Math.max(e.stunTimer, 1.5);
+      for (const t of state.towers) if (!t.isSidelineMonarch) t.distractTimer = Math.max(t.distractTimer || 0, 1.5);
     }
   }
 
@@ -1534,7 +1547,7 @@
   function damageFriendlyUnit(unit, rawDmg, attacker) {
     if (!unit || unit.isSidelineMonarch || unit.respawnTimer > 0 || unit.downTimer > 0 || unit.ultDash) return;
     const uRowD = (getUnitDef(unit.heroId) || {}).row;
-    let red = Math.min(0.84, (unit.effDmgRed || 0) + ((state.chargeOrderTimer > 0 && (uRowD === "front" || uRowD === "mid")) ? 0.25 : 0));
+    let red = Math.min(0.86, (unit.effDmgRed || 0) + ((state.chargeOrderTimer > 0 && (uRowD === "front" || uRowD === "mid")) ? 0.25 : 0) + (state.guardOrderTimer > 0 ? 0.30 : 0));
     let dmg = Math.max(3, Math.round(rawDmg * (1 - red)));
     unit.hitFlash = 0.14;
 
@@ -1762,7 +1775,6 @@
   // 🔥 武將放無雙時：周圍小兵立刻收到「散開軍令」向四周疾退，空出無雙割草大舞台！
   function scatterSoldiersAround(cx, cy, radius) {
     state.skillFx.push({ kind: "scatterWave", x: cx, y: cy, radius: radius || 180, life: 0.40, maxLife: 0.40 });
-    addFloatText(cx, cy - 134, "📣 軍令：小兵散開！", "#fff0a6", 13.5, true);
     for (const s of state.towers) {
       if (!s.isSoldier || s.respawnTimer > 0) continue;
       const dx = s.x - cx, dy = s.y - cy;
@@ -2877,6 +2889,7 @@
   }
 
   function calcEarlyBonus() {
+    if (state.gameMode === "B") return 0;
     if (state.phase !== "battle" || (!state.endlessMode && state.waveIdx >= state.stage.waves.length - 1) || state.spawnQueue.length > 4) return 0;
     const alive = state.enemies.filter(e => !e.dead).length;
     return alive > 0 ? Math.min(ECON.earlyMaxBonus, 20 + state.waveIdx * 3 + alive * 3) : 0;
@@ -2949,7 +2962,8 @@
         "snake","snake","snake","snake",
         "cat","cat","bat","bat","boar","boar"
       ];
-      for (const ot of openers) spawnEnemy(ot);
+      state.enemyTacticId = "three_way"; state.enemyTacticName = "三路齊攻";
+      openers.forEach((ot, idx) => spawnEnemy(ot, { tactic: "three_way", laneIdx: idx }));
       playSfx("wave");
       showToast("⚔️ 角鬥場開戰！開局兵對兵，集戰魂同步招武將！");
       updateHud();
@@ -3010,9 +3024,30 @@
     const maxShield = def.shield ? Math.round(def.shield * waveScale * hpMul * heldMul) : 0;
 
     let sx, sy, siegeTargetX = 400;
+    let laneX = 400, tacticRole = "center";
     if (state.gameMode === "B") {
-      sx = MODE_B_FIELD.minX + 36 + Math.random() * (MODE_B_FIELD.maxX - MODE_B_FIELD.minX - 72);
-      sy = MODE_B_FIELD.enemySpawnY + Math.random() * 44;
+      const tac = opts.tactic || state.enemyTacticId || "three_way";
+      const laneIdx = typeof opts.laneIdx === "number" ? opts.laneIdx : Math.floor(Math.random() * 3);
+      if (tac === "pincer") {
+        const goLeft = (laneIdx % 2 === 0);
+        laneX = goLeft ? (115 + Math.random() * 115) : (545 + Math.random() * 115);
+        tacticRole = goLeft ? "flankLeft" : "flankRight";
+      } else if (tac === "wedge") {
+        const isHeavy = (type === "boar" || type === "turtle" || isRival || def.boss);
+        if (isHeavy) { laneX = 335 + Math.random() * 130; tacticRole = "centerRam"; }
+        else { const goL = Math.random() < 0.5; laneX = goL ? (160 + Math.random() * 140) : (480 + Math.random() * 140); tacticRole = goL ? "flankLeft" : "flankRight"; }
+      } else if (tac === "dive_backline") {
+        const goLeft = (laneIdx % 2 === 0);
+        laneX = goLeft ? (96 + Math.random() * 75) : (590 + Math.random() * 75);
+        tacticRole = "backlineDiver";
+      } else {
+        // three_way: 左中右三路清楚分流！
+        const lanes = [148, 395, 608];
+        laneX = lanes[laneIdx % 3] + (Math.random() - 0.5) * 85;
+        tacticRole = laneIdx % 3 === 1 ? "centerRam" : (laneIdx % 3 === 0 ? "flankLeft" : "flankRight");
+      }
+      sx = Math.max(MODE_B_FIELD.minX + 24, Math.min(MODE_B_FIELD.maxX - 24, laneX));
+      sy = MODE_B_FIELD.enemySpawnY + Math.random() * 42;
       siegeTargetX = sx;
     } else {
       const p0 = state.stage.path[0];
@@ -3021,7 +3056,7 @@
 
     state.enemies.push({
       id: state.nextEntityId++,
-      type, isRival, isArenaBoss: !!opts.isArenaBoss, heldEquipId, bossAtkCount: 0, flankArcher: (type === 'wolf' || type === 'cat' || type === 'bat' || type === 'rival_lumeng' || type === 'rival_zhangliao') && Math.random() < 0.48,
+      type, isRival, isArenaBoss: !!opts.isArenaBoss, heldEquipId, bossAtkCount: 0, laneX, tacticRole, flankArcher: (tacticRole === 'backlineDiver') || ((type === 'wolf' || type === 'cat' || type === 'bat' || type === 'rival_lumeng' || type === 'rival_zhangliao') && Math.random() < 0.52),
       rivalAtkCd: 1.0, siegeTargetX, attackingCamp: false, atkCd: 0.6, x: sx, y: sy, wp: 1, facing: 1,
       hp: maxHp, maxHp, shield: maxShield, maxShield,
       speed: def.speed * (state.gameMode === "B" ? 0.74 : 1.0) * endlessSpdMul,
@@ -3200,6 +3235,27 @@
     modalOverlay.classList.remove("hidden");
   }
 
+  // 🛡️ 模式 B 第三軍令：固守護陣（重盾立刻回攔突破敵軍＋全軍減傷 30% 持續 4.5 秒！）
+  function triggerGuardOrderB() {
+    if (state.phase !== "battle" || state.guardOrderCd > 0) return;
+    state.guardOrderCd = ECON.orderGuardCd || 14;
+    state.guardOrderTimer = 4.5;
+    addRing(400, 780, 340, "#7df2b8", 5);
+    addFloatText(400, 620, "🛡️ 軍令：固守護陣！", "#8effca", 20, true);
+    playSfx("build");
+    // 擊退正在貼近我方弓手／長槍的突破敵人！
+    const backUnits = state.towers.filter(u => !u.isSidelineMonarch && ((getUnitDef(u.heroId) || {}).row === "back"));
+    for (const e of state.enemies) {
+      if (e.dead || e.spawnInvuln > 0) continue;
+      if (backUnits.some(b => Math.hypot(b.x - e.x, b.y - e.y) < 170)) {
+        knockbackEnemy(e, 55);
+        e.slowTimer = Math.max(e.slowTimer, 2.0); e.slowFactor = Math.max(e.slowFactor, 0.35);
+      }
+    }
+    showToast("🛡️ 【固守護陣】盾兵回防攔截＋全軍減傷 30%（4.5秒）！", "", true);
+    updateHud();
+  }
+
   function triggerDrum() { triggerLeftTacticBtn(); }
   function triggerFeast() { triggerRightTacticBtn(); }
 
@@ -3363,7 +3419,9 @@
     }
 
     const col = isCrit ? "#ffd859" : dmgType === "lightning" ? "#66d9ff" : dmgType === "true" ? "#ff5c6a" : "#fff9ec";
-    addFloatText(e.x, e.y - 46, (isCrit ? "暴 " : "") + Math.round(dmg), col, isCrit ? 17 : 13, isCrit);
+    if (isCrit || dmgType === "true" || state.gameMode === "A" || state.enemies.length <= 14) {
+      addFloatText(e.x, e.y - 46, (isCrit ? "暴 " : "") + Math.round(dmg), col, isCrit ? 17 : 13, isCrit);
+    }
     if (isCrit) { playSfx("crit"); state.skillFx.push({ kind: "critStar", x: e.x, y: e.y - 30, radius: 32, life: 0.20, maxLife: 0.20 }); }
     else if (!opts.silent) playSfx("hit");
 
@@ -3533,7 +3591,7 @@
     // 💰 銅錢入帳
     state.gold += goldReward;
     state.goldEarnedB += goldReward;
-    addFloatText(e.x, e.y - 28, `+💰${goldReward}`, "#ffdf6e", 12.5, false);
+    if (state.gameMode === "A" || def.boss || e.isRival || state.enemies.length <= 16) addFloatText(e.x, e.y - 28, `+💰${goldReward}`, "#ffdf6e", 12.5, false);
     addSparks(e.x, e.y - 26, def.boss ? "#ff8844" : "#f6c95b", def.boss ? 22 : 6);
 
     // 🍖 鮮肉掉落（永久存進主公倉庫！）
@@ -4246,6 +4304,8 @@
     if (state.chargeOrderTimer > 0) state.chargeOrderTimer = Math.max(0, state.chargeOrderTimer - step);
     if (state.volleyOrderCd > 0) state.volleyOrderCd = Math.max(0, state.volleyOrderCd - step);
     if (state.volleyOrderTimer > 0) state.volleyOrderTimer = Math.max(0, state.volleyOrderTimer - step);
+    if (state.guardOrderCd > 0) state.guardOrderCd = Math.max(0, state.guardOrderCd - step);
+    if (state.guardOrderTimer > 0) state.guardOrderTimer = Math.max(0, state.guardOrderTimer - step);
     if (state.fireOilCd > 0) state.fireOilCd = Math.max(0, state.fireOilCd - step);
     if (state.teamAtkBuffTimer > 0) state.teamAtkBuffTimer = Math.max(0, state.teamAtkBuffTimer - step);
     if (state.campHitFlash > 0) state.campHitFlash = Math.max(0, state.campHitFlash - dt);
@@ -4255,11 +4315,17 @@
     // 🎭 A / B 模式共通突發搞笑事件計時器
     if (state.funnyEvent) {
       state.funnyEvent.life -= dt;
-      if (state.funnyEvent.id === "delivery" && !state.funnyEvent.didImpact && state.funnyEvent.life < state.funnyEvent.maxLife * 0.55) {
-        state.funnyEvent.didImpact = true;
-        const fy = state.funnyEvent.y;
-        for (const e of state.enemies) if (!e.dead && Math.abs(e.y - fy) < 80) e.y -= 28;
-        for (const t of state.towers) if (!t.isSidelineMonarch && Math.abs(t.y - fy) < 80 && state.gameMode === "B") t.y = Math.min(MODE_B_FIELD.maxY, t.y + 26);
+      if (state.funnyEvent.id === "delivery") {
+        const fe = state.funnyEvent;
+        const pDel = 1 - fe.life / fe.maxLife;
+        if (!fe.didImpact && pDel > 0.25) {
+          fe.didImpact = true;
+          for (const e of state.enemies) if (!e.dead && Math.abs(e.y - fe.y) < 85) e.y = Math.max(MODE_B_FIELD.minY, e.y - 30);
+        }
+        if (!fe.didImpact2 && pDel > 0.72) {
+          fe.didImpact2 = true;
+          for (const e of state.enemies) if (!e.dead && Math.abs(e.y - (fe.y + 125)) < 85) e.y = Math.max(MODE_B_FIELD.minY, e.y - 30);
+        }
       }
       if (state.funnyEvent.life <= 0) state.funnyEvent = null;
     } else if (state.phase === "battle" && state.funnyEventsCount < 2 && (state.gameMode === "B" || state.waveIdx >= 1)) {
@@ -4297,11 +4363,17 @@
         state.arenaReinforceCd = state.arenaStep >= 3 ? 1.65 : 1.95;
         const trashPool = ["rat", "rat", "rat", "rat", "wolf", "wolf", "wolf", "snake", "snake", "bat", "cat"];
         const elitePool = ["boar", "turtle", "fox", "raccoon", "crow"];
+        // 每波隨機切換敵軍多路突破戰法（雙翼包抄 / 楔形強突 / 三路齊攻 / 影襲切後）！
+        if (ENEMY_TACTICS_B && ENEMY_TACTICS_B.length && Math.random() < 0.45) {
+          const pickT = ENEMY_TACTICS_B[Math.floor(Math.random() * ENEMY_TACTICS_B.length)];
+          state.enemyTacticId = pickT.id;
+          state.enemyTacticName = pickT.name;
+        }
         const packSz = Math.min(68 - state.enemies.length, 10 + state.arenaStep);
         for (let k = 0; k < packSz; k++) {
           const useElite = (k === 0 || (state.arenaStep >= 2 && k === 1)) && Math.random() < 0.72;
           const pool = useElite ? elitePool : trashPool;
-          spawnEnemy(pool[Math.floor(Math.random() * pool.length)]);
+          spawnEnemy(pool[Math.floor(Math.random() * pool.length)], { tactic: state.enemyTacticId, laneIdx: k });
         }
       }
 
@@ -4450,24 +4522,26 @@
 
       // 1b. 自動編組：小兵認領同兵種的存活武將當統帥，隨主將移動作戰！
       const rowLeaders = { front: [], mid: [], back: [] };
+      const allCombatLeaders = [];
       for (const h of state.towers) {
-        if (!h.isSoldier && !(h.respawnTimer > 0)) {
+        if (!h.isSoldier && !h.isSidelineMonarch && !(h.respawnTimer > 0)) {
           const r = HEROES[h.heroId].row;
           if (rowLeaders[r]) rowLeaders[r].push(h);
+          allCombatLeaders.push(h);
         }
       }
       const rowCounters = { front: 0, mid: 0, back: 0 };
       for (const s of state.towers) {
         if (!s.isSoldier) continue;
         const r = SOLDIERS[s.heroId].row;
-        const list = rowLeaders[r];
-        if (list && list.length > 0) {
-          const idx = rowCounters[r]++;
+        const list = (rowLeaders[r] && rowLeaders[r].length > 0) ? rowLeaders[r] : allCombatLeaders;
+        const idx = rowCounters[r]++;
+        if (list.length > 0) {
           s.leaderId = list[idx % list.length].id;
           s.squadSlot = Math.floor(idx / list.length);
         } else {
           s.leaderId = null;
-          s.squadSlot = rowCounters[r]++;
+          s.squadSlot = idx;
         }
       }
     }
@@ -4528,19 +4602,22 @@
           continue;
         }
 
-        // ---- v7.2 模式 B：小兵跟隨所屬武將 × 超遠弓手滿場風箏 × 衝鋒/齊射軍令執行！----
+        // ---- v7.3 模式 B 戰術協同 AI：盾攔突破 × 槍躲盾後 × 弓遠拉打絕不貼臉！----
         const uDef = getUnitDef(t.heroId);
         const isFront = uDef.row === "front";
         const isMid = uDef.row === "mid";
         const isBack = uDef.row === "back";
         const modSpdMul = state.monarchModTimer > 0 ? Math.max(0.65, 1 + state.monarchModSpd) : 1.0;
         const chargeSpdMul = (state.chargeOrderTimer > 0 && (isFront || isMid)) ? 1.65 : 1.0;
-        const moveSpd = (uDef.moveSpeed || 168) * spdBonusRelic * modSpdMul * chargeSpdMul;
+        const guardSpdMul = (state.guardOrderTimer > 0 && isFront) ? 1.45 : 1.0;
+        const moveSpd = (uDef.moveSpeed || 172) * spdBonusRelic * modSpdMul * chargeSpdMul * guardSpdMul;
         let vx = 0, vy = 0;
 
         const squadLeader = (t.isSoldier && t.leaderId)
           ? state.towers.find(x => x.id === t.leaderId && !x.isSidelineMonarch && !(x.respawnTimer > 0))
           : null;
+        const friendlyShields = state.towers.filter(u => !u.isSidelineMonarch && !(u.respawnTimer > 0) && ((getUnitDef(u.heroId) || {}).row === "front"));
+        const friendlyArchers = state.towers.filter(u => !u.isSidelineMonarch && !(u.respawnTimer > 0) && ((getUnitDef(u.heroId) || {}).row === "back"));
 
         if (t.scatterTimer > 0) {
           t.scatterTimer -= dt;
@@ -4548,12 +4625,13 @@
           const d = Math.hypot(dx, dy);
           if (d > 10) { vx = (dx / d) * moveSpd * 1.95; vy = (dy / d) * moveSpd * 1.95; }
         } else {
+          // 1. 尋找最佳目標（盾優先攔截突破最深／切後排的敵人！）
           let target = t.lockedEnemyId ? aliveEnemies.find(e => e.id === t.lockedEnemyId) : null;
           if (target) {
             const td = Math.hypot(target.x - t.x, target.y - t.y);
             const unseen = target.stealth && !target.revealed && !t.canSeeStealth;
             const badFly = isFront && (getEnemyDef(target.type) || {}).flying;
-            if (unseen || badFly || td > Math.max(t.effRange * 1.25, 300)) target = null;
+            if (unseen || badFly || td > Math.max(t.effRange * 1.30, 320)) target = null;
           }
           if (!target) {
             let bestScore = 1e9;
@@ -4562,74 +4640,97 @@
               if (isFront && (getEnemyDef(e.type) || {}).flying) continue;
               const d = Math.hypot(e.x - t.x, e.y - t.y);
               let sc = d;
-              if (squadLeader && Math.hypot(e.x - squadLeader.x, e.y - squadLeader.y) < 210) sc -= 140;
-              if (isFront && e.flankArcher) sc -= 160;
-              if (isBack && (getEnemyDef(e.type) || {}).flying) sc -= 140;
+              if (isFront) {
+                // 盾兵高度優先攔截往下衝太深或正在追我方弓手的敵軍！
+                if (e.y > 680) sc -= (e.y - 680) * 1.45;
+                if (e.flankArcher) sc -= 180;
+                if (state.guardOrderTimer > 0 && friendlyArchers.some(a => Math.hypot(a.x - e.x, a.y - e.y) < 220)) sc -= 320;
+              } else if (isBack && (getEnemyDef(e.type) || {}).flying) {
+                sc -= 150;
+              }
               if (sc < bestScore) { bestScore = sc; target = e; }
             }
             t.lockedEnemyId = target ? target.id : null;
           }
 
           if (isBack && aliveEnemies.length > 0) {
-            const kiteThresh = state.volleyOrderTimer > 0 ? 135 : 225;
-            let repX = 0, repY = 0, dangerCnt = 0;
+            // 🏹 遠程弓手／軍師：絕不貼臉！只要有敵人進入 255px 立刻全力拉打逃開，並優先拉到安全空地或盾後方！
+            const kiteThresh = state.volleyOrderTimer > 0 ? 185 : 255;
+            let repX = 0, repY = 0, dangerCnt = 0, nearestDist = 9999;
             for (const e of aliveEnemies) {
               const dx = t.x - e.x, dy = t.y - e.y;
               const d = Math.hypot(dx, dy) || 1;
+              if (d < nearestDist) nearestDist = d;
               if (d < kiteThresh) {
-                const w = (kiteThresh - d) / kiteThresh;
+                const w = Math.pow((kiteThresh - d) / kiteThresh, 1.15);
                 repX += (dx / d) * w; repY += (dy / d) * w; dangerCnt++;
               }
             }
             if (dangerCnt > 0) {
               const f = MODE_B_FIELD;
               const cx = (f.minX + f.maxX) / 2, cy = (f.minY + f.maxY) / 2;
-              const margin = 82;
+              const margin = 86;
               let wallX = 0, wallY = 0;
-              if (t.x < f.minX + margin) wallX += 1.3;
-              if (t.x > f.maxX - margin) wallX -= 1.3;
-              if (t.y < f.minY + margin) wallY += 1.3;
-              if (t.y > f.maxY - margin) wallY -= 1.3;
+              if (t.x < f.minX + margin) wallX += 1.45;
+              if (t.x > f.maxX - margin) wallX -= 1.45;
+              if (t.y < f.minY + margin) wallY += 1.45;
+              if (t.y > f.maxY - margin) wallY -= 1.45;
+              // 繞場切線避免被逼死角落
               const toCx = cx - t.x, toCy = cy - t.y;
               const cLen = Math.hypot(toCx, toCy) || 1;
               const tanX = (-toCy / cLen) * (t.kiteSpinDir || 1);
               const tanY = (toCx / cLen) * (t.kiteSpinDir || 1);
-              const kx = repX * 1.50 + wallX * 1.35 + tanX * 0.78;
-              const ky = repY * 1.50 + wallY * 1.35 + tanY * 0.78;
+              const kx = repX * 1.75 + wallX * 1.40 + tanX * 0.80;
+              const ky = repY * 1.75 + wallY * 1.40 + tanY * 0.80;
               const kl = Math.hypot(kx, ky) || 1;
-              vx = (kx / kl) * moveSpd * 1.22;
-              vy = (ky / kl) * moveSpd * 1.22;
-            } else if (squadLeader && Math.hypot(squadLeader.x - t.x, squadLeader.y - t.y) > 125) {
-              const ang = ((t.squadSlot || 0) - 0.5) * 1.2;
-              const gx = squadLeader.x + Math.cos(ang) * 58, gy = Math.min(MODE_B_FIELD.maxY - 14, squadLeader.y + 22);
-              const dx = gx - t.x, dy = gy - t.y, d = Math.hypot(dx, dy) || 1;
-              vx = (dx / d) * moveSpd * 0.92; vy = (dy / d) * moveSpd * 0.92;
+              vx = (kx / kl) * moveSpd * 1.24;
+              vy = (ky / kl) * moveSpd * 1.24;
             } else if (target) {
+              // 只有當距離超過 380px（安全遠距）才略微靠前，絕不主動往前衝貼臉！
               const dx = target.x - t.x, dy = target.y - t.y, dist = Math.hypot(dx, dy) || 1;
-              if (dist > t.effRange * 0.94) { vx = (dx / dist) * moveSpd; vy = (dy / dist) * moveSpd; }
+              if (dist > Math.min(390, t.effRange * 0.88) && nearestDist > 290) {
+                vx = (dx / dist) * moveSpd * 0.85;
+                vy = (dy / dist) * moveSpd * 0.85;
+              }
             }
-          } else if (isMid && target) {
-            const dx = target.x - t.x, dy = target.y - t.y, dist = Math.hypot(dx, dy) || 1;
-            const tooClose = state.chargeOrderTimer > 0 ? 75 : 122;
-            if (dist < tooClose) {
-              const tanX = (-dy / dist) * (t.kiteSpinDir || 1);
-              const tanY = (dx / dist) * (t.kiteSpinDir || 1);
-              const bx = -(dx / dist) * 0.85 + tanX * 0.62;
-              const by = -(dy / dist) * 0.85 + tanY * 0.62;
-              const bl = Math.hypot(bx, by) || 1;
-              vx = (bx / bl) * moveSpd; vy = (by / bl) * moveSpd;
-            } else if (squadLeader && Math.hypot(squadLeader.x - t.x, squadLeader.y - t.y) > 135 && dist > 165) {
-              const ldx = squadLeader.x - t.x, ldy = squadLeader.y - t.y, ld = Math.hypot(ldx, ldy) || 1;
-              vx = (ldx / ld) * moveSpd; vy = (ldy / ld) * moveSpd;
-            } else if (dist > 225) {
-              vx = (dx / dist) * moveSpd; vy = (dy / dist) * moveSpd;
+          } else if (isMid && aliveEnemies.length > 0) {
+            // ⚔️ 長槍兵／中排：主動找最近的友軍重盾「躲在盾背後 58px 處」隔盾偷戳！
+            let myShield = null, bestShD = 1e9;
+            for (const sh of friendlyShields) {
+              if (sh.id === t.id) continue;
+              const d = Math.hypot(sh.x - t.x, sh.y - t.y);
+              if (d < bestShD) { bestShD = d; myShield = sh; }
+            }
+            // 找離自己最近的敵人
+            let nearE = target, nearED = target ? Math.hypot(target.x - t.x, target.y - t.y) : 9999;
+            for (const e of aliveEnemies) {
+              const d = Math.hypot(e.x - t.x, e.y - t.y);
+              if (d < nearED) { nearED = d; nearE = e; }
+            }
+            if (myShield && nearE) {
+              // 計算「盾牌的正後方 60px」安全掩護點（從敵人 → 穿過盾牌 → 盾牌身後）
+              const ex = myShield.x - nearE.x, ey = myShield.y - nearE.y;
+              const el = Math.hypot(ex, ey) || 1;
+              const hideX = Math.max(MODE_B_FIELD.minX + 20, Math.min(MODE_B_FIELD.maxX - 20, myShield.x + (ex / el) * 62));
+              const hideY = Math.max(MODE_B_FIELD.minY + 20, Math.min(MODE_B_FIELD.maxY - 20, myShield.y + (ey / el) * 62));
+              const hdx = hideX - t.x, hdy = hideY - t.y, hd = Math.hypot(hdx, hdy);
+              if (nearED < 76 && hd > 16) {
+                // 敵人貼到槍兵臉上：立刻閃回盾牌後面！
+                vx = (hdx / hd) * moveSpd * 1.15; vy = (hdy / hd) * moveSpd * 1.15;
+              } else if (hd > 34) {
+                // 穩穩貼在盾牌背後 55~70px 隔盾輸出！
+                vx = (hdx / hd) * moveSpd; vy = (hdy / hd) * moveSpd;
+              }
+            } else if (nearE) {
+              const dx = nearE.x - t.x, dy = nearE.y - t.y, dist = Math.hypot(dx, dy) || 1;
+              if (dist < 82) { vx = -(dx / dist) * moveSpd; vy = -(dy / dist) * moveSpd; }
+              else if (dist > t.effRange * 0.90) { vx = (dx / dist) * moveSpd; vy = (dy / dist) * moveSpd; }
             }
           } else if (isFront && target) {
+            // 🛡️ 重盾／前排：全力衝去卡位攔截突破敵軍！
             const dx = target.x - t.x, dy = target.y - t.y, dist = Math.hypot(dx, dy) || 1;
-            if (squadLeader && t.blockingCount === 0 && Math.hypot(squadLeader.x - t.x, squadLeader.y - t.y) > 145 && dist > 95) {
-              const ldx = squadLeader.x - t.x, ldy = squadLeader.y - t.y, ld = Math.hypot(ldx, ldy) || 1;
-              vx = (ldx / ld) * moveSpd; vy = (ldy / ld) * moveSpd;
-            } else if (t.blockingCount === 0 && dist > 48) {
+            const shouldMove = (t.blockingCount === 0 && dist > 44) || (state.guardOrderTimer > 0 && dist > 44);
+            if (shouldMove) {
               vx = (dx / dist) * moveSpd; vy = (dy / dist) * moveSpd;
             }
           } else if (!target) {
@@ -4639,7 +4740,7 @@
               fx = squadLeader.x + Math.sin(offA) * 56;
               fy = squadLeader.y + (isFront ? -20 : 24);
             } else {
-              const baseY = isFront ? 745 : (isMid ? 835 : 925);
+              const baseY = isFront ? 730 : (isMid ? 810 : 920);
               fx = Math.max(MODE_B_FIELD.minX + 36, Math.min(MODE_B_FIELD.maxX - 36, 400 + (t.homeOffX || 0)));
               fy = Math.max(MODE_B_FIELD.minY + 30, Math.min(MODE_B_FIELD.maxY - 22, baseY + (t.homeOffY || 0) * 0.35));
             }
@@ -4810,7 +4911,7 @@
       const def = (getEnemyDef(e.type) || {});
 
       if (state.gameMode === "B") {
-        // v6.0 模式 B：純粹軍團互砍（無據點！小兵與王全部追殺我方戰鬥單位，刺客會繞後追弓手！）
+        // v7.3 模式 B：敵軍多路戰法突破（分路進攻＋繞過滿載盾兵切弓手＋同類防擠團！）
         e.attackingCamp = false;
         const bw = def.blockWeight || 1;
         const chituSpd = (e.heldEquipId === "eq_m_chitu") ? 1.25 : 1.0;
@@ -4820,14 +4921,34 @@
         const aliveAllies = state.towers.filter(t => !t.isSidelineMonarch && !(t.respawnTimer > 0) && !t.ultDash);
         if (aliveAllies.length === 0) continue;
 
-        let targetUnit = null, bestPri = 1e9;
-        for (const t of aliveAllies) {
-          const d = Math.hypot(t.x - e.x, t.y - e.y);
-          const uRow = (getUnitDef(t.heroId) || {}).row;
-          let pri = d;
-          if (e.flankArcher && uRow === "back") pri -= 210; // 突襲兵專咬我方弓手，逼弓手滿場跑！
-          else if (!def.flying && uRow === "front" && d < 120 && (t.blockingCount + bw <= (t.effBlock || 4))) pri -= 90;
-          if (pri < bestPri) { bestPri = pri; targetUnit = t; }
+        // 1. 檢查是否被我方「還有空位的前排盾兵」攔截住（盾努力阻止突破！）
+        let interceptShield = null;
+        if (!def.flying && !isRangedEnemy) {
+          let bestShD = 98;
+          for (const t of aliveAllies) {
+            const uRow = (getUnitDef(t.heroId) || {}).row;
+            if (uRow !== "front") continue;
+            const d = Math.hypot(t.x - e.x, t.y - e.y);
+            if (d < bestShD && (t.blockingCount + bw <= (t.effBlock || 6))) {
+              bestShD = d; interceptShield = t;
+            }
+          }
+        }
+
+        let targetUnit = interceptShield;
+        if (!targetUnit) {
+          let bestPri = 1e9;
+          for (const t of aliveAllies) {
+            const d = Math.hypot(t.x - e.x, t.y - e.y);
+            const uRow = (getUnitDef(t.heroId) || {}).row;
+            let pri = d;
+            if (e.flankArcher && uRow === "back") pri -= 260;
+            else if (e.tacticRole === "flankLeft" || e.tacticRole === "flankRight") {
+              if (uRow === "back") pri -= 160;
+              else if (uRow === "mid") pri -= 80;
+            }
+            if (pri < bestPri) { bestPri = pri; targetUnit = t; }
+          }
         }
 
         if (targetUnit) {
@@ -4858,9 +4979,46 @@
               }
             }
           } else {
+            // 多路突破導航：前半段沿指定路線（左翼／右翼／中路）拉開陣形，繞過滿載盾兵往後排突破！
+            let goalX = targetUnit.x, goalY = targetUnit.y;
+            if (!interceptShield && e.y < 690 && (e.tacticRole === "flankLeft" || e.tacticRole === "flankRight" || e.tacticRole === "backlineDiver")) {
+              goalX = e.laneX || goalX;
+              goalY = Math.min(targetUnit.y, e.y + 130);
+            }
+            let mx = goalX - e.x, my = goalY - e.y;
+            const ml = Math.hypot(mx, my) || 1;
+            mx /= ml; my /= ml;
+
+            // 繞過已被其他敵人卡滿的前排盾兵，主動嘗試兩翼突破！
+            if (!interceptShield && !def.flying) {
+              for (const t of aliveAllies) {
+                if ((getUnitDef(t.heroId) || {}).row !== "front") continue;
+                if (t.blockingCount < (t.effBlock || 6)) continue;
+                const sx = e.x - t.x, sy = e.y - t.y, sd = Math.hypot(sx, sy);
+                if (sd > 1 && sd < 92) {
+                  const sideDir = (e.x < t.x) ? -1 : 1;
+                  mx += sideDir * 0.85;
+                  my += 0.35;
+                }
+              }
+            }
+
+            // 敵軍同類 38px 柔和散開（徹底告別 20 隻怪疊成一坨！）
+            let sepX = 0, sepY = 0;
+            for (const oe of state.enemies) {
+              if (oe.id === e.id || oe.dead) continue;
+              const ox = e.x - oe.x, oy = e.y - oe.y;
+              const od = Math.hypot(ox, oy);
+              if (od > 0.1 && od < 38) {
+                const w = (38 - od) / 38;
+                sepX += (ox / od) * w; sepY += (oy / od) * w;
+              }
+            }
+            const fx = mx + sepX * 0.85, fy = my + sepY * 0.85;
+            const fl = Math.hypot(fx, fy) || 1;
             const move = spd * chituSpd * step;
-            e.x = Math.max(MODE_B_FIELD.minX, Math.min(MODE_B_FIELD.maxX, e.x + (dx / dist) * move));
-            e.y = Math.max(MODE_B_FIELD.minY, Math.min(MODE_B_FIELD.maxY, e.y + (dy / dist) * move));
+            e.x = Math.max(MODE_B_FIELD.minX, Math.min(MODE_B_FIELD.maxX, e.x + (fx / fl) * move));
+            e.y = Math.max(MODE_B_FIELD.minY, Math.min(MODE_B_FIELD.maxY, e.y + (fy / fl) * move));
             e.progress += move;
           }
         }
@@ -5231,7 +5389,7 @@
       state.lastHudHp = dispHp;
     }
 
-    document.getElementById("valWave").textContent = state.gameMode === "B" ? (state.arenaBossSpawned ? "👑5/5" : `階段${(state.arenaStep || 0) + 1}/5`) : (state.endlessMode ? `♾️${state.waveIdx + 1}` : `${state.waveIdx + 1}/${state.stage.waves.length}`);
+    document.getElementById("valWave").textContent = state.gameMode === "B" ? (state.arenaBossSpawned ? "👑5/5" : `${(state.arenaStep || 0) + 1}/5`) : (state.endlessMode ? `♾️${state.waveIdx + 1}` : `${state.waveIdx + 1}/${state.stage.waves.length}`);
     const scEl = document.getElementById("valScore");
     if (scEl) scEl.textContent = Math.round(state.score || 0).toLocaleString();
 
@@ -5334,8 +5492,14 @@
     if (state.phase === "prep") {
       btnWave.disabled = false; btnWave.className = "actBtn start";
       wMain.textContent = state.gameMode === "B" ? "⚔️ 角鬥開戰" : `⚔️ 第 ${state.waveIdx + 1} 波`;
-      if (state.autoWave && state.autoWaveTimer > 0) { wSub.textContent = `🔁 ${state.autoWaveTimer.toFixed(1)}s 自動開戰`; wSub.classList.remove("hidden"); }
+      if (state.autoWave && state.autoWaveTimer > 0 && state.gameMode === "A") { wSub.textContent = `🔁 ${state.autoWaveTimer.toFixed(1)}s 自動開戰`; wSub.classList.remove("hidden"); }
       else wSub.classList.add("hidden");
+    } else if (state.gameMode === "B") {
+      btnWave.className = "actBtn guardBtn";
+      wSub.classList.remove("hidden");
+      if (state.guardOrderTimer > 0) { btnWave.disabled = true; wMain.textContent = `🛡️ ${state.guardOrderTimer.toFixed(1)}s`; wSub.textContent = "盾陣護衛中"; }
+      else if (state.guardOrderCd > 0) { btnWave.disabled = true; wMain.textContent = `🛡️ ${Math.ceil(state.guardOrderCd)}s`; wSub.textContent = "護陣冷卻"; }
+      else { btnWave.disabled = false; wMain.textContent = "🛡️ 固守護陣"; wSub.textContent = "盾回防+減傷"; }
     } else if (earlyBonus > 0) {
       btnWave.disabled = false; btnWave.className = "actBtn early";
       wMain.textContent = `⚡ 提前第 ${state.waveIdx + 2} 波`;
@@ -5454,10 +5618,11 @@
 
       const recBtn = document.getElementById("bRec_" + s.id);
       if (recBtn) recBtn.disabled = !canBuy;
+      const sShort = s.id === "soldier_shield" ? "盾" : (s.id === "soldier_spear" ? "槍" : "弓");
       const nEl = document.getElementById("bRecName_" + s.id);
-      if (nEl) nEl.textContent = `出2${s.shortName[0]} (${aliveCnt})`;
+      if (nEl) nEl.textContent = `${sShort}×2(${aliveCnt})`;
       const sEl = document.getElementById("bRecSub_" + s.id);
-      if (sEl) sEl.textContent = `💰${pCost}·${lv}階`;
+      if (sEl) sEl.textContent = `💰${pCost}`;
       const upBtn = document.getElementById("bUp_" + s.id);
       if (upBtn) {
         upBtn.disabled = !canUp;
@@ -5485,7 +5650,7 @@
       } else if (isDead) {
         cls += " deadB"; subTxt = "💀待救";
       } else if (everHeroes >= ECON.maxCombatHeroesB) {
-        cls += " locked"; subTxt = "滿4將";
+        cls += " locked"; subTxt = "全出陣";
       } else if (canSummonMore) {
         if (state.gold >= h.cost) { cls += " canSummon"; subTxt = `✨💰${h.cost}`; }
         else { cls += " needGold"; subTxt = `💰${h.cost}`; }
@@ -6914,6 +7079,7 @@
   document.getElementById("btnFeast").onclick = triggerFeast;
   document.getElementById("btnNextWave").onclick = () => {
     if (state.phase === "prep") launchWave(false);
+    else if (state.gameMode === "B") triggerGuardOrderB();
     else if (calcEarlyBonus() > 0) launchWave(true);
   };
 

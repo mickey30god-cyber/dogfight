@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.2 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v7.3 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -124,7 +124,7 @@ window.TD_ART = (function () {
     return out;
   }
 
-  const IMG_CACHE_VER = "720";
+  const IMG_CACHE_VER = "730";
   const IDB_NAME = "dogGuanyu_artCache_v1";
   const IDB_STORE = "blobs";
   const MAX_CONCURRENT = 6;
@@ -621,6 +621,8 @@ window.TD_ART = (function () {
     if (state.cutIn && state.cutIn.life > 0) {
       drawCutInBanner(ctx, state.cutIn, viewW, viewH);
     }
+    // 10.5 戰場角色實景對話氣泡（螢幕空間渲染：清晰大字、直接浮在君主旁邊／外送狗仔頭上、絕不壓頂欄！）
+    drawOnMapSpeechBubbles(ctx, state, cam, viewW, viewH, time);
     if (state.funnyEvent && state.funnyEvent.life > 0) {
       drawFunnyEventScreen(ctx, state.funnyEvent, viewW, viewH, time);
     }
@@ -743,14 +745,17 @@ window.TD_ART = (function () {
     ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.moveTo(rx + 28, midY); ctx.lineTo(rx + rw - 28, midY); ctx.stroke();
 
-    // 上方敵軍出征帥旗
-    ctx.fillStyle = "rgba(156, 28, 24, 0.90)";
-    roundRect(ctx, 344, ry - 13, 112, 24, 12); ctx.fill();
+    // 上方敵軍出征帥旗（同步顯示階段＋敵方當前戰法！）
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    const phaseNames = ["① 先鋒割草", "② 敵將突擊", "③ 中軍大戰", "④ 雙將圍攻", "👑 魔王決戰"];
+    const pName = phaseNames[Math.min(4, state.arenaStep || 0)] || "⚔️ 敵軍壓境";
+    const tacName = state.enemyTacticName ? ` · ${state.enemyTacticName}` : "";
+    const bossTag = pName + tacName;
+    const tagW = Math.max(126, bossTag.length * 12 + 24);
+    ctx.fillStyle = "rgba(156, 28, 24, 0.92)";
+    roundRect(ctx, 400 - tagW / 2, ry - 13, tagW, 24, 12); ctx.fill();
     ctx.strokeStyle = "#ffd878"; ctx.lineWidth = 1.8; ctx.stroke();
     ctx.fillStyle = "#fff6de"; ctx.font = "900 11.5px sans-serif";
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    const phaseNames = ["① 先鋒割草", "② 敵將突擊", "③ 中軍大戰", "④ 雙將圍攻", "👑 持寶魔王決戰"];
-    const bossTag = phaseNames[Math.min(4, state.arenaStep || 0)] || "⚔️ 敵軍壓境";
     ctx.fillText(bossTag, 400, ry - 1);
 
     // 下方我軍戰區標牌（顯示「全滅即敗・自由閃避拉打」，徹底無據點血條！）
@@ -2259,34 +2264,50 @@ window.TD_ART = (function () {
     ctx.restore();
   }
 
-  // 🎭 v7.0 A / B 模式突發搞笑事件實體水墨道具演出！
+  // 🎭 v7.3 A / B 模式突發搞笑事件實體水墨道具演出（外送狗仔滿場亂跑＋螢幕空間清晰頭頂氣泡！）
+  function getDeliveryPos(fe, time) {
+    const p = Math.max(0, Math.min(1, 1 - fe.life / fe.maxLife));
+    // 來回折返跑兩趟：前半段從左飆向右，後半段急轉彎往左斜切回跑，超有喜感！
+    let sx, sy, dir;
+    if (p < 0.50) {
+      const k = p / 0.50;
+      sx = -75 + k * (MAP_W + 150);
+      sy = (fe.y || 620) + Math.sin(k * Math.PI * 2.5) * 75;
+      dir = 1;
+    } else {
+      const k = (p - 0.50) / 0.50;
+      sx = (MAP_W + 75) - k * (MAP_W + 150);
+      sy = (fe.y || 620) + 125 + Math.sin(k * Math.PI * 2.5) * 65;
+      dir = -1;
+    }
+    return { x: sx, y: sy, dir };
+  }
+
   function drawFunnyEventWorld(ctx, fe, state, time) {
-    const p = 1 - fe.life / fe.maxLife;
     ctx.save();
     if (fe.id === "delivery") {
-      const sx = -95 + p * (MAP_W + 210);
-      const sy = fe.y || 660;
-      const bounce = Math.sin(time * 28) * 3.5;
+      const pos = getDeliveryPos(fe, time);
+      const bounce = Math.sin(time * 30) * 4;
+      fe.curX = pos.x; fe.curY = pos.y;
       ctx.fillStyle = "rgba(18, 22, 18, 0.36)";
-      ctx.beginPath(); ctx.ellipse(sx, sy + 28, 44, 14, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(pos.x, pos.y + 30, 46, 14, 0, 0, Math.PI * 2); ctx.fill();
       const dSp = spriteCache["event_delivery"];
+      ctx.save();
+      ctx.translate(pos.x, pos.y + bounce);
+      if (pos.dir < 0) ctx.scale(-1, 1);
       if (dSp && dSp.ready && dSp.img) {
-        ctx.drawImage(dSp.img, sx - 58, sy - 66 + bounce, 116, 116);
+        ctx.drawImage(dSp.img, -64, -72, 128, 128);
       } else {
-        ctx.font = "44px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.save(); ctx.translate(sx, sy + bounce); ctx.scale(-1, 1); ctx.fillText("🛵", 0, 0); ctx.restore();
+        ctx.font = "48px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.scale(-1, 1); ctx.fillText("🛵", 0, 0);
       }
-      ctx.fillStyle = "rgba(255, 250, 232, 0.96)";
-      roundRect(ctx, sx - 96, sy - 86, 192, 24, 10); ctx.fill();
-      ctx.strokeStyle = "#d94b2b"; ctx.lineWidth = 2; ctx.stroke();
-      ctx.fillStyle = "#1e241d"; ctx.font = "900 11px sans-serif";
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText("水煮雞胸肉誰點的?! 借過!", sx, sy - 74);
+      ctx.restore();
     } else if (fe.id === "blow_dryer") {
       const drSp = spriteCache["event_dryer"];
+      fe.curX = 115; fe.curY = 640;
       if (drSp && drSp.ready && drSp.img) {
         const vib = Math.sin(time * 40) * 3;
-        ctx.drawImage(drSp.img, 14 + vib, 575, 138, 138);
+        ctx.drawImage(drSp.img, 14 + vib, 575, 142, 142);
       }
       ctx.strokeStyle = "rgba(255, 240, 210, 0.58)";
       ctx.lineWidth = 3;
@@ -2297,17 +2318,18 @@ window.TD_ART = (function () {
       }
     } else if (fe.id === "giant_bone") {
       const bx = fe.x || 400, by = fe.y || 665;
+      fe.curX = bx; fe.curY = by;
       const bob = Math.sin(time * 8) * 4;
       drawGlow(ctx, bx, by, 62, "#ffe680", 0.58);
       const bSp = spriteCache["event_bone"];
       if (bSp && bSp.ready && bSp.img) {
-        ctx.drawImage(bSp.img, bx - 46, by - 46 + bob, 92, 92);
+        ctx.drawImage(bSp.img, bx - 48, by - 48 + bob, 96, 96);
       } else {
-        ctx.font = "40px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.font = "42px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText("🦴", bx, by + bob);
       }
       ctx.font = "18px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText("💕", bx + Math.sin(time * 5) * 26, by - 44 - ((time * 24) % 18));
+      ctx.fillText("💕", bx + Math.sin(time * 5) * 26, by - 46 - ((time * 24) % 18));
     } else if (fe.id === "sudden_rain") {
       ctx.strokeStyle = "rgba(150, 215, 255, 0.52)";
       ctx.lineWidth = 1.8;
@@ -2326,55 +2348,176 @@ window.TD_ART = (function () {
       const blink = Math.sin(time * 14) > 0;
       const cSp = spriteCache["event_camera"];
       if (cSp && cSp.ready && cSp.img) {
-        ctx.drawImage(cSp.img, viewW - 76, 82, 62, 62);
+        ctx.drawImage(cSp.img, viewW - 72, 92, 56, 56);
       }
       ctx.fillStyle = "rgba(18, 22, 18, 0.88)";
-      roundRect(ctx, viewW - 156, 52, 144, 26, 13); ctx.fill();
+      roundRect(ctx, viewW - 156, 58, 144, 26, 13); ctx.fill();
       ctx.strokeStyle = "#ff4d5a"; ctx.lineWidth = 1.6; ctx.stroke();
       ctx.fillStyle = blink ? "#ff3344" : "#88222a";
-      ctx.beginPath(); ctx.arc(viewW - 142, 65, 5, 0, Math.PI * 2); ctx.fill();
-      ctx.fillStyle = "#ffffff"; ctx.font = "900 11px sans-serif";
+      ctx.beginPath(); ctx.arc(viewW - 142, 71, 5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ffffff"; ctx.font = "900 11.5px sans-serif";
       ctx.textAlign = "left"; ctx.textBaseline = "middle";
-      ctx.fillText("REC 主公偷看中", viewW - 131, 65);
+      ctx.fillText("REC 主公偷看中", viewW - 131, 71);
       ctx.restore();
     }
   }
 
-  // 🔥 v7.1 模式 B 無雙連斬 COMBO 視覺計數器（連斬越高火焰越狂！）
+  // 💬 螢幕空間實景對話氣泡渲染器（清晰 13px 大字・自動換行・絕不裁出畫面邊界！）
+  function drawComicBubble(ctx, ax, ay, line1, line2, style, align, viewW) {
+    ctx.save();
+    ctx.font = "900 13px sans-serif";
+    const maxW = Math.min(238, viewW - 24);
+    const padX = 11, padY = 8;
+    const innerMax = maxW - padX * 2;
+    const wrapLine = (txt) => {
+      const out = [];
+      let cur = "";
+      for (const ch of String(txt || "")) {
+        if (ctx.measureText(cur + ch).width > innerMax && cur) { out.push(cur); cur = ch; }
+        else cur += ch;
+      }
+      if (cur) out.push(cur);
+      return out;
+    };
+    const l1 = wrapLine(line1);
+    ctx.font = "800 11.5px sans-serif";
+    const l2 = line2 ? wrapLine(line2) : [];
+
+    let bw = 80;
+    ctx.font = "900 13px sans-serif";
+    for (const s of l1) bw = Math.max(bw, ctx.measureText(s).width + padX * 2);
+    ctx.font = "800 11.5px sans-serif";
+    for (const s of l2) bw = Math.max(bw, ctx.measureText(s).width + padX * 2);
+    bw = Math.min(maxW, Math.ceil(bw));
+
+    const bh = padY * 2 + l1.length * 17 + (l2.length ? (4 + l2.length * 15) : 0);
+    let bx, by;
+    if (align === "leftOf") {
+      bx = ax - bw - 14;
+      by = ay - bh / 2;
+    } else {
+      bx = ax - bw / 2;
+      by = ay - bh - 12;
+    }
+    bx = Math.max(8, Math.min(viewW - bw - 8, bx));
+    by = Math.max(50, by);
+
+    const isBad = style === "bad";
+    const isEvent = style === "event";
+    ctx.fillStyle = isBad ? "rgba(138, 22, 42, 0.94)" : (isEvent ? "rgba(42, 20, 68, 0.94)" : "rgba(18, 56, 40, 0.94)");
+    ctx.strokeStyle = isBad ? "#ff9eb0" : (isEvent ? "#ffe066" : "#ffe47a");
+    ctx.lineWidth = 2;
+    roundRect(ctx, bx, by, bw, bh, 12);
+    ctx.fill();
+    ctx.stroke();
+
+    // 對話小尾巴指向說話者！
+    ctx.fillStyle = isBad ? "rgba(138, 22, 42, 0.94)" : (isEvent ? "rgba(42, 20, 68, 0.94)" : "rgba(18, 56, 40, 0.94)");
+    ctx.beginPath();
+    if (align === "leftOf") {
+      const ty = Math.max(by + 12, Math.min(by + bh - 12, ay));
+      ctx.moveTo(bx + bw - 1, ty - 6);
+      ctx.lineTo(bx + bw + 9, ty);
+      ctx.lineTo(bx + bw - 1, ty + 6);
+    } else {
+      const tx = Math.max(bx + 14, Math.min(bx + bw - 14, ax));
+      ctx.moveTo(tx - 6, by + bh - 1);
+      ctx.lineTo(tx, by + bh + 8);
+      ctx.lineTo(tx + 6, by + bh - 1);
+    }
+    ctx.closePath(); ctx.fill();
+
+    ctx.textAlign = "left"; ctx.textBaseline = "top";
+    let cy = by + padY;
+    ctx.font = "900 13px sans-serif";
+    ctx.fillStyle = "#fffdf2";
+    for (const s of l1) { ctx.fillText(s, bx + padX, cy); cy += 17; }
+    if (l2.length) {
+      cy += 3;
+      ctx.font = "800 11.5px sans-serif";
+      ctx.fillStyle = isBad ? "#ffd4dc" : "#ffe680";
+      for (const s of l2) { ctx.fillText(s, bx + padX, cy); cy += 15; }
+    }
+    ctx.restore();
+  }
+
+  function drawOnMapSpeechBubbles(ctx, state, cam, viewW, viewH, time) {
+    const w2s = (wx, wy) => ({ x: wx * cam.scale + cam.x, y: wy * cam.scale + cam.y });
+
+    // 1. 👑 君主督戰語錄：直接浮在右側帥座君主旁邊（往左展開，絕不遮中路！）
+    const sideM = state.towers.find(t => !t.isSoldier && t.isSidelineMonarch && t.speechBubble && t.speechTimer > 0);
+    if (sideM) {
+      const pt = w2s(sideM.x - 16, sideM.y - 46);
+      const hName = (HEROES[sideM.heroId] || HEROES.liubei).name;
+      drawComicBubble(ctx, pt.x, pt.y, `${hName}：「${sideM.speechBubble}」`, sideM.speechEffect || "", sideM.speechIsBad ? "bad" : "good", "leftOf", viewW);
+    }
+
+    // 2. 🎭 突發搞笑事件：對話直接浮在外送狗仔／吹風機／骨頭／說話武將頭上！
+    const fe = state.funnyEvent && state.funnyEvent.life > 0 ? state.funnyEvent : null;
+    if (fe) {
+      let wx = fe.curX || fe.x || 400;
+      let wy = (fe.curY || fe.y || 620) - 68;
+      if (fe.id === "delivery") {
+        const pt = w2s(wx, wy - 12);
+        drawComicBubble(ctx, pt.x, pt.y, "🛵「水煮雞胸肉誰點的?! 借過!」", "外送狗仔亂入戰場", "event", "center", viewW);
+      } else if (fe.id === "blow_dryer") {
+        const pt = w2s(145, 575);
+        drawComicBubble(ctx, pt.x, pt.y, "💨「誰把吹風機開最強?!」", "長毛犬將全部炸毛！", "event", "center", viewW);
+      } else if (fe.id === "giant_bone") {
+        const pt = w2s(wx, wy + 12);
+        drawComicBubble(ctx, pt.x, pt.y, "🦴「好香的大骨頭!!」", "貪吃狗狗分心發呆中", "event", "center", viewW);
+      } else if (fe.id === "sudden_rain") {
+        const spk = state.towers.find(t => t.heroId === "zhouyu" || t.heroId === "zhuge") || state.towers[0];
+        const pt = spk ? w2s(spk.x, spk.y - 76) : { x: viewW / 2, y: 120 };
+        drawComicBubble(ctx, pt.x, pt.y, "🌧️「不是吧我剛點的火！」", "諸葛亮：這次真不是我借的風", "event", "center", viewW);
+      } else if (fe.id === "hoa_mute") {
+        const spk = state.towers.find(t => !t.isSoldier && !t.isSidelineMonarch) || state.towers[0];
+        const pt = spk ? w2s(spk.x, spk.y - 78) : { x: viewW / 2, y: 120 };
+        drawComicBubble(ctx, pt.x, pt.y, "🤫 管委會廣播：狗叫太大聲！", "全場強制小聲砍 5 秒", "event", "center", viewW);
+      } else if (fe.id === "poach_hr") {
+        const spk = state.towers.find(t => t.id === fe.targetHeroId) || state.towers.find(t => !t.isSoldier && !t.isSidelineMonarch);
+        const pt = spk ? w2s(spk.x, spk.y - 78) : { x: viewW / 2, y: 120 };
+        drawComicBubble(ctx, pt.x, pt.y, "💼 敵國HR：「年薪翻倍跳槽嗎？」", "我將怒吼拒絕！怒氣+22%", "event", "center", viewW);
+      } else if (fe.id === "pet_cam") {
+        drawComicBubble(ctx, viewW - 86, 178, "📸 主公監視器偷看中…", "全場敵我立正裝乖 1.6s", "event", "center", viewW);
+      }
+    }
+  }
+
+  // 🔥 v7.3 模式 B 無雙連斬 COMBO（右上角緊湊顯示，絕不跟左上提示或戰場氣泡重疊！）
   function drawComboHud(ctx, state, viewW, time) {
     const cnt = state.comboCount || 0;
     const pct = Math.max(0, Math.min(1, (state.comboTimer || 0) / 3.8));
-    const pop = Math.max(0, (state.comboPop || 0)) * 0.28;
-    const tierCol = cnt >= 150 ? "#ff3b5c" : (cnt >= 80 ? "#ff8822" : (cnt >= 30 ? "#ffe066" : "#8ceeff"));
-    const tierTxt = cnt >= 150 ? "🔥萬夫莫敵 攻+35% 怒+40%" : (cnt >= 80 ? "⚡無雙狂潮 攻+25% 怒+25%" : (cnt >= 30 ? "⚔️割草連斬 攻+15%" : "⚔️連斬加速中"));
+    const pop = Math.max(0, (state.comboPop || 0)) * 0.22;
+    const tierCol = cnt >= 150 ? "#ff4764" : (cnt >= 80 ? "#ff922b" : (cnt >= 30 ? "#ffe066" : "#8ceeff"));
+    const tierTxt = cnt >= 150 ? "🔥萬夫莫敵 +35%攻" : (cnt >= 80 ? "⚡無雙狂潮 +25%攻" : (cnt >= 30 ? "⚔️割草 +15%攻" : "⚔️連斬加速"));
 
     ctx.save();
-    const x = viewW - 14, y = 66;
+    const x = viewW - 10, y = 58;
     ctx.translate(x, y);
     ctx.scale(1 + pop, 1 + pop);
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
 
-    ctx.font = "900 28px sans-serif";
-    ctx.lineWidth = 5;
+    ctx.font = "900 22px sans-serif";
+    ctx.lineWidth = 4.5;
     ctx.lineJoin = "round";
     ctx.strokeStyle = "rgba(18, 12, 8, 0.92)";
     ctx.strokeText(`${cnt} 連斬`, 0, 0);
     ctx.fillStyle = tierCol;
     ctx.fillText(`${cnt} 連斬`, 0, 0);
 
-    ctx.font = "900 10.5px sans-serif";
+    ctx.font = "900 10px sans-serif";
     ctx.lineWidth = 3;
-    ctx.strokeText(tierTxt, 0, 20);
+    ctx.strokeText(tierTxt, 0, 17);
     ctx.fillStyle = "#fff8dc";
-    ctx.fillText(tierTxt, 0, 20);
+    ctx.fillText(tierTxt, 0, 17);
 
-    // 連斬倒數細條
-    const bw = 96;
+    const bw = 82;
     ctx.fillStyle = "rgba(18, 22, 18, 0.72)";
-    ctx.fillRect(-bw, 29, bw, 4);
+    ctx.fillRect(-bw, 25, bw, 3.5);
     ctx.fillStyle = tierCol;
-    ctx.fillRect(-bw * pct, 29, bw * pct, 4);
+    ctx.fillRect(-bw * pct, 25, bw * pct, 3.5);
     ctx.restore();
   }
 

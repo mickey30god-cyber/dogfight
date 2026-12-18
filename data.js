@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.2 — 軍令系統 × 四大職責分家 × 獨立通知大字體 × 低掉率高威無雙
+   犬關羽：墨影塔防 v7.3 — 零重疊戰場氣泡 × 6將全開 × 盾槍弓協同AI × 敵軍多路戰法
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -31,16 +31,17 @@ window.TD_DATA = (function () {
     adjDist: 195,
     moveCostBattle: 15,
     autoWaveDelay: 1.8,
-    maxCombatHeroesB: 4,
-    baseSoldierPairsB: 4,
-    heroUnlockMight: [28, 72, 130, 200],
+    maxCombatHeroesB: 6,
+    baseSoldierPairsB: 3,
+    heroUnlockMight: [22, 54, 92, 138, 192, 255],
     initModeASlots: 3,
     maxModeASlots: 7,
     modeASlotCosts: [0, 0, 0, 110, 175, 250, 340],
     fireOilCost: 65,
     fireOilCd: 14,
     orderChargeCd: 16,
-    orderVolleyCd: 16
+    orderVolleyCd: 16,
+    orderGuardCd: 14
   };
 
   const EXP_TABLE = [0, 80, 175, 305, 470, 680, 940, 1260, 1650, 2150, 999999];
@@ -426,9 +427,9 @@ window.TD_DATA = (function () {
       id: "soldier_shield", name: "重盾犬兵", shortName: "重盾營",
       row: "front", rowLabel: "前排鐵盾", sprite: "soldier_shield",
       cost: 45, pairCost: 45, color: "#c9963a", dmgType: "phys",
-      maxHp: 520, dmgRed: 0.48, thorns: 0.24,
-      dmg: 9, range: 130, meleeReach: 56, rate: 0.54, crit: 0.05, splash: 72, maxTargets: 4, block: 5,
-      moveSpeed: 156, idealDist: 42, retreatDist: 0,
+      maxHp: 560, dmgRed: 0.50, thorns: 0.26,
+      dmg: 8, range: 120, meleeReach: 56, rate: 0.54, crit: 0.05, splash: 74, maxTargets: 5, block: 6,
+      moveSpeed: 174, idealDist: 42, retreatDist: 0,
       tag: "🛡️ 鐵壁扛傷・嘲諷拉怪",
       commanderHint: "跟隨前排猛將扛線",
       tiers: [
@@ -443,9 +444,9 @@ window.TD_DATA = (function () {
       id: "soldier_spear", name: "長槍犬兵", shortName: "長槍營",
       row: "mid", rowLabel: "中距刺殺", sprite: "soldier_spear",
       cost: 50, pairCost: 50, color: "#d65a3a", dmgType: "phys",
-      maxHp: 175, dmgRed: 0.14, thorns: 0,
-      dmg: 38, range: 265, meleeReach: 205, rate: 1.00, crit: 0.18, pierce: 2, block: 1,
-      moveSpeed: 174, idealDist: 178, retreatDist: 118,
+      maxHp: 185, dmgRed: 0.15, thorns: 0,
+      dmg: 40, range: 168, meleeReach: 145, rate: 1.02, crit: 0.18, pierce: 2, block: 1,
+      moveSpeed: 178, idealDist: 105, retreatDist: 65,
       tag: "⚔️ 高攻脆皮・貫穿破盾",
       commanderHint: "跟隨中排突擊武將",
       tiers: [
@@ -461,8 +462,8 @@ window.TD_DATA = (function () {
       row: "back", rowLabel: "遠距齊射", sprite: "soldier_archer",
       cost: 50, pairCost: 50, color: "#3b92c9", dmgType: "phys",
       maxHp: 72, dmgRed: 0.00, thorns: 0,
-      dmg: 44, range: 465, meleeReach: 440, rate: 0.96, crit: 0.24, multiShot: 1, block: 0,
-      moveSpeed: 192, idealDist: 365, retreatDist: 225,
+      dmg: 45, range: 475, meleeReach: 450, rate: 0.96, crit: 0.25, multiShot: 1, block: 0,
+      moveSpeed: 198, idealDist: 380, retreatDist: 255,
       tag: "🏹 遠距玻璃砲・防空反隱",
       commanderHint: "跟隨遠程軍師齊射",
       tiers: [
@@ -1160,7 +1161,7 @@ window.TD_DATA = (function () {
 
   // 🎭 A / B 模式共通突發搞笑事件池（不一定有獎勵，主打一個出其不意讓你笑出來！）
   const FUNNY_EVENTS = [
-    { id: "delivery",    icon: "🛵", img: "event_delivery", title: "外送員誤闖戰場！",   msg: "「誰點的水煮雞胸肉沒留門牌？借過借過！」（撞開雙方半步）", dur: 5.8 },
+    { id: "delivery",    icon: "🛵", img: "event_delivery", title: "外送狗仔亂入！",   msg: "誰點的水煮雞胸肉沒留門牌？借過借過！", dur: 7.2 },
     { id: "hoa_mute",    icon: "🤫", img: "",               title: "管委會廣播檢舉！",   msg: "「住戶投訴狗叫聲太大，請放低音量！」（全場強制小聲砍 5.5 秒）", dur: 5.5 },
     { id: "blow_dryer",  icon: "💨", img: "event_dryer",    title: "寵物吹風機開最強！", msg: "一陣逆風吹來，長毛犬將集體炸毛變成 1.3 倍圓滾滾毛球！", dur: 7.5 },
     { id: "giant_bone",  icon: "🦴", img: "event_bone",     title: "天降香噴噴大骨頭！", msg: "場中央掉下一根大骨頭，貪吃狗狗瞬間分心聞味道發呆 2.5 秒！", dur: 5.5 },
@@ -1217,6 +1218,14 @@ window.TD_DATA = (function () {
     { id: "tc_ultsurge", icon: "🔥", name: "連斬蓄勢流", stat: "每擊殺 3 敵，隨機 1 位武將 +5% 無雙怒氣" },
     { id: "tc_fireoil",  icon: "🏺", name: "猛火連環流", stat: "計策「赤壁火油」冷卻 -40%・傷害翻倍！" },
     { id: "tc_guard",    icon: "🛡️", name: "鐵壁仁軍流", stat: "君主治療護盾 +40%・全軍血量 +35%" }
+  ];
+
+  // ⚔️ v7.3 模式 B 敵軍多路突破戰法（不再全部擠成一團！）
+  const ENEMY_TACTICS_B = [
+    { id: "pincer",        name: "雙翼包抄",   desc: "左右兩翼分兵繞過盾牆包夾弓手" },
+    { id: "wedge",         name: "楔形強突",   desc: "重甲居中猛撞・疾狼兩側散開突破" },
+    { id: "three_way",     name: "三路齊攻",   desc: "左中右三路並進分散我軍防線" },
+    { id: "dive_backline", name: "影襲切後",   desc: "刺客貼邊高速繞後直撲遠程弓手" }
   ];
 
   const STAGES = [
@@ -1345,7 +1354,7 @@ window.TD_DATA = (function () {
 
   return {
     MAP_W, MAP_H, ECON, EXP_TABLE, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getEquipImgUrl,
-    SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES, MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS,
+    SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES, MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B,
     makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes,
     getStage: (id) => STAGES.find(s => s.id === id) || STAGES[0]
   };
