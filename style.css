@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v6.0 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v6.1 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -1909,3 +1909,41 @@ body.modeB .miniPopover.bottomPop { bottom: calc(var(--sab) + 226px); }
 @media (max-width: 390px) {
   body.modeB #cornerBadges { bottom: calc(var(--sab) + 188px); }
 }
+
+/* ---------- v6.1 iOS 蘋果觸控修復 ＋ 玩法教學顯眼鈕 ＋ 直覺模式 B 按鈕 ---------- */
+button, .bTroopRecruit, .bTroopUpBtn, .bHeroBtn, .bMonarchBtn, .actBtn, .hudCtrl, .heroCard, .modeCard, .factionCard {
+  touch-action: manipulation;
+  -webkit-touch-callout: none;
+  cursor: pointer;
+}
+#modeBBar, #bottomActions, #topBar, #drawer, #modalOverlay {
+  touch-action: manipulation;
+}
+.hudCtrl.helpBtn { color: #8ceeff; background: rgba(34, 102, 138, 0.42); min-width: 28px; }
+.modeHelpStrip {
+  width: min(92vw, 356px); height: 28px; border-radius: 999px;
+  border: 1.4px solid rgba(140, 238, 255, 0.65); background: rgba(16, 46, 62, 0.86);
+  color: #d8f8ff; font-size: 11px; font-weight: 900; backdrop-filter: blur(5px);
+}
+.modeHelpStrip:active { transform: scale(0.96); }
+.bHeroBtn.canSummon {
+  border-color: #fff08a !important; background: linear-gradient(135deg, #d98c1e, #9c4a08) !important;
+  box-shadow: 0 0 11px rgba(255, 224, 96, 0.68); animation: pulseGold 1.4s infinite;
+}
+.bHeroBtn.needGold { border-color: rgba(246, 201, 91, 0.48); background: rgba(68, 52, 22, 0.72); opacity: 0.78; }
+.bHeroBtn.locked { opacity: 0.44; border-style: dashed; background: rgba(22, 26, 24, 0.72); }
+.bHeroBtn.ultReady {
+  border-color: #ffe480 !important; background: linear-gradient(135deg, #e03a24, #8c1410) !important;
+  box-shadow: 0 0 12px rgba(255, 108, 68, 0.75);
+}
+.tutStepCard {
+  display: flex; align-items: flex-start; gap: 9px; padding: 9px 10px; margin-bottom: 7px;
+  border-radius: 11px; background: var(--parch-card); border: 1.6px solid rgba(158, 124, 62, 0.45);
+}
+.tutNum {
+  width: 26px; height: 26px; border-radius: 99px; background: linear-gradient(135deg, #277d5e, #1a543f);
+  border: 1.5px solid #f6c95b; color: #fffdf2; font-size: 13px; font-weight: 900;
+  display: flex; align-items: center; justify-content: center; flex-shrink: 0;
+}
+.tutBody b { display: block; font-size: 12.8px; color: #16593e; }
+.tutBody span { display: block; font-size: 11.2px; font-weight: 700; color: #364034; margin-top: 2px; line-height: 1.45; }

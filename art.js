@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v6.0 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v6.1 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -681,7 +681,8 @@ window.TD_ART = (function () {
     ctx.strokeStyle = "#ffd878"; ctx.lineWidth = 1.8; ctx.stroke();
     ctx.fillStyle = "#fff6de"; ctx.font = "900 11.5px sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    const bossTag = state.arenaBossSpawned ? "👑 魔王決戰" : "⚔️ 敵軍壓境";
+    const phaseNames = ["① 先鋒割草", "② 敵將突擊", "③ 中軍大戰", "④ 雙將圍攻", "👑 持寶魔王決戰"];
+    const bossTag = phaseNames[Math.min(4, state.arenaStep || 0)] || "⚔️ 敵軍壓境";
     ctx.fillText(bossTag, 400, ry - 1);
 
     // 下方我軍戰區標牌（顯示「全滅即敗・自由閃避拉打」，徹底無據點血條！）

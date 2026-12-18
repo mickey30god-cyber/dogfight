@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v6.0 — B模式角鬥場重製 × 持寶魔王 × 君主搞笑督戰 × 滿場風箏弱點打擊
+   犬關羽：墨影塔防 v6.1 — 無雙大軍割草 × 蘋果觸控修復 × 劉備請駕優化 × 模式速成教學
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -32,8 +32,8 @@ window.TD_DATA = (function () {
     moveCostBattle: 15,
     autoWaveDelay: 1.8,
     maxCombatHeroesB: 4,
-    baseSoldierPairsB: 2,
-    heroUnlockMight: [20, 48, 85, 125]
+    baseSoldierPairsB: 3,
+    heroUnlockMight: [16, 44, 82, 130]
   };
 
   const EXP_TABLE = [0, 80, 175, 305, 470, 680, 940, 1260, 1650, 2150, 999999];
@@ -288,8 +288,8 @@ window.TD_DATA = (function () {
     soldier_shield: {
       id: "soldier_shield", name: "重盾犬兵", shortName: "重盾營",
       row: "front", rowLabel: "前排鐵盾", sprite: "soldier_shield",
-      cost: 70, pairCost: 70, color: "#c9963a", dmgType: "phys",
-      maxHp: 580, dmgRed: 0.45, thorns: 0.22,
+      cost: 45, pairCost: 45, color: "#c9963a", dmgType: "phys",
+      maxHp: 340, dmgRed: 0.36, thorns: 0.20,
       dmg: 24, range: 145, meleeReach: 64, rate: 0.58, crit: 0.08, splash: 82, maxTargets: 5, block: 4,
       moveSpeed: 158, idealDist: 46, retreatDist: 0,
       tag: "🛡️ 鐵壁扛傷・嘲諷拉怪",
@@ -305,8 +305,8 @@ window.TD_DATA = (function () {
     soldier_spear: {
       id: "soldier_spear", name: "長槍犬兵", shortName: "長槍營",
       row: "mid", rowLabel: "中距刺殺", sprite: "soldier_spear",
-      cost: 80, pairCost: 80, color: "#d65a3a", dmgType: "phys",
-      maxHp: 235, dmgRed: 0.16, thorns: 0,
+      cost: 50, pairCost: 50, color: "#d65a3a", dmgType: "phys",
+      maxHp: 155, dmgRed: 0.12, thorns: 0,
       dmg: 40, range: 235, meleeReach: 175, rate: 1.02, crit: 0.18, pierce: 2, block: 1,
       moveSpeed: 170, idealDist: 152, retreatDist: 98,
       tag: "⚔️ 高攻脆皮・貫穿破盾",
@@ -322,8 +322,8 @@ window.TD_DATA = (function () {
     soldier_archer: {
       id: "soldier_archer", name: "弓弩犬兵", shortName: "弓弩營",
       row: "back", rowLabel: "遠距齊射", sprite: "soldier_archer",
-      cost: 80, pairCost: 80, color: "#3b92c9", dmgType: "phys",
-      maxHp: 165, dmgRed: 0.06, thorns: 0,
+      cost: 50, pairCost: 50, color: "#3b92c9", dmgType: "phys",
+      maxHp: 115, dmgRed: 0.05, thorns: 0,
       dmg: 38, range: 355, meleeReach: 330, rate: 0.94, crit: 0.20, multiShot: 1, block: 0,
       moveSpeed: 178, idealDist: 285, retreatDist: 178,
       tag: "🏹 遠距玻璃砲・防空反隱",
@@ -779,7 +779,7 @@ window.TD_DATA = (function () {
     rival_lubu: {
       id: "rival_lubu", name: "👹 鬼神・呂布", sprite: "lubu", faction: "neutral",
       hp: 3300, shield: 1050, speed: 52, gold: 150, meatVal: 26, exp: 260, pts: 720, dmg: 6,
-      heroAtkDmg: 132, dropEquip: ["eq_w_shred", "eq_b_jinfan"], dropEquip: ["eq_w_halberd", "eq_m_chitu"], heroAtkRange: 225, heroAtkCd: 1.75, heroAtkAoe: 110, campDmg: 55, blockWeight: 3,
+      heroAtkDmg: 132, dropEquip: ["eq_w_halberd", "eq_m_chitu"], heroAtkRange: 225, heroAtkCd: 1.75, heroAtkAoe: 110, campDmg: 55, blockWeight: 3,
       armor: 0.38, magRes: 0.28, scale: 1.42, color: "#ff2a4b",
       title: "三英戰呂布",
       triggerDesc: "劉備＋關羽＋張飛同場高機率引來踢館！",
@@ -842,7 +842,7 @@ window.TD_DATA = (function () {
     rival_zhaoyun: {
       id: "rival_zhaoyun", name: "⚡ 常山・趙雲", sprite: "zhaoyun", faction: "shu",
       hp: 2650, shield: 800, speed: 68, gold: 130, meatVal: 22, exp: 230, pts: 600, dmg: 5,
-      heroAtkDmg: 155, heroAtkRange: 235, heroAtkCd: 1.40, heroAtkAoe: 85, campDmg: 45, blockWeight: 2,
+      heroAtkDmg: 132, dropEquip: ["eq_w_shred", "eq_m_ironhorse"], heroAtkRange: 235, heroAtkCd: 1.40, heroAtkAoe: 85, campDmg: 45, blockWeight: 2,
       armor: 0.34, scale: 1.34, color: "#4cc3ff",
       title: "七進七出",
       triggerDesc: "蜀漢常勝將軍突入敵營，極速銀槍連刺！",
@@ -987,7 +987,7 @@ window.TD_DATA = (function () {
   // 👑 君主特殊條件場邊督戰指令（75% 神指令大 Buff / 25% 搞笑瞎指揮短 Debuff）
   const MONARCH_COMMANDS = {
     liubei: {
-      condLabel: "陣亡4兵或武將殘血",
+      condLabel: "累計出戰6兵 或 陣亡2兵",
       good: [
         { say: "兄弟撐住！打完加菜啃大骨！", buff: "atk", val: 0.30, healPct: 0.18, dur: 5.5, tag: "💚全軍回血+攻30%" },
         { say: "仁德感天！全軍怒氣沸騰！",   buff: "rage", val: 22,  healPct: 0.12, dur: 4.5, tag: "💚全軍回血+22%怒" }
@@ -998,7 +998,7 @@ window.TD_DATA = (function () {
       ]
     },
     caocao: {
-      condLabel: "本場擊殺滿 15 敵",
+      condLabel: "本場累計擊殺 15 敵",
       good: [
         { say: "寧教我負天下狗！全軍衝鋒！", buff: "spd", val: 0.35, shieldPct: 0.22, dur: 5.5, tag: "👑全軍厚盾+速35%" },
         { say: "孤親自督陣，暴擊給我拉滿！", buff: "crit", val: 0.25, shieldPct: 0.18, dur: 5.5, tag: "👑全軍厚盾+暴25%" }
@@ -1009,7 +1009,7 @@ window.TD_DATA = (function () {
       ]
     },
     sunquan: {
-      condLabel: "點燃10次或賺滿💰280",
+      condLabel: "點燃8次 或 賺滿💰180",
       good: [
         { say: "預算無上限！給我往死裡燒！", buff: "burn", val: 0.35, gold: 25, dur: 5.5, tag: "🔥全場點燃+攻35%+💰25" },
         { say: "江東富二代發獎金啦！衝！",   buff: "spd",  val: 0.32, gold: 35, dur: 5.5, tag: "🔥全軍速32%+💰35" }
