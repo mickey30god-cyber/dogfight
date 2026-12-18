@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_UPGRADE_CHOICES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v7.8.1";
+  const APP_VERSION = window.TD_APP_VERSION || "v7.8.2";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -562,18 +562,50 @@
   const moveBannerText = document.getElementById("moveBannerText");
   const titleScreen = document.getElementById("titleScreen");
 
-  // 🎸🥁 v7.8.1 無雙搖滾音訊引擎：電吉他失真 Riff＋重低音貝斯＋戰鼓，並支援 assets/audio/ 自訂 BGM & SFX MP3 無痛接管！
+  // 🎸🥁 v7.8.2 雙軌平滑淡入淡出音訊引擎：
+  // 1) 首頁(bgm_title)、備戰(bgm_prep)、戰鬥(bgm_battle)、特殊王出場(bgm_boss) 60fps 交叉淡入淡出
+  // 2) 自動嘗試播放＋首次任意手勢立即解鎖淡入，絕不因瀏覽器自動播放攔截誤封音檔
+  // 3) 離開遊戲畫面(hidden/pagehide/blur/freeze/beforeunload) 瞬間切斷所有音軌與 AudioContext，嚴禁背景播放
+  // 4) 首頁與選單雙向同步「音樂開關」「音效開關」並記住偏好
+  const AUDIO_PREF_KEY = "dogGuanyu_audio_prefs_v1";
   let audioCtx = null;
   let noiseBuf = null;
   let distCurve = null;
+  let bgmSynthGain = null;
   let bgmTimer = null;
   let bgmStepIdx = 0;
-  let customBgmAudio = null;
-  let customBgmTrack = "";
-  let customMp3Blocked = {};
+  let audioUnlocked = false;
+  let isAppBackgrounded = !!document.hidden;
   let customSfxBlocked = {};
   let customSfxPools = {};
   let lastHitSfxTs = 0;
+
+  const BGM_EXTS = [".mp3", ".wav"];
+  const BGM_BASE_VOL = { title: 0.42, prep: 0.30, battle: 0.38, boss: 0.46 };
+  const bgmPlayers = {};
+  let activeBgmKey = "";
+  let bgmSynthLevel = 0;
+
+  function loadAudioPrefs() {
+    try {
+      const raw = localStorage.getItem(AUDIO_PREF_KEY);
+      if (!raw) return;
+      const obj = JSON.parse(raw);
+      if (obj && typeof obj === "object") {
+        if (typeof obj.bgm === "boolean") state.bgmEnabled = obj.bgm;
+        if (typeof obj.sfx === "boolean") state.soundEnabled = obj.sfx;
+      }
+    } catch (e) {}
+  }
+
+  function saveAudioPrefs() {
+    try {
+      localStorage.setItem(AUDIO_PREF_KEY, JSON.stringify({
+        bgm: !!state.bgmEnabled,
+        sfx: !!state.soundEnabled
+      }));
+    } catch (e) {}
+  }
 
   function makeDistortionCurve(amount) {
     const n = 256;
@@ -588,7 +620,12 @@
 
   function ensureAudioCtx() {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === "suspended") audioCtx.resume();
+    if (audioCtx.state === "suspended" && !isAppBackgrounded) audioCtx.resume().catch(() => {});
+    if (!bgmSynthGain && audioCtx) {
+      bgmSynthGain = audioCtx.createGain();
+      bgmSynthGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+      bgmSynthGain.connect(audioCtx.destination);
+    }
     if (!noiseBuf && audioCtx) {
       const len = Math.floor(audioCtx.sampleRate * 0.35);
       noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
@@ -599,14 +636,289 @@
     return audioCtx;
   }
 
-  function unlockAudio() {
+  function getOrCreateBgmPlayer(key) {
+    if (!key) return null;
+    if (bgmPlayers[key]) return bgmPlayers[key];
+    const audio = new Audio();
+    audio.loop = true;
+    audio.preload = "auto";
+    audio.volume = 0;
+    const entry = {
+      key,
+      audio,
+      status: "loading", // loading | ready | failed
+      extIdx: 0,
+      level: 0,          // 0..1 平滑淡入淡出進度
+      fadeInSec: 1.05,
+      fadeOutSec: 0.90,
+      pendingPlay: false,
+      hasLooped: false,
+      lastTime: 0
+    };
+    const loadCurrentExt = () => {
+      const ext = BGM_EXTS[entry.extIdx];
+      audio.src = `assets/audio/bgm_${key}${ext}`;
+      try { audio.load(); } catch (e) {}
+    };
+    audio.addEventListener("canplay", () => {
+      if (entry.status !== "failed") {
+        entry.status = "ready";
+        if (entry.pendingPlay && !isAppBackgrounded && state.bgmEnabled && resolveDesiredBgmKey() === key) {
+          entry.audio.play().then(() => {
+            audioUnlocked = true;
+            entry.pendingPlay = false;
+          }).catch(() => {});
+        }
+      }
+    });
+    audio.addEventListener("error", () => {
+      if (entry.extIdx + 1 < BGM_EXTS.length) {
+        entry.extIdx++;
+        loadCurrentExt();
+      } else {
+        entry.status = "failed";
+        entry.pendingPlay = false;
+      }
+    });
+    bgmPlayers[key] = entry;
+    loadCurrentExt();
+    return entry;
+  }
+
+  function hasSpecialBossAlive() {
+    if (!state || !Array.isArray(state.enemies)) return false;
+    return state.enemies.some(e => !e.dead && (
+      !!(getEnemyDef(e.type) || {}).boss ||
+      !!e.isRival ||
+      !!e.isArenaBoss ||
+      !!e.heldEquipId
+    ));
+  }
+
+  function resolveDesiredBgmKey() {
+    if (!state.bgmEnabled || isAppBackgrounded || document.hidden) return "";
+    if (state.inTitle) return "title";
+    if (state.paused || state.phase === "over") return "";
+    if (hasSpecialBossAlive()) return "boss";
+    return state.phase === "battle" ? "battle" : "prep";
+  }
+
+  function syncAudioButtonsUI() {
+    const bMenu = document.getElementById("btnBgm");
+    if (bMenu) {
+      bMenu.textContent = state.bgmEnabled ? "🎵 音樂開" : "🔇 音樂關";
+      bMenu.classList.toggle("on", state.bgmEnabled);
+    }
+    const sMenu = document.getElementById("btnSound");
+    if (sMenu) {
+      sMenu.textContent = state.soundEnabled ? "🔊 音效開" : "🔇 靜音";
+      sMenu.classList.toggle("on", state.soundEnabled);
+    }
+    const bTitle = document.getElementById("btnTitleBgm");
+    if (bTitle) {
+      bTitle.textContent = state.bgmEnabled ? "🎵 音樂" : "🔇 音樂";
+      bTitle.classList.toggle("muted", !state.bgmEnabled);
+    }
+    const sTitle = document.getElementById("btnTitleSfx");
+    if (sTitle) {
+      sTitle.textContent = state.soundEnabled ? "🔊 音效" : "🔇 音效";
+      sTitle.classList.toggle("muted", !state.soundEnabled);
+    }
+  }
+
+  function attemptPlayPlayer(p) {
+    if (!p || p.status === "failed" || isAppBackgrounded || document.hidden || !state.bgmEnabled) return;
+    p.pendingPlay = true;
     try {
-      ensureAudioCtx();
-      startBgmLoop();
+      const pr = p.audio.play();
+      if (pr && typeof pr.then === "function") {
+        pr.then(() => {
+          audioUnlocked = true;
+          p.pendingPlay = false;
+        }).catch(() => {
+          // 瀏覽器擋自動播放時絕不標記 failed，待首次使用者互動立即喚醒！
+        });
+      }
     } catch (e) {}
   }
 
-  function playNoiseBurst(ctxA, now, dur, freq, q, vol, type) {
+  function unlockAudio() {
+    if (isAppBackgrounded || document.hidden) return;
+    try {
+      audioUnlocked = true;
+      ensureAudioCtx();
+      getOrCreateBgmPlayer("title");
+      getOrCreateBgmPlayer("prep");
+      getOrCreateBgmPlayer("battle");
+      getOrCreateBgmPlayer("boss");
+      startBgmLoop();
+      const desired = resolveDesiredBgmKey();
+      if (desired) {
+        const p = getOrCreateBgmPlayer(desired);
+        if (p && p.status !== "failed" && p.audio.paused) attemptPlayPlayer(p);
+      }
+    } catch (e) {}
+  }
+
+  function tryBootAutoplayTitle() {
+    if (isAppBackgrounded || document.hidden || !state.bgmEnabled) return;
+    const p = getOrCreateBgmPlayer("title");
+    if (p && p.status !== "failed") {
+      p.fadeInSec = 1.0;
+      attemptPlayPlayer(p);
+    }
+  }
+
+  // 🛑 離開遊戲畫面瞬間硬切：立刻歸零＋暫停所有音檔與 AudioContext，杜絕任何背景偷播！
+  function hardCutAllAudio() {
+    isAppBackgrounded = true;
+    activeBgmKey = "";
+    for (const k of Object.keys(bgmPlayers)) {
+      const p = bgmPlayers[k];
+      if (!p) continue;
+      p.level = 0;
+      p.pendingPlay = false;
+      try {
+        p.audio.volume = 0;
+        if (!p.audio.paused) p.audio.pause();
+      } catch (e) {}
+    }
+    for (const k of Object.keys(customSfxPools)) {
+      const pool = customSfxPools[k];
+      if (!pool || !Array.isArray(pool.voices)) continue;
+      for (const v of pool.voices) {
+        try { if (!v.paused) v.pause(); v.currentTime = 0; } catch (e) {}
+      }
+    }
+    bgmSynthLevel = 0;
+    if (audioCtx) {
+      try {
+        if (bgmSynthGain) bgmSynthGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+        if (audioCtx.state === "running") audioCtx.suspend().catch(() => {});
+      } catch (e) {}
+    }
+  }
+
+  function resumeAudioOnForeground() {
+    if (document.hidden) return;
+    isAppBackgrounded = false;
+    if (audioCtx && audioUnlocked && audioCtx.state === "suspended") {
+      audioCtx.resume().catch(() => {});
+    }
+    if (audioUnlocked && state.bgmEnabled) {
+      const desired = resolveDesiredBgmKey();
+      if (desired) {
+        const p = getOrCreateBgmPlayer(desired);
+        if (p && p.status !== "failed" && p.audio.paused) attemptPlayPlayer(p);
+      }
+    }
+  }
+
+  function stopCustomMp3Bgm(immediate) {
+    if (immediate) {
+      for (const k of Object.keys(bgmPlayers)) {
+        const p = bgmPlayers[k];
+        if (!p) continue;
+        p.level = 0;
+        p.pendingPlay = false;
+        try { p.audio.volume = 0; if (!p.audio.paused) p.audio.pause(); } catch (e) {}
+      }
+      bgmSynthLevel = 0;
+      if (bgmSynthGain && audioCtx) {
+        try { bgmSynthGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.03); } catch (e) {}
+      }
+      activeBgmKey = "";
+    }
+  }
+
+  function updateBgmCrossfade(dt) {
+    if (isAppBackgrounded || document.hidden) return;
+    if (!audioUnlocked) return;
+    const safeDt = Math.max(0.001, Math.min(0.12, dt || 0.016));
+    const desiredKey = resolveDesiredBgmKey();
+
+    if (desiredKey !== activeBgmKey) {
+      const prevKey = activeBgmKey;
+      activeBgmKey = desiredKey;
+      if (desiredKey) {
+        const enteringBoss = (desiredKey === "boss" && prevKey !== "boss");
+        const leavingBoss = (prevKey === "boss" && desiredKey === "battle");
+        const isResume = (prevKey === "");
+        const np = getOrCreateBgmPlayer(desiredKey);
+        if (np && np.status !== "failed") {
+          np.fadeInSec = enteringBoss ? 0.85 : (leavingBoss ? 1.25 : (isResume ? 0.65 : 1.05));
+          // 特殊王登場一律從 0:00 重播，完整吃下開場殺氣！
+          if (enteringBoss) {
+            try { np.audio.currentTime = 0; np.hasLooped = false; np.lastTime = 0; } catch (e) {}
+          }
+          if (np.audio.paused) attemptPlayPlayer(np);
+        }
+        if (prevKey && bgmPlayers[prevKey]) {
+          bgmPlayers[prevKey].fadeOutSec = enteringBoss ? 0.70 : (leavingBoss ? 1.45 : 0.95);
+        }
+      } else {
+        for (const k of Object.keys(bgmPlayers)) {
+          if (bgmPlayers[k]) bgmPlayers[k].fadeOutSec = (state.phase === "over") ? 1.15 : 0.32;
+        }
+      }
+    }
+
+    const duckMul = (state.funnyMuteTimer > 0) ? 0.22 : 1.0;
+    const activePlayer = desiredKey ? getOrCreateBgmPlayer(desiredKey) : null;
+    const useCustomForDesired = !!(activePlayer && activePlayer.status !== "failed");
+
+    for (const k of Object.keys(bgmPlayers)) {
+      const p = bgmPlayers[k];
+      if (!p || p.status === "failed") continue;
+      const isTarget = (k === desiredKey && desiredKey !== "");
+      if (isTarget) {
+        if (p.audio.paused && p.status === "ready") attemptPlayPlayer(p);
+        const step = safeDt / Math.max(0.15, p.fadeInSec || 1.0);
+        p.level = Math.min(1, p.level + step);
+      } else {
+        const step = safeDt / Math.max(0.15, p.fadeOutSec || 0.85);
+        p.level = Math.max(0, p.level - step);
+        p.pendingPlay = false;
+      }
+
+      // 循環尾端微淡化，避免循環回頭出現生硬斷點
+      let loopEnv = 1.0;
+      const a = p.audio;
+      if (isFinite(a.duration) && a.duration > 10) {
+        if (a.currentTime + 1.0 < p.lastTime) p.hasLooped = true;
+        p.lastTime = a.currentTime;
+        const rem = a.duration - a.currentTime;
+        if (rem < 1.6) loopEnv = Math.max(0.04, rem / 1.6);
+        else if (p.hasLooped && a.currentTime < 0.60) loopEnv = Math.max(0.08, a.currentTime / 0.60);
+      }
+
+      const baseVol = BGM_BASE_VOL[k] || 0.38;
+      const curved = Math.pow(Math.max(0, Math.min(1, p.level)), 1.55);
+      const finalVol = Math.max(0, Math.min(1, curved * baseVol * duckMul * loopEnv));
+      try { a.volume = finalVol; } catch (e) {}
+
+      if (!isTarget && p.level <= 0.002) {
+        try {
+          a.volume = 0;
+          if (!a.paused) a.pause();
+        } catch (e) {}
+      }
+    }
+
+    const wantSynth = !!(desiredKey && !useCustomForDesired);
+    if (wantSynth) {
+      bgmSynthLevel = Math.min(1, bgmSynthLevel + safeDt / 1.0);
+    } else {
+      const sFade = desiredKey ? 0.70 : 0.30;
+      bgmSynthLevel = Math.max(0, bgmSynthLevel - safeDt / sFade);
+    }
+    if (bgmSynthGain && audioCtx) {
+      const sVol = Math.max(0.0001, Math.pow(bgmSynthLevel, 1.5) * duckMul);
+      try { bgmSynthGain.gain.setTargetAtTime(sVol, audioCtx.currentTime, 0.035); } catch (e) {}
+    }
+  }
+
+  function playNoiseBurst(ctxA, now, dur, freq, q, vol, type, destNode) {
     if (!noiseBuf) return;
     const src = ctxA.createBufferSource();
     src.buffer = noiseBuf;
@@ -617,11 +929,11 @@
     const gn = ctxA.createGain();
     gn.gain.setValueAtTime(Math.max(0.0005, vol), now);
     gn.gain.exponentialRampToValueAtTime(0.0006, now + dur);
-    src.connect(flt); flt.connect(gn); gn.connect(ctxA.destination);
+    src.connect(flt); flt.connect(gn); gn.connect(destNode || ctxA.destination);
     src.start(now); src.stop(now + dur + 0.01);
   }
 
-  function playTone(ctxA, now, dur, f0, f1, vol, wave) {
+  function playTone(ctxA, now, dur, f0, f1, vol, wave, destNode) {
     const osc = ctxA.createOscillator();
     const gn = ctxA.createGain();
     osc.type = wave || "triangle";
@@ -629,12 +941,11 @@
     if (f1 && f1 !== f0) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), now + dur);
     gn.gain.setValueAtTime(Math.max(0.0005, vol), now);
     gn.gain.exponentialRampToValueAtTime(0.0005, now + dur);
-    osc.connect(gn); gn.connect(ctxA.destination);
+    osc.connect(gn); gn.connect(destNode || ctxA.destination);
     osc.start(now); osc.stop(now + dur + 0.015);
   }
 
-  // 🎸 破音電吉他（無雙戰場招牌失真金屬音色！）
-  function playRockGuitar(ctxA, now, dur, freq, vol, powerChord) {
+  function playRockGuitar(ctxA, now, dur, freq, vol, powerChord, destNode) {
     const shaper = ctxA.createWaveShaper();
     shaper.curve = distCurve;
     shaper.oversample = "2x";
@@ -646,7 +957,7 @@
     gn.gain.setValueAtTime(0.001, now);
     gn.gain.linearRampToValueAtTime(Math.max(0.002, vol), now + 0.012);
     gn.gain.exponentialRampToValueAtTime(0.0006, now + dur);
-    shaper.connect(lp); lp.connect(gn); gn.connect(ctxA.destination);
+    shaper.connect(lp); lp.connect(gn); gn.connect(destNode || ctxA.destination);
 
     const freqs = powerChord ? [freq, freq * 1.498] : [freq];
     for (const f of freqs) {
@@ -658,34 +969,45 @@
     }
   }
 
-  // 🥁 強勁重鼓（Kick＋Snare）
-  function playKick(ctxA, now, vol) {
-    playTone(ctxA, now, 0.14, 138, 42, vol, "sine");
+  function playKick(ctxA, now, vol, destNode) {
+    playTone(ctxA, now, 0.14, 138, 42, vol, "sine", destNode);
   }
-  function playSnare(ctxA, now, vol) {
-    playNoiseBurst(ctxA, now, 0.11, 1850, 1.1, vol, "bandpass");
-    playTone(ctxA, now, 0.065, 210, 110, vol * 0.65, "triangle");
+  function playSnare(ctxA, now, vol, destNode) {
+    playNoiseBurst(ctxA, now, 0.11, 1850, 1.1, vol, "bandpass", destNode);
+    playTone(ctxA, now, 0.065, 210, 110, vol * 0.65, "triangle", destNode);
   }
 
-  // 🎧 優先偵測並播放玩家放入 assets/audio/sfx_*.mp3 的真人音效（無檔案則自動切回升級合成音效）
   function tryPlayCustomSfx(key, volMul) {
     if (customSfxBlocked[key]) return false;
-    const path = `assets/audio/sfx_${key}.mp3`;
     let pool = customSfxPools[key];
     if (!pool) {
-      pool = { ready: false, idx: 0, voices: [] };
+      pool = { ready: false, idx: 0, extIdx: 0, voices: [] };
       const probe = new Audio();
       probe.preload = "auto";
-      probe.oncanplaythrough = () => { pool.ready = true; };
-      probe.onerror = () => { customSfxBlocked[key] = true; };
-      probe.src = path;
+      const loadExt = () => {
+        probe.src = `assets/audio/sfx_${key}${BGM_EXTS[pool.extIdx]}`;
+      };
+      probe.oncanplaythrough = () => {
+        if (pool.ready) return;
+        pool.ready = true;
+        const okPath = `assets/audio/sfx_${key}${BGM_EXTS[pool.extIdx]}`;
+        for (let i = 1; i < 4; i++) {
+          const v = new Audio(okPath);
+          v.preload = "auto";
+          pool.voices.push(v);
+        }
+      };
+      probe.onerror = () => {
+        if (pool.extIdx + 1 < BGM_EXTS.length) {
+          pool.extIdx++;
+          loadExt();
+        } else {
+          customSfxBlocked[key] = true;
+        }
+      };
       pool.voices.push(probe);
-      for (let i = 1; i < 4; i++) {
-        const v = new Audio(path);
-        v.preload = "auto";
-        pool.voices.push(v);
-      }
       customSfxPools[key] = pool;
+      loadExt();
       return false;
     }
     if (!pool.ready) return false;
@@ -702,7 +1024,7 @@
   }
 
   function playSfx(type) {
-    if (!state.soundEnabled) return;
+    if (!state.soundEnabled || isAppBackgrounded || document.hidden) return;
     const volMul = (state.funnyMuteTimer > 0) ? 0.14 : 1.0;
     const nowMs = performance.now();
     if (type === "hit" && nowMs - lastHitSfxTs < 55) return;
@@ -715,23 +1037,19 @@
       const ctxA = ensureAudioCtx();
       const now = ctxA.currentTime;
       if (type === "hit") {
-        // 刀劍劈砍：高速刃風＋低頻砍擊
         playNoiseBurst(ctxA, now, 0.06, 2600, 1.4, 0.048 * volMul, "bandpass");
         playTone(ctxA, now, 0.055, 220, 75, 0.060 * volMul, "triangle");
       } else if (type === "crit") {
-        // 鋼刃爆閃重擊
         playNoiseBurst(ctxA, now, 0.10, 3400, 2.2, 0.068 * volMul, "highpass");
         playTone(ctxA, now, 0.15, 1046, 1568, 0.052 * volMul, "sine");
         playRockGuitar(ctxA, now, 0.13, 293.66, 0.065 * volMul, true);
       } else if (type === "ult" || type === "combo") {
-        // 無雙奧義：大鼓震撼＋電吉他強力雙音＋金屬銅鑼！
         playKick(ctxA, now, 0.18 * volMul);
         playNoiseBurst(ctxA, now, 0.22, 1600, 0.9, 0.085 * volMul, "bandpass");
         playRockGuitar(ctxA, now + 0.02, 0.36, 293.66, 0.090 * volMul, true);
         playTone(ctxA, now + 0.05, 0.42, 587.33, 880, 0.065 * volMul, "triangle");
         playTone(ctxA, now + 0.08, 0.48, 1174.66, 1160, 0.042 * volMul, "sine");
       } else if (type === "wave") {
-        // 出征戰鼓號角
         playKick(ctxA, now, 0.16 * volMul);
         playSnare(ctxA, now + 0.11, 0.075 * volMul);
         playRockGuitar(ctxA, now + 0.04, 0.34, 220, 0.070 * volMul, true);
@@ -752,86 +1070,52 @@
     } catch (e) {}
   }
 
-  // 🎸 無雙搖滾原創五聲小調 Riff（D小調搖滾：D / F / G / A / C，有電吉他主奏＋貝斯＋雙踏鼓！）
   const PREP_MEL   = [293.66, 0, 349.23, 0, 440.00, 0, 392.00, 0, 349.23, 0, 329.63, 0, 293.66, 0, 220.00, 0];
   const ROCK_BASS  = [146.83, 146.83, 146.83, 146.83, 174.61, 174.61, 196.00, 196.00, 220.00, 220.00, 196.00, 174.61, 130.81, 130.81, 146.83, 146.83];
   const ROCK_LEAD  = [587.33, 0, 523.25, 440.00, 587.33, 659.25, 698.46, 0, 659.25, 587.33, 523.25, 440.00, 523.25, 0, 440.00, 392.00];
   const BOSS_BASS  = [146.83, 146.83, 155.56, 146.83, 174.61, 174.61, 196.00, 174.61, 220.00, 220.00, 233.08, 220.00, 196.00, 174.61, 164.81, 146.83];
   const BOSS_LEAD  = [587.33, 698.46, 659.25, 587.33, 880.00, 0, 783.99, 698.46, 880.00, 932.33, 880.00, 783.99, 698.46, 659.25, 587.33, 0];
 
-  function tryCustomMp3Bgm(modeKey) {
-    if (customMp3Blocked[modeKey]) return false;
-    const path = `assets/audio/bgm_${modeKey}.mp3`;
-    if (customBgmTrack === modeKey && customBgmAudio && !customBgmAudio.paused) return true;
-    try {
-      if (!customBgmAudio) {
-        customBgmAudio = new Audio();
-        customBgmAudio.loop = true;
-        customBgmAudio.volume = 0.34;
-      }
-      customBgmTrack = modeKey;
-      customBgmAudio.onerror = () => { customMp3Blocked[modeKey] = true; customBgmTrack = ""; };
-      customBgmAudio.src = path;
-      customBgmAudio.play().catch(() => { customMp3Blocked[modeKey] = true; customBgmTrack = ""; });
-      return !customMp3Blocked[modeKey];
-    } catch (e) {
-      customMp3Blocked[modeKey] = true;
-      return false;
-    }
-  }
-
-  function stopCustomMp3Bgm() {
-    try { if (customBgmAudio && !customBgmAudio.paused) customBgmAudio.pause(); } catch (e) {}
-  }
-
   function startBgmLoop() {
     if (bgmTimer) return;
     bgmTimer = setInterval(() => {
-      if (!state.bgmEnabled || state.paused || state.inTitle || document.hidden) {
-        stopCustomMp3Bgm();
-        return;
-      }
-      const hasBoss = state.enemies.some(e => !e.dead && ((getEnemyDef(e.type) || {}).boss || e.isRival));
-      const modeKey = state.phase !== "battle" ? "prep" : (hasBoss ? "boss" : "battle");
-      // 優先播放玩家放進 assets/audio/bgm_prep.mp3 / bgm_battle.mp3 / bgm_boss.mp3 的真人配樂！
-      if (!customMp3Blocked[modeKey] && customBgmTrack === modeKey && customBgmAudio && !customBgmAudio.paused) return;
-      if (!customMp3Blocked[modeKey] && (bgmStepIdx % 16 === 0)) tryCustomMp3Bgm(modeKey);
-
+      if (!audioUnlocked || isAppBackgrounded || document.hidden || bgmSynthLevel <= 0.01) return;
+      const modeKey = resolveDesiredBgmKey();
+      if (!modeKey) return;
       try {
-        if (!audioCtx || audioCtx.state !== "running") return;
+        if (!audioCtx || audioCtx.state !== "running" || !bgmSynthGain) return;
         const now = audioCtx.currentTime;
-        const volMul = (state.funnyMuteTimer > 0) ? 0.16 : 1.0;
         const step16 = bgmStepIdx % 16;
+        const dst = bgmSynthGain;
 
-        if (modeKey === "prep") {
+        if (modeKey === "prep" || modeKey === "title") {
           const n = PREP_MEL[step16];
-          if (n > 0) playTone(audioCtx, now, 0.42, n, n * 0.997, 0.020 * volMul, "triangle");
-          if (step16 % 8 === 0) playKick(audioCtx, now, 0.038 * volMul);
+          if (n > 0) playTone(audioCtx, now, 0.42, n, n * 0.997, 0.022, "triangle", dst);
+          if (step16 % 8 === 0) playKick(audioCtx, now, 0.040, dst);
         } else if (modeKey === "battle") {
-          // 🎸 無雙戰場搖滾：強力和弦貝斯＋失真電吉他主奏＋搖滾鼓組
           const bFreq = ROCK_BASS[step16];
-          if (step16 % 2 === 0) playTone(audioCtx, now, 0.16, bFreq, bFreq, 0.042 * volMul, "sawtooth");
-          if (step16 % 4 === 0) playRockGuitar(audioCtx, now, 0.24, bFreq * 2, 0.028 * volMul, true);
+          if (step16 % 2 === 0) playTone(audioCtx, now, 0.16, bFreq, bFreq, 0.042, "sawtooth", dst);
+          if (step16 % 4 === 0) playRockGuitar(audioCtx, now, 0.24, bFreq * 2, 0.028, true, dst);
           const lFreq = ROCK_LEAD[step16];
-          if (lFreq > 0) playRockGuitar(audioCtx, now, 0.17, lFreq, 0.026 * volMul, false);
-          if (step16 % 4 === 0 || step16 === 10) playKick(audioCtx, now, 0.075 * volMul);
-          if (step16 % 4 === 2) playSnare(audioCtx, now, 0.036 * volMul);
-          else playNoiseBurst(audioCtx, now, 0.028, 7200, 1.4, 0.011 * volMul, "highpass");
+          if (lFreq > 0) playRockGuitar(audioCtx, now, 0.17, lFreq, 0.026, false, dst);
+          if (step16 % 4 === 0 || step16 === 10) playKick(audioCtx, now, 0.075, dst);
+          if (step16 % 4 === 2) playSnare(audioCtx, now, 0.036, dst);
+          else playNoiseBurst(audioCtx, now, 0.028, 7200, 1.4, 0.011, "highpass", dst);
         } else {
-          // 🔥 魔王決戰疾走金屬：雙踏戰鼓＋高張力電吉他飆速主奏
           const bFreq = BOSS_BASS[step16];
-          playTone(audioCtx, now, 0.14, bFreq, bFreq, 0.046 * volMul, "sawtooth");
-          if (step16 % 2 === 0) playRockGuitar(audioCtx, now, 0.18, bFreq * 2, 0.032 * volMul, true);
+          playTone(audioCtx, now, 0.14, bFreq, bFreq, 0.046, "sawtooth", dst);
+          if (step16 % 2 === 0) playRockGuitar(audioCtx, now, 0.18, bFreq * 2, 0.032, true, dst);
           const lFreq = BOSS_LEAD[step16];
-          if (lFreq > 0) playRockGuitar(audioCtx, now, 0.16, lFreq, 0.032 * volMul, false);
-          if (step16 % 2 === 0) playKick(audioCtx, now, 0.088 * volMul);
-          if (step16 % 4 === 2) playSnare(audioCtx, now, 0.046 * volMul);
-          else playNoiseBurst(audioCtx, now, 0.026, 7800, 1.5, 0.014 * volMul, "highpass");
+          if (lFreq > 0) playRockGuitar(audioCtx, now, 0.16, lFreq, 0.032, false, dst);
+          if (step16 % 2 === 0) playKick(audioCtx, now, 0.088, dst);
+          if (step16 % 4 === 2) playSnare(audioCtx, now, 0.046, dst);
+          else playNoiseBurst(audioCtx, now, 0.026, 7800, 1.5, 0.014, "highpass", dst);
         }
         bgmStepIdx = (bgmStepIdx + 1) % 32;
       } catch (e) {}
     }, 185);
   }
+
 
   // 關卡進度解鎖判定（過一關才解鎖下一關）
   function isStageUnlocked(st) {
@@ -8066,21 +8350,38 @@
     e.currentTarget.textContent = state.showCutIn ? "🎬 奧義提示" : "🎬 提示：關";
     e.currentTarget.classList.toggle("on", state.showCutIn);
   };
-  document.getElementById("btnSound").onclick = (e) => {
+  function toggleSfxEnabled() {
     state.soundEnabled = !state.soundEnabled;
-    e.currentTarget.textContent = state.soundEnabled ? "🔊 音效開" : "🔇 靜音";
-    e.currentTarget.classList.toggle("on", state.soundEnabled);
-  };
-  const _btnBgm = document.getElementById("btnBgm");
-  if (_btnBgm) {
-    _btnBgm.onclick = (e) => {
-      unlockAudio();
-      state.bgmEnabled = !state.bgmEnabled;
-      if (!state.bgmEnabled) stopCustomMp3Bgm();
-      e.currentTarget.textContent = state.bgmEnabled ? "🎵 音樂開" : "🔇 音樂關";
-      e.currentTarget.classList.toggle("on", state.bgmEnabled);
-    };
+    saveAudioPrefs();
+    syncAudioButtonsUI();
+    if (state.soundEnabled) { unlockAudio(); playSfx("coin"); }
   }
+  function toggleBgmEnabled() {
+    state.bgmEnabled = !state.bgmEnabled;
+    saveAudioPrefs();
+    syncAudioButtonsUI();
+    if (state.bgmEnabled) {
+      unlockAudio();
+    } else {
+      stopCustomMp3Bgm(false);
+    }
+  }
+  document.getElementById("btnSound").onclick = toggleSfxEnabled;
+  const _btnBgm = document.getElementById("btnBgm");
+  if (_btnBgm) _btnBgm.onclick = toggleBgmEnabled;
+  const _btnTitleBgm = document.getElementById("btnTitleBgm");
+  if (_btnTitleBgm) _btnTitleBgm.onclick = (ev) => { ev.stopPropagation(); toggleBgmEnabled(); };
+  const _btnTitleSfx = document.getElementById("btnTitleSfx");
+  if (_btnTitleSfx) _btnTitleSfx.onclick = (ev) => { ev.stopPropagation(); toggleSfxEnabled(); };
+
+  // 首次任意點擊／觸控／按鍵立即解鎖音訊並平滑淡入首頁音樂
+  function handleAudioUnlockGesture() {
+    if (!audioUnlocked && !isAppBackgrounded && !document.hidden) unlockAudio();
+  }
+  window.addEventListener("pointerdown", handleAudioUnlockGesture, { capture: true, passive: true });
+  window.addEventListener("touchstart", handleAudioUnlockGesture, { capture: true, passive: true });
+  window.addEventListener("click", handleAudioUnlockGesture, { capture: true, passive: true });
+  window.addEventListener("keydown", handleAudioUnlockGesture, { capture: true, passive: true });
   document.getElementById("btnFps").onclick = (e) => {
     state.fps30 = !state.fps30;
     e.currentTarget.textContent = state.fps30 ? "🔋 30FPS" : "🔋 60FPS";
@@ -8205,10 +8506,20 @@
   document.addEventListener("visibilitychange", () => {
     if (document.hidden) {
       autoSave(true);
-    } else if (!isWipingAll && Date.now() - lastCloudSyncTs > 30000) {
-      syncCloudLeaderboard(false, false);
+      hardCutAllAudio();
+    } else {
+      resumeAudioOnForeground();
+      if (!isWipingAll && Date.now() - lastCloudSyncTs > 30000) {
+        syncCloudLeaderboard(false, false);
+      }
     }
   });
+  window.addEventListener("pagehide", () => { autoSave(true); hardCutAllAudio(); });
+  window.addEventListener("beforeunload", () => { hardCutAllAudio(); });
+  document.addEventListener("freeze", () => { hardCutAllAudio(); });
+  window.addEventListener("blur", () => { hardCutAllAudio(); });
+  window.addEventListener("focus", () => { resumeAudioOnForeground(); });
+  window.addEventListener("pageshow", () => { resumeAudioOnForeground(); });
 
   let artRedrawTimer = null;
   function onArtLoaded() {
@@ -8236,6 +8547,9 @@
     startStage("bamboo_zig", true, "A", "shu");
     openLordManagerModal(true);
   }
+  loadAudioPrefs();
+  syncAudioButtonsUI();
+  tryBootAutoplayTitle();
   updateTitleScreenUI();
   ART.preloadStageCore(state.stage, onArtLoaded, null, state.waveIdx, state.faction);
   try {
@@ -8256,6 +8570,7 @@
     lastTs = ts;
     const dt = Math.min(0.05, rawDt);
 
+    updateBgmCrossfade(dt);
     updateSimulation(dt);
     ART.render(ctx, state, cam, cam.viewW, cam.viewH);
 

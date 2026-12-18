@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.8 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v7.8.2 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -2480,3 +2480,30 @@ body:not(.modeB) #btnNextWave { min-width: 170px; }
 .pqUpPick:active { transform: scale(0.96); }
 .pqUpPick b { display: block; font-size: 13.5px; color: #ffe67a; margin-bottom: 3px; }
 .pqUpPick span { display: block; font-size: 11px; color: #e2f2e6; font-weight: 700; line-height: 1.25; }
+
+/* ---------- v7.8.2 首頁頂部獨立音樂／音效開關 ---------- */
+.titleTopPills.titleBarRow {
+  justify-content: space-between;
+  width: 100%;
+  margin-bottom: 2px;
+}
+.titleAudioPills {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.audioQuickPill {
+  cursor: pointer;
+  height: 29px;
+  padding: 0 11px;
+  font-size: 12px;
+  font-weight: 900;
+  color: #ffe998;
+  border: 1.6px solid rgba(255, 226, 128, 0.78);
+  background: linear-gradient(135deg, rgba(43, 58, 48, 0.92), rgba(24, 34, 28, 0.92));
+}
+.audioQuickPill.muted {
+  opacity: 0.58;
+  color: #b7c2b9;
+  border-color: rgba(180, 190, 182, 0.45);
+}

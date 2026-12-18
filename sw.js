@@ -1,5 +1,5 @@
-/* 犬關羽：墨影塔防 PWA Service Worker v7.8.1 (開機自動追版) */
-const CACHE_NAME = "dogguanyu-pwa-v781";
+/* 犬關羽：墨影塔防 PWA Service Worker v7.8.2 (開機自動追版) */
+const CACHE_NAME = "dogguanyu-pwa-v782";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
@@ -15,8 +15,10 @@ self.addEventListener("activate", (event) => {
 
 self.addEventListener("fetch", (event) => {
   if (event.request.method !== "GET") return;
+  if (event.request.headers.get("range")) return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
+  if (/\.(?:mp3|wav|ogg|m4a)$/i.test(url.pathname)) return;
 
   const isCode = event.request.mode === "navigate" ||
     /\.(?:html|js|css|json)$/i.test(url.pathname) ||
