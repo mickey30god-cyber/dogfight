@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.7 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v7.8 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -2427,3 +2427,56 @@ button, .bTroopRecruit, .bTroopUpBtn, .bHeroBtn, .bMonarchBtn, .actBtn, .hudCtrl
   .actBtn:hover:not(:disabled) { filter: brightness(1.08); }
   .titleCta:hover, .factionCard:hover, .modeCard:hover { filter: brightness(1.06); }
 }
+
+/* ---------- v7.8 模式 A 極簡底欄（移除無用雙技）＋ 點位快捷操作＆3選1強化小卡 ---------- */
+body:not(.modeB) .botLeftBtns { display: none !important; }
+body:not(.modeB) #bottomActions { justify-content: center; }
+body:not(.modeB) #btnNextWave { min-width: 170px; }
+
+.padQuickCard {
+  position: absolute;
+  left: 50%;
+  bottom: calc(var(--sab) + 64px);
+  transform: translateX(-50%);
+  z-index: 36;
+  width: min(94%, 410px);
+  background: linear-gradient(155deg, rgba(28, 36, 30, 0.96), rgba(16, 22, 18, 0.96));
+  border: 2px solid #f6c95b;
+  border-radius: 16px;
+  padding: 9px 11px;
+  color: #fffdf2;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.56);
+  animation: toastIn 0.16s ease-out;
+}
+.padQuickCard.hidden { display: none; }
+.pqHead { display: flex; align-items: center; gap: 9px; margin-bottom: 7px; }
+.pqAva {
+  width: 44px; height: 44px; border-radius: 10px; object-fit: contain; flex-shrink: 0;
+  background: rgba(255, 248, 220, 0.12); border: 1.6px solid rgba(246, 201, 91, 0.72);
+}
+.pqTitleWrap { flex: 1; min-width: 0; }
+.pqTitle { font-size: 14.5px; font-weight: 900; color: #ffe885; display: flex; align-items: center; gap: 6px; }
+.pqMeta { font-size: 11.5px; color: #d5e6d8; font-weight: 700; margin-top: 2px; }
+.pqClose {
+  width: 28px; height: 28px; border-radius: 99px; border: 1.4px solid rgba(255,255,255,0.3);
+  background: rgba(255,255,255,0.1); color: #fff; font-size: 14px; font-weight: 900; cursor: pointer;
+}
+.pqBtns4 { display: grid; grid-template-columns: 1.45fr 1fr 1fr 0.85fr; gap: 6px; }
+.pqBtn {
+  min-height: 40px; border-radius: 10px; border: 1.6px solid #7aa88c;
+  background: linear-gradient(135deg, #2b4738, #1c3025); color: #fffdf4;
+  font-size: 12px; font-weight: 900; cursor: pointer; padding: 4px 4px; line-height: 1.18;
+}
+.pqBtn.upBtn { background: linear-gradient(135deg, #d98218, #9c4c08); border-color: #ffe67a; color: #fffdf2; }
+.pqBtn.sellBtn { background: linear-gradient(135deg, #8c262b, #5c161a); border-color: #f0959a; }
+.pqBtn:disabled { opacity: 0.45; filter: grayscale(0.4); cursor: not-allowed; }
+.pqUpGrid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 4px; }
+.pqUpPick {
+  padding: 8px 5px; border-radius: 11px; border: 1.8px solid #f6c95b;
+  background: linear-gradient(145deg, #32493b, #1d2e24); color: #fffdf2;
+  text-align: center; cursor: pointer; transition: transform 0.1s ease;
+}
+.pqUpPick:hover { filter: brightness(1.1); }
+.pqUpPick:active { transform: scale(0.96); }
+.pqUpPick b { display: block; font-size: 13.5px; color: #ffe67a; margin-bottom: 3px; }
+.pqUpPick span { display: block; font-size: 11px; color: #e2f2e6; font-weight: 700; line-height: 1.25; }

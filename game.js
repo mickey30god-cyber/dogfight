@@ -14,10 +14,10 @@
   const ART = window.TD_ART;
   const {
     MAP_W, MAP_H, ECON, EXP_TABLE, MERIT_RANKS, STAGE_UNLOCK_EQUIPS, GLOSSARY_TERMS, CHANGELOG, getMeritRank, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES,
-    MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
+    MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_UPGRADE_CHOICES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v7.7";
+  const APP_VERSION = window.TD_APP_VERSION || "v7.8";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -833,6 +833,10 @@
     enemyTacticName: "三路齊攻",
     fireOilCd: 0,
     modeASlots: 3,
+    unlockedPads: [],
+    padQuickPadId: null,
+    padQuickMode: "actions",
+    padQuickChoices: [],
     formationId: "f_arrow",
     formationLv: 1,
     tactics: [],
@@ -1193,6 +1197,7 @@
     const oldPad = state.activePads[mover.padId];
     const newPad = state.activePads[targetPadId];
     if (!newPad) { cancelActionModes(); return; }
+    if (!isPadUnlocked(targetPadId)) { showToast("🔒 此戰位尚未解鎖，請先點擊點位購買解鎖！"); cancelActionModes(); return; }
     if (moveFee > 0) state.gold -= moveFee;
     if (hasRelic("r_swiftmv")) mover.moveBoostTimer = 5.0;
 
@@ -1260,6 +1265,11 @@
     state.volleyOrderCd = 0; state.volleyOrderTimer = 0; state.guardOrderCd = 0; state.guardOrderTimer = 0; state.rallyOrderCd = 0; state.rallyOrderTimer = 0; state.fireOilCd = 0; state.spawnPathCursor = 0; state.funnyRolledRun = false;
     state.enemyTacticId = "three_way"; state.enemyTacticName = "三路齊攻";
     state.modeASlots = ECON.initModeASlots || 3;
+    const initP = (st && Array.isArray(st.initPads) && st.initPads.length) ? [...st.initPads] : [0, 1, 4];
+    state.unlockedPads = initP.filter(pid => (st.pads || []).some(p => p.id === pid));
+    if (state.unlockedPads.length === 0 && st.pads && st.pads.length) state.unlockedPads = st.pads.slice(0, 3).map(p => p.id);
+    state.padQuickPadId = null; state.padQuickMode = "actions"; state.padQuickChoices = [];
+    const pqInitEl = document.getElementById("padQuickCard"); if (pqInitEl) pqInitEl.classList.add("hidden");
     state.formationId = "f_arrow"; state.formationLv = 1;
     state.tactics = []; state.tacticKillMod = 0;
     const msEl = document.getElementById("monarchSpeechBar"); if (msEl) msEl.classList.add("hidden");
@@ -1304,6 +1314,7 @@
       relics: [...state.relics],
       tactics: [...state.tactics],
       modeASlots: state.modeASlots || 3,
+      unlockedPads: [...(state.unlockedPads || [])],
       formationId: state.formationId || "f_arrow",
       formationLv: state.formationLv || 1,
       arenaTime: Math.round(state.arenaTime || 0),
@@ -1316,7 +1327,7 @@
         heroId: t.heroId, isSoldier: !!t.isSoldier,
         isSidelineMonarch: !!t.isSidelineMonarch,
         tier: t.tier || 1, level: t.level, skills: { ...t.skills }, ultChoice: t.ultChoice || null,
-        rage: Math.round(t.rage || 0), exp: Math.round(t.exp || 0), merit: Math.round(t.merit || 0), meritRank: t.meritRank || 1,
+        rage: Math.round(t.rage || 0), exp: Math.round(t.exp || 0), merit: Math.round(t.merit || 0), meritRank: t.meritRank || 1, upBonuses: t.upBonuses ? { ...t.upBonuses } : null,
         spent: t.spent, fought: t.fought, totalDmg: Math.round(t.totalDmg), kills: t.kills
       }))
     };
@@ -1352,6 +1363,10 @@
     state.relics = Array.isArray(obj.relics) ? obj.relics.filter(rid => RELICS.some(r => r.id === rid)) : [];
     state.tactics = Array.isArray(obj.tactics) ? obj.tactics.filter(tid => TACTIC_CARDS.some(x => x.id === tid)) : [];
     state.modeASlots = Math.max(ECON.initModeASlots || 3, Number(obj.modeASlots) || (ECON.initModeASlots || 3));
+    const defInitP = (st && Array.isArray(st.initPads) && st.initPads.length) ? [...st.initPads] : [0, 1, 4];
+    state.unlockedPads = (Array.isArray(obj.unlockedPads) && obj.unlockedPads.length) ? [...obj.unlockedPads] : defInitP;
+    state.padQuickPadId = null; state.padQuickMode = "actions"; state.padQuickChoices = [];
+    const pqResEl = document.getElementById("padQuickCard"); if (pqResEl) pqResEl.classList.add("hidden");
     state.formationId = (obj.formationId && FORMATIONS[obj.formationId]) ? obj.formationId : "f_arrow";
     state.formationLv = Math.max(1, Math.min(5, Number(obj.formationLv) || 1));
     state.arenaTime = Number(obj.arenaTime) || 0;
@@ -1370,7 +1385,7 @@
     if (Array.isArray(obj.towers)) {
       for (const td of obj.towers) {
         const uChk = getUnitDef(td.heroId);
-        if (!uChk || (!SOLDIERS[td.heroId] && uChk.faction && uChk.faction !== state.faction)) {
+        if (!uChk || (!SOLDIERS[td.heroId] && uChk.faction && uChk.faction !== "neutral" && uChk.faction !== state.faction)) {
           state.gold += Number(td.spent) || 110;
           continue;
         }
@@ -1391,11 +1406,13 @@
           }
           const pad = state.activePads[td.padId];
           if (!pad) continue;
+          if (!state.unlockedPads.includes(pad.id)) state.unlockedPads.push(pad.id);
           state.towers.push(createUnitInstance(pad, td.heroId, td));
         }
       }
     }
     recalcBondsAndStats();
+    if (state.gameMode === "A") state.towers.filter(u => !u.isSoldier).forEach(h => syncHeroEscorts(h));
     resizeCanvas(true);
     updateHud();
     closeDrawer();
@@ -1451,6 +1468,7 @@
       eatingTimer: 0, puffedTimer: 0, eventBuffTimer: 0, eventDebuffTimer: 0, wineBuffTimer: 0, monCritTimer: 0, monFireTimer: 0,
       exp: restore ? (restore.exp || 0) : 0,
       merit: restore ? (restore.merit || 0) : 0,
+      upBonuses: (restore && restore.upBonuses) ? { ...restore.upBonuses } : { dmgAdd: 0, rangeAdd: 0, critAdd: 0, critMAdd: 0, rateAdd: 0, penAdd: 0, bossDmgAdd: 0 },
       meritRank: restore ? (restore.meritRank || 1) : 1,
       isEscort: false,
       ownerHeroId: null,
@@ -1955,6 +1973,16 @@
     const needEmergency = allies.filter(a => (a.downTimer || 0) > 0 || a.hp < a.maxHp * 0.76);
 
     // 🌟 模式 A 戰術 Buff 模式：無人負傷／殘血時，改為主動施放三國招牌戰術 Buff！
+    if (state.gameMode === "A") {
+      let calmedM = 0;
+      for (const s of state.towers) {
+        if (s.isEscort && (s.panicTimer || 0) > 0 && (isGlobal || Math.hypot(s.x - t.x, s.y - t.y) <= r + 80)) {
+          s.panicTimer = 0; calmedM++;
+          addFloatText(s.x, s.y - 48, "👑君主安撫!", "#8effca", 12, false);
+        }
+      }
+      if (calmedM > 0) addRing(t.x, t.y, 70, "#7df2b8", 3);
+    }
     if (state.gameMode === "A" && needEmergency.length === 0) {
       const fighters = allies.filter(a => !a.isSoldier && !(HEROES[a.heroId] && HEROES[a.heroId].isSupport));
       const pool = fighters.length ? fighters : allies;
@@ -2258,10 +2286,8 @@
     e.burnTimer = Math.max(e.burnTimer || 0, dur || 4.5);
     e.burnDps = Math.max(e.burnDps || 0, dps * mult);
     e.burnSource = source || e.burnSource;
-    if (source && source.heroId === "zhouyu" && hasSkill(source, 3, "B")) {
-      e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 4.5); e.armorBreakVal = Math.max(e.armorBreakVal, 0.35);
-      e.magBrokenTimer = Math.max(e.magBrokenTimer, 4.5); e.magBreakVal = Math.max(e.magBreakVal, 0.35);
-      e.vulnTimer = Math.max(e.vulnTimer, 4.5); e.vulnMult = Math.max(e.vulnMult, 1.25);
+    if (source && source.heroId === "zhouyu") {
+      e.magBrokenTimer = Math.max(e.magBrokenTimer, 5.0); e.magBreakVal = Math.max(e.magBreakVal, 0.45);
     }
     if (spreadRad && spreadRad > 0) {
       const effRad = spreadRad * (state.wuThreeViceroys ? 1.40 : 1.0);
@@ -2336,16 +2362,19 @@
     t.facing = tgtPt.x >= t.x ? 1 : -1;
     // 主將開無雙瞬間自動穩定自家親衛小兵！
     for (const s of state.towers) if (s.isEscort && s.ownerHeroId === t.id) s.panicTimer = 0;
-    const tCut = state.showCutIn ? 0.52 : 0;
+    const tCut = 0.36;
     const tIn = isLeap ? 0.14 : 0.26, tBurst = 0.34, tBack = isLeap ? 0.16 : 0.26;
     const totalDur = tCut + tIn + tBurst + tBack;
+    const totemSprite = ["guanyu","zhaoyun","machao","zhangfei","liubei"].includes(t.heroId) ? "vfx_dragon"
+      : (["zhuge","simayi","guojia","caocao"].includes(t.heroId) ? "vfx_bagua"
+      : (["zhouyu","luxun","sunquan","sunshangxiang","taishici","ganning","lumeng"].includes(t.heroId) ? "vfx_phoenix" : "vfx_asura"));
     t.ultDash = {
       style: isLeap ? "leap" : "arc",
       sx: t.x, sy: t.y,
       tx: tgtPt.x, ty: tgtPt.y,
       cx: mx + nx * bend, cy: my + ny * bend,
       cx2: mx - nx * (bend * 0.65), cy2: my - ny * (bend * 0.65),
-      tCut, tIn, tBurst, tBack,
+      tCut, tIn, tBurst, tBack, totemSprite,
       total: totalDur, life: totalDur,
       triggered: false, ch, uInfo
     };
@@ -2356,7 +2385,6 @@
     }
     playSfx("ult");
     addRing(t.x, t.y - 20, 86, h.color || "#ffe46b", 4);
-    addFloatText(t.x, t.y - 115, `⚡ ${uInfo.name}!`, "#ffe66d", 17, true);
     if (state.showCutIn) state.cutIn = { heroId: t.heroId, useMaxSkin: !!t.useMaxSkin, name: uInfo.name, sub: h.fullName, color: h.color, life: 0.58, maxLife: 0.58 };
     updateHud();
     if (state.drawerMode === "pad" && state.selectedPadId === t.padId) renderDrawer();
@@ -3051,14 +3079,16 @@
       t.useMaxSkin = isHeroUsingMaxSkin(t.heroId);
       const rkObj = getMeritRank(t.merit || 0); t.meritRank = rkObj.rank;
       // ⚖️ v7.7 新老平衡：+12% 新手基礎保底 ＋ 練武堂對數遞減成長，壓縮新老倍率差至 ~2.8x！
-      let dmgAdd = 0.12 + mb.dmgAdd + (t.level - 1) * 0.16 + (rkObj.dmgMul - 1) + trAtk;
-      let rateAdd = mb.rateAdd + (t.level - 1) * 0.028 + rkObj.spdAdd + trSpd;
-      let rangeAdd = (t.level - 1) * 0.02 + rkObj.rangeAdd;
-      let crit = (u.crit || 0) + (t.level - 1) * 0.02 + rkObj.critAdd + mb.critAdd + trCrit + (hasRelic("r_crit") ? 0.12 : 0);
-      let critMult = 1.88 + (t.level >= 10 ? 0.30 : 0) + trCritM + (hasRelic("r_crit") ? 0.35 : 0);
+      const upB = t.upBonuses || {};
+      let dmgAdd = 0.12 + mb.dmgAdd + (t.level - 1) * 0.10 + (upB.dmgAdd || 0) + (rkObj.dmgMul - 1) + trAtk;
+      let rateAdd = mb.rateAdd + (t.level - 1) * 0.02 + (upB.rateAdd || 0) + rkObj.spdAdd + trSpd;
+      let rangeAdd = (t.level - 1) * 0.015 + (upB.rangeAdd || 0) + rkObj.rangeAdd;
+      let crit = (u.crit || 0) + (t.level - 1) * 0.015 + (upB.critAdd || 0) + rkObj.critAdd + mb.critAdd + trCrit + (hasRelic("r_crit") ? 0.12 : 0);
+      let critMult = 1.88 + (upB.critMAdd || 0) + trCritM + (hasRelic("r_crit") ? 0.35 : 0);
       let armorBreak = u.armorBreak || 0;
       let magBreak = u.magBreak || 0;
-      let armorPen = trPen + rkObj.penAdd;
+      let armorPen = trPen + (upB.penAdd || 0) + rkObj.penAdd;
+      t.upBossDmgAdd = upB.bossDmgAdd || 0;
       let canSee = false; // v7.4 反隱重製：改由反隱神裝(全距永久真視)＋軍師每3擊破隱脈衝＋近戰/範圍破隱！
       let execPct = u.executePct || 0;
       let shieldBonusMult = 1.0 + trShldM;
@@ -3234,7 +3264,9 @@
       t.effHeal = u.isSupport ? Math.round((u.healAmt || 150) * healMul) : 0;
       t.effShield = u.isSupport ? Math.round((u.shieldAmt || 150) * shMul) : 0;
       t.effRate = Math.min(3.4, u.rate * Math.min(2.25, 1 + rateAdd));
-      t.effRange = Math.min(520, u.range * Math.min(1.45, 1 + rangeAdd));
+      const baseRng = (state.gameMode === "A" && MODE_A_RANGE && MODE_A_RANGE[t.heroId]) ? MODE_A_RANGE[t.heroId] : u.range;
+      const rngCap = state.gameMode === "A" ? (335 + Math.round(((t.upBonuses && t.upBonuses.rangeAdd) || 0) * 140)) : 520;
+      t.effRange = Math.min(rngCap, baseRng * Math.min(1.55, 1 + rangeAdd));
       t.effCrit = Math.min(0.82, crit);
       t.effCritMult = critMult;
       t.effArmorBreak = armorBreak;
@@ -3438,7 +3470,7 @@
     state.enemies.push({
       id: state.nextEntityId++,
       type, isRival, isArenaBoss: !!opts.isArenaBoss, heldEquipId, bossAtkCount: 0, laneX, tacticRole, flankArcher: (tacticRole === 'backlineDiver') || ((type === 'wolf' || type === 'cat' || type === 'bat' || type === 'rival_lumeng' || type === 'rival_zhangliao') && Math.random() < 0.52),
-      rivalAtkCd: 1.0, siegeTargetX, attackingCamp: false, atkCd: 0.6, x: sx, y: sy, wp: 1, pathIdx: (typeof chosenPathIdx === "number" ? chosenPathIdx : 0), facing: 1,
+      rivalAtkCd: 1.0, siegeTargetX, attackingCamp: false, atkCd: 0.6, x: sx, y: sy, wp: 1, pathIdx: (typeof chosenPathIdx === "number" ? chosenPathIdx : 0), laneOffX: state.gameMode === "A" ? ((Math.random() - 0.5) * 18) : 0, laneOffY: state.gameMode === "A" ? ((Math.random() - 0.5) * 12) : 0, facing: 1,
       hp: maxHp, maxHp, shield: maxShield, maxShield,
       speed: def.speed * (state.gameMode === "B" ? 0.74 : 1.0) * endlessSpdMul,
       armor: def.armor || 0, magRes: def.magRes || 0,
@@ -3683,6 +3715,7 @@
     if (hasRelic("r_shred") && (e.armorBrokenTimer > 0 || e.shield > 0 || e.burnTimer > 0 || e.slowTimer > 0)) dmg *= 1.30;
     if (state.gameMode === "A" && state.formationId === "f_bagua") dmg *= (1 + 0.07 * (state.formationLv || 1));
     if (hasTactic("tc_bossbane") && ((getEnemyDef(e.type) || {}).boss || e.isRival)) dmg *= 1.38;
+    if (tower && (tower.upBossDmgAdd || 0) > 0 && ((getEnemyDef(e.type) || {}).boss || e.isRival)) dmg *= (1 + tower.upBossDmgAdd);
     if (hasTactic("tc_frost") && !opts.noCombo && Math.random() < 0.25) { e.slowTimer = Math.max(e.slowTimer, 2.5); e.slowFactor = Math.max(e.slowFactor, 0.35); }
     if (hasTactic("tc_vampgold") && isCrit && !opts.noCombo) { state.gold += 2; }
     if (tower && (tower.heroId === "zhaoyun" || tower.heroId === "zhangfei" || tower.heroId === "machao" || tower.heroId === "soldier_spear") && e.armorBrokenTimer > 0) dmg *= 1.25;
@@ -4234,7 +4267,7 @@
     let baseDmg = t.effDmg * (isCrit ? (t.effCritMult + ((t.monCritTimer || 0) > 0 ? 0.40 : 0)) : 1);
     if (isWeakHit) {
       baseDmg *= 1.65;
-      target.armorBrokenTimer = Math.max(target.armorBrokenTimer || 0, 2.5);
+      /* v7.8 破防交由專職破甲／破魔武將與🛡️破軍強化，取消人人免費破甲！ */
       target.armorBreakVal = Math.max(target.armorBreakVal || 0, 0.50);
       state.skillFx.push({ kind: "weakPoint", x: target.x, y: target.y - 28, life: 0.26, maxLife: 0.26 });
       addFloatText(target.x, target.y - 68, "🎯弱點打擊!", "#ffe66d", 14.5, true);
@@ -4404,8 +4437,7 @@
         if (e.dead || hits >= cap) continue;
         if (e.id === target.id || Math.hypot(e.x - target.x, e.y - target.y) <= rad) {
           const isMain = e.id === target.id;
-          e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 5.5); e.armorBreakVal = Math.max(e.armorBreakVal, t.effArmorBreak || 0.60);
-          e.magBrokenTimer = Math.max(e.magBrokenTimer, 5.5); e.magBreakVal = Math.max(e.magBreakVal, t.effMagBreak || 0.35);
+          e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 5.5); e.armorBreakVal = Math.max(e.armorBreakVal, t.effArmorBreak || 0.55);
           if (hasSkill(t, 3, "B")) { e.vulnTimer = Math.max(e.vulnTimer, 4.5); e.vulnMult = Math.max(e.vulnMult, 1.20); }
           if (isDragon && hasSkill(t, 9, "B") && e.stealth) { e.revealed = true; e.revealTimer = Math.max(e.revealTimer, 5.0); }
           if (isDragon && hasSkill(t, 6, "B")) { e.slowTimer = Math.max(e.slowTimer, 3.2); e.slowFactor = Math.max(e.slowFactor, 0.45); knockbackEnemy(e, 28); }
@@ -4563,6 +4595,7 @@
         hitSet.add(cur.id);
         state.beams.push({ x1: px, y1: py, x2: cur.x, y2: cur.y - 32, color: cur.onSlip ? "#aef6ff" : "#52c7ff", width: cur.onSlip ? 5.5 : 3.8, jagged: true, life: 0.24, maxLife: 0.24 });
         cur.slowTimer = Math.max(cur.slowTimer, 2.8); cur.slowFactor = Math.max(cur.slowFactor, hasSkill(t, 6, "A") ? 0.48 : 0.34);
+        cur.magBrokenTimer = Math.max(cur.magBrokenTimer, 5.0); cur.magBreakVal = Math.max(cur.magBreakVal, 0.50);
         cur.shockTimer = Math.max(cur.shockTimer, 4.2); cur.shockSource = t;
         if (hasSkill(t, 6, "A") && (cur.onSlip || Math.random() < 0.15)) applyStun(cur, 0.60);
         damageEnemy(cur, baseDmg * (i === 0 ? 1 : 0.80), "lightning", t, isCrit && i === 0, { silent: i > 0 });
@@ -4688,6 +4721,8 @@
         hitSet.add(cur.id);
         state.beams.push({ x1: px, y1: py, x2: cur.x, y2: cur.y - 30, color: "#a864ff", width: 4.2, jagged: true, life: 0.24, maxLife: 0.24 });
         applyCurse(cur, t.effDmg * 0.75, 5.2, t);
+        cur.magBrokenTimer = Math.max(cur.magBrokenTimer, 4.5); cur.magBreakVal = Math.max(cur.magBreakVal, 0.40);
+        cur.antiHealTimer = Math.max(cur.antiHealTimer, 4.5); cur.antiHealPct = Math.max(cur.antiHealPct, 0.85);
         damageEnemy(cur, baseDmg * (i === 0 ? 1 : 0.78), "true", t, isCrit && i === 0, { silent: i > 0 });
         px = cur.x; py = cur.y - 30;
         let next = null, bestD = 195;
@@ -4709,7 +4744,7 @@
       for (const e of state.enemies) {
         if (e.dead || hc >= 8) continue;
         if (e.id === target.id || Math.hypot(e.x - target.x, e.y - target.y) <= rad) {
-          e.slowTimer = Math.max(e.slowTimer, 3.8); e.slowFactor = Math.max(e.slowFactor, hasSkill(t, 3, "A") ? 0.50 : 0.42);
+          e.slowTimer = Math.max(e.slowTimer, 3.8); e.magBrokenTimer = Math.max(e.magBrokenTimer, 5.0); e.magBreakVal = Math.max(e.magBreakVal, 0.55); e.slowFactor = Math.max(e.slowFactor, hasSkill(t, 3, "A") ? 0.50 : 0.42);
           e.vulnTimer = Math.max(e.vulnTimer, 3.8); e.vulnMult = Math.max(e.vulnMult, 1.30);
           if (hasSkill(t, 6, "B")) { e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 4.0); e.armorBreakVal = Math.max(e.armorBreakVal, 0.40); e.magBrokenTimer = Math.max(e.magBrokenTimer, 4.0); e.magBreakVal = Math.max(e.magBreakVal, 0.40); }
           if (doFreeze) applyStun(e, 1.10);
@@ -4796,6 +4831,7 @@
         for (const e of state.enemies) {
           if (e.dead || hits >= ((u.maxTargets || 5) + (state.gameMode === "B" ? 5 : 0))) continue;
           if (e.id === target.id || Math.hypot(e.x - target.x, e.y - target.y) <= (u.splash || 84)) {
+            e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 4.5); e.armorBreakVal = Math.max(e.armorBreakVal, 0.45);
             if (state.wuSailArcherActive || (hasSkill(t, 3, "B") && effC)) applyBurn(e, t.effDmg * 0.45, 4.0, t, 0);
             if (hasSkill(t, 3, "B") && effC) { e.bleedTimer = 4.0; e.bleedDps = t.effDmg * 0.40; }
             damageEnemy(e, dmgVal * (sw === 0 ? 1 : 0.65) * (e.id === target.id ? 1 : 0.72), "phys", t, effC && e.id === target.id && sw === 0, { silent: sw > 0 || e.id !== target.id });
@@ -4839,7 +4875,6 @@
         if (e.dead || hits >= cap) continue;
         if (e.id === target.id || Math.hypot(e.x - target.x, e.y - target.y) <= rad) {
           const isMain = e.id === target.id;
-          e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 4.5); e.armorBreakVal = Math.max(e.armorBreakVal, 0.45);
           damageEnemy(e, baseDmg * (isMain ? 1.05 : 0.78), "phys", t, isCrit && isMain, { silent: !isMain, shredShield: isMain });
           hits++;
         }
@@ -4871,8 +4906,7 @@
   function updateSimulation(dt) {
     if (state.inTitle || state.paused || state.phase === "over") return;
     if (state.cutIn) { state.cutIn.life -= dt; if (state.cutIn.life <= 0) state.cutIn = null; }
-    const cutSlowMul = (state.cutIn && state.cutIn.life > 0.08) ? 0.18 : 1.0;
-    const step = dt * state.speed * cutSlowMul;
+    const step = dt * state.speed;
     state.time += step;
     if (state.drumCd > 0) state.drumCd = Math.max(0, state.drumCd - step);
     if (state.drumTimer > 0) state.drumTimer = Math.max(0, state.drumTimer - step);
@@ -5369,14 +5403,14 @@
             if (t.panickedBossIds.has(be.id)) continue;
             if (Math.hypot(be.x - t.x, be.y - t.y) <= 260 || Math.hypot(be.x - owner.x, be.y - owner.y) <= 260) {
               t.panickedBossIds.add(be.id);
-              t.panicTimer = 12.0;
+              t.panicTimer = 7.5;
               t.panicBossId = be.id;
               t.panicTurnCd = 0.05;
               playSfx("panic");
               addFloatText(t.x, t.y - 54, "😱 王來了快逃!!", "#ff9eb0", 13.5, true);
               if (!be._warnedPanic) {
                 be._warnedPanic = true;
-                showToast(`😱 【${bDef.name || "魔王"}】逼近陣前！親衛嚇到亂竄，快按「📣穩定軍心」`, "", true);
+                showToast(`😱 【${bDef.name || "魔王"}】逼近陣前！親衛嚇到亂竄（開大或君主可安撫）`, "", true);
               }
               break;
             }
@@ -5674,11 +5708,14 @@
         const ePath = (state.stage.paths && state.stage.paths[e.pathIdx || 0]) || path;
         const tgt = ePath[e.wp];
         if (!tgt) continue;
-        const dx = tgt.x - e.x, dy = tgt.y - e.y, dist = Math.hypot(dx, dy);
+        const isLastWp = e.wp >= ePath.length - 1;
+        const txW = tgt.x + (isLastWp ? 0 : (e.laneOffX || 0));
+        const tyW = tgt.y + (isLastWp ? 0 : (e.laneOffY || 0));
+        const dx = txW - e.x, dy = tyW - e.y, dist = Math.hypot(dx, dy);
         if (Math.abs(dx) > 1) e.facing = dx >= 0 ? 1 : -1;
         const move = spd * step;
         if (dist <= move) {
-          e.x = tgt.x; e.y = tgt.y; e.progress += dist; e.wp++;
+          e.x = txW; e.y = tyW; e.progress += dist; e.wp++;
           if (e.wp >= ePath.length) {
             e.dead = true; state.leakedThisWave = true;
             const loss = def.dmg || 1;
@@ -6137,6 +6174,7 @@
       else wBtn.classList.add("hidden");
     }
 
+    if (state.padQuickPadId !== null && state.padQuickMode === "actions") renderPadQuickCard();
     // v7.2 底部戰術雙鍵（模式 B：衝鋒令＋齊射令｜模式 A：赤壁火油＋全軍陣法！）
     const btnDrum = document.getElementById("btnDrum");
     const dMain = document.getElementById("drumMain");
@@ -6362,6 +6400,177 @@
     renderDrawer();
   }
 
+
+  // 🔒🔓 v7.8 地圖點位直購解鎖（買點位取代買名額，上限 7 格！）
+  function isPadUnlocked(padId) {
+    if (state.gameMode === "B") return true;
+    return Array.isArray(state.unlockedPads) && state.unlockedPads.includes(padId);
+  }
+
+  function getNextPadUnlockCost() {
+    const cnt = Array.isArray(state.unlockedPads) ? state.unlockedPads.length : 3;
+    const maxSlots = ECON.maxModeASlots || 7;
+    if (cnt >= maxSlots) return 0;
+    const costs = ECON.padUnlockCosts || [110, 165, 230, 310];
+    return costs[Math.max(0, cnt - 3)] || 310;
+  }
+
+  function tryUnlockPad(padId) {
+    if (isPadUnlocked(padId)) return true;
+    const cnt = state.unlockedPads.length;
+    const maxSlots = ECON.maxModeASlots || 7;
+    if (cnt >= maxSlots) {
+      showToast(`已達最大出陣戰位上限（${maxSlots} 格）！`, "", true);
+      return false;
+    }
+    const cost = getNextPadUnlockCost();
+    if (state.gold < cost) {
+      showToast(`銅錢不足（解鎖此點位需 💰${cost}）`, "", true);
+      return false;
+    }
+    state.gold -= cost;
+    state.unlockedPads.push(padId);
+    state.modeASlots = state.unlockedPads.length;
+    const pad = state.activePads.find(p => p.id === padId);
+    if (pad) addRing(pad.x, pad.y, 76, "#ffe066", 4.5);
+    playSfx("build");
+    showToast(`🔓 解鎖新戰位（${state.unlockedPads.length}/${maxSlots}）！再點一次即可派將`, "cardDrop", true);
+    updateHud(); autoSave();
+    return true;
+  }
+
+  function closePadQuickCard() {
+    state.padQuickPadId = null;
+    state.padQuickMode = "actions";
+    state.padQuickChoices = [];
+    const el = document.getElementById("padQuickCard");
+    if (el) el.classList.add("hidden");
+  }
+
+  function openPadQuickCard(padId, mode) {
+    const unit = state.towers.find(t => !t.isSoldier && t.padId === padId);
+    if (!unit) { closePadQuickCard(); return; }
+    state.selectedPadId = padId;
+    state.padQuickPadId = padId;
+    state.padQuickMode = mode || "actions";
+    if (state.padQuickMode === "upgrade") {
+      const pool = [...(HERO_UPGRADE_CHOICES || [])].sort(() => Math.random() - 0.5);
+      state.padQuickChoices = pool.slice(0, 3);
+    }
+    if (!isWideDocked()) {
+      state.drawerMode = "none";
+      drawer.classList.add("hidden");
+    } else {
+      state.drawerMode = "pad";
+      drawer.classList.remove("hidden");
+      renderDrawer();
+    }
+    renderPadQuickCard();
+  }
+
+  function applyHeroUpgradeChoice(unit, choiceId) {
+    if (!unit || unit.level >= ECON.maxLevel) return;
+    const cost = (ECON.heroLvCosts && ECON.heroLvCosts[unit.level]) || 120;
+    if (state.gold < cost) { showToast(`銅錢不足（需 💰${cost}）`, "", true); return; }
+    const ch = (HERO_UPGRADE_CHOICES || []).find(c => c.id === choiceId);
+    if (!ch) return;
+    state.gold -= cost;
+    unit.level++;
+    unit.spent = (unit.spent || 0) + cost;
+    if (!unit.upBonuses) unit.upBonuses = { dmgAdd: 0, rangeAdd: 0, critAdd: 0, critMAdd: 0, rateAdd: 0, penAdd: 0, bossDmgAdd: 0 };
+    if (ch.dmgAdd) unit.upBonuses.dmgAdd += ch.dmgAdd;
+    if (ch.rangeAdd) unit.upBonuses.rangeAdd += ch.rangeAdd;
+    if (ch.critAdd) unit.upBonuses.critAdd += ch.critAdd;
+    if (ch.critMAdd) unit.upBonuses.critMAdd += ch.critMAdd;
+    if (ch.rateAdd) unit.upBonuses.rateAdd += ch.rateAdd;
+    if (ch.penAdd) unit.upBonuses.penAdd += ch.penAdd;
+    if (ch.bossDmgAdd) unit.upBonuses.bossDmgAdd += ch.bossDmgAdd;
+    recalcBondsAndStats();
+    unit.hp = unit.maxHp;
+    playSfx("build");
+    addRing(unit.x, unit.y, 76, "#ffe066", 4.5);
+    addFloatText(unit.x, unit.y - 96, `${ch.icon} ${ch.name} Lv.${unit.level}!`, "#ffe66d", 16, true);
+    state.padQuickMode = "actions";
+    state.padQuickChoices = [];
+    updateHud(); renderPadQuickCard();
+    if (isWideDocked() && state.drawerMode === "pad") renderDrawer();
+    autoSave();
+  }
+
+  function renderPadQuickCard() {
+    const el = document.getElementById("padQuickCard");
+    if (!el) return;
+    if (state.gameMode !== "A" || state.padQuickPadId === null) { el.classList.add("hidden"); return; }
+    const unit = state.towers.find(t => !t.isSoldier && t.padId === state.padQuickPadId);
+    if (!unit) { closePadQuickCard(); return; }
+    const u = HEROES[unit.heroId];
+    const curRk = getMeritRank(unit.merit || 0);
+    const isMax = unit.level >= ECON.maxLevel;
+    const lvCost = isMax ? 0 : ((ECON.heroLvCosts && ECON.heroLvCosts[unit.level]) || 120);
+    const refundGold = Math.round(unit.spent * (!unit.fought ? 1.0 : 0.8));
+    const moveText = (state.phase === "prep" || hasRelic("r_swiftmv")) ? "🏃 移防" : `🏃 $${ECON.moveCostBattle}`;
+
+    const headHtml = `
+      <div class="pqHead">
+        <img class="pqAva" src="${ART.getPortrait(getHeroDisplaySprite(unit.heroId), "hero", unit.level)}" alt="${u.name}">
+        <div class="pqTitleWrap">
+          <div class="pqTitle">${u.name} <span>Lv.${unit.level}/${ECON.maxLevel} · ${curRk.name}</span></div>
+          <div class="pqMeta">${u.isSupport
+            ? `💚${Math.round(unit.effHeal)} · 🛡️${Math.round(unit.effShield)} · 🎯${Math.round(unit.effAuraRange > 1000 ? 999 : unit.effAuraRange)}`
+            : `⚔️${Math.round(unit.effDmg)} · ⚡${unit.effRate.toFixed(2)} · 🎯${Math.round(unit.effRange)} · 💥${Math.round((unit.effCrit || 0) * 100)}%`}</div>
+        </div>
+        <button id="btnPqClose" class="pqClose" type="button">✕</button>
+      </div>
+    `;
+
+    if (state.padQuickMode === "upgrade" && !isMax) {
+      const picks = state.padQuickChoices.length ? state.padQuickChoices : (HERO_UPGRADE_CHOICES || []).slice(0, 3);
+      el.innerHTML = headHtml + `
+        <div style="font-size:12px;font-weight:900;color:#ffe680;margin-bottom:5px">⬆️ 選擇強化方向（消耗 💰${lvCost} → 升至 Lv.${unit.level + 1}）</div>
+        <div class="pqUpGrid3">
+          ${picks.map(c => `
+            <button type="button" class="pqUpPick" data-pq-up="${c.id}">
+              <b>${c.icon} ${c.name}</b>
+              <span>${c.stat}</span>
+            </button>
+          `).join("")}
+        </div>
+        <button id="btnPqBack" type="button" class="pqBtn" style="width:100%;min-height:32px;margin-top:6px">← 返回操作</button>
+      `;
+      el.classList.remove("hidden");
+      document.getElementById("btnPqClose").onclick = () => { closePadQuickCard(); state.selectedPadId = null; };
+      document.getElementById("btnPqBack").onclick = () => { state.padQuickMode = "actions"; renderPadQuickCard(); };
+      el.querySelectorAll("[data-pq-up]").forEach(btn => {
+        btn.onclick = () => applyHeroUpgradeChoice(unit, btn.dataset.pqUp);
+      });
+      return;
+    }
+
+    el.innerHTML = headHtml + `
+      <div class="pqBtns4">
+        <button id="btnPqUp" type="button" class="pqBtn upBtn" ${isMax || state.gold < lvCost ? "disabled" : ""}>${isMax ? "已滿級" : `⬆️ 強化<br>💰${lvCost}`}</button>
+        <button id="btnPqMove" type="button" class="pqBtn">${moveText}</button>
+        <button id="btnPqEquip" type="button" class="pqBtn">🗡️ 配裝</button>
+        <button id="btnPqSell" type="button" class="pqBtn sellBtn">♻️<br>+$${refundGold}</button>
+      </div>
+    `;
+    el.classList.remove("hidden");
+    document.getElementById("btnPqClose").onclick = () => { closePadQuickCard(); state.selectedPadId = null; };
+    document.getElementById("btnPqUp").onclick = () => {
+      if (isMax || state.gold < lvCost) return;
+      openPadQuickCard(unit.padId, "upgrade");
+    };
+    document.getElementById("btnPqMove").onclick = () => { closePadQuickCard(); enterMoveMode(unit.id); };
+    document.getElementById("btnPqEquip").onclick = () => { closePadQuickCard(); openPadDrawer(unit.padId); };
+    document.getElementById("btnPqSell").onclick = () => {
+      state.gold += refundGold;
+      state.towers = state.towers.filter(x => x.id !== unit.id && x.ownerHeroId !== unit.id);
+      recalcBondsAndStats(); playSfx("coin");
+      showToast(`♻️ 退場 +💰${refundGold}`);
+      closePadQuickCard(); closeDrawer(); updateHud(); autoSave();
+    };
+  }
+
   function openPadDrawer(padId) {
     state.selectedPadId = padId;
     state.drawerMode = "pad";
@@ -6377,6 +6586,7 @@
   }
 
   function closeDrawer(keepMode) {
+    closePadQuickCard();
     state.selectedPadId = null;
     state.selectedUnitId = null;
     if (!keepMode) cancelActionModes();
@@ -6447,26 +6657,17 @@
       unit = state.towers.find(t => t.padId === pad.id);
     }
 
-    // 1. 模式 A 空石座：四大職責清楚分家 ＋ 帥位擴編（3→7將，每場配隊更有策略！）
+    // 1. 模式 A 空石座：點位已解鎖直接派將（鎖定點位可於地圖直接花💰解鎖！）
     if (!unit) {
       const facObj = FACTIONS[state.faction] || FACTIONS.shu;
       const curDeployed = state.towers.filter(t => !t.isSoldier).length;
-      const maxSlots = state.modeASlots || (ECON.initModeASlots || 3);
-      const canExpand = maxSlots < (ECON.maxModeASlots || 7);
-      const expCost = canExpand ? ((ECON.modeASlotCosts && ECON.modeASlotCosts[maxSlots]) || 160) : 0;
+      const maxSlots = (state.unlockedPads && state.unlockedPads.length) ? state.unlockedPads.length : 3;
       const isFull = curDeployed >= maxSlots;
 
-      drawerTitle.textContent = `${facObj.badge}點將台 · 已派 ${curDeployed}/${maxSlots} 將`;
-      drawerSub.textContent = `單體・多體・範圍・純輔各司其職（點此石座部署）`;
+      drawerTitle.textContent = `${facObj.badge}點將台 · 戰位 #${pad.id + 1}`;
+      drawerSub.textContent = `已派 ${curDeployed}/${maxSlots} 將（想多上將請直接點地圖上的 🔒 點位購買）`;
 
       drawerBody.innerHTML = `
-        <div class="slotExpandBanner">
-          <div>
-            <b>👑 出陣名額：${curDeployed} / ${maxSlots}（最高 ${ECON.maxModeASlots || 7}）</b>
-            <span>${isFull ? (canExpand ? "名額已滿！花銅錢擴編帥位繼續招將" : "已達最大出陣名額") : "搭配不同職責互補，才扛得住怪海與魔王！"}</span>
-          </div>
-          ${canExpand ? `<button id="btnExpandSlotA" class="eqActionBtn" ${state.gold < expCost ? "disabled" : ""}>+1名額<br>💰${expCost}</button>` : `<span class="mPill jade">滿編</span>`}
-        </div>
         <div class="heroGrid">
           ${getPlayableFactionHeroes(state.faction).map(h => {
             const metaLv = getHeroMetaLv(h.id);
@@ -6499,17 +6700,7 @@
         </div>
       `;
 
-      const bExp = document.getElementById("btnExpandSlotA");
-      if (bExp && canExpand) {
-        bExp.onclick = () => {
-          if (state.gold < expCost) { showToast(`銅錢不足（擴編需 💰${expCost}）`, "", true); return; }
-          state.gold -= expCost;
-          state.modeASlots = maxSlots + 1;
-          playSfx("build");
-          showToast(`👑 帥位擴編成功！目前最多可出陣 ${state.modeASlots} 位犬武將！`, "cardDrop", true);
-          updateHud(); renderDrawer(); autoSave();
-        };
-      }
+      /* v7.8 改為直接點擊地圖上的🔒點位購買解鎖 */
 
       drawerBody.querySelectorAll("[data-build-uid]").forEach(btn => {
         btn.onclick = () => {
@@ -6718,7 +6909,7 @@
     const bAutoU = document.getElementById("btnToggleAutoUlt");
     if (bAutoU) bAutoU.onclick = cycleAutoUltMode;
     const bLvG = document.getElementById("btnLvUpGold");
-    if (bLvG) bLvG.onclick = () => upgradeHeroLevelGold(unit);
+    if (bLvG) bLvG.onclick = () => openPadQuickCard(unit.padId, "upgrade");
     const bMvH = document.getElementById("btnMoveTower");
     if (bMvH) bMvH.onclick = () => enterMoveMode(unit.id);
     const bSellH = document.getElementById("btnSell");
@@ -7442,7 +7633,7 @@
         <div class="manualList">
           • <b>雙模式分工</b>：先打 <b>模式 A（12波）</b>解鎖陣營與裝備池，再進 <b>模式 B</b>刷持寶魔王農專武與材料。<br>
           • <b>雙軌養成</b>：局內花 💰 升 <b>等級 Lv.1→5</b>；打怪/助攻/放 Buff 賺戰功自動升 <b>5 階軍階</b>，帶 <b>親衛兵</b> 並解鎖金輪。<br>
-          • <b>穩定軍心</b>：王或宿敵進場會嚇跑低階親衛，按底部 <b>📣 穩定軍心</b>（或主將開無雙）召回歸隊。<br>
+          • <b>買點位與強化</b>：點地圖上 <b>🔒 點位</b>直接花💰解鎖；點場上武將跳出 <b>3選1 強化小卡</b>（猛攻/擴距/致命/疾影/破軍）。<br>• <b>破防與親衛</b>：高防重甲怪需靠各國破甲／破魔專精將或「🛡️破軍」擊破；低階親衛遇王慌亂時，主將開大或君主在場會自動安撫。<br>
           • <b>潛行反制</b>：靠近友軍 148px 或走到末段 22% 自動現身；反隱裝可遠距提早破隱並 +55% 傷。<br>
           • <b>三國軍令</b>：模式 B 用 <b>⚔️衝鋒 / 🏹齊射 / 🛡️固守</b> 控場，並隨時用亮金招兵鈕補兵。<br>
           • <b>排行榜</b>：過關自動以目前主公名稱登榜（可在「主公名冊」改名覆蓋舊名）。<br>• <b>電腦快捷鍵</b>：<code>1 / 2 / 3</code> 施放底部軍令、<code>Space</code> 開波或暫停、<code>Q / E</code> 切換石座、<code>Esc</code> 關閉視窗。
@@ -7652,8 +7843,19 @@
       else cancelActionModes();
       return;
     }
-    if (best) openPadDrawer(best.id);
-    else closeDrawer();
+    if (best) {
+      if (!isPadUnlocked(best.id)) {
+        closePadQuickCard();
+        tryUnlockPad(best.id);
+      } else {
+        const occ = state.towers.find(t => !t.isSoldier && t.padId === best.id);
+        if (occ) openPadQuickCard(best.id, "actions");
+        else { closePadQuickCard(); openPadDrawer(best.id); }
+      }
+    } else {
+      closePadQuickCard();
+      closeDrawer();
+    }
   }
 
   // 按鍵綁定
@@ -7869,8 +8071,8 @@
     if (state.inTitle || !modalOverlay.classList.contains("hidden")) return;
     if (e.key === "q" || e.key === "Q") cyclePad(-1);
     else if (e.key === "e" || e.key === "E") cyclePad(1);
-    else if (e.key === "1") triggerLeftTacticBtn();
-    else if (e.key === "2") triggerRightTacticBtn();
+    else if (e.key === "1" && state.gameMode === "B") triggerLeftTacticBtn();
+    else if (e.key === "2" && state.gameMode === "B") triggerRightTacticBtn();
     else if (e.key === "3") { const bw = document.getElementById("btnNextWave"); if (bw && !bw.disabled) bw.click(); }
     else if (e.key === " ") {
       e.preventDefault();

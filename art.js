@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.7 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v7.8 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -124,7 +124,7 @@ window.TD_ART = (function () {
     return out;
   }
 
-  const IMG_CACHE_VER = "770";
+  const IMG_CACHE_VER = "780";
   const IDB_NAME = "dogGuanyu_artCache_v1";
   const IDB_STORE = "blobs";
   const MAX_CONCURRENT = 6;
@@ -617,10 +617,7 @@ window.TD_ART = (function () {
 
     ctx.restore();
 
-    // 10. 無雙奧義水墨 Cut-in 橫幅 & 搞笑事件頂部特效（如監視器紅燈）
-    if (state.cutIn && state.cutIn.life > 0) {
-      drawCutInBanner(ctx, state.cutIn, viewW, viewH);
-    }
+    // 10. v7.8 無雙招式圖＋名稱改直接浮在施放武將頭頂（絕不擋畫面！）
     // 10.5 戰場角色實景對話氣泡（螢幕空間渲染：清晰大字、直接浮在君主旁邊／外送狗仔頭上、絕不壓頂欄！）
     drawOnMapSpeechBubbles(ctx, state, cam, viewW, viewH, time);
     if (state.funnyEvent && state.funnyEvent.life > 0) {
@@ -1144,17 +1141,44 @@ window.TD_ART = (function () {
   function drawPads(ctx, state, time) {
     if (state.gameMode === "B") return;
     const movingTower = state.movingTowerId ? state.towers.find(t => t.id === state.movingTowerId) : null;
+    const unlockedSet = new Set(Array.isArray(state.unlockedPads) ? state.unlockedPads : []);
+    const unlockedCnt = unlockedSet.size;
+    const maxSlots = (DATA.ECON && DATA.ECON.maxModeASlots) || 7;
+    const padCosts = (DATA.ECON && DATA.ECON.padUnlockCosts) || [110, 165, 230, 310];
+    const nextUnlockCost = unlockedCnt < maxSlots ? (padCosts[Math.max(0, unlockedCnt - 3)] || 310) : 0;
 
     for (const pad of (state.activePads || state.stage.pads)) {
+      const isUnlocked = unlockedSet.size === 0 || unlockedSet.has(pad.id);
       const occupant = state.towers.find(t => t.padId === pad.id);
       const isSel = state.selectedPadId === pad.id;
-      const isMoveCandidate = movingTower && movingTower.padId !== pad.id;
+      const isMoveCandidate = isUnlocked && movingTower && movingTower.padId !== pad.id;
 
       ctx.save();
       ctx.translate(pad.x, pad.y);
 
       ctx.fillStyle = "rgba(15, 24, 18, 0.34)";
       ctx.beginPath(); ctx.ellipse(0, 6, 30, 16, 0, 0, Math.PI * 2); ctx.fill();
+
+      if (!isUnlocked) {
+        const canBuy = nextUnlockCost > 0 && state.gold >= nextUnlockCost;
+        const gradL = ctx.createRadialGradient(-4, -2, 3, 0, 0, 29);
+        gradL.addColorStop(0, canBuy ? "#5e5038" : "#3a3e3a");
+        gradL.addColorStop(1, canBuy ? "#2e2517" : "#1f2320");
+        ctx.fillStyle = gradL;
+        ctx.beginPath(); ctx.ellipse(0, 0, 29, 16, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = canBuy ? "#f6c95b" : "rgba(180, 185, 175, 0.55)";
+        ctx.lineWidth = canBuy ? 2.4 : 1.6;
+        ctx.setLineDash([5, 4]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillStyle = canBuy ? "#ffe680" : "#c4cac0";
+        ctx.font = "900 11px sans-serif";
+        ctx.fillText(nextUnlockCost > 0 ? `🔒$${nextUnlockCost}` : "🔒滿7位", 0, 0);
+        ctx.restore();
+        continue;
+      }
 
       const grad = ctx.createRadialGradient(-5, -3, 3, 0, 0, 29);
       if (isMoveCandidate) {
@@ -1189,7 +1213,6 @@ window.TD_ART = (function () {
         ctx.font = "900 17px sans-serif";
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
         ctx.fillText("+", 0, -1);
-
       }
 
       if (isSel) {
@@ -1578,10 +1601,11 @@ window.TD_ART = (function () {
       ctx.restore();
     }
 
-    // 頭頂銘牌（犬兵顯示 兵階星數＋Lv；滿級犬將顯示閃耀金底 ✨MAX）
+    // 頭頂銘牌（v7.8 滿級武將只顯示乾淨文字、不掛小圖示！）
     const badgeY = -baseSize + 12 + jumpY;
-    const bw = isSoldier ? 48 : (isMaxHero ? 60 : 54);
-    if (isMaxHero) {
+    const isMaxLv = !isSoldier && (isMaxHero || t.level >= 5);
+    const bw = isSoldier ? 48 : (isMaxLv ? 58 : 54);
+    if (isMaxLv) {
       const mg = ctx.createLinearGradient(-bw / 2, badgeY - 10, bw / 2, badgeY + 8);
       mg.addColorStop(0, "#b86b08"); mg.addColorStop(0.5, "#ffe066"); mg.addColorStop(1, "#b86b08");
       ctx.fillStyle = mg;
@@ -1589,25 +1613,61 @@ window.TD_ART = (function () {
       ctx.fillStyle = isSoldier ? "rgba(26, 36, 30, 0.86)" : "rgba(44, 16, 22, 0.90)";
     }
     roundRect(ctx, -bw / 2, badgeY - 10, bw, 18, 9); ctx.fill();
-    ctx.strokeStyle = isMaxHero ? "#ffffff" : (isSoldier
+    ctx.strokeStyle = isMaxLv ? "#ffffff" : (isSoldier
       ? ((t.tier || 1) >= 3 ? "#ffe066" : ((t.tier || 1) === 2 ? "#7ce8ff" : "#b5965a"))
       : "#ffd859");
-    ctx.lineWidth = isMaxHero ? 2.2 : (isSoldier ? 1.4 : 2.0); ctx.stroke();
-    ctx.fillStyle = isMaxHero ? "#3a1600" : (isSoldier ? "#fff6dc" : "#ffe680");
-    ctx.font = "900 10px sans-serif";
+    ctx.lineWidth = isMaxLv ? 2.2 : (isSoldier ? 1.4 : 2.0); ctx.stroke();
+    ctx.fillStyle = isMaxLv ? "#3a1600" : (isSoldier ? "#fff6dc" : "#ffe680");
+    ctx.font = "900 10.5px sans-serif";
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     if (isSoldier) {
-      ctx.fillText(t.isEscort ? `衛T${t.tier || 1}` : `${"★".repeat(t.tier || 1)}Lv.${t.tier || 1}`, 0, badgeY - 0.5);
+      ctx.fillText(t.isEscort ? `衛${t.tier || 1}階` : `Lv.${t.tier || 1}`, 0, badgeY - 0.5);
     } else if (isMaxHero) {
-      ctx.fillText("✨MAX", 0, badgeY - 0.5);
+      ctx.fillText("武聖滿", 0, badgeY - 0.5);
+    } else if (t.level >= 5) {
+      ctx.fillText(`${["","什","校","偏","鎮","聖"][t.meritRank || 1]}·滿級`, 0, badgeY - 0.5);
     } else {
       ctx.fillText(`${["","什","校","偏","鎮","聖"][t.meritRank || 1]}·Lv.${t.level}`, 0, badgeY - 0.5);
     }
 
-    if (t.canSeeStealth) { ctx.font = "12px sans-serif"; ctx.fillText("👁️", bw / 2 + 10, badgeY); }
-    if (t.buffs && t.buffs.length > 0) {
+    if (!isMaxLv && t.canSeeStealth) { ctx.font = "12px sans-serif"; ctx.fillText("👁️", bw / 2 + 10, badgeY); }
+    if (!isMaxLv && t.buffs && t.buffs.length > 0) {
       ctx.fillStyle = "#ffd954"; ctx.font = "900 10px sans-serif";
       ctx.fillText(`▲${t.buffs.length}`, -bw / 2 - 11, badgeY);
+    }
+
+    // 🔥 v7.8 無雙喊招：直接在施放武將頭頂浮出「招式圖＋毛筆招式名」，完全不擋戰場畫面！
+    if (isDashingUlt && t.ultDash && t.ultDash.uInfo) {
+      const udS = t.ultDash;
+      const elS = udS.total - udS.life;
+      const shoutDur = (udS.tCut || 0.36) + 0.34;
+      if (elS <= shoutDur) {
+        const spPop = Math.min(1, elS / 0.14);
+        const spFade = elS > shoutDur * 0.72 ? Math.max(0, 1 - (elS - shoutDur * 0.72) / (shoutDur * 0.28)) : 1;
+        const sy = badgeY - 34;
+        ctx.save();
+        ctx.globalAlpha = spFade;
+        const totemKey = udS.totemSprite || (["guanyu","zhaoyun","machao","zhangfei","liubei"].includes(t.heroId) ? "vfx_dragon"
+          : (["zhuge","simayi","guojia","caocao"].includes(t.heroId) ? "vfx_bagua"
+          : (["zhouyu","luxun","sunquan","sunshangxiang","taishici","ganning","lumeng"].includes(t.heroId) ? "vfx_phoenix" : "vfx_asura")));
+        const tSp = spriteCache[totemKey];
+        if (tSp && tSp.ready && tSp.img) {
+          const icoSz = 44 * (0.75 + 0.30 * Math.sin(spPop * Math.PI * 0.5));
+          drawGlow(ctx, 0, sy - 22, 34, def.color || "#ffe066", 0.55 * spFade);
+          ctx.drawImage(tSp.img, -icoSz / 2, sy - 22 - icoSz / 2, icoSz, icoSz);
+        }
+        ctx.font = "900 17px sans-serif";
+        ctx.lineWidth = 4.5;
+        ctx.lineJoin = "round";
+        ctx.strokeStyle = "rgba(18, 10, 8, 0.96)";
+        const shoutTxt = `${udS.uInfo.name}！`;
+        ctx.strokeText(shoutTxt, 0, sy + 8);
+        const sg = ctx.createLinearGradient(0, sy - 2, 0, sy + 18);
+        sg.addColorStop(0, "#ffffff"); sg.addColorStop(0.5, "#ffe57f"); sg.addColorStop(1, "#ff8c32");
+        ctx.fillStyle = sg;
+        ctx.fillText(shoutTxt, 0, sy + 8);
+        ctx.restore();
+      }
     }
 
     // 負傷休戰狀態（被宿敵武將擊倒時原地調息，君主治療可速拉起來！）
