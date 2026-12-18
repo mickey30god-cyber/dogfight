@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.4 — 主公嘴砲Buff引擎 × 三國宿命創傷Debuff × 武將幽默小特技
+   犬關羽：墨影塔防 v7.5 — 犬國無雙：12波三線輪替 × 雙軌軍階帶兵 × A解鎖B刷寶 × 開發者後台
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -13,7 +13,9 @@ window.TD_DATA = (function () {
     maxSoldiersB: 18,
     soldierRespawnTime: 5.0,
     heroRespawnTime: 7.5, // 被宿敵武將擊倒後的負傷休戰時間（君主治療可大幅縮短至 ~3 秒！）
-    maxLevel: 10,
+    maxLevel: 5,
+    heroLvCosts: [0, 75, 130, 210, 320],
+    rallyOrderCd: 14,
     maxMetaLv: 30,
     dupHeroCostStep: 0.65,
     baseInterestRate: 0.07,
@@ -43,6 +45,66 @@ window.TD_DATA = (function () {
     orderVolleyCd: 16,
     orderGuardCd: 14
   };
+
+
+  // =========================================================
+  // 🎖️ v7.5 局內實戰「5 階三國軍階」（最後一階才出最強 5 階金甲親衛！）
+  // 12 波總戰功池 ~1,577，數學模擬精校門檻：[0, 60, 165, 310, 490]
+  // =========================================================
+  const MERIT_RANKS = [
+    { rank: 1, name: "什長",       short: "什", merit: 0,   guards: 0, guardTier: 1, dmgMul: 1.00, critAdd: 0.00, rangeAdd: 0.00, spdAdd: 0.00, penAdd: 0.00, ultMul: 1.00, desc: "單槍匹馬" },
+    { rank: 2, name: "校尉",       short: "校", merit: 60,  guards: 1, guardTier: 1, dmgMul: 1.05, critAdd: 0.08, rangeAdd: 0.06, spdAdd: 0.00, penAdd: 0.00, ultMul: 1.00, desc: "1名1階兵・暴率+8% 射程+6%" },
+    { rank: 3, name: "偏將軍",     short: "偏", merit: 165, guards: 2, guardTier: 1, dmgMul: 1.12, critAdd: 0.10, rangeAdd: 0.08, spdAdd: 0.05, penAdd: 0.10, ultMul: 1.20, desc: "2名1階兵・無雙+20% 破甲+10%" },
+    { rank: 4, name: "鎮國大將軍", short: "鎮", merit: 310, guards: 2, guardTier: 3, dmgMul: 1.22, critAdd: 0.14, rangeAdd: 0.10, spdAdd: 0.12, penAdd: 0.15, ultMul: 1.30, desc: "2名3階鐵甲・攻速+12% 破甲+15%" },
+    { rank: 5, name: "武聖封頂",   short: "聖", merit: 490, guards: 2, guardTier: 5, dmgMul: 1.38, critAdd: 0.18, rangeAdd: 0.14, spdAdd: 0.18, penAdd: 0.22, ultMul: 1.45, desc: "2名5階金甲親衛＋金輪・免驚慌" }
+  ];
+
+  // 🔓 模式 A 通關後解鎖進「模式 B 刷寶池」的對應裝備
+  const STAGE_UNLOCK_EQUIPS = {
+    1: ["eq_w_shred", "eq_w_blood", "eq_m_warhorse", "eq_b_jinfan", "eq_b_iron"],
+    2: ["eq_w_serpent", "eq_w_pierce", "eq_m_ironhorse", "eq_m_zhuafeng", "eq_b_mengde"],
+    3: ["eq_w_frost", "eq_w_jade", "eq_m_dilu", "eq_b_firebook", "eq_b_taiping"],
+    4: ["eq_w_dragonwave", "eq_w_feather", "eq_m_jueying", "eq_b_bagua"],
+    5: ["eq_w_firefan", "eq_w_halberd", "eq_m_chitu", "eq_b_sunzi", "eq_b_shadow"]
+  };
+
+  function getMeritRank(meritVal) {
+    const m = Math.max(0, Number(meritVal) || 0);
+    let cur = MERIT_RANKS[0];
+    for (const r of MERIT_RANKS) if (m >= r.merit) cur = r;
+    return cur;
+  }
+
+  // 📖 名詞解釋（極簡扼要）
+  const GLOSSARY_TERMS = [
+    ["⭐ 星數", "各關依通關殘餘血量評 1～3 星（於關卡頁查看）。"],
+    ["♾️ 無盡", "打通第 12 波後續戰的無盡最高波數紀錄。"],
+    ["⚔️ 軍階", "擊殺/助攻/輔助累積戰功免費晉升（什長→武聖），解鎖親衛兵與金輪。"],
+    ["💰 等級", "局內花銅錢升 Lv.1→Lv.5，提高攻擊/治療與血量。"],
+    ["🛡️ 親衛兵", "軍階 2 階起跟隨主將的小兵，戰功歸主將並協助卡怪破隱。"],
+    ["📣 穩定軍心", "遇王時低階親衛會驚慌亂竄，按下立即召回歸隊並給護盾攻速。"],
+    ["⚠️ 負重", "武將三維（武/智/統）低於神兵需求時屬性減半、攻速-15%、無特技。"],
+    ["🧩 殘片 / 🔩 玄鐵", "25 片殘片保底自選專武；玄鐵（星數×12）精煉升星。"],
+    ["🔒 解鎖池", "模式 A 通關解鎖新裝備與陣營，模式 B 才會刷出對應持寶魔王。"]
+  ];
+
+  // 🕒 版本紀錄（方便對照回退）
+  const CHANGELOG = [
+    { ver: "v7.5", items: [
+      "改名《犬國無雙》，首頁極簡放大＋增強模式 B 招兵主按鈕",
+      "模式 A 改 12 波＋三線輪替（回字 / Y字雙匯 / X字交叉）",
+      "雙軌養成：花💰升等級 Lv.1~5 × 打怪升 5 階軍階帶兵（末階金甲親衛）",
+      "親衛遇王驚慌亂竄＋📣穩定軍心（取代陣法）；潛行怪 148px 或末段 22% 現身",
+      "A 模式低彩蛋掉裝專責解鎖、B 模式持寶王 10% 刷裝；局外資源大幅收緊",
+      "無雙改貝茲弧線繞切／法師躍起空降＋智能鎖敵",
+      "主公改名覆蓋舊名；過關自動登榜；隱藏開發者後台（版號連點 5 下）"
+    ]},
+    { ver: "v7.4", items: ["折疊螢幕展開全景視野優化；無雙水墨圖騰拉亮拉大", "反隱重製（破妄脈衝＋近戰撞破）；A 模式君主改主動戰術 Buff", "三國史實＋犬梗互動事件（外送餵飯、東風炸毛）", "B 模式 90 怪狂潮強化"] },
+    { ver: "v7.3", items: ["實景對話氣泡浮於君主與外送狗仔頭上；修復模式 B 誤顯提前波次", "B 模式 6 戰將全開＋盾槍弓協同 AI＋敵軍多路戰法"] },
+    { ver: "v7.2", items: ["四軌獨立通知；A 模式四大職責分家與 3→7 擴編；衝鋒/齊射軍令"] },
+    { ver: "v7.1", items: ["修復小兵與妖獸無圖問題；三維負重專武＋殘片玄鐵系統"] },
+    { ver: "v7.0", items: ["實裝全套 70+ 張水墨 2.5D 模型、封頂神化皮與無雙圖騰"] }
+  ];
 
   const EXP_TABLE = [0, 80, 175, 305, 470, 680, 940, 1260, 1650, 2150, 999999];
 
@@ -212,7 +274,7 @@ window.TD_DATA = (function () {
       id: "eq_w_feather", reqClass: "mage", reqStat: { key: "int", val: 82 }, sigHero: ["zhuge"], img: "wpn_zhugefan", slot: "weapon", rarity: "legend", icon: "⚡",
       name: "諸葛天雷扇", stats: { dmgPct: 0.24, rangePct: 0.15 },
       fx: "starfall", fxName: "星落天劫",
-      desc: "永久👁️反隱・每3擊喚2道星隕真雷轟最高血敵"
+      desc: "永久全距👁️真視＋破隱傷+55%・每3擊喚星隕真雷"
     },
     eq_w_firefan: {
       id: "eq_w_firefan", reqClass: "mage", reqStat: { key: "int", val: 80 }, sigHero: ["zhouyu", "luxun"], img: "wpn_zhouyufan", slot: "weapon", rarity: "legend", icon: "🔥",
@@ -300,7 +362,7 @@ window.TD_DATA = (function () {
       id: "eq_b_bagua", img: "book_bagua", slot: "book", rarity: "legend", icon: "☯️",
       name: "八卦陣圖", stats: { dmgPct: 0.18, rangePct: 0.16 },
       fx: "bagua_zone", fxName: "八卦困龍",
-      desc: "永久👁️反隱・命中布下八卦陣（緩42%＋易傷32%）"
+      desc: "全將可裝：永久全距👁️真視＋破隱傷+55%・布八卦陣"
     },
     eq_b_sunzi: {
       id: "eq_b_sunzi", img: "book_suntzu", slot: "book", rarity: "legend", icon: "📜",
@@ -487,7 +549,7 @@ window.TD_DATA = (function () {
       row: "back", rowLabel: "💚 純輔助君主", sprite: "liubei",
       maxHp: 960, dmgRed: 0.28, moveSpeed: 150, idealDist: 230, retreatDist: 145,
       tag: "💚 純輔不攻・仁德回血護盾光環",
-      tdTag: "💚 純輔助｜專職光環＋治療護盾＋速拉負傷隊友",
+      tdTag: "💚 戰術輔｜A模式主動灌怒+懸賞金・遇宿敵才切急救",
       commanderBuff: "純輔助君主：不攻擊，提供仁德光環＋持續回血護盾＋急拉負傷隊友",
       ult: { name: "仁德天降", stat: "[全軍急救] 全員滿血＋拉起負傷・攻+40%・+💰55" },
       ults: {
@@ -607,7 +669,7 @@ window.TD_DATA = (function () {
       name: "諸葛亮", fullName: "邊牧・諸葛亮",
       row: "back", rowLabel: "👁️ 蜀漢・軍師", sprite: "zhuge",
       maxHp: 450, dmgRed: 0.06, moveSpeed: 174, idealDist: 285, retreatDist: 178,
-      tag: "👁️ 永久反隱・連鎖感電天雷", tdTag: "👁️ 永久反隱・連鎖感電八卦引雷陣",
+      tag: "⚡ 連鎖天雷・每3擊破隱脈衝", tdTag: "⚡ 連鎖5敵天雷・每3擊破隱脈衝（裝真視裝可永久反隱）",
       commanderBuff: "率領🏹弓弩營：射程+25%・永久👁️反隱・附感電",
       ult: { name: "七星落雷陣", stat: "[衝陣清場] 降 10 道天雷・大範圍緩速" },
       ults: {
@@ -630,7 +692,7 @@ window.TD_DATA = (function () {
       row: "back", rowLabel: "💚 純輔助君主", sprite: "caocao",
       maxHp: 1020, dmgRed: 0.32, moveSpeed: 152, idealDist: 225, retreatDist: 140,
       tag: "💚 純輔不攻・魏武霸道護盾光環",
-      tdTag: "💚 純輔助｜專職增攻暴光環＋霸道厚盾＋急救隊友",
+      tdTag: "💚 戰術輔｜A模式主動賜必暴+敵易傷・遇宿敵才切急救",
       commanderBuff: "純輔助君主：不攻擊，提供魏武光環＋厚實護盾＋治療速拉負傷隊友",
       ult: { name: "魏武揮鞭", stat: "[全軍統帥] 全員套巨盾＋拉起負傷・攻+50%速+35%" },
       ults: {
@@ -730,7 +792,7 @@ window.TD_DATA = (function () {
       name: "司馬懿", fullName: "阿富汗・司馬懿",
       row: "back", rowLabel: "👁️ 曹魏・冢虎", sprite: "simayi",
       maxHp: 780, dmgRed: 0.20, moveSpeed: 174, idealDist: 285, retreatDist: 178,
-      tag: "🌑 永久反隱・狼顧暗影詛咒真傷", tdTag: "🌑 永久反隱・掛暗影詛咒延遲引爆真傷",
+      tag: "🌑 狼顧真傷咒・每3擊破隱脈衝", tdTag: "🌑 連鎖4敵暗影真傷・每3擊破隱脈衝",
       commanderBuff: "率領🏹弓弩營：射程+25%・永久👁️反隱・附暗影詛咒",
       ult: { name: "狼顧天劫陣", stat: "[全場引爆] 引爆全圖暗影詛咒 620%真傷＋易傷" },
       ults: {
@@ -773,7 +835,7 @@ window.TD_DATA = (function () {
       row: "back", rowLabel: "💚 純輔助君主", sprite: "sunquan",
       maxHp: 1000, dmgRed: 0.30, moveSpeed: 148, idealDist: 225, retreatDist: 140,
       tag: "💚 純輔不攻・江東制衡生財回血",
-      tdTag: "💚 純輔助｜燃燒增傷光環＋生財軍餉＋急救護盾",
+      tdTag: "💚 戰術輔｜A模式主動賜疾速傳火+賺錢・遇宿敵才切急救",
       commanderBuff: "純輔助君主：不攻擊，提供江東制衡光環＋回血護盾＋殺燃燒敵掉錢",
       ult: { name: "江東制衡令", stat: "[全軍急救] 全員滿血厚盾＋拉起負傷・+💰70" },
       ults: {
@@ -833,7 +895,7 @@ window.TD_DATA = (function () {
       name: "呂蒙", fullName: "澳牧・呂蒙",
       row: "mid", rowLabel: "👁️ 都督・反隱", sprite: "lumeng",
       maxHp: 1080, dmgRed: 0.30, moveSpeed: 168, idealDist: 120, retreatDist: 55,
-      tag: "👁️ 白衣渡江・永久反隱碎盾斬殺", tdTag: "👁️ 永久反隱・專碎厚盾與斬殺殘血",
+      tag: "🗡️ 白衣碎盾斬殺・每3擊破隱脈衝", tdTag: "🗡️ 純單體碎盾斬殺・近身與每3擊破隱",
       commanderBuff: "率領⚔️長槍營：永久👁️反隱・碎盾+70%・斬殺殘血",
       ult: { name: "白衣渡江", stat: "[衝陣突襲] 奇襲切入 540%真傷・碎盾破隱" },
       ults: {
@@ -1010,7 +1072,7 @@ window.TD_DATA = (function () {
     cat: {
       id: "cat", name: "🐱 影爪黑貓刺客", sprite: "enemy_cat",
       hp: 205, speed: 122, gold: 7, meatRate: 0.15, meatVal: 1, exp: 18, pts: 42, dmg: 2, atkDmg: 34, campDmg: 14, blockWeight: 1, stealth: true, scale: 0.96, special: "assassin",
-      tag: "高速潛行", counter: "剋星：👁️諸葛亮／司馬懿／呂蒙／🥁擂鼓破隱"
+      tag: "高速潛行", counter: "近戰貼身/範圍技/火油/軍師脈衝皆可破隱；戴👁️真視裝額外+55%傷！"
     },
     bat: {
       id: "bat", name: "🦇 夜影蝙蝠刺客", sprite: "enemy_bat",
@@ -1061,32 +1123,35 @@ window.TD_DATA = (function () {
 
   function makeWaves(theme) {
     const midBoss = theme === "snow" || theme === "allstar" ? "boss_tiger" : "boss_bear";
+    const midBoss2 = theme === "classic" ? "boss_bear" : "boss_tiger";
     const endBoss = theme === "classic" ? "boss_tiger" : "boss_dragon";
     const isAllStar = theme === "allstar";
     return [
-      { groups: [{ t: "rat", n: 22, iv: 0.34 }, { t: "wolf", n: 6, iv: 0.48 }] },
-      { groups: [{ t: "rat", n: 22, iv: 0.25 }, { t: "wolf", n: 11, iv: 0.36 }, { t: "raccoon", n: 6, iv: 0.52 }] },
-      { groups: [{ t: "snake", n: 13, iv: 0.33 }, { t: "boar", n: 8, iv: 0.48 }, { t: "fox", n: 6, iv: 0.60 }, { t: "rat", n: 24, iv: 0.21 }] },
-      { groups: [{ t: "cat", n: 14, iv: 0.32 }, { t: "bat", n: 12, iv: 0.38 }, { t: "turtle", n: 7, iv: 0.52 }, { t: "wolf", n: 16, iv: 0.25 }] },
-      { groups: [{ t: "raccoon", n: 9, iv: 0.40 }, { t: midBoss, n: 1, iv: 1.2 }, { t: "crow", n: 6, iv: 0.54 }, { t: "rat", n: 30, iv: 0.16 }] },
-      { groups: [{ t: "boar", n: 15, iv: 0.36 }, { t: "turtle", n: 10, iv: 0.42 }, { t: "fox", n: 8, iv: 0.50 }, { t: "wolf", n: 22, iv: 0.20 }] },
-      { groups: [{ t: "cat", n: 18, iv: 0.26 }, { t: "bat", n: 16, iv: 0.28 }, { t: "snake", n: 16, iv: 0.30 }, { t: "rat", n: 34, iv: 0.14 }] },
-      { groups: [{ t: "turtle", n: 14, iv: 0.36 }, { t: "crow", n: 9, iv: 0.44 }, { t: "raccoon", n: 14, iv: 0.36 }, { t: "wolf", n: 24, iv: 0.18 }] },
-      { groups: [{ t: "boss_bear", n: 1, iv: 1.5 }, { t: "boar", n: 16, iv: 0.32 }, { t: "bat", n: 16, iv: 0.26 }, { t: "fox", n: 9, iv: 0.46 }, { t: "rat", n: 38, iv: 0.13 }] },
+      { groups: [{ t: "rat", n: 28, iv: 0.30 }, { t: "wolf", n: 8, iv: 0.44 }] },
+      { groups: [{ t: "rat", n: 30, iv: 0.24 }, { t: "wolf", n: 16, iv: 0.34 }, { t: "raccoon", n: 8, iv: 0.48 }] },
+      { groups: [{ t: "snake", n: 18, iv: 0.30 }, { t: "boar", n: 11, iv: 0.44 }, { t: "fox", n: 7, iv: 0.56 }, { t: "rat", n: 32, iv: 0.20 }] },
+      { groups: [{ t: "cat", n: 18, iv: 0.30 }, { t: "bat", n: 16, iv: 0.34 }, { t: "turtle", n: 10, iv: 0.48 }, { t: "wolf", n: 26, iv: 0.24 }] },
+      { groups: [{ t: "boar", n: 18, iv: 0.32 }, { t: "turtle", n: 12, iv: 0.40 }, { t: "raccoon", n: 12, iv: 0.36 }, { t: "rat", n: 42, iv: 0.16 }] },
+      { groups: [{ t: "raccoon", n: 12, iv: 0.36 }, { t: midBoss, n: 1, iv: 1.2 }, { t: "crow", n: 8, iv: 0.50 }, { t: "wolf", n: 26, iv: 0.20 }, { t: "rat", n: 40, iv: 0.15 }] },
+      { groups: [{ t: "cat", n: 24, iv: 0.24 }, { t: "bat", n: 22, iv: 0.26 }, { t: "snake", n: 20, iv: 0.28 }, { t: "rat", n: 32, iv: 0.14 }] },
+      { groups: [{ t: "turtle", n: 18, iv: 0.34 }, { t: "boar", n: 20, iv: 0.30 }, { t: "fox", n: 12, iv: 0.44 }, { t: "crow", n: 10, iv: 0.44 }, { t: "wolf", n: 46, iv: 0.17 }] },
+      { groups: [{ t: midBoss2, n: 1, iv: 1.4 }, { t: "boar", n: 22, iv: 0.28 }, { t: "bat", n: 22, iv: 0.24 }, { t: "fox", n: 12, iv: 0.42 }, { t: "rat", n: 52, iv: 0.13 }] },
+      { groups: [{ t: "cat", n: 26, iv: 0.22 }, { t: "wolf", n: 34, iv: 0.16 }, { t: "raccoon", n: 18, iv: 0.30 }, { t: "turtle", n: 16, iv: 0.34 }, { t: "crow", n: 12, iv: 0.40 }, { t: "snake", n: 14, iv: 0.26 }] },
+      { groups: [{ t: "boss_bear", n: 1, iv: 1.4 }, { t: "turtle", n: 18, iv: 0.32 }, { t: "boar", n: 22, iv: 0.26 }, { t: "bat", n: 24, iv: 0.22 }, { t: "fox", n: 14, iv: 0.40 }, { t: "rat", n: 50, iv: 0.12 }] },
       { groups: [
-        { t: "turtle", n: 10, iv: 0.38 },
+        { t: "turtle", n: 16, iv: 0.34 },
         { t: endBoss, n: 1, iv: 1.5 },
-        ...(isAllStar ? [{ t: "boss_tiger", n: 1, iv: 2.0 }] : []),
-        { t: "crow", n: 9, iv: 0.44 },
-        { t: "cat", n: 18, iv: 0.24 },
-        { t: "wolf", n: 24, iv: 0.18 },
-        { t: "rat", n: 40, iv: 0.12 }
+        ...(isAllStar ? [{ t: "boss_tiger", n: 1, iv: 2.0 }] : [{ t: "boss_bear", n: 1, iv: 2.2 }]),
+        { t: "crow", n: 14, iv: 0.38 },
+        { t: "cat", n: 24, iv: 0.22 },
+        { t: "wolf", n: 32, iv: 0.16 },
+        { t: "rat", n: 50, iv: 0.11 }
       ] }
     ];
   }
 
   function makeEndlessWave(waveIdx) {
-    const k = waveIdx - 9;
+    const k = Math.max(1, waveIdx - 11);
     const isBoss = (waveIdx + 1) % 5 === 0;
     const isMiniBoss = !isBoss && (waveIdx + 1) % 3 === 0;
     const iv = Math.max(0.085, 0.22 - k * 0.008);
@@ -1122,61 +1187,52 @@ window.TD_DATA = (function () {
     maxY: 975
   };
 
-  // 👑 v7.4 三國君主爆笑督戰＆鼓舞語錄（A / B 模式全面通用！75% 神鼓舞 / 25% 搞笑瞎指揮）
+  // 👑 君主特殊條件場邊督戰指令（75% 神指令大 Buff / 25% 搞笑瞎指揮短 Debuff）
   const MONARCH_COMMANDS = {
     liubei: {
       condLabel: "戰中陣亡6兵 或 激戰滿38秒",
       good: [
-        { say: "兄弟撐住！打完這局加菜啃大骨！",       buff: "atk",  val: 0.32, healPct: 0.16, gold: 18, dur: 5.5, tag: "💚全軍攻+32%・回血+💰18" },
-        { say: "我哭給你們看還不行嗎？快開無雙啦！",   buff: "rage", val: 20,   atkAdd: 0.18,  dur: 5.0, tag: "💚全軍+20%怒・攻+18%" },
-        { say: "當年草鞋我都編了，這點怪算什麼！",     buff: "spd",  val: 0.30, gold: 25,      dur: 5.5, tag: "💚全軍速+30%・+💰25" },
-        { say: "漢室就靠你們了，我負責在旁邊喊666！",  buff: "crit", val: 0.24, atkAdd: 0.22,  dur: 5.5, tag: "💚全軍暴+24%・攻+22%" }
+        { say: "兄弟撐住！打完加菜啃大骨！", buff: "atk", val: 0.30, healPct: 0.18, dur: 5.5, tag: "💚全軍回血+攻30%" },
+        { say: "仁德感天！全軍怒氣沸騰！",   buff: "rage", val: 22,  healPct: 0.12, dur: 4.5, tag: "💚全軍回血+22%怒" }
       ],
       bad: [
-        { say: "等等！那隻鼠兵眼神好可憐，輕點打！",   debuff: "atk", val: -0.18, healPct: 0.10, dur: 3.5, tag: "😅皇叔心軟：攻-18%(回10%血)" },
-        { say: "先停一下，我草鞋鞋帶鬆了！",           debuff: "spd", val: -0.18, gold: 25,      dur: 3.5, tag: "😅皇叔綁鞋帶：速-18%(撿+💰25)" },
-        { say: "欸阿斗剛剛是不是又掉地上了?!",         debuff: "atk", val: -0.15, rage: 18,      dur: 3.2, tag: "😅全軍嚇一跳：攻-15%(+18%怒)" }
+        { say: "等等！鼠兵眼神好可憐，輕點打！", debuff: "atk", val: -0.18, healPct: 0.08, dur: 3.8, tag: "😅皇叔心軟：攻-18%(回8%血)" },
+        { say: "先停一下，我草鞋鞋帶鬆了！",     debuff: "spd", val: -0.18, gold: 20,      dur: 3.5, tag: "😅皇叔綁鞋帶：速-18%(+💰20)" }
       ]
     },
     caocao: {
       condLabel: "本場累計擊殺滿 50 敵",
       good: [
-        { say: "寧教我負天下狗！全軍加速衝鋒！",       buff: "spd",  val: 0.35, shieldPct: 0.22, dur: 5.5, tag: "👑全軍速+35%・厚盾22%" },
-        { say: "今年年終看表現，暴擊給我拉滿！",       buff: "crit", val: 0.30, atkAdd: 0.20,    dur: 5.5, tag: "👑畫大餅成功：暴+30%・攻+20%" },
-        { say: "對酒當歌，怪幾何？通通給我易傷！",     buff: "vuln", val: 0.28, atkAdd: 0.20,    dur: 5.5, tag: "👑全敵易傷+28%・緩速30%" },
-        { say: "唯才是舉！打死對面那隻直接升副總！",   buff: "atk",  val: 0.36, shieldPct: 0.18, dur: 5.5, tag: "👑全軍攻+36%・厚盾18%" }
+        { say: "寧教我負天下狗！全軍衝鋒！", buff: "spd", val: 0.35, shieldPct: 0.22, dur: 5.5, tag: "👑全軍厚盾+速35%" },
+        { say: "孤親自督陣，暴擊給我拉滿！", buff: "crit", val: 0.25, shieldPct: 0.18, dur: 5.5, tag: "👑全軍厚盾+暴25%" }
       ],
       bad: [
-        { say: "孤頭風發作，全部安靜三秒不准吵！",     debuff: "spd", val: -0.20, rage: 18,      dur: 3.2, tag: "😅丞相頭風：速-20%(憋+18%怒)" },
-        { say: "誰准你砍這麼快？KPI報表會跑掉！",      debuff: "atk", val: -0.16, shieldPct: 0.20, dur: 3.2, tag: "😅慣老闆發作：攻-16%(補盾20%)" },
-        { say: "對面那隻好像人妻…咳，我是說人才！",    debuff: "spd", val: -0.16, gold: 28,      dur: 3.2, tag: "😅全軍傻眼：速-16%(+💰28)" }
+        { say: "孤頭風發作，全部安靜三秒！", debuff: "spd", val: -0.22, rage: 16, dur: 3.5, tag: "😅丞相頭風：速-22%(憋出+16%怒)" },
+        { say: "誰准你砍這麼快？隊形亂了！", debuff: "atk", val: -0.16, shieldPct: 0.15, dur: 3.5, tag: "😅強迫症發作：攻-16%(補盾)" }
       ]
     },
     sunquan: {
       condLabel: "戰中點燃25次 或 賺滿💰450",
       good: [
-        { say: "預算無上限！火油給我往死裡倒！",       buff: "burn", val: 0.32, gold: 25,      dur: 5.5, tag: "🔥全場點燃・攻+32%・+💰25" },
-        { say: "江東富二代發獎金啦！攻速全開！",       buff: "spd",  val: 0.38, gold: 35,      dur: 5.5, tag: "🔥撒幣激勵：速+38%・+💰35" },
-        { say: "爸哥打下的江山，今天全場免單！",       buff: "crit", val: 0.26, burnAll: true,   dur: 5.5, tag: "🔥全場點燃・暴+26%" },
-        { say: "十萬大軍怕啥？頂多被張遼追著跑！",     buff: "atk",  val: 0.30, rage: 18, gold: 20, dur: 5.5, tag: "🔥攻+30%・+18%怒・+💰20" }
+        { say: "預算無上限！給我往死裡燒！", buff: "burn", val: 0.35, gold: 25, dur: 5.5, tag: "🔥全場點燃+攻35%+💰25" },
+        { say: "江東富二代發獎金啦！衝！",   buff: "spd",  val: 0.32, gold: 35, dur: 5.5, tag: "🔥全軍速32%+💰35" }
       ],
       bad: [
-        { say: "欸報表算錯，先扣一半加班費！",         debuff: "spd", val: -0.18, gold: 40,      dur: 3.5, tag: "😅砍加班費：速-18%(省+💰40)" },
-        { say: "油價漲了，火先轉小火慢燉！",           debuff: "atk", val: -0.16, gold: 32,      dur: 3.5, tag: "😅省油錢：攻-16%(+💰32)" },
-        { say: "欸碧眼美瞳掉了，幫我找一下！",         debuff: "spd", val: -0.18, critAdd: 0.22, dur: 3.2, tag: "😅低頭找隱眼：速-18%(暴+22%)" }
+        { say: "欸報表算錯，先扣一半加班費！", debuff: "spd", val: -0.18, gold: 35, dur: 3.8, tag: "😅砍加班費：速-18%(省下+💰35)" },
+        { say: "油價漲了，火先開小一點！",     debuff: "atk", val: -0.16, gold: 30, dur: 3.8, tag: "😅省火油錢：攻-16%(+💰30)" }
       ]
     }
   };
 
   // 🎭 A / B 模式共通突發搞笑事件池（不一定有獎勵，主打一個出其不意讓你笑出來！）
   const FUNNY_EVENTS = [
-    { id: "delivery",    icon: "🛵", img: "event_delivery", title: "外送狗仔亂入！",   msg: "誰點的水煮雞胸肉沒留門牌？借過借過！", dur: 7.2 },
-    { id: "hoa_mute",    icon: "🤫", img: "",               title: "管委會廣播檢舉！",   msg: "「住戶投訴狗叫聲太大，請放低音量！」（全場強制小聲砍 5.5 秒）", dur: 5.5 },
-    { id: "blow_dryer",  icon: "💨", img: "event_dryer",    title: "寵物吹風機開最強！", msg: "一陣逆風吹來，長毛犬將集體炸毛變成 1.3 倍圓滾滾毛球！", dur: 7.5 },
-    { id: "giant_bone",  icon: "🦴", img: "event_bone",     title: "天降香噴噴大骨頭！", msg: "場中央掉下一根大骨頭，貪吃狗狗瞬間分心聞味道發呆 2.5 秒！", dur: 5.5 },
-    { id: "poach_hr",    icon: "💼", img: "",               title: "敵國 HR 現場挖角！", msg: "「跳槽過來年薪翻倍還配赤兔馬！」我將怒吼拒絕（怒氣 +22%）", dur: 5.5 },
-    { id: "sudden_rain", icon: "🌧️", img: "",               title: "突發午後西北雨！",   msg: "周瑜：「不是吧我剛點的火！」諸葛亮：「先說好這次不是我借的風」", dur: 6.0 },
-    { id: "pet_cam",     icon: "📸", img: "event_camera",   title: "主公監視器亮紅燈！", msg: "「主公打開監視器偷看中…」全場敵我瞬間立正裝乖 1.6 秒！", dur: 4.5 }
+    { id: "delivery",    icon: "🛵", img: "event_delivery", title: "木牛流馬急件外送！", msg: "軍糧送到指定武將嘴邊！停下來吃 2.8 秒，吃完隨機大補或吃太撐！", dur: 7.5 },
+    { id: "blow_dryer",  icon: "💨", img: "event_dryer",    title: "諸葛借東風吹過頭！", msg: "強風直吹 2～3 隻犬將炸成大毛球！毛遮住眼睛攻速 -28%！", dur: 6.5 },
+    { id: "giant_bone",  icon: "🦴", img: "event_bone",     title: "曹公望骨止渴！",     msg: "場中掉下醬香大骨頭，敵我貪吃犬當場分心聞味道 2.5 秒！", dur: 5.5 },
+    { id: "warm_wine",   icon: "🍷", img: "",               title: "溫酒斬華雄・酒還沒溫！", msg: "武將先喝一口溫酒停手 1.8 秒，隨即酒壯狗膽暴擊 +45%！", dur: 5.5 },
+    { id: "jianggan",    icon: "📜", img: "",               title: "蔣幹盜書大烏龍！",   msg: "蔣幹誤偷我軍「狗糧採購單」，敵軍看傻暈眩 2.5 秒！", dur: 5.2 },
+    { id: "sudden_rain", icon: "🌧️", img: "",               title: "赤壁借風變雷陣雨！", msg: "周瑜：「剛點的火！」諸葛亮：「借東風不保固下雨」（雷傷 +40%）", dur: 6.0 },
+    { id: "empty_fort",  icon: "🏯", img: "event_camera",   title: "孔明空城計開演！",   msg: "城樓琴聲響起，敵軍懷疑有埋伏集體停步 2.2 秒！", dur: 4.8 }
   ];
 
   // =========================================================
@@ -1184,26 +1240,26 @@ window.TD_DATA = (function () {
   // =========================================================
   const HERO_ROLES = {
     // 蜀漢
-    liubei:        { type: "support", badge: "💚鼓舞拐", cls: "role-sup",    desc: "不攻擊・充怒印鈔＋嘴砲全軍鼓舞(遇王急救)" },
+    liubei:        { type: "support", badge: "💚純輔助", cls: "role-sup",    desc: "戰術輔・主動灌無雙怒氣＋懸賞生財（遇宿敵切急救）" },
     guanyu:        { type: "aoe",     badge: "🌊範圍清兵", cls: "role-aoe",  desc: "大範圍刀氣清兵破甲（單打頭目偏慢）" },
     zhangfei:      { type: "aoe",     badge: "🌊範圍控場", cls: "role-aoe",  desc: "震地群暈＋封療（傷害低、專控怪海）" },
     zhaoyun:       { type: "single",  badge: "🎯單體打王", cls: "role-sgl",  desc: "純單體極速連刺破盾（無範圍清兵）" },
     machao:        { type: "single",  badge: "🎯單體打王", cls: "role-sgl",  desc: "純單體重槍高暴破甲（專捅大怪與王）" },
     huangzhong:    { type: "single",  badge: "🎯單體狙王", cls: "role-sgl",  desc: "超遠純單體必暴狙擊（打王＆防空核心）" },
-    zhuge:         { type: "multi",   badge: "⚡多體連鎖", cls: "role-mul",  desc: "連鎖 5 敵天雷＋永久反隱緩速" },
+    zhuge:         { type: "multi",   badge: "⚡多體連鎖", cls: "role-mul",  desc: "連鎖 5 敵天雷＋每3擊破隱脈衝緩速" },
     // 曹魏
-    caocao:        { type: "support", badge: "💚暴擊拐", cls: "role-sup",    desc: "不攻擊・點名必暴＋全敵易傷＋慣老闆督陣" },
+    caocao:        { type: "support", badge: "💚純輔助", cls: "role-sup",    desc: "戰術輔・主動賜必暴擊＋全敵易傷（遇宿敵切護盾）" },
     dianwei:       { type: "aoe",     badge: "🌊範圍清兵", cls: "role-aoe",  desc: "雙鐵戟大範圍橫掃（抗傷清雜魚主力）" },
     xuchu:         { type: "aoe",     badge: "🌊範圍控場", cls: "role-aoe",  desc: "巨錘震地群暈封療（重控坦）" },
     xiahoudun:     { type: "single",  badge: "🎯單體打王", cls: "role-sgl",  desc: "純單體剛烈重斬破甲（專劈頭目宿敵）" },
     zhangliao:     { type: "single",  badge: "🎯單體打王", cls: "role-sgl",  desc: "純單體極速連突碎盾（切王專家）" },
-    simayi:        { type: "multi",   badge: "⚡多體連鎖", cls: "role-mul",  desc: "連鎖 4 敵暗影真傷咒＋永久反隱" },
+    simayi:        { type: "multi",   badge: "⚡多體連鎖", cls: "role-mul",  desc: "連鎖 4 敵暗影真傷咒＋每3擊破隱脈衝" },
     guojia:        { type: "aoe",     badge: "🌊範圍控場", cls: "role-aoe",  desc: "大範圍寒冰強緩易傷（控場輔助法師）" },
     // 東吳
-    sunquan:       { type: "support", badge: "💚攻速拐", cls: "role-sup",    desc: "不攻擊・全隊助燃加速＋撒幣鼓舞(遇王急救)" },
+    sunquan:       { type: "support", badge: "💚純輔助", cls: "role-sup",    desc: "戰術輔・主動賜疾速＋普攻傳火（遇宿敵切急救）" },
     zhouyu:        { type: "aoe",     badge: "🌊範圍點火", cls: "role-aoe",  desc: "大範圍赤壁傳火（鋪火種清兵核心）" },
     luxun:         { type: "multi",   badge: "⚡多體引爆", cls: "role-mul",  desc: "雙劍引爆著火敵人（中量爆發收割）" },
-    lumeng:        { type: "single",  badge: "🎯單體斬王", cls: "role-sgl",  desc: "純單體反隱碎盾斬殺（專切奶媽與王）" },
+    lumeng:        { type: "single",  badge: "🎯單體斬王", cls: "role-sgl",  desc: "純單體碎盾斬殺＋每3擊破隱（專切奶媽與王）" },
     ganning:       { type: "aoe",     badge: "🌊範圍清兵", cls: "role-aoe",  desc: "高速鋸刀群掃劫銅錢（割草發財）" },
     taishici:      { type: "single",  badge: "🎯單體連射", cls: "role-sgl",  desc: "超遠雙箭專打頭目與空中飛怪" },
     sunshangxiang: { type: "multi",   badge: "⚡多體彈射", cls: "role-mul",  desc: "日月火輪 4 連彈射兼傳火" }
@@ -1237,182 +1293,143 @@ window.TD_DATA = (function () {
     { id: "dive_backline", name: "影襲切後",   desc: "刺客貼邊高速繞後直撲遠程弓手" }
   ];
 
-  // =========================================================
-  // 😰🔥 v7.4 三國宿命剋星＆歷史創傷（PTSD）系統（A / B 模式通用！）
-  // 當宿敵登場時，歷史上打輸／被陰過的角色攻擊力減半並冒搞笑氣泡；剋星則反獲增傷！
-  // =========================================================
-  const HISTORICAL_RIVALRIES = {
-    rival_lumeng: [
-      { heroId: "guanyu",   atkMul: 0.50, tag: "😰失荊州-50%", say: "等等！我背後怎麼涼涼的…荊州還在吧?!", isDebuff: true },
-      { heroId: "liubei",   atkMul: 1.00, tag: "😢緊盯二弟",   say: "呂蒙你給我離我二弟遠一點！", isDebuff: false }
-    ],
-    rival_zhangliao: [
-      { heroId: "sunquan",  atkMul: 1.00, tag: "😱逍遙津陰影", say: "救命啊張遼來了！小師津斷橋誰幫我修一下！", isDebuff: true },
-      { heroId: "ganning",  atkMul: 0.50, tag: "😱張遼止啼-50%", say: "奇怪腿怎麼在抖…合肥陰影太深了！", isDebuff: true },
-      { heroId: "taishici", atkMul: 0.50, tag: "😱張遼止啼-50%", say: "手好抖箭都拉不穩，他怎麼只帶八百人?!", isDebuff: true },
-      { heroId: "lumeng",   atkMul: 0.55, tag: "😱合肥陰影-45%", say: "主公你先跳馬逃跑，我再想想辦法…", isDebuff: true }
-    ],
-    rival_zhouyu: [
-      { heroId: "caocao",   atkMul: 1.00, tag: "🔥連環船陰影", say: "誰叫你們把船鎖在一起的?! 龐統你出來！", isDebuff: true },
-      { heroId: "xiahoudun",atkMul: 0.50, tag: "🔥赤壁暈船-50%", say: "這風怎麼從東南吹來…我開始暈船了！", isDebuff: true },
-      { heroId: "zhangliao",atkMul: 0.55, tag: "🔥聞煙腿軟-45%", say: "怎麼一股烤肉味？丞相快找小船撤啊！", isDebuff: true },
-      { heroId: "xuchu",    atkMul: 0.55, tag: "🔥火燒屁股-45%", say: "救火啊！我裸衣背心都快燒起來了！", isDebuff: true },
-      { heroId: "zhuge",    atkMul: 1.35, tag: "🪭氣死周瑜+35%", say: "都督別激動，氣壞身子划不來喔～", isDebuff: false }
-    ],
-    rival_guanyu: [
-      { heroId: "xiahoudun",atkMul: 0.50, tag: "🌊過關陰影-50%", say: "他怎麼又提著青龍刀走過來了?! 沒收過路費啊！", isDebuff: true },
-      { heroId: "dianwei",  atkMul: 0.55, tag: "🌊青龍威壓-45%", say: "這隻灰貴賓鬍子甩起來怎麼這麼兇！", isDebuff: true },
-      { heroId: "caocao",   atkMul: 1.00, tag: "😍愛才心癢",   say: "雲長回來吧！赤兔馬鑰匙我都還留著！", isDebuff: false },
-      { heroId: "lumeng",   atkMul: 1.35, tag: "🦊白衣剋星+35%", say: "關將軍別只顧看前面，看看你後面喔～", isDebuff: false }
-    ],
-    rival_simayi: [
-      { heroId: "zhuge",    atkMul: 0.50, tag: "⌛過勞熬鷹-50%", say: "老烏龜又不出戰…我五丈原加班加到快過勞死了！", isDebuff: true },
-      { heroId: "machao",   atkMul: 0.65, tag: "😰被耗瘋-35%",  say: "出來單挑啊！蹲在陣裡泡養生茶算什麼！", isDebuff: true }
-    ],
-    rival_lubu: [
-      { heroId: "xuchu",    atkMul: 0.50, tag: "👹濮陽陰影-50%", say: "這傢伙戰力開外掛吧！說好單挑怎麼像打魔王！", isDebuff: true },
-      { heroId: "dianwei",  atkMul: 0.50, tag: "👹鬼神威壓-50%", say: "典某扛不住了，快叫夏侯他們一起圍毆！", isDebuff: true },
-      { heroId: "xiahoudun",atkMul: 0.55, tag: "👹方天陰影-45%", say: "一戟差點把我另一隻眼也削掉！", isDebuff: true },
-      { heroId: "guanyu",   atkMul: 0.65, tag: "⚔️虎牢單挑-35%", say: "三姓家奴有種下馬單挑！（湊三英可破防！）", isDebuff: true, threeBrosFlip: { atkMul: 1.35, tag: "🔥三英破呂+35%", say: "大哥三弟一起上！今天把他方天畫戟拆了！" } },
-      { heroId: "zhangfei", atkMul: 0.65, tag: "⚔️虎牢單挑-35%", say: "哇呀呀！這短腿柯基怎麼揮戟這麼痛！", isDebuff: true, threeBrosFlip: { atkMul: 1.35, tag: "🔥三英破呂+35%", say: "大哥二哥包抄！看我丈八矛戳爆他！" } }
-    ],
-    rival_dianwei: [
-      { heroId: "ganning",  atkMul: 0.55, tag: "🛡️砍不動-45%", say: "砍半天這隻羅威納怎麼連毛都沒掉一根?!", isDebuff: true },
-      { heroId: "luxun",    atkMul: 0.55, tag: "🛡️莽夫難搞-45%", say: "書生遇到這種肉盾真的沒轍啊…", isDebuff: true }
-    ],
-    rival_zhaoyun: [
-      { heroId: "zhangliao",atkMul: 0.50, tag: "⚡長坂陰影-50%", say: "他懷裡還抱著阿斗怎麼跑得比我還快?!", isDebuff: true },
-      { heroId: "xuchu",    atkMul: 0.55, tag: "⚡七進七出-45%", say: "根本抓不住這隻黃金獵犬啊！", isDebuff: true }
-    ]
-  };
-
-  // 🎭 v7.4 武將幽默日常小特技（戰中偶發觸發・帶頭頂漫畫氣泡＋實用微特效，絕不刷屏！）
-  const HERO_FUNNY_PASSIVES = {
-    guanyu:        { name: "🧔 捋鬚裝帥",     say: "溫酒還沒涼，看我這刀帥不帥！",       fx: "next_crit",  tag: "下擊必2倍暴擊!" },
-    zhangfei:      { name: "🍺 偷喝高粱酒",   say: "嗝～這杯算大哥帳上的！",             fx: "frenzy_kb",  tag: "酒醉狂速3s+震退!" },
-    zhaoyun:       { name: "🍼 檢查懷裡阿斗", say: "少主別亂動，抓緊我的毛啊！",         fx: "shield_rage",tag: "厚盾+10%怒!" },
-    machao:        { name: "🐺 哈士奇拆家魂", say: "這地板磚看了就不爽，拆了！",         fx: "aoe_stun",   tag: "拆地板震暈周圍!" },
-    huangzhong:    { name: "👓 擦亮老花眼鏡", say: "眼鏡擦乾淨了，這兩箭包準！",         fx: "weak_shots", tag: "下2箭必中弱點!" },
-    zhuge:         { name: "🪭 順手借個風",   say: "今天微風偏南，剛好吹你們臉上～",     fx: "wind_push",  tag: "全場敵微退+緩速!" },
-    dianwei:       { name: "🍖 偷啃生肉補血", say: "打架好餓，先咬兩口繼續扛！",         fx: "heal_frenzy",tag: "回血25%+加速!" },
-    xuchu:         { name: "👕 脫甲散熱裸衣", say: "穿這麼厚熱死了，直接光膀子打！",     fx: "frenzy_crit",tag: "攻速+暴率飆升4s!" },
-    xiahoudun:     { name: "👁️ 獨眼鷹眼鎖定", say: "少一隻眼瞄準反而不用閉眼，讚！",     fx: "next_crit",  tag: "下擊必暴破甲!" },
-    zhangliao:     { name: "🐺 喊一聲嚇哭敵", say: "東吳小朋友再哭我就過去找你囉！",     fx: "wind_push",  tag: "嚇退敵軍+緩速!" },
-    simayi:        { name: "🍵 現場泡養生茶", say: "急什麼，熬到你們下班我就贏了～",     fx: "shield_rage",tag: "護盾+12%怒!" },
-    guojia:        { name: "🧊 加冰塊降降溫", say: "大熱天請各位吃碗挫冰吧～",           fx: "wind_push",  tag: "寒風緩速全敵!" },
-    zhouyu:        { name: "🔥 順手點個香氛", say: "這味道真香…喔是對面燒焦味！",        fx: "burn_near",  tag: "周圍敵軍全點燃!" },
-    luxun:         { name: "🔥 補一根火柴",   say: "這堆柴排這麼整齊，不燒可惜啊～",     fx: "burn_near",  tag: "引燃周圍敵軍!" },
-    lumeng:        { name: "📚 趁空背單字",   say: "士別三日，我剛剛又多背了十頁！",     fx: "next_crit",  tag: "讀書Buff下擊必暴!" },
-    ganning:       { name: "🔔 搖鈴收過路費", say: "叮鈴鈴～過路保護費交出來！",         fx: "steal_gold", tag: "現場劫取 +💰15!" },
-    taishici:      { name: "🎯 雙箭炫技",     say: "一隻手拉弓？兩箭一起射才過癮！",     fx: "weak_shots", tag: "下2箭必中弱點!" },
-    sunshangxiang: { name: "💫 炫耀乾坤圈",   say: "本小姐這火輪可是限量聯名款！",       fx: "frenzy_crit",tag: "攻速+暴率飆升4s!" }
-  };
-
   const STAGES = [
     {
-      id: "bamboo_zig", index: 1, name: "第一關・竹林短曲陣", shortName: "竹林短曲",
+      id: "bamboo_zig", index: 1, name: "第一關・竹林回字", shortName: "竹林回字",
       mapSprite: "map_bamboo_arena", unlocked: true, startGold: 240,
-      mechanicLabel: "📐 精校緊湊五折道｜14 貼路黃金位｜宿敵初現",
-      mechanicType: "bamboo", hpScale: 1.00,
+      layoutType: "ring", mechanicLabel: "🔄 回字環形", mechanicType: "bamboo", hpScale: 1.00,
+      paths: [[
+        { x: 400, y: 215 }, { x: 400, y: 310 }, { x: 635, y: 310 }, { x: 635, y: 920 },
+        { x: 165, y: 920 }, { x: 165, y: 420 }, { x: 495, y: 420 }, { x: 495, y: 765 },
+        { x: 305, y: 765 }, { x: 305, y: 1095 }, { x: 400, y: 1150 }
+      ]],
       path: [
-        { x: 400, y: 220 }, { x: 400, y: 295 }, { x: 145, y: 295 }, { x: 145, y: 485 },
-        { x: 655, y: 485 }, { x: 655, y: 675 }, { x: 145, y: 675 }, { x: 145, y: 865 },
-        { x: 655, y: 865 }, { x: 655, y: 1055 }, { x: 145, y: 1055 }, { x: 145, y: 1215 },
-        { x: 400, y: 1215 }
+        { x: 400, y: 215 }, { x: 400, y: 310 }, { x: 635, y: 310 }, { x: 635, y: 920 },
+        { x: 165, y: 920 }, { x: 165, y: 420 }, { x: 495, y: 420 }, { x: 495, y: 765 },
+        { x: 305, y: 765 }, { x: 305, y: 1095 }, { x: 400, y: 1150 }
       ],
       pads: [
-        { id: 0,  x: 245, y: 390, row: "front" }, { id: 1,  x: 400, y: 390, row: "front" }, { id: 2,  x: 555, y: 390, row: "front" },
-        { id: 3,  x: 245, y: 580, row: "mid" },   { id: 4,  x: 400, y: 580, row: "mid" },   { id: 5,  x: 555, y: 580, row: "mid" },
-        { id: 6,  x: 245, y: 770, row: "mid" },   { id: 7,  x: 400, y: 770, row: "mid" },   { id: 8,  x: 555, y: 770, row: "back" },
-        { id: 9,  x: 245, y: 960, row: "back" },  { id: 10, x: 400, y: 960, row: "back" },  { id: 11, x: 555, y: 960, row: "back" },
-        { id: 12, x: 280, y: 1135, row: "back" }, { id: 13, x: 520, y: 1135, row: "back" }
+        { id: 0, x: 275, y: 330, row: "front" }, { id: 1, x: 530, y: 355, row: "front" },
+        { id: 2, x: 270, y: 585, row: "mid" },   { id: 3, x: 400, y: 545, row: "mid" },
+        { id: 4, x: 400, y: 668, row: "mid" },   { id: 5, x: 565, y: 610, row: "mid" },
+        { id: 6, x: 235, y: 842, row: "back" },  { id: 7, x: 555, y: 842, row: "back" },
+        { id: 8, x: 420, y: 1020, row: "back" }
       ],
       slipZones: [],
       waves: makeWaves("classic")
     },
     {
-      id: "bamboo_coil", index: 2, name: "第二關・盤龍演武場", shortName: "盤龍演武",
+      id: "bamboo_coil", index: 2, name: "第二關・盤龍雙匯", shortName: "盤龍雙匯",
       mapSprite: "map_bamboo_arena", unlocked: true, startGold: 255,
-      mechanicLabel: "🐉 中央集火回字道｜14 貼路黃金位｜魔龍王初登場",
-      mechanicType: "bamboo", hpScale: 1.22,
+      layoutType: "y_merge", mechanicLabel: "🔱 Y字雙路", mechanicType: "bamboo", hpScale: 1.24,
+      paths: [
+        [
+          { x: 190, y: 220 }, { x: 190, y: 535 }, { x: 400, y: 695 },
+          { x: 225, y: 835 }, { x: 575, y: 975 }, { x: 400, y: 1150 }
+        ],
+        [
+          { x: 610, y: 220 }, { x: 610, y: 535 }, { x: 400, y: 695 },
+          { x: 225, y: 835 }, { x: 575, y: 975 }, { x: 400, y: 1150 }
+        ]
+      ],
       path: [
-        { x: 400, y: 220 }, { x: 400, y: 295 }, { x: 655, y: 295 }, { x: 655, y: 675 },
-        { x: 480, y: 675 }, { x: 480, y: 465 }, { x: 320, y: 465 }, { x: 320, y: 675 },
-        { x: 145, y: 675 }, { x: 145, y: 875 }, { x: 655, y: 875 }, { x: 655, y: 1075 },
-        { x: 145, y: 1075 }, { x: 145, y: 1215 }, { x: 400, y: 1215 }
+        { x: 190, y: 220 }, { x: 190, y: 535 }, { x: 400, y: 695 },
+        { x: 225, y: 835 }, { x: 575, y: 975 }, { x: 400, y: 1150 }
       ],
       pads: [
-        { id: 0,  x: 275, y: 380, row: "front" }, { id: 1,  x: 400, y: 380, row: "front" }, { id: 2,  x: 568, y: 380, row: "front" },
-        { id: 3,  x: 232, y: 570, row: "mid" },   { id: 4,  x: 400, y: 570, row: "mid" },   { id: 5,  x: 568, y: 570, row: "mid" },
-        { id: 6,  x: 245, y: 775, row: "mid" },   { id: 7,  x: 400, y: 775, row: "mid" },   { id: 8,  x: 555, y: 775, row: "back" },
-        { id: 9,  x: 245, y: 975, row: "back" },  { id: 10, x: 400, y: 975, row: "back" },  { id: 11, x: 555, y: 975, row: "back" },
-        { id: 12, x: 280, y: 1145, row: "back" }, { id: 13, x: 520, y: 1145, row: "back" }
+        { id: 0, x: 112, y: 410, row: "front" }, { id: 1, x: 295, y: 420, row: "front" },
+        { id: 2, x: 505, y: 420, row: "front" }, { id: 3, x: 688, y: 410, row: "front" },
+        { id: 4, x: 400, y: 565, row: "mid" },   { id: 5, x: 265, y: 710, row: "mid" },
+        { id: 6, x: 535, y: 710, row: "mid" },   { id: 7, x: 400, y: 878, row: "back" },
+        { id: 8, x: 270, y: 1020, row: "back" }
       ],
       slipZones: [],
       waves: makeWaves("animal")
     },
     {
-      id: "maple_fort", index: 3, name: "第三關・秋楓棧道營", shortName: "秋楓棧道",
+      id: "maple_fort", index: 3, name: "第三關・秋楓十字", shortName: "秋楓十字",
       mapSprite: "map_maple_fort", unlocked: true, startGold: 270,
-      mechanicLabel: "🍁 雙折秋楓隘口｜13 貼路黃金位｜全獸軍壓境",
-      mechanicType: "maple", hpScale: 1.44,
+      layoutType: "x_cross", mechanicLabel: "⚔️ X字交叉", mechanicType: "maple", hpScale: 1.48,
+      paths: [
+        [
+          { x: 175, y: 220 }, { x: 175, y: 425 }, { x: 400, y: 645 },
+          { x: 625, y: 860 }, { x: 625, y: 1025 }, { x: 400, y: 1150 }
+        ],
+        [
+          { x: 625, y: 220 }, { x: 625, y: 425 }, { x: 400, y: 645 },
+          { x: 175, y: 860 }, { x: 175, y: 1025 }, { x: 400, y: 1150 }
+        ]
+      ],
       path: [
-        { x: 400, y: 220 }, { x: 400, y: 295 }, { x: 145, y: 295 }, { x: 145, y: 635 },
-        { x: 335, y: 635 }, { x: 335, y: 465 }, { x: 655, y: 465 }, { x: 655, y: 815 },
-        { x: 145, y: 815 }, { x: 145, y: 1010 }, { x: 655, y: 1010 }, { x: 655, y: 1210 },
-        { x: 400, y: 1210 }
+        { x: 175, y: 220 }, { x: 175, y: 425 }, { x: 400, y: 645 },
+        { x: 625, y: 860 }, { x: 625, y: 1025 }, { x: 400, y: 1150 }
       ],
       pads: [
-        { id: 0,  x: 240, y: 380, row: "front" }, { id: 1,  x: 490, y: 380, row: "front" }, { id: 2,  x: 605, y: 380, row: "front" },
-        { id: 3,  x: 240, y: 550, row: "mid" },   { id: 4,  x: 495, y: 550, row: "mid" },   { id: 5,  x: 565, y: 725, row: "mid" },
-        { id: 6,  x: 245, y: 725, row: "mid" },   { id: 7,  x: 400, y: 725, row: "back" },
-        { id: 8,  x: 245, y: 912, row: "back" },  { id: 9,  x: 400, y: 912, row: "back" },  { id: 10, x: 555, y: 912, row: "back" },
-        { id: 11, x: 275, y: 1110, row: "back" }, { id: 12, x: 525, y: 1110, row: "back" }
+        { id: 0, x: 280, y: 345, row: "front" }, { id: 1, x: 520, y: 345, row: "front" },
+        { id: 2, x: 400, y: 495, row: "mid" },   { id: 3, x: 255, y: 645, row: "mid" },
+        { id: 4, x: 545, y: 645, row: "mid" },   { id: 5, x: 400, y: 795, row: "mid" },
+        { id: 6, x: 295, y: 955, row: "back" },  { id: 7, x: 505, y: 955, row: "back" },
+        { id: 8, x: 400, y: 320, row: "front" }, { id: 9, x: 400, y: 1015, row: "back" }
       ],
       slipZones: [],
       waves: makeWaves("animal")
     },
     {
-      id: "snow_pass", index: 4, name: "第四關・寒松冰道雪關", shortName: "寒松雪關",
+      id: "snow_pass", index: 4, name: "第四關・寒松冰匯", shortName: "寒松冰匯",
       mapSprite: "map_snow_pass", unlocked: true, startGold: 285,
-      mechanicLabel: "❄️ 二處結冰滑道｜敵速 +40% · ⚡元素傷害 +45%",
-      mechanicType: "snow", hpScale: 1.66,
+      layoutType: "y_merge", mechanicLabel: "❄️ 冰道Y字", mechanicType: "snow", hpScale: 1.72,
+      paths: [
+        [
+          { x: 190, y: 220 }, { x: 190, y: 535 }, { x: 400, y: 695 },
+          { x: 225, y: 835 }, { x: 575, y: 975 }, { x: 400, y: 1150 }
+        ],
+        [
+          { x: 610, y: 220 }, { x: 610, y: 535 }, { x: 400, y: 695 },
+          { x: 225, y: 835 }, { x: 575, y: 975 }, { x: 400, y: 1150 }
+        ]
+      ],
       path: [
-        { x: 400, y: 220 }, { x: 400, y: 295 }, { x: 640, y: 295 }, { x: 640, y: 485 },
-        { x: 160, y: 485 }, { x: 160, y: 675 }, { x: 640, y: 675 }, { x: 640, y: 865 },
-        { x: 160, y: 865 }, { x: 160, y: 1055 }, { x: 640, y: 1055 }, { x: 640, y: 1215 },
-        { x: 400, y: 1215 }
+        { x: 190, y: 220 }, { x: 190, y: 535 }, { x: 400, y: 695 },
+        { x: 225, y: 835 }, { x: 575, y: 975 }, { x: 400, y: 1150 }
       ],
       pads: [
-        { id: 0,  x: 255, y: 390, row: "front" }, { id: 1,  x: 400, y: 390, row: "front" }, { id: 2,  x: 545, y: 390, row: "front" },
-        { id: 3,  x: 255, y: 580, row: "mid" },   { id: 4,  x: 400, y: 580, row: "mid" },   { id: 5,  x: 545, y: 580, row: "mid" },
-        { id: 6,  x: 255, y: 770, row: "mid" },   { id: 7,  x: 400, y: 770, row: "mid" },   { id: 8,  x: 545, y: 770, row: "back" },
-        { id: 9,  x: 255, y: 960, row: "back" },  { id: 10, x: 400, y: 960, row: "back" },  { id: 11, x: 545, y: 960, row: "back" },
-        { id: 12, x: 280, y: 1135, row: "back" }, { id: 13, x: 520, y: 1135, row: "back" }
+        { id: 0, x: 112, y: 410, row: "front" }, { id: 1, x: 295, y: 420, row: "front" },
+        { id: 2, x: 505, y: 420, row: "front" }, { id: 3, x: 688, y: 410, row: "front" },
+        { id: 4, x: 400, y: 565, row: "mid" },   { id: 5, x: 265, y: 710, row: "mid" },
+        { id: 6, x: 535, y: 710, row: "mid" },   { id: 7, x: 400, y: 878, row: "back" },
+        { id: 8, x: 270, y: 1020, row: "back" }
       ],
       slipZones: [
-        { x: 400, y: 485, r: 66 },
-        { x: 400, y: 865, r: 66 }
+        { x: 190, y: 460, r: 62 },
+        { x: 610, y: 460, r: 62 },
+        { x: 400, y: 695, r: 68 }
       ],
       waves: makeWaves("snow")
     },
     {
-      id: "red_cliff", index: 5, name: "第五關・赤壁魔龍決戰", shortName: "赤壁炎寨",
+      id: "red_cliff", index: 5, name: "第五關・赤壁十字", shortName: "赤壁十字",
       mapSprite: "map_maple_fort", unlocked: true, startGold: 305,
-      mechanicLabel: "🔥 五折烈焰決戰道｜14 貼路黃金位｜虎龍雙魔王會戰",
-      mechanicType: "maple", hpScale: 1.90,
+      layoutType: "x_cross", mechanicLabel: "🔥 烈焰X字", mechanicType: "maple", hpScale: 1.98,
+      paths: [
+        [
+          { x: 175, y: 220 }, { x: 175, y: 425 }, { x: 400, y: 645 },
+          { x: 625, y: 860 }, { x: 625, y: 1025 }, { x: 400, y: 1150 }
+        ],
+        [
+          { x: 625, y: 220 }, { x: 625, y: 425 }, { x: 400, y: 645 },
+          { x: 175, y: 860 }, { x: 175, y: 1025 }, { x: 400, y: 1150 }
+        ]
+      ],
       path: [
-        { x: 400, y: 220 }, { x: 400, y: 295 }, { x: 135, y: 295 }, { x: 135, y: 480 },
-        { x: 665, y: 480 }, { x: 665, y: 665 }, { x: 135, y: 665 }, { x: 135, y: 850 },
-        { x: 665, y: 850 }, { x: 665, y: 1035 }, { x: 135, y: 1035 }, { x: 135, y: 1215 },
-        { x: 400, y: 1215 }
+        { x: 175, y: 220 }, { x: 175, y: 425 }, { x: 400, y: 645 },
+        { x: 625, y: 860 }, { x: 625, y: 1025 }, { x: 400, y: 1150 }
       ],
       pads: [
-        { id: 0,  x: 245, y: 388, row: "front" }, { id: 1,  x: 400, y: 388, row: "front" }, { id: 2,  x: 555, y: 388, row: "front" },
-        { id: 3,  x: 245, y: 572, row: "front" }, { id: 4,  x: 400, y: 572, row: "mid" },   { id: 5,  x: 555, y: 572, row: "mid" },
-        { id: 6,  x: 245, y: 758, row: "mid" },   { id: 7,  x: 400, y: 758, row: "mid" },   { id: 8,  x: 555, y: 758, row: "back" },
-        { id: 9,  x: 245, y: 942, row: "back" },  { id: 10, x: 400, y: 942, row: "back" },  { id: 11, x: 555, y: 942, row: "back" },
-        { id: 12, x: 275, y: 1125, row: "back" }, { id: 13, x: 525, y: 1125, row: "back" }
+        { id: 0, x: 280, y: 345, row: "front" }, { id: 1, x: 520, y: 345, row: "front" },
+        { id: 2, x: 400, y: 495, row: "mid" },   { id: 3, x: 255, y: 645, row: "mid" },
+        { id: 4, x: 545, y: 645, row: "mid" },   { id: 5, x: 400, y: 795, row: "mid" },
+        { id: 6, x: 295, y: 955, row: "back" },  { id: 7, x: 505, y: 955, row: "back" },
+        { id: 8, x: 400, y: 320, row: "front" }, { id: 9, x: 400, y: 1015, row: "back" }
       ],
       slipZones: [],
       waves: makeWaves("allstar")
@@ -1433,8 +1450,8 @@ window.TD_DATA = (function () {
   }
 
   return {
-    MAP_W, MAP_H, ECON, EXP_TABLE, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getEquipImgUrl,
-    SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES, MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, HISTORICAL_RIVALRIES, HERO_FUNNY_PASSIVES,
+    MAP_W, MAP_H, ECON, EXP_TABLE, MERIT_RANKS, STAGE_UNLOCK_EQUIPS, GLOSSARY_TERMS, CHANGELOG, getMeritRank, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getEquipImgUrl,
+    SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES, MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B,
     makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes,
     getStage: (id) => STAGES.find(s => s.id === id) || STAGES[0]
   };
