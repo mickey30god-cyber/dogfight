@@ -9,21 +9,21 @@
 <link rel="apple-touch-icon" href="guanyu.png">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1e241d">
-<meta name="app-version" content="v7.3">
-<title>犬關羽：墨影塔防 v7.3</title>
-<link rel="stylesheet" href="style.css?v=7.3">
+<meta name="app-version" content="v7.4">
+<title>犬關羽：墨影塔防 v7.4</title>
+<link rel="stylesheet" href="style.css?v=7.4">
 </head>
 <body>
 <div id="errBanner" role="alert"></div>
 
 <div id="app">
-  <!-- v7.3 進遊戲啟動主畫面（雙模式選擇＋主公名號＋局外養將練武堂） -->
+  <!-- v7.4 進遊戲啟動主畫面（雙模式選擇＋主公名號＋局外養將練武堂） -->
   <section id="titleScreen" class="titleScreen" aria-label="遊戲主畫面">
     <div class="titleBackdrop"></div>
     <div class="titleVignette"></div>
     <div class="titleContent">
       <div class="titleTopPills">
-        <span class="verBadge" id="titleVerBadge">v7.3</span>
+        <span class="verBadge" id="titleVerBadge">v7.4</span>
         <span class="updPill checking" id="titleUpdatePill">🔄 檢查更新中…</span>
         <span class="starBadge" id="titleStarBadge">⭐ 0/15</span>
       </div>
@@ -49,7 +49,7 @@
         <img class="tHero h-center" id="tHero5" src="assets/heroes/shu/guanyu.png?img=500" alt="犬關羽">
       </div>
 
-      <!-- v7.3 選擇出征陣營（魏・蜀・吳） -->
+      <!-- v7.4 選擇出征陣營（魏・蜀・吳） -->
       <div class="factionSwitchBox" role="radiogroup" aria-label="選擇三國陣營">
         <button id="btnFacShu" class="factionCard f-shu active" data-faction="shu">
           <b>🟢 蜀漢</b>
@@ -94,7 +94,7 @@
         </div>
       </div>
 
-      <div class="titleFootNote">本機多主公存檔・全球登榜排行・版本 v7.3</div>
+      <div class="titleFootNote">本機多主公存檔・全球登榜排行・版本 v7.4</div>
     </div>
   </section>
 
@@ -102,12 +102,12 @@
   <div id="stageWrap">
     <canvas id="gameCanvas"></canvas>
 
-    <!-- v7.3 極簡一體玻璃頂欄（💰銅錢・🍖鮮肉・❤️氣血・🚩波數） -->
+    <!-- v7.4 極簡一體玻璃頂欄（💰銅錢・🍖鮮肉・❤️氣血・🚩波數） -->
     <header id="topBar">
       <div class="hudBar" aria-label="戰況狀態">
-        <div class="hudStat gold" title="局內銅錢（買兵／請將）"><img class="hudIcoImg" src="assets/items/mat_coin.png?img=730" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline'"><span class="ico" style="display:none">💰</span><b id="valGold">220</b></div>
+        <div class="hudStat gold" title="局內銅錢（買兵／請將）"><img class="hudIcoImg" src="assets/items/mat_coin.png?img=740" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline'"><span class="ico" style="display:none">💰</span><b id="valGold">220</b></div>
         <span class="hudSep"></span>
-        <div class="hudStat meat" title="永久鮮肉（養將／犒賞三軍）"><img class="hudIcoImg" src="assets/items/mat_meat.png?img=730" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline'"><span class="ico" style="display:none">🍖</span><b id="valMeat">0</b></div>
+        <div class="hudStat meat" title="永久鮮肉（養將／犒賞三軍）"><img class="hudIcoImg" src="assets/items/mat_meat.png?img=740" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline'"><span class="ico" style="display:none">🍖</span><b id="valMeat">0</b></div>
         <span class="hudSep"></span>
         <div class="hudStat hp" title="氣血／城牆耐久"><span class="ico" id="icoHp">❤️</span><b id="valHp">20</b></div>
         <span class="hudSep"></span>
@@ -123,7 +123,7 @@
       </div>
     </header>
 
-    <!-- v7.3 四軌獨立通知頻道（互不遮擋・字大好讀！） -->
+    <!-- v7.4 四軌獨立通知頻道（互不遮擋・字大好讀！） -->
     <div id="bossAlert" class="bossAlert hidden"></div>
     <div id="funnyBanner" class="funnyBanner hidden"></div>
     <div id="monarchSpeechBar" class="monarchSpeechBar hidden"></div>
@@ -155,7 +155,7 @@
         <button id="btnCheckUpdate" class="popRowBtn">🆕 檢查更新</button>
       </div>
       <button id="btnBackTitle" class="popRowBtn fullRowBtn">🏠 儲存並回主畫面</button>
-      <div class="menuVerFooter">版本 v7.3 · 零重疊戰術陣型版</div>
+      <div class="menuVerFooter">版本 v7.4 · 宿命創傷＆嘴砲鼓舞版</div>
     </div>
 
     <!-- 移動調度／指定衝陣提示條 -->
@@ -178,7 +178,7 @@
     <!-- 羈絆向上展開小浮卡 -->
     <div id="bondPopover" class="miniPopover bottomPop hidden"></div>
 
-    <!-- v7.3 模式 B 專用：三縱列（上出2兵・下對齊同排武將）＋ 君主特殊條件請駕 -->
+    <!-- v7.4 模式 B 專用：三縱列（上出2兵・下對齊同排武將）＋ 君主特殊條件請駕 -->
     <div id="modeBBar" class="modeBBar hidden" aria-label="三國軍團指令列">
       <div class="bMonarchStrip" id="bMonarchStrip"></div>
       <div class="bCols3" id="bCols3"></div>
@@ -248,12 +248,12 @@
   </div>
 </div>
 
-<script src="data.js?v=7.3"></script>
-<script src="art.js?v=7.3"></script>
-<script src="game.js?v=7.3"></script>
+<script src="data.js?v=7.4"></script>
+<script src="art.js?v=7.4"></script>
+<script src="game.js?v=7.4"></script>
 <script>
 (function () {
-  const APP_VER = "v7.3";
+  const APP_VER = "v7.4";
   window.TD_APP_VERSION = APP_VER;
   let swReg = null;
   let reloading = false;

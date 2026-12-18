@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.3 — 零重疊戰場氣泡 × 6將全開 × 盾槍弓協同AI × 敵軍多路戰法
+   犬關羽：墨影塔防 v7.4 — 主公嘴砲Buff引擎 × 三國宿命創傷Debuff × 武將幽默小特技
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -1122,39 +1122,48 @@ window.TD_DATA = (function () {
     maxY: 975
   };
 
-  // 👑 君主特殊條件場邊督戰指令（75% 神指令大 Buff / 25% 搞笑瞎指揮短 Debuff）
+  // 👑 v7.4 三國君主爆笑督戰＆鼓舞語錄（A / B 模式全面通用！75% 神鼓舞 / 25% 搞笑瞎指揮）
   const MONARCH_COMMANDS = {
     liubei: {
       condLabel: "戰中陣亡6兵 或 激戰滿38秒",
       good: [
-        { say: "兄弟撐住！打完加菜啃大骨！", buff: "atk", val: 0.30, healPct: 0.18, dur: 5.5, tag: "💚全軍回血+攻30%" },
-        { say: "仁德感天！全軍怒氣沸騰！",   buff: "rage", val: 22,  healPct: 0.12, dur: 4.5, tag: "💚全軍回血+22%怒" }
+        { say: "兄弟撐住！打完這局加菜啃大骨！",       buff: "atk",  val: 0.32, healPct: 0.16, gold: 18, dur: 5.5, tag: "💚全軍攻+32%・回血+💰18" },
+        { say: "我哭給你們看還不行嗎？快開無雙啦！",   buff: "rage", val: 20,   atkAdd: 0.18,  dur: 5.0, tag: "💚全軍+20%怒・攻+18%" },
+        { say: "當年草鞋我都編了，這點怪算什麼！",     buff: "spd",  val: 0.30, gold: 25,      dur: 5.5, tag: "💚全軍速+30%・+💰25" },
+        { say: "漢室就靠你們了，我負責在旁邊喊666！",  buff: "crit", val: 0.24, atkAdd: 0.22,  dur: 5.5, tag: "💚全軍暴+24%・攻+22%" }
       ],
       bad: [
-        { say: "等等！鼠兵眼神好可憐，輕點打！", debuff: "atk", val: -0.18, healPct: 0.08, dur: 3.8, tag: "😅皇叔心軟：攻-18%(回8%血)" },
-        { say: "先停一下，我草鞋鞋帶鬆了！",     debuff: "spd", val: -0.18, gold: 20,      dur: 3.5, tag: "😅皇叔綁鞋帶：速-18%(+💰20)" }
+        { say: "等等！那隻鼠兵眼神好可憐，輕點打！",   debuff: "atk", val: -0.18, healPct: 0.10, dur: 3.5, tag: "😅皇叔心軟：攻-18%(回10%血)" },
+        { say: "先停一下，我草鞋鞋帶鬆了！",           debuff: "spd", val: -0.18, gold: 25,      dur: 3.5, tag: "😅皇叔綁鞋帶：速-18%(撿+💰25)" },
+        { say: "欸阿斗剛剛是不是又掉地上了?!",         debuff: "atk", val: -0.15, rage: 18,      dur: 3.2, tag: "😅全軍嚇一跳：攻-15%(+18%怒)" }
       ]
     },
     caocao: {
       condLabel: "本場累計擊殺滿 50 敵",
       good: [
-        { say: "寧教我負天下狗！全軍衝鋒！", buff: "spd", val: 0.35, shieldPct: 0.22, dur: 5.5, tag: "👑全軍厚盾+速35%" },
-        { say: "孤親自督陣，暴擊給我拉滿！", buff: "crit", val: 0.25, shieldPct: 0.18, dur: 5.5, tag: "👑全軍厚盾+暴25%" }
+        { say: "寧教我負天下狗！全軍加速衝鋒！",       buff: "spd",  val: 0.35, shieldPct: 0.22, dur: 5.5, tag: "👑全軍速+35%・厚盾22%" },
+        { say: "今年年終看表現，暴擊給我拉滿！",       buff: "crit", val: 0.30, atkAdd: 0.20,    dur: 5.5, tag: "👑畫大餅成功：暴+30%・攻+20%" },
+        { say: "對酒當歌，怪幾何？通通給我易傷！",     buff: "vuln", val: 0.28, atkAdd: 0.20,    dur: 5.5, tag: "👑全敵易傷+28%・緩速30%" },
+        { say: "唯才是舉！打死對面那隻直接升副總！",   buff: "atk",  val: 0.36, shieldPct: 0.18, dur: 5.5, tag: "👑全軍攻+36%・厚盾18%" }
       ],
       bad: [
-        { say: "孤頭風發作，全部安靜三秒！", debuff: "spd", val: -0.22, rage: 16, dur: 3.5, tag: "😅丞相頭風：速-22%(憋出+16%怒)" },
-        { say: "誰准你砍這麼快？隊形亂了！", debuff: "atk", val: -0.16, shieldPct: 0.15, dur: 3.5, tag: "😅強迫症發作：攻-16%(補盾)" }
+        { say: "孤頭風發作，全部安靜三秒不准吵！",     debuff: "spd", val: -0.20, rage: 18,      dur: 3.2, tag: "😅丞相頭風：速-20%(憋+18%怒)" },
+        { say: "誰准你砍這麼快？KPI報表會跑掉！",      debuff: "atk", val: -0.16, shieldPct: 0.20, dur: 3.2, tag: "😅慣老闆發作：攻-16%(補盾20%)" },
+        { say: "對面那隻好像人妻…咳，我是說人才！",    debuff: "spd", val: -0.16, gold: 28,      dur: 3.2, tag: "😅全軍傻眼：速-16%(+💰28)" }
       ]
     },
     sunquan: {
       condLabel: "戰中點燃25次 或 賺滿💰450",
       good: [
-        { say: "預算無上限！給我往死裡燒！", buff: "burn", val: 0.35, gold: 25, dur: 5.5, tag: "🔥全場點燃+攻35%+💰25" },
-        { say: "江東富二代發獎金啦！衝！",   buff: "spd",  val: 0.32, gold: 35, dur: 5.5, tag: "🔥全軍速32%+💰35" }
+        { say: "預算無上限！火油給我往死裡倒！",       buff: "burn", val: 0.32, gold: 25,      dur: 5.5, tag: "🔥全場點燃・攻+32%・+💰25" },
+        { say: "江東富二代發獎金啦！攻速全開！",       buff: "spd",  val: 0.38, gold: 35,      dur: 5.5, tag: "🔥撒幣激勵：速+38%・+💰35" },
+        { say: "爸哥打下的江山，今天全場免單！",       buff: "crit", val: 0.26, burnAll: true,   dur: 5.5, tag: "🔥全場點燃・暴+26%" },
+        { say: "十萬大軍怕啥？頂多被張遼追著跑！",     buff: "atk",  val: 0.30, rage: 18, gold: 20, dur: 5.5, tag: "🔥攻+30%・+18%怒・+💰20" }
       ],
       bad: [
-        { say: "欸報表算錯，先扣一半加班費！", debuff: "spd", val: -0.18, gold: 35, dur: 3.8, tag: "😅砍加班費：速-18%(省下+💰35)" },
-        { say: "油價漲了，火先開小一點！",     debuff: "atk", val: -0.16, gold: 30, dur: 3.8, tag: "😅省火油錢：攻-16%(+💰30)" }
+        { say: "欸報表算錯，先扣一半加班費！",         debuff: "spd", val: -0.18, gold: 40,      dur: 3.5, tag: "😅砍加班費：速-18%(省+💰40)" },
+        { say: "油價漲了，火先轉小火慢燉！",           debuff: "atk", val: -0.16, gold: 32,      dur: 3.5, tag: "😅省油錢：攻-16%(+💰32)" },
+        { say: "欸碧眼美瞳掉了，幫我找一下！",         debuff: "spd", val: -0.18, critAdd: 0.22, dur: 3.2, tag: "😅低頭找隱眼：速-18%(暴+22%)" }
       ]
     }
   };
@@ -1175,7 +1184,7 @@ window.TD_DATA = (function () {
   // =========================================================
   const HERO_ROLES = {
     // 蜀漢
-    liubei:        { type: "support", badge: "💚純輔助", cls: "role-sup",    desc: "不攻擊・全軍光環＋回血套盾＋急救拉人" },
+    liubei:        { type: "support", badge: "💚鼓舞拐", cls: "role-sup",    desc: "不攻擊・充怒印鈔＋嘴砲全軍鼓舞(遇王急救)" },
     guanyu:        { type: "aoe",     badge: "🌊範圍清兵", cls: "role-aoe",  desc: "大範圍刀氣清兵破甲（單打頭目偏慢）" },
     zhangfei:      { type: "aoe",     badge: "🌊範圍控場", cls: "role-aoe",  desc: "震地群暈＋封療（傷害低、專控怪海）" },
     zhaoyun:       { type: "single",  badge: "🎯單體打王", cls: "role-sgl",  desc: "純單體極速連刺破盾（無範圍清兵）" },
@@ -1183,7 +1192,7 @@ window.TD_DATA = (function () {
     huangzhong:    { type: "single",  badge: "🎯單體狙王", cls: "role-sgl",  desc: "超遠純單體必暴狙擊（打王＆防空核心）" },
     zhuge:         { type: "multi",   badge: "⚡多體連鎖", cls: "role-mul",  desc: "連鎖 5 敵天雷＋永久反隱緩速" },
     // 曹魏
-    caocao:        { type: "support", badge: "💚純輔助", cls: "role-sup",    desc: "不攻擊・魏武增暴光環＋全軍厚盾" },
+    caocao:        { type: "support", badge: "💚暴擊拐", cls: "role-sup",    desc: "不攻擊・點名必暴＋全敵易傷＋慣老闆督陣" },
     dianwei:       { type: "aoe",     badge: "🌊範圍清兵", cls: "role-aoe",  desc: "雙鐵戟大範圍橫掃（抗傷清雜魚主力）" },
     xuchu:         { type: "aoe",     badge: "🌊範圍控場", cls: "role-aoe",  desc: "巨錘震地群暈封療（重控坦）" },
     xiahoudun:     { type: "single",  badge: "🎯單體打王", cls: "role-sgl",  desc: "純單體剛烈重斬破甲（專劈頭目宿敵）" },
@@ -1191,7 +1200,7 @@ window.TD_DATA = (function () {
     simayi:        { type: "multi",   badge: "⚡多體連鎖", cls: "role-mul",  desc: "連鎖 4 敵暗影真傷咒＋永久反隱" },
     guojia:        { type: "aoe",     badge: "🌊範圍控場", cls: "role-aoe",  desc: "大範圍寒冰強緩易傷（控場輔助法師）" },
     // 東吳
-    sunquan:       { type: "support", badge: "💚純輔助", cls: "role-sup",    desc: "不攻擊・制衡燃燒光環＋生財回血" },
+    sunquan:       { type: "support", badge: "💚攻速拐", cls: "role-sup",    desc: "不攻擊・全隊助燃加速＋撒幣鼓舞(遇王急救)" },
     zhouyu:        { type: "aoe",     badge: "🌊範圍點火", cls: "role-aoe",  desc: "大範圍赤壁傳火（鋪火種清兵核心）" },
     luxun:         { type: "multi",   badge: "⚡多體引爆", cls: "role-mul",  desc: "雙劍引爆著火敵人（中量爆發收割）" },
     lumeng:        { type: "single",  badge: "🎯單體斬王", cls: "role-sgl",  desc: "純單體反隱碎盾斬殺（專切奶媽與王）" },
@@ -1227,6 +1236,77 @@ window.TD_DATA = (function () {
     { id: "three_way",     name: "三路齊攻",   desc: "左中右三路並進分散我軍防線" },
     { id: "dive_backline", name: "影襲切後",   desc: "刺客貼邊高速繞後直撲遠程弓手" }
   ];
+
+  // =========================================================
+  // 😰🔥 v7.4 三國宿命剋星＆歷史創傷（PTSD）系統（A / B 模式通用！）
+  // 當宿敵登場時，歷史上打輸／被陰過的角色攻擊力減半並冒搞笑氣泡；剋星則反獲增傷！
+  // =========================================================
+  const HISTORICAL_RIVALRIES = {
+    rival_lumeng: [
+      { heroId: "guanyu",   atkMul: 0.50, tag: "😰失荊州-50%", say: "等等！我背後怎麼涼涼的…荊州還在吧?!", isDebuff: true },
+      { heroId: "liubei",   atkMul: 1.00, tag: "😢緊盯二弟",   say: "呂蒙你給我離我二弟遠一點！", isDebuff: false }
+    ],
+    rival_zhangliao: [
+      { heroId: "sunquan",  atkMul: 1.00, tag: "😱逍遙津陰影", say: "救命啊張遼來了！小師津斷橋誰幫我修一下！", isDebuff: true },
+      { heroId: "ganning",  atkMul: 0.50, tag: "😱張遼止啼-50%", say: "奇怪腿怎麼在抖…合肥陰影太深了！", isDebuff: true },
+      { heroId: "taishici", atkMul: 0.50, tag: "😱張遼止啼-50%", say: "手好抖箭都拉不穩，他怎麼只帶八百人?!", isDebuff: true },
+      { heroId: "lumeng",   atkMul: 0.55, tag: "😱合肥陰影-45%", say: "主公你先跳馬逃跑，我再想想辦法…", isDebuff: true }
+    ],
+    rival_zhouyu: [
+      { heroId: "caocao",   atkMul: 1.00, tag: "🔥連環船陰影", say: "誰叫你們把船鎖在一起的?! 龐統你出來！", isDebuff: true },
+      { heroId: "xiahoudun",atkMul: 0.50, tag: "🔥赤壁暈船-50%", say: "這風怎麼從東南吹來…我開始暈船了！", isDebuff: true },
+      { heroId: "zhangliao",atkMul: 0.55, tag: "🔥聞煙腿軟-45%", say: "怎麼一股烤肉味？丞相快找小船撤啊！", isDebuff: true },
+      { heroId: "xuchu",    atkMul: 0.55, tag: "🔥火燒屁股-45%", say: "救火啊！我裸衣背心都快燒起來了！", isDebuff: true },
+      { heroId: "zhuge",    atkMul: 1.35, tag: "🪭氣死周瑜+35%", say: "都督別激動，氣壞身子划不來喔～", isDebuff: false }
+    ],
+    rival_guanyu: [
+      { heroId: "xiahoudun",atkMul: 0.50, tag: "🌊過關陰影-50%", say: "他怎麼又提著青龍刀走過來了?! 沒收過路費啊！", isDebuff: true },
+      { heroId: "dianwei",  atkMul: 0.55, tag: "🌊青龍威壓-45%", say: "這隻灰貴賓鬍子甩起來怎麼這麼兇！", isDebuff: true },
+      { heroId: "caocao",   atkMul: 1.00, tag: "😍愛才心癢",   say: "雲長回來吧！赤兔馬鑰匙我都還留著！", isDebuff: false },
+      { heroId: "lumeng",   atkMul: 1.35, tag: "🦊白衣剋星+35%", say: "關將軍別只顧看前面，看看你後面喔～", isDebuff: false }
+    ],
+    rival_simayi: [
+      { heroId: "zhuge",    atkMul: 0.50, tag: "⌛過勞熬鷹-50%", say: "老烏龜又不出戰…我五丈原加班加到快過勞死了！", isDebuff: true },
+      { heroId: "machao",   atkMul: 0.65, tag: "😰被耗瘋-35%",  say: "出來單挑啊！蹲在陣裡泡養生茶算什麼！", isDebuff: true }
+    ],
+    rival_lubu: [
+      { heroId: "xuchu",    atkMul: 0.50, tag: "👹濮陽陰影-50%", say: "這傢伙戰力開外掛吧！說好單挑怎麼像打魔王！", isDebuff: true },
+      { heroId: "dianwei",  atkMul: 0.50, tag: "👹鬼神威壓-50%", say: "典某扛不住了，快叫夏侯他們一起圍毆！", isDebuff: true },
+      { heroId: "xiahoudun",atkMul: 0.55, tag: "👹方天陰影-45%", say: "一戟差點把我另一隻眼也削掉！", isDebuff: true },
+      { heroId: "guanyu",   atkMul: 0.65, tag: "⚔️虎牢單挑-35%", say: "三姓家奴有種下馬單挑！（湊三英可破防！）", isDebuff: true, threeBrosFlip: { atkMul: 1.35, tag: "🔥三英破呂+35%", say: "大哥三弟一起上！今天把他方天畫戟拆了！" } },
+      { heroId: "zhangfei", atkMul: 0.65, tag: "⚔️虎牢單挑-35%", say: "哇呀呀！這短腿柯基怎麼揮戟這麼痛！", isDebuff: true, threeBrosFlip: { atkMul: 1.35, tag: "🔥三英破呂+35%", say: "大哥二哥包抄！看我丈八矛戳爆他！" } }
+    ],
+    rival_dianwei: [
+      { heroId: "ganning",  atkMul: 0.55, tag: "🛡️砍不動-45%", say: "砍半天這隻羅威納怎麼連毛都沒掉一根?!", isDebuff: true },
+      { heroId: "luxun",    atkMul: 0.55, tag: "🛡️莽夫難搞-45%", say: "書生遇到這種肉盾真的沒轍啊…", isDebuff: true }
+    ],
+    rival_zhaoyun: [
+      { heroId: "zhangliao",atkMul: 0.50, tag: "⚡長坂陰影-50%", say: "他懷裡還抱著阿斗怎麼跑得比我還快?!", isDebuff: true },
+      { heroId: "xuchu",    atkMul: 0.55, tag: "⚡七進七出-45%", say: "根本抓不住這隻黃金獵犬啊！", isDebuff: true }
+    ]
+  };
+
+  // 🎭 v7.4 武將幽默日常小特技（戰中偶發觸發・帶頭頂漫畫氣泡＋實用微特效，絕不刷屏！）
+  const HERO_FUNNY_PASSIVES = {
+    guanyu:        { name: "🧔 捋鬚裝帥",     say: "溫酒還沒涼，看我這刀帥不帥！",       fx: "next_crit",  tag: "下擊必2倍暴擊!" },
+    zhangfei:      { name: "🍺 偷喝高粱酒",   say: "嗝～這杯算大哥帳上的！",             fx: "frenzy_kb",  tag: "酒醉狂速3s+震退!" },
+    zhaoyun:       { name: "🍼 檢查懷裡阿斗", say: "少主別亂動，抓緊我的毛啊！",         fx: "shield_rage",tag: "厚盾+10%怒!" },
+    machao:        { name: "🐺 哈士奇拆家魂", say: "這地板磚看了就不爽，拆了！",         fx: "aoe_stun",   tag: "拆地板震暈周圍!" },
+    huangzhong:    { name: "👓 擦亮老花眼鏡", say: "眼鏡擦乾淨了，這兩箭包準！",         fx: "weak_shots", tag: "下2箭必中弱點!" },
+    zhuge:         { name: "🪭 順手借個風",   say: "今天微風偏南，剛好吹你們臉上～",     fx: "wind_push",  tag: "全場敵微退+緩速!" },
+    dianwei:       { name: "🍖 偷啃生肉補血", say: "打架好餓，先咬兩口繼續扛！",         fx: "heal_frenzy",tag: "回血25%+加速!" },
+    xuchu:         { name: "👕 脫甲散熱裸衣", say: "穿這麼厚熱死了，直接光膀子打！",     fx: "frenzy_crit",tag: "攻速+暴率飆升4s!" },
+    xiahoudun:     { name: "👁️ 獨眼鷹眼鎖定", say: "少一隻眼瞄準反而不用閉眼，讚！",     fx: "next_crit",  tag: "下擊必暴破甲!" },
+    zhangliao:     { name: "🐺 喊一聲嚇哭敵", say: "東吳小朋友再哭我就過去找你囉！",     fx: "wind_push",  tag: "嚇退敵軍+緩速!" },
+    simayi:        { name: "🍵 現場泡養生茶", say: "急什麼，熬到你們下班我就贏了～",     fx: "shield_rage",tag: "護盾+12%怒!" },
+    guojia:        { name: "🧊 加冰塊降降溫", say: "大熱天請各位吃碗挫冰吧～",           fx: "wind_push",  tag: "寒風緩速全敵!" },
+    zhouyu:        { name: "🔥 順手點個香氛", say: "這味道真香…喔是對面燒焦味！",        fx: "burn_near",  tag: "周圍敵軍全點燃!" },
+    luxun:         { name: "🔥 補一根火柴",   say: "這堆柴排這麼整齊，不燒可惜啊～",     fx: "burn_near",  tag: "引燃周圍敵軍!" },
+    lumeng:        { name: "📚 趁空背單字",   say: "士別三日，我剛剛又多背了十頁！",     fx: "next_crit",  tag: "讀書Buff下擊必暴!" },
+    ganning:       { name: "🔔 搖鈴收過路費", say: "叮鈴鈴～過路保護費交出來！",         fx: "steal_gold", tag: "現場劫取 +💰15!" },
+    taishici:      { name: "🎯 雙箭炫技",     say: "一隻手拉弓？兩箭一起射才過癮！",     fx: "weak_shots", tag: "下2箭必中弱點!" },
+    sunshangxiang: { name: "💫 炫耀乾坤圈",   say: "本小姐這火輪可是限量聯名款！",       fx: "frenzy_crit",tag: "攻速+暴率飆升4s!" }
+  };
 
   const STAGES = [
     {
@@ -1354,7 +1434,7 @@ window.TD_DATA = (function () {
 
   return {
     MAP_W, MAP_H, ECON, EXP_TABLE, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getEquipImgUrl,
-    SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES, MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B,
+    SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES, MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, HISTORICAL_RIVALRIES, HERO_FUNNY_PASSIVES,
     makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes,
     getStage: (id) => STAGES.find(s => s.id === id) || STAGES[0]
   };

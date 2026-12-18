@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.3 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v7.4 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -124,7 +124,7 @@ window.TD_ART = (function () {
     return out;
   }
 
-  const IMG_CACHE_VER = "730";
+  const IMG_CACHE_VER = "740";
   const IDB_NAME = "dogGuanyu_artCache_v1";
   const IDB_STORE = "blobs";
   const MAX_CONCURRENT = 6;
@@ -1587,6 +1587,18 @@ window.TD_ART = (function () {
       ctx.fillStyle = "#ffd954"; ctx.font = "900 10px sans-serif";
       ctx.fillText(`▲${t.buffs.length}`, -bw / 2 - 11, badgeY);
     }
+    // 😰🔥 v7.4 宿命創傷 / 宿命剋星頭頂實時狀態牌
+    if (!isSoldier && t.traumaTag) {
+      const isBadT = (t.traumaMul || 1) < 1;
+      const tw = Math.max(76, t.traumaTag.length * 10 + 14);
+      const ty = badgeY - 30;
+      ctx.fillStyle = isBadT ? "rgba(156, 20, 38, 0.94)" : "rgba(22, 112, 74, 0.94)";
+      roundRect(ctx, -tw / 2, ty - 9, tw, 18, 9); ctx.fill();
+      ctx.strokeStyle = isBadT ? "#ff9eb0" : "#ffe066"; ctx.lineWidth = 1.6; ctx.stroke();
+      ctx.fillStyle = "#fffdf2"; ctx.font = "900 10px sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(t.traumaTag, 0, ty);
+    }
 
     // 負傷休戰狀態（被宿敵武將擊倒時原地調息，君主治療可速拉起來！）
     if (!isSoldier && (t.downTimer || 0) > 0) {
@@ -2444,15 +2456,20 @@ window.TD_ART = (function () {
   function drawOnMapSpeechBubbles(ctx, state, cam, viewW, viewH, time) {
     const w2s = (wx, wy) => ({ x: wx * cam.scale + cam.x, y: wy * cam.scale + cam.y });
 
-    // 1. 👑 君主督戰語錄：直接浮在右側帥座君主旁邊（往左展開，絕不遮中路！）
-    const sideM = state.towers.find(t => !t.isSoldier && t.isSidelineMonarch && t.speechBubble && t.speechTimer > 0);
-    if (sideM) {
-      const pt = w2s(sideM.x - 16, sideM.y - 46);
-      const hName = (HEROES[sideM.heroId] || HEROES.liubei).name;
-      drawComicBubble(ctx, pt.x, pt.y, `${hName}：「${sideM.speechBubble}」`, sideM.speechEffect || "", sideM.speechIsBad ? "bad" : "good", "leftOf", viewW);
+    // 1. 👑 君主嘴砲督戰氣泡（模式 B 浮在右側帥座左旁；模式 A 浮在君主石座正上方！）
+    const activeMon = state.towers.find(t => !t.isSoldier && HEROES[t.heroId] && HEROES[t.heroId].isSupport && t.speechBubble && t.speechTimer > 0);
+    if (activeMon) {
+      const hName = (HEROES[activeMon.heroId] || HEROES.liubei).name;
+      if (activeMon.isSidelineMonarch) {
+        const pt = w2s(activeMon.x - 16, activeMon.y - 46);
+        drawComicBubble(ctx, pt.x, pt.y, `${hName}：「${activeMon.speechBubble}」`, activeMon.speechEffect || "", activeMon.speechIsBad ? "bad" : "good", "leftOf", viewW);
+      } else {
+        const pt = w2s(activeMon.x, activeMon.y - 78);
+        drawComicBubble(ctx, pt.x, pt.y, `👑${hName}：「${activeMon.speechBubble}」`, activeMon.speechEffect || "", activeMon.speechIsBad ? "bad" : "good", "center", viewW);
+      }
     }
 
-    // 2. 🎭 突發搞笑事件：對話直接浮在外送狗仔／吹風機／骨頭／說話武將頭上！
+    // 2. 🎭 突發搞笑事件實景氣泡
     const fe = state.funnyEvent && state.funnyEvent.life > 0 ? state.funnyEvent : null;
     if (fe) {
       let wx = fe.curX || fe.x || 400;
@@ -2480,6 +2497,16 @@ window.TD_ART = (function () {
         drawComicBubble(ctx, pt.x, pt.y, "💼 敵國HR：「年薪翻倍跳槽嗎？」", "我將怒吼拒絕！怒氣+22%", "event", "center", viewW);
       } else if (fe.id === "pet_cam") {
         drawComicBubble(ctx, viewW - 86, 178, "📸 主公監視器偷看中…", "全場敵我立正裝乖 1.6s", "event", "center", viewW);
+      }
+    }
+
+    // 3. 😰🎭 v7.4 武將宿命創傷吐槽 / 幽默日常小特技氣泡（單軌輪播不重疊！）
+    const hq = state.heroQuip && state.heroQuip.life > 0 ? state.heroQuip : null;
+    if (hq && !fe) {
+      const spk = state.towers.find(t => t.id === hq.unitId && !(t.respawnTimer > 0));
+      if (spk && (!activeMon || activeMon.id !== spk.id)) {
+        const pt = w2s(spk.x, spk.y - 82);
+        drawComicBubble(ctx, pt.x, pt.y, hq.line1, hq.line2 || "", hq.style || "event", "center", viewW);
       }
     }
   }

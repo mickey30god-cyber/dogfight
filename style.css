@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.3 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v7.4 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -2241,4 +2241,16 @@ button, .bTroopRecruit, .bTroopUpBtn, .bHeroBtn, .bMonarchBtn, .actBtn, .hudCtrl
   .actMain { font-size: 12px; }
   .actSub { font-size: 9.2px; }
   .actBtn { padding: 4px 7px; }
+}
+
+/* ---------- v7.4 宿命創傷狀態條 ---------- */
+.traumaDrawerBox {
+  margin-top: 6px; padding: 6px 9px; border-radius: 9px;
+  font-size: 11.5px; font-weight: 900; text-align: center;
+}
+.traumaDrawerBox.bad {
+  background: #ffe3e6; color: #a61b29; border: 1.6px solid #e86b7a;
+}
+.traumaDrawerBox.good {
+  background: #dff7eb; color: #125c3e; border: 1.6px solid #4ec28c;
 }
