@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v6.2 — 無雙大軍割草 × 蘋果觸控修復 × 劉備請駕優化 × 模式速成教學
+   犬關羽：墨影塔防 v7.0 — 全套水墨2.5D模型實裝 × 封頂神化換皮 × 無雙圖騰 × 專屬角鬥場
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -42,35 +42,93 @@ window.TD_DATA = (function () {
   // 圖片分類路徑對應表（優先讀 assets/heroes/...，找不到自動退回根目錄！）
   // =========================================================
   const SPRITE_PATHS = {
-    // 蜀漢 7 將
-    liubei: "assets/heroes/shu/liubei",
-    guanyu: "assets/heroes/shu/guanyu",
-    zhangfei: "assets/heroes/shu/zhangfei",
-    zhaoyun: "assets/heroes/shu/zhaoyun",
-    machao: "assets/heroes/shu/machao",
-    huangzhong: "assets/heroes/shu/huangzhong",
-    zhuge: "assets/heroes/shu/zhuge",
-    // 曹魏 7 將
-    caocao: "assets/heroes/wei/caocao",
-    dianwei: "assets/heroes/wei/dianwei",
-    xuchu: "assets/heroes/wei/xuchu",
-    xiahoudun: "assets/heroes/wei/xiahoudun",
-    zhangliao: "assets/heroes/wei/zhangliao",
-    simayi: "assets/heroes/wei/simayi",
-    guojia: "assets/heroes/wei/guojia",
-    // 東吳 7 將
-    sunquan: "assets/heroes/wu/sunquan",
-    zhouyu: "assets/heroes/wu/zhouyu",
-    luxun: "assets/heroes/wu/luxun",
-    lumeng: "assets/heroes/wu/lumeng",
-    ganning: "assets/heroes/wu/ganning",
-    taishici: "assets/heroes/wu/taishici",
-    sunshangxiang: "assets/heroes/wu/sunshangxiang",
-    // 中立宿敵 & 小兵
-    lubu: "assets/heroes/neutral/lubu",
+    // 蜀漢 7 將（初階 ＋ 封頂神化）
+    liubei: "assets/heroes/shu/liubei",         liubei_max: "assets/heroes/shu/liubei_max",
+    guanyu: "assets/heroes/shu/guanyu",         guanyu_max: "assets/heroes/shu/guanyu_max",
+    zhangfei: "assets/heroes/shu/zhangfei",     zhangfei_max: "assets/heroes/shu/zhangfei_max",
+    zhaoyun: "assets/heroes/shu/zhaoyun",       zhaoyun_max: "assets/heroes/shu/zhaoyun_max",
+    machao: "assets/heroes/shu/machao",         machao_max: "assets/heroes/shu/machao_max",
+    huangzhong: "assets/heroes/shu/huangzhong", huangzhong_max: "assets/heroes/shu/huangzhong_max",
+    zhuge: "assets/heroes/shu/zhuge",           zhuge_max: "assets/heroes/shu/zhuge_max",
+    // 曹魏 7 將（初階 ＋ 封頂神化）
+    caocao: "assets/heroes/wei/caocao",         caocao_max: "assets/heroes/wei/caocao_max",
+    dianwei: "assets/heroes/wei/dianwei",       dianwei_max: "assets/heroes/wei/dianwei_max",
+    xuchu: "assets/heroes/wei/xuchu",           xuchu_max: "assets/heroes/wei/xuchu_max",
+    xiahoudun: "assets/heroes/wei/xiahoudun",   xiahoudun_max: "assets/heroes/wei/xiahoudun_max",
+    zhangliao: "assets/heroes/wei/zhangliao",   zhangliao_max: "assets/heroes/wei/zhangliao_max",
+    simayi: "assets/heroes/wei/simayi",         simayi_max: "assets/heroes/wei/simayi_max",
+    guojia: "assets/heroes/wei/guojia",         guojia_max: "assets/heroes/wei/guojia_max",
+    // 東吳 7 將（初階 ＋ 封頂神化）
+    sunquan: "assets/heroes/wu/sunquan",               sunquan_max: "assets/heroes/wu/sunquan_max",
+    zhouyu: "assets/heroes/wu/zhouyu",                 zhouyu_max: "assets/heroes/wu/zhouyu_max",
+    luxun: "assets/heroes/wu/luxun",                   luxun_max: "assets/heroes/wu/luxun_max",
+    lumeng: "assets/heroes/wu/lumeng",                 lumeng_max: "assets/heroes/wu/lumeng_max",
+    ganning: "assets/heroes/wu/ganning",               ganning_max: "assets/heroes/wu/ganning_max",
+    taishici: "assets/heroes/wu/taishici",             taishici_max: "assets/heroes/wu/taishici_max",
+    sunshangxiang: "assets/heroes/wu/sunshangxiang",   sunshangxiang_max: "assets/heroes/wu/sunshangxiang_max",
+    // 中立宿敵 & 三營 1/3/5 階犬兵
+    lubu: "assets/heroes/neutral/lubu",                lubu_max: "assets/heroes/neutral/lubu_max",
     soldier_shield: "assets/heroes/neutral/soldier_shield",
+    soldier_shield_t3: "assets/heroes/neutral/soldier_shield_t3",
+    soldier_shield_t5: "assets/heroes/neutral/soldier_shield_t5",
     soldier_spear: "assets/heroes/neutral/soldier_spear",
-    soldier_archer: "assets/heroes/neutral/soldier_archer"
+    soldier_spear_t3: "assets/heroes/neutral/soldier_spear_t3",
+    soldier_spear_t5: "assets/heroes/neutral/soldier_spear_t5",
+    soldier_archer: "assets/heroes/neutral/soldier_archer",
+    soldier_archer_t3: "assets/heroes/neutral/soldier_archer_t3",
+    soldier_archer_t5: "assets/heroes/neutral/soldier_archer_t5",
+    // 三大魔王覺醒型態
+    boss_bear_max: "assets/enemies/boss_bear_max",
+    boss_tiger_max: "assets/enemies/boss_tiger_max",
+    boss_dragon_max: "assets/enemies/boss_dragon_max",
+    // 模式 B 三國專屬角鬥場底圖
+    arena_peach: "assets/maps/arena_peach",
+    arena_guandu: "assets/maps/arena_guandu",
+    arena_redcliff: "assets/maps/arena_redcliff",
+    // 場景物件：君主帥座・祭壇・戰鼓・搞笑事件
+    chair_shu: "assets/props/chair_shu",
+    chair_wei: "assets/props/chair_wei",
+    chair_wu: "assets/props/chair_wu",
+    prop_altar: "assets/props/prop_altar",
+    prop_drum: "assets/props/prop_drum",
+    event_delivery: "assets/props/event_delivery",
+    event_bone: "assets/props/event_bone",
+    event_dryer: "assets/props/event_dryer",
+    event_camera: "assets/props/event_camera",
+    // 無雙大招水墨圖騰
+    vfx_dragon: "assets/vfx/vfx_dragon",
+    vfx_bagua: "assets/vfx/vfx_bagua",
+    vfx_phoenix: "assets/vfx/vfx_phoenix",
+    vfx_asura: "assets/vfx/vfx_asura",
+    // 神兵武器・坐騎・兵法・貨幣材料（28件）
+    wpn_guandao: "assets/items/wpn_guandao",
+    wpn_halberd: "assets/items/wpn_halberd",
+    wpn_zhugefan: "assets/items/wpn_zhugefan",
+    wpn_zhouyufan: "assets/items/wpn_zhouyufan",
+    wpn_serpentspear: "assets/items/wpn_serpentspear",
+    wpn_frostslips: "assets/items/wpn_frostslips",
+    wpn_dragonbow: "assets/items/wpn_dragonbow",
+    wpn_jadeseal: "assets/items/wpn_jadeseal",
+    wpn_silverspear: "assets/items/wpn_silverspear",
+    wpn_cleaver: "assets/items/wpn_cleaver",
+    mount_chitu: "assets/items/mount_chitu",
+    mount_jueying: "assets/items/mount_jueying",
+    mount_dilu: "assets/items/mount_dilu",
+    mount_feidian: "assets/items/mount_feidian",
+    mount_xiliang: "assets/items/mount_xiliang",
+    mount_wuzhui: "assets/items/mount_wuzhui",
+    book_bagua: "assets/items/book_bagua",
+    book_suntzu: "assets/items/book_suntzu",
+    book_taiping: "assets/items/book_taiping",
+    book_firecamp: "assets/items/book_firecamp",
+    book_wolfgaze: "assets/items/book_wolfgaze",
+    book_mengde: "assets/items/book_mengde",
+    book_brocadesail: "assets/items/book_brocadesail",
+    book_vanguard: "assets/items/book_vanguard",
+    mat_coin: "assets/items/mat_coin",
+    mat_meat: "assets/items/mat_meat",
+    mat_shard: "assets/items/mat_shard",
+    mat_iron: "assets/items/mat_iron"
   };
 
   // =========================================================
@@ -82,7 +140,7 @@ window.TD_DATA = (function () {
       color: "#22a86e", accent: "#6df0b4",
       theme: "仁義連攜・五虎破陣",
       desc: "五虎封神合擊・劉備純輔回血・諸葛引雷控場",
-      monarch: "liubei",
+      monarch: "liubei", arenaMap: "arena_peach", chairSprite: "chair_shu",
       showcase: ["huangzhong", "zhangfei", "zhuge", "machao", "zhaoyun", "guanyu"],
       heroes: ["liubei", "guanyu", "zhangfei", "zhaoyun", "machao", "huangzhong", "zhuge"]
     },
@@ -91,7 +149,7 @@ window.TD_DATA = (function () {
       color: "#3b7dd8", accent: "#88c2ff",
       theme: "霸道壓制・冰霜處決",
       desc: "敵負面疊傷・曹操純輔護盾・司馬狼顧真傷",
-      monarch: "caocao",
+      monarch: "caocao", arenaMap: "arena_guandu", chairSprite: "chair_wei",
       showcase: ["xuchu", "dianwei", "guojia", "zhangliao", "simayi", "caocao"],
       heroes: ["caocao", "dianwei", "xuchu", "xiahoudun", "zhangliao", "simayi", "guojia"]
     },
@@ -100,7 +158,7 @@ window.TD_DATA = (function () {
       color: "#d63e34", accent: "#ff8c75",
       theme: "赤壁火攻・連環引爆",
       desc: "傳火連環炸屏・孫權純輔生財・三都督火海",
-      monarch: "sunquan",
+      monarch: "sunquan", arenaMap: "arena_redcliff", chairSprite: "chair_wu",
       showcase: ["taishici", "ganning", "lumeng", "sunshangxiang", "luxun", "zhouyu"],
       heroes: ["sunquan", "zhouyu", "luxun", "lumeng", "ganning", "taishici", "sunshangxiang"]
     }
@@ -131,61 +189,61 @@ window.TD_DATA = (function () {
   const EQUIPMENTS = {
     // -------------------- 🗡️ 武器類（10件） --------------------
     eq_w_dragonwave: {
-      id: "eq_w_dragonwave", slot: "weapon", rarity: "legend", icon: "🐉",
+      id: "eq_w_dragonwave", img: "wpn_guandao", slot: "weapon", rarity: "legend", icon: "🐉",
       name: "青龍真焰刀", stats: { dmgPct: 0.26 },
       fx: "dragon_wave", fxName: "青龍刀浪",
       desc: "每3擊斬出220px貫穿翡翠真傷刀浪＋雙破甲"
     },
     eq_w_halberd: {
-      id: "eq_w_halberd", slot: "weapon", rarity: "legend", icon: "👹",
+      id: "eq_w_halberd", img: "wpn_halberd", slot: "weapon", rarity: "legend", icon: "👹",
       name: "方天鬼神戟", stats: { dmgPct: 0.30, crit: 0.12 },
       fx: "execute_22", fxName: "鬼神斬殺",
       desc: "小怪血<22%直接斬殺（王/宿敵<10%直斬！）"
     },
     eq_w_feather: {
-      id: "eq_w_feather", slot: "weapon", rarity: "legend", icon: "⚡",
+      id: "eq_w_feather", img: "wpn_zhugefan", slot: "weapon", rarity: "legend", icon: "⚡",
       name: "諸葛天雷扇", stats: { dmgPct: 0.24, rangePct: 0.15 },
       fx: "starfall", fxName: "星落天劫",
       desc: "永久👁️反隱・每3擊喚2道星隕真雷轟最高血敵"
     },
     eq_w_firefan: {
-      id: "eq_w_firefan", slot: "weapon", rarity: "legend", icon: "🔥",
+      id: "eq_w_firefan", img: "wpn_zhouyufan", slot: "weapon", rarity: "legend", icon: "🔥",
       name: "赤壁烈焰扇", stats: { dmgPct: 0.24 },
       fx: "fire_spread", fxName: "赤壁傳火",
       desc: "命中點燃敵軍並傳火・燃燒敵死後原地烈焰爆炸"
     },
     eq_w_serpent: {
-      id: "eq_w_serpent", slot: "weapon", rarity: "epic", icon: "🌋",
+      id: "eq_w_serpent", img: "wpn_serpentspear", slot: "weapon", rarity: "epic", icon: "🌋",
       name: "丈八赤焰矛", stats: { dmgPct: 0.22 },
       fx: "lava_zone", fxName: "裂地岩漿",
       desc: "命中留3.5s灼熱岩漿真傷區＋100%封療反噬"
     },
     eq_w_frost: {
-      id: "eq_w_frost", slot: "weapon", rarity: "epic", icon: "❄️",
+      id: "eq_w_frost", img: "wpn_frostslips", slot: "weapon", rarity: "epic", icon: "❄️",
       name: "寒冰鬼才簡", stats: { dmgPct: 0.18, ratePct: 0.10 },
       fx: "frost_zone", fxName: "極寒領域",
       desc: "命中留4s寒冰領域（緩48%＋易傷30%・每3擊凍結）"
     },
     eq_w_pierce: {
-      id: "eq_w_pierce", slot: "weapon", rarity: "epic", icon: "🏹",
+      id: "eq_w_pierce", img: "wpn_dragonbow", slot: "weapon", rarity: "epic", icon: "🏹",
       name: "養由基神弓", stats: { dmgPct: 0.20, rangePct: 0.22 },
       fx: "armor_pen_air", fxName: "穿楊破甲",
       desc: "無視48%物防・對空中與頭目必暴擊"
     },
     eq_w_jade: {
-      id: "eq_w_jade", slot: "weapon", rarity: "epic", icon: "💚",
+      id: "eq_w_jade", img: "wpn_jadeseal", slot: "weapon", rarity: "epic", icon: "💚",
       name: "仁德翡翠玉璽", stats: { healPct: 0.50, hpPct: 0.20 },
       fx: "monarch_double", fxName: "仁心妙手",
       desc: "君主神裝：單次多奶1名友軍・急救復活加速2倍"
     },
     eq_w_shred: {
-      id: "eq_w_shred", slot: "weapon", rarity: "rare", icon: "💎",
+      id: "eq_w_shred", img: "wpn_silverspear", slot: "weapon", rarity: "rare", icon: "💎",
       name: "亮銀碎甲槍", stats: { dmgPct: 0.16, ratePct: 0.10 },
       fx: "shield_shred", fxName: "碎盾回怒",
       desc: "碎盾傷害+110%・擊碎護盾立即回復25%怒氣"
     },
     eq_w_blood: {
-      id: "eq_w_blood", slot: "weapon", rarity: "rare", icon: "🩸",
+      id: "eq_w_blood", img: "wpn_cleaver", slot: "weapon", rarity: "rare", icon: "🩸",
       name: "嗜血大砍刀", stats: { dmgPct: 0.18 },
       fx: "bleed_frenzy", fxName: "流血狂怒",
       desc: "命中附4.5s流血真傷・暴擊攻速飆升+35%"
@@ -193,37 +251,37 @@ window.TD_DATA = (function () {
 
     // -------------------- 🐎 坐騎類（6件） --------------------
     eq_m_chitu: {
-      id: "eq_m_chitu", slot: "mount", rarity: "legend", icon: "🐎",
+      id: "eq_m_chitu", img: "mount_chitu", slot: "mount", rarity: "legend", icon: "🐎",
       name: "赤兔神駒", stats: { ratePct: 0.24, crit: 0.10 },
       fx: "kill_reset", fxName: "單刀連斬",
       desc: "擊殺敵軍立即重置55%攻擊冷卻！收割神駒"
     },
     eq_m_jueying: {
-      id: "eq_m_jueying", slot: "mount", rarity: "epic", icon: "⚡",
+      id: "eq_m_jueying", img: "mount_jueying", slot: "mount", rarity: "epic", icon: "⚡",
       name: "絕影快馬", stats: { ratePct: 0.18, ragePct: 0.35 },
       fx: "double_strike", fxName: "雙龍疾擊",
       desc: "30%機率瞬發額外追擊一次（80%傷害）"
     },
     eq_m_dilu: {
-      id: "eq_m_dilu", slot: "mount", rarity: "epic", icon: "🐴",
+      id: "eq_m_dilu", img: "mount_dilu", slot: "mount", rarity: "epic", icon: "🐴",
       name: "的盧寶馬", stats: { hpPct: 0.32, dmgRed: 0.12 },
       fx: "rival_counter", fxName: "死士反劈",
       desc: "受宿敵攻擊反劈280%真傷・護盾厚度+35%"
     },
     eq_m_zhuafeng: {
-      id: "eq_m_zhuafeng", slot: "mount", rarity: "rare", icon: "🌊",
+      id: "eq_m_zhuafeng", img: "mount_feidian", slot: "mount", rarity: "rare", icon: "🌊",
       name: "爪黃飛電", stats: { dmgPct: 0.14, ratePct: 0.10 },
       fx: "water_kb", fxName: "激流擊退",
       desc: "每3擊激流漩渦擊退敵軍38px並緩速42%"
     },
     eq_m_ironhorse: {
-      id: "eq_m_ironhorse", slot: "mount", rarity: "rare", icon: "🛡️",
+      id: "eq_m_ironhorse", img: "mount_xiliang", slot: "mount", rarity: "rare", icon: "🛡️",
       name: "西涼鐵騎", stats: { hpPct: 0.22, dmgPct: 0.12 },
       fx: "stun_break", fxName: "鐵騎震暈",
       desc: "26%機率震暈敵軍0.8s並附65%破甲"
     },
     eq_m_warhorse: {
-      id: "eq_m_warhorse", slot: "mount", rarity: "common", icon: "🐴",
+      id: "eq_m_warhorse", img: "mount_wuzhui", slot: "mount", rarity: "common", icon: "🐴",
       name: "烏騅戰馬", stats: { dmgPct: 0.10, ratePct: 0.08, hpPct: 0.12 },
       fx: "steady_charge", fxName: "穩健奔襲",
       desc: "每4擊對周圍敵人造成一次60%衝鋒餘震"
@@ -231,49 +289,49 @@ window.TD_DATA = (function () {
 
     // -------------------- 📜 兵法類（8件） --------------------
     eq_b_bagua: {
-      id: "eq_b_bagua", slot: "book", rarity: "legend", icon: "☯️",
+      id: "eq_b_bagua", img: "book_bagua", slot: "book", rarity: "legend", icon: "☯️",
       name: "八卦陣圖", stats: { dmgPct: 0.18, rangePct: 0.16 },
       fx: "bagua_zone", fxName: "八卦困龍",
       desc: "永久👁️反隱・命中布下八卦陣（緩42%＋易傷32%）"
     },
     eq_b_sunzi: {
-      id: "eq_b_sunzi", slot: "book", rarity: "legend", icon: "📜",
+      id: "eq_b_sunzi", img: "book_suntzu", slot: "book", rarity: "legend", icon: "📜",
       name: "孫子兵法", stats: { dmgPct: 0.20, critMult: 0.45, ragePct: 0.40 },
       fx: "auto_rage", fxName: "兵聖蓄勢",
       desc: "戰中每4秒自動額外回復12%無雙怒氣！"
     },
     eq_b_taiping: {
-      id: "eq_b_taiping", slot: "book", rarity: "epic", icon: "✨",
+      id: "eq_b_taiping", img: "book_taiping", slot: "book", rarity: "epic", icon: "✨",
       name: "太平要術", stats: { healPct: 0.40, hpPct: 0.25 },
       fx: "global_aura", fxName: "皇威全圖",
       desc: "君主光環與治療覆蓋全圖！每4秒全軍+10%怒"
     },
     eq_b_firebook: {
-      id: "eq_b_firebook", slot: "book", rarity: "epic", icon: "💥",
+      id: "eq_b_firebook", img: "book_firecamp", slot: "book", rarity: "epic", icon: "💥",
       name: "連營火攻策", stats: { dmgPct: 0.18 },
       fx: "fire_detonate", fxName: "火燒連營",
       desc: "攻擊著火敵人直接觸發範圍真傷大爆炸！"
     },
     eq_b_shadow: {
-      id: "eq_b_shadow", slot: "book", rarity: "epic", icon: "🌑",
+      id: "eq_b_shadow", img: "book_wolfgaze", slot: "book", rarity: "epic", icon: "🌑",
       name: "狼顧密卷", stats: { dmgPct: 0.18 },
       fx: "shadow_curse", fxName: "狼顧詛咒",
       desc: "命中掛暗影詛咒持續真傷・敵亡自動傳染2名"
     },
     eq_b_mengde: {
-      id: "eq_b_mengde", slot: "book", rarity: "epic", icon: "📘",
+      id: "eq_b_mengde", img: "book_mengde", slot: "book", rarity: "epic", icon: "📘",
       name: "孟德新書", stats: { dmgPct: 0.16, crit: 0.12 },
       fx: "debuff_amp", fxName: "乘勝追擊",
       desc: "對緩速/破甲/暈眩/燃燒/詛咒敵傷+42%"
     },
     eq_b_jinfan: {
-      id: "eq_b_jinfan", slot: "book", rarity: "rare", icon: "💰",
+      id: "eq_b_jinfan", img: "book_brocadesail", slot: "book", rarity: "rare", icon: "💰",
       name: "錦帆劫營策", stats: { ratePct: 0.10, crit: 0.08 },
       fx: "kill_gold", fxName: "劫營生財",
       desc: "擊殺敵軍額外劫取 +💰2 銅錢（波末+💰35）"
     },
     eq_b_iron: {
-      id: "eq_b_iron", slot: "book", rarity: "common", icon: "🛡️",
+      id: "eq_b_iron", img: "book_vanguard", slot: "book", rarity: "common", icon: "🛡️",
       name: "陷陣兵書", stats: { hpPct: 0.20, dmgRed: 0.10 },
       fx: "anti_heal", fxName: "陷陣封療",
       desc: "攻擊附帶85%封療4.5秒・剋制回血妖道"
@@ -282,6 +340,7 @@ window.TD_DATA = (function () {
 
   function getEquipDef(id) { return EQUIPMENTS[id] || null; }
   function getEquipStarMul(star) { return 1 + (Math.max(1, star || 1) - 1) * 0.25; }
+  function getEquipImgUrl(eqOrId) { const e = typeof eqOrId === "string" ? EQUIPMENTS[eqOrId] : eqOrId; return (e && e.img && SPRITE_PATHS[e.img]) ? (SPRITE_PATHS[e.img] + ".png?img=700") : ""; }
 
   // 三大三國犬兵營（模式 B 專用）
   const SOLDIERS = {
@@ -1157,7 +1216,7 @@ window.TD_DATA = (function () {
   }
 
   return {
-    MAP_W, MAP_H, ECON, EXP_TABLE, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, getEquipDef, getEquipStarMul,
+    MAP_W, MAP_H, ECON, EXP_TABLE, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, getEquipDef, getEquipStarMul, getEquipImgUrl,
     SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES, MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS,
     makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes,
     getStage: (id) => STAGES.find(s => s.id === id) || STAGES[0]

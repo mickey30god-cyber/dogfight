@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v6.2 — 無雙大軍割草 × iOS觸控修復 × 玩法教學 × 持寶魔王 × 君主搞笑督戰 × 滿場風箏 × 雙模式割草 × 主公養角
+   犬關羽：墨影塔防 v7.0 — 全套水墨模型實裝 × 封頂神化換皮 × 無雙圖騰 × 持寶魔王 × 君主搞笑督戰 × 滿場風箏 × 雙模式割草 × 主公養角
    ========================================================= */
 (function () {
   window.onerror = function (msg, url, line) {
@@ -14,15 +14,15 @@
   const ART = window.TD_ART;
   const {
     MAP_W, MAP_H, ECON, EXP_TABLE, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES,
-    MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, getEquipDef, getEquipStarMul
+    MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, getEquipDef, getEquipStarMul, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v6.2";
+  const APP_VERSION = window.TD_APP_VERSION || "v7.0";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
-  const LB_KEY = "dogGuanyu_lb_v62";
-  const LB_SEASON_TAG = "v6.2";
+  const LB_KEY = "dogGuanyu_lb_v70";
+  const LB_SEASON_TAG = "v7.0";
   const CLOUD_LB_URL = "https://script.google.com/macros/s/AKfycbykMWWNVxH34YAAXMQRb_uc3TcvCT-2ufSDWRxqJ2MEsYakLtleC8Yi9YGVfIrQPxTi/exec";
 
   // =========================================================
@@ -92,6 +92,35 @@
 
   function getMetaUpgradeCost(curLv) {
     return Math.round(18 + (curLv - 1) * 14 + Math.pow(Math.max(0, curLv - 5), 1.35) * 4);
+  }
+
+  // ✨ v7.0 封頂神化造型切換（練武堂 Lv.30 永久解鎖，並支援「✨ 神化試穿」搶先驗收全 22 位封頂外觀！）
+  function isHeroUsingMaxSkin(heroId) {
+    const l = getActiveLord();
+    const pref = l.skinPref && l.skinPref[heroId];
+    if (pref === "classic") return false;
+    if (l.previewMaxSkins) return true;
+    return getHeroMetaLv(heroId) >= ECON.maxMetaLv;
+  }
+
+  function getHeroDisplaySprite(heroId) {
+    const h = HEROES[heroId];
+    const base = (h && h.sprite) || heroId;
+    return isHeroUsingMaxSkin(heroId) ? (base + "_max") : base;
+  }
+
+  function getSoldierDisplaySprite(soldierId) {
+    const lv = state.classTiers[soldierId] || 1;
+    if (lv >= 5) return soldierId + "_t5";
+    if (lv >= 3) return soldierId + "_t3";
+    return soldierId;
+  }
+
+  function renderItemImgHtml(eqDef, cls) {
+    if (!eqDef) return "";
+    const url = getEquipImgUrl(eqDef);
+    if (!url) return `<span class="${cls || "eqIco"}">${eqDef.icon}</span>`;
+    return `<img class="${cls || "eqIconImg"}" src="${url}" alt="${eqDef.name}" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline'"><span class="eqFallbackIco" style="display:none">${eqDef.icon}</span>`;
   }
 
   // =========================================================
@@ -738,10 +767,14 @@
       fac.showcase.forEach((hid, idx) => {
         const imgEl = document.getElementById("tHero" + idx);
         if (!imgEl) return;
-        const primary = (SPRITE_PATHS[hid] || hid) + ".png?img=500";
-        if (imgEl.dataset.curHero !== hid) {
-          imgEl.dataset.curHero = hid;
-          imgEl.onerror = () => { imgEl.onerror = null; imgEl.src = hid + ".png?img=500"; };
+        const spKey = getHeroDisplaySprite(hid);
+        const primary = (SPRITE_PATHS[spKey] || SPRITE_PATHS[hid] || hid) + ".png?img=700";
+        if (imgEl.dataset.curHero !== spKey) {
+          imgEl.dataset.curHero = spKey;
+          imgEl.onerror = () => {
+            imgEl.onerror = null;
+            imgEl.src = (SPRITE_PATHS[hid] || hid) + ".png?img=700";
+          };
           imgEl.src = primary;
         }
       });
@@ -1131,7 +1164,7 @@
     playSfx("build");
     showToast(`⬆️ 【${s.shortName}】全營晉升 ${"★".repeat(nextT.tier)}${nextT.name}！軍威 +4`, "cardDrop");
     updateHud();
-    renderModeBBar();
+    renderModeBBar(true);
     if (state.drawerMode !== "none") renderDrawer();
     autoSave();
     return true;
@@ -1821,7 +1854,7 @@
     playSfx("combo");
     addRing(t.x, t.y - 20, 86, h.color || "#ffe46b", 4);
     addFloatText(t.x, t.y - 115, `⚡ ${uInfo.name}!`, "#ffe66d", 17, true);
-    if (state.showCutIn) state.cutIn = { heroId: t.heroId, name: uInfo.name, sub: h.fullName, color: h.color, life: 0.76, maxLife: 0.76 };
+    if (state.showCutIn) state.cutIn = { heroId: t.heroId, useMaxSkin: !!t.useMaxSkin, name: uInfo.name, sub: h.fullName, color: h.color, life: 0.76, maxLife: 0.76 };
     updateHud();
     if (state.drawerMode === "pad" && state.selectedPadId === t.padId) renderDrawer();
     return true;
@@ -1871,6 +1904,16 @@
     };
 
     state.skillFx.push({ kind: "ultDashBurst", x: bx, y: by - 16, radius: 195, color: h.color, life: 0.44, maxLife: 0.44 });
+    // 🐉🔥☯️👹 v7.0 無雙大招水墨圖騰登場演出！
+    const totemSpec =
+      (["guanyu", "zhaoyun", "machao", "huangzhong"].includes(t.heroId))
+        ? { sprite: "vfx_dragon", color: "#4dffaa", size: 255, rise: 46, spin: false }
+      : (["zhuge", "simayi", "guojia", "liubei", "caocao"].includes(t.heroId))
+        ? { sprite: "vfx_bagua", color: "#6ce6ff", size: 245, rise: 10, spin: true }
+      : (["zhouyu", "luxun", "sunquan", "sunshangxiang", "taishici", "ganning"].includes(t.heroId))
+        ? { sprite: "vfx_phoenix", color: "#ff7238", size: 265, rise: 54, spin: false }
+      : { sprite: "vfx_asura", color: "#ff3355", size: 255, rise: 36, spin: false };
+    state.skillFx.push({ kind: "ultTotem", x: bx, y: by - 46, sprite: totemSpec.sprite, color: totemSpec.color, size: totemSpec.size, rise: totemSpec.rise, spin: totemSpec.spin, life: 0.92, maxLife: 0.92 });
     addSparks(bx, by - 20, h.color || "#ffe066", 18);
     playSfx("crit");
 
@@ -2475,6 +2518,7 @@
       }
 
       const metaLv = getHeroMetaLv(t.heroId);
+      t.useMaxSkin = isHeroUsingMaxSkin(t.heroId);
       let dmgAdd = (metaLv - 1) * 0.08 + (t.level - 1) * 0.14 + (t.level >= 8 ? 0.18 : 0) + (t.level >= 10 ? 0.26 : 0) + trAtk;
       let rateAdd = (metaLv - 1) * 0.012 + (t.level - 1) * 0.020 + (t.level >= 8 ? 0.05 : 0) + trSpd;
       let rangeAdd = (t.level - 1) * 0.015;
@@ -4985,7 +5029,7 @@
         <div class="bColGroup ${col.cls}">
           <div class="bColSoldierRow">
             <button type="button" class="bTroopRecruit" id="bRec_${s.id}" data-rec-sid="${s.id}">
-              <img class="bTroopImg" id="bRecImg_${s.id}" src="${ART.getPortrait(s.sprite, "hero", 1)}" alt="${s.shortName}">
+              <img class="bTroopImg" id="bRecImg_${s.id}" src="${ART.getPortrait(getSoldierDisplaySprite(s.id), "hero", state.classTiers[s.id] || 1)}" alt="${s.shortName}">
               <div class="bTroopMeta">
                 <div class="bTroopName" id="bRecName_${s.id}"></div>
                 <div class="bTroopSub" id="bRecSub_${s.id}"></div>
@@ -4996,7 +5040,7 @@
           <div class="bColHeroesRow ${hCntCls}">
             ${rowHeroes.map(h => `
               <button type="button" class="bHeroBtn" id="bHero_${h.id}" data-bhid="${h.id}">
-                <img class="bHeroThumb" id="bHeroImg_${h.id}" src="${ART.getPortrait(h.sprite, "hero", 2)}" alt="${h.name}">
+                <img class="bHeroThumb" id="bHeroImg_${h.id}" src="${ART.getPortrait(getHeroDisplaySprite(h.id), "hero", 2)}" alt="${h.name}">
                 <span class="bHeroLbl">${h.name}</span>
                 <span class="bHeroCost" id="bHeroSub_${h.id}"></span>
                 <span class="bHeroRage" id="bHeroRageWrap_${h.id}" style="display:none"><i id="bHeroRageBar_${h.id}" style="width:0%"></i></span>
@@ -5228,7 +5272,7 @@
             return `
               <button class="heroCard ${h.isSupport ? "supportCard" : ""} ${state.gold < dynCost ? "cantAfford" : ""}" data-build-uid="${h.id}">
                 <div class="heroCardTop">
-                  <img class="heroThumb" src="${ART.getPortrait(h.sprite, "hero", 3)}" alt="${h.name}">
+                  <img class="heroThumb" src="${ART.getPortrait(getHeroDisplaySprite(h.id), "hero", 3)}" alt="${h.name}">
                   <div class="heroMeta">
                     <div class="heroTopLine">
                       <span class="heroName">${h.fullName}</span>
@@ -5346,7 +5390,7 @@
       if (eq) {
         return `
           <button class="equipSlotBtn filled r-${eq.def.rarity}" data-eq-slot="${sl.id}">
-            <span class="eqIco">${eq.def.icon}</span>
+            ${renderItemImgHtml(eq.def, "eqSlotImg")}
             <span class="eqName">${eq.def.name}★${eq.star}</span>
             <span class="eqFx">${eq.def.fxName}</span>
           </button>
@@ -5362,7 +5406,7 @@
 
     drawerBody.innerHTML = `
       <div class="towerTopRow">
-        <img class="towerAvatar" src="${ART.getPortrait(u.sprite, "hero", unit.level)}" alt="${u.name}">
+        <img class="towerAvatar" src="${ART.getPortrait(getHeroDisplaySprite(unit.heroId), "hero", unit.level)}" alt="${u.name}">
         <div style="flex:1;min-width:0">
           <div class="statStrip">
             ${u.isSupport
@@ -5590,7 +5634,7 @@
             const ownerName = ownerId && HEROES[ownerId] ? HEROES[ownerId].name : "";
             return `
               <div class="equipListCard r-${it.def.rarity}">
-                <div class="eqListIco">${it.def.icon}</div>
+                <div class="eqListIco">${renderItemImgHtml(it.def, "eqListImg")}</div>
                 <div class="eqListMeta">
                   <b>${it.def.name} <span style="color:#9c6208">★${it.star}</span> <span style="font-size:10px">${getRarityLabel(it.def.rarity)}</span></b>
                   <span class="eqSub">✨【${it.def.fxName}】${it.def.desc}</span>
@@ -5661,7 +5705,7 @@
           const ownerTxt = ownerId && HEROES[ownerId] ? `👑 ${HEROES[ownerId].name} 配戴中` : "閒置中";
           return `
             <div class="equipListCard r-${it.def.rarity}">
-              <div class="eqListIco">${it.def.icon}</div>
+              <div class="eqListIco">${renderItemImgHtml(it.def, "eqListImg")}</div>
               <div class="eqListMeta">
                 <b>${it.def.name} <span style="color:#9c6208">★${it.star}</span> <span style="font-size:10px">${getRarityLabel(it.def.rarity)}</span></b>
                 <span class="eqSub">✨【${it.def.fxName}】${it.def.desc}</span>
@@ -5691,11 +5735,19 @@
       };
     } else {
       const fList = getFactionHeroes(bTab);
-      if (ART.ensureSprites) ART.ensureSprites(fList.map(h => h.sprite || h.id), false, 1);
+      if (ART.ensureSprites) {
+        ART.ensureSprites(fList.map(h => h.sprite || h.id), false, 1);
+        ART.ensureSprites(fList.map(h => (h.sprite || h.id) + "_max"), false, 2);
+      }
+      const isPrevMax = !!lord.previewMaxSkins;
 
       modalBody.innerHTML = tabsHtml + `
-        <div class="stageFeat" style="margin-top:0;margin-bottom:8px">
-          花鮮肉永久強化犬武將（每等 <b>攻/奶+8%・血+6%</b>），並直接配戴 3 格神兵特技！
+        <div class="skinPreviewBar">
+          <div>
+            <b>✨ Lv.30 封頂神化外觀${isPrevMax ? "（全軍試穿中！）" : ""}</b>
+            <span>養將達 Lv.30 永久解鎖神化造型；可開試穿搶先檢視全 22 將</span>
+          </div>
+          <button id="btnToggleMaxPreview" class="skinToggleBtn ${isPrevMax ? "on" : ""}">${isPrevMax ? "✅ 試穿中" : "👁️ 搶先試穿"}</button>
         </div>
         ${fList.map(h => {
           const mlv = getHeroMetaLv(h.id);
@@ -5707,7 +5759,7 @@
           }).join("");
           return `
             <div class="barracksCard">
-              <img class="codexImg" src="${ART.getPortrait(h.sprite, "hero", Math.min(10, mlv))}" alt="${h.name}">
+              <img class="codexImg" src="${ART.getPortrait(getHeroDisplaySprite(h.id), "hero", Math.min(10, mlv))}" alt="${h.name}">
               <div class="barracksMeta">
                 <b>${h.fullName} <span style="color:#9c6208">Lv.${mlv}/${ECON.maxMetaLv}</span></b>
                 <span>${h.isSupport ? "💚純輔" : "⚔️攻"} +${(mlv - 1) * 8}% · ${h.rowLabel}</span>
@@ -5721,6 +5773,19 @@
         }).join("")}
       `;
 
+      const bSkinPrev = document.getElementById("btnToggleMaxPreview");
+      if (bSkinPrev) bSkinPrev.onclick = () => {
+        if (activeLordName && lordsMap[activeLordName]) {
+          lordsMap[activeLordName].previewMaxSkins = !lordsMap[activeLordName].previewMaxSkins;
+          persistLordsLocal();
+        }
+        recalcBondsAndStats();
+        updateTitleScreenUI();
+        if (state.gameMode === "B" && !state.inTitle) renderModeBBar(true);
+        playSfx("coin");
+        showToast(getActiveLord().previewMaxSkins ? "✨ 已開啟全三國【Lv.30 神化外觀試穿】！" : "🎨 已切換回依等級顯示造型", "cardDrop", true);
+        openBarracksModal();
+      };
       modalBody.querySelectorAll("[data-bar-eq]").forEach(btn => {
         btn.onclick = () => {
           const [hid, sid] = btn.dataset.barEq.split("|");

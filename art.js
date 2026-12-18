@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v6.2 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v7.0 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -124,7 +124,7 @@ window.TD_ART = (function () {
     return out;
   }
 
-  const IMG_CACHE_VER = "500";
+  const IMG_CACHE_VER = "700";
   const IDB_NAME = "dogGuanyu_artCache_v1";
   const IDB_STORE = "blobs";
   const MAX_CONCURRENT = 3;
@@ -217,6 +217,11 @@ window.TD_ART = (function () {
     const urls = [];
     const mapped = SPRITE_PATHS && SPRITE_PATHS[key];
     if (isMap) {
+      if (mapped) {
+        urls.push(`${mapped}.jpg`);
+        urls.push(`${mapped}.png`);
+        urls.push(`${mapped}.webp`);
+      }
       for (const ext of [".jpg", ".jpeg", ".png", ".webp"]) urls.push(`${key}${ext}`);
       for (const ext of [".jpg", ".png"]) urls.push(`assets/maps/${key}${ext}`);
     } else {
@@ -358,12 +363,24 @@ window.TD_ART = (function () {
     if (cb) onSpriteLoadedCb = cb;
     if (errCb) onSpriteErrorCb = errCb;
     const st = stage || window.TD_DATA.STAGES[0];
+    const fid = factionId || "shu";
+    const fac = FACTIONS[fid] || FACTIONS.shu;
     ensureStageMap(st);
-    const facHeroes = getFactionHeroes(factionId || "shu");
+    if (fac.arenaMap) loadSprite(fac.arenaMap, true, 1);
+    const facHeroes = getFactionHeroes(fid);
     facHeroes.forEach(h => loadSprite(h.sprite || h.id, false, 1));
     loadSprite("lubu", false, 2);
     Object.keys(SOLDIERS).forEach(k => loadSprite(k, false, 2));
     ensureWaveEnemies(st, waveIdx || 0);
+    // v7.0 低優先背景預載：帥椅・祭壇・戰鼓・搞笑道具・無雙圖騰・進階兵・覺醒王・封頂皮
+    if (fac.chairSprite) loadSprite(fac.chairSprite, false, 2);
+    ["prop_altar", "prop_drum", "vfx_dragon", "vfx_bagua", "vfx_phoenix", "vfx_asura",
+     "event_delivery", "event_bone", "event_dryer", "event_camera",
+     "soldier_shield_t3", "soldier_shield_t5", "soldier_spear_t3", "soldier_spear_t5",
+     "soldier_archer_t3", "soldier_archer_t5",
+     "boss_bear_max", "boss_tiger_max", "boss_dragon_max", "lubu_max"
+    ].forEach(k => loadSprite(k, false, 3));
+    facHeroes.forEach(h => loadSprite((h.sprite || h.id) + "_max", false, 3));
   }
 
   function preloadAll(cb, errCb) {
@@ -482,8 +499,12 @@ window.TD_ART = (function () {
     ctx.translate(cam.x + sx, cam.y + sy);
     ctx.scale(cam.scale, cam.scale);
 
-    // 1. 滿版手繪底圖
-    const mapSp = spriteCache[stage.mapSprite];
+    // 1. 滿版手繪底圖（模式 B 優先使用三國專屬角鬥場底圖！）
+    const facObj = FACTIONS[state.faction] || FACTIONS.shu;
+    const arenaKey = (state.gameMode === "B" && facObj.arenaMap) ? facObj.arenaMap : null;
+    if (arenaKey && !spriteCache[arenaKey]) loadSprite(arenaKey, true, 0);
+    const arenaSp = arenaKey ? spriteCache[arenaKey] : null;
+    const mapSp = (arenaSp && arenaSp.ready && arenaSp.img) ? arenaSp : spriteCache[stage.mapSprite];
     if (mapSp && mapSp.ready && mapSp.img) {
       ctx.drawImage(mapSp.img, 0, 0, MAP_W, MAP_H);
     } else {
@@ -505,6 +526,20 @@ window.TD_ART = (function () {
 
     // 4.5 英雄獨門場地法陣（張飛赤墨裂地火・諸葛八卦困龍陣）
     drawGroundZones(ctx, state, time);
+
+    // 4.8 三國龍架大戰鼓（擂鼓發動時於場邊震動敲響金波！）
+    const drumSp = spriteCache["prop_drum"];
+    if (drumSp && drumSp.ready && drumSp.img && state.drumTimer > 0) {
+      const dx = 92, dy = state.gameMode === "B" ? 665 : 740;
+      const vib = Math.sin(time * 42) * 3.5;
+      const scDrum = 1.0 + Math.abs(Math.sin(time * 16)) * 0.12;
+      ctx.save();
+      ctx.translate(dx + vib, dy);
+      drawGlow(ctx, 0, -28, 72, "#ffe066", 0.55);
+      ctx.scale(scDrum, scDrum);
+      ctx.drawImage(drumSp.img, -54, -92, 108, 108);
+      ctx.restore();
+    }
 
     // 5. 射程圈與反隱圈
     drawRangeRings(ctx, state);
@@ -599,7 +634,7 @@ window.TD_ART = (function () {
     ctx.restore();
 
     // 2. 純去背武將頭像探出吼招（已經過 processCutout 去背！）
-    const sp = spriteCache[ci.heroId];
+    const sp = (ci.useMaxSkin && spriteCache[ci.heroId + '_max'] && spriteCache[ci.heroId + '_max'].ready) ? spriteCache[ci.heroId + '_max'] : spriteCache[ci.heroId];
     if (sp && sp.ready && sp.img) {
       const iw = sp.img.naturalWidth || sp.img.width || 100;
       const ih = sp.img.naturalHeight || sp.img.height || 100;
@@ -692,27 +727,36 @@ window.TD_ART = (function () {
     ctx.fillStyle = "#fff9e6"; ctx.font = "900 11px sans-serif";
     ctx.fillText(`${fac.badge}角鬥場・全滅即敗`, 400, ry + rh);
 
-    // 2. 右側邊緣「👑 君主督戰帥座」（君主坐鎮吃瓜下指令、絕不挨打！）
+    // 2. 右側邊緣「👑 君主督戰帥座」（實裝三國專屬水墨帥椅模型！）
     const mx = f.monarchX, my = f.monarchY;
     ctx.save();
     ctx.translate(mx, my);
     const hasMonarch = state.towers.some(t => !t.isSoldier && t.isSidelineMonarch);
-    const mg = ctx.createRadialGradient(0, 0, 8, 0, 0, 56);
-    mg.addColorStop(0, hasMonarch ? "rgba(255, 224, 96, 0.42)" : "rgba(255, 224, 96, 0.14)");
+    const mg = ctx.createRadialGradient(0, 0, 8, 0, 0, 62);
+    mg.addColorStop(0, hasMonarch ? "rgba(255, 224, 96, 0.46)" : "rgba(255, 224, 96, 0.16)");
     mg.addColorStop(1, "rgba(255, 224, 96, 0)");
     ctx.fillStyle = mg;
-    ctx.beginPath(); ctx.ellipse(0, 0, 56, 34, 0, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = hasMonarch ? "#ffe066" : "rgba(246, 201, 91, 0.42)";
-    ctx.lineWidth = hasMonarch ? 2.4 : 1.5;
-    ctx.setLineDash([6, 5]);
-    ctx.beginPath(); ctx.ellipse(0, 0, 40, 22, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.setLineDash([]);
+    ctx.beginPath(); ctx.ellipse(0, 0, 62, 36, 0, 0, Math.PI * 2); ctx.fill();
+    const chairKey = fac.chairSprite || "chair_shu";
+    const chairSp = spriteCache[chairKey];
+    if (chairSp && chairSp.ready && chairSp.img) {
+      ctx.globalAlpha = hasMonarch ? 1.0 : 0.78;
+      ctx.drawImage(chairSp.img, -58, -86, 116, 116);
+      ctx.globalAlpha = 1.0;
+    } else {
+      ctx.strokeStyle = hasMonarch ? "#ffe066" : "rgba(246, 201, 91, 0.42)";
+      ctx.lineWidth = hasMonarch ? 2.4 : 1.5;
+      ctx.setLineDash([6, 5]);
+      ctx.beginPath(); ctx.ellipse(0, 0, 40, 22, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.setLineDash([]);
+    }
     if (!hasMonarch) {
-      ctx.fillStyle = "rgba(24, 34, 26, 0.82)";
-      roundRect(ctx, -34, -10, 68, 20, 9); ctx.fill();
+      ctx.fillStyle = "rgba(24, 34, 26, 0.86)";
+      roundRect(ctx, -34, 14, 68, 20, 9); ctx.fill();
+      ctx.strokeStyle = "#f6c95b"; ctx.lineWidth = 1.2; ctx.stroke();
       ctx.fillStyle = "#ffe8a6"; ctx.font = "900 9.5px sans-serif";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText("👑 君主席", 0, 0);
+      ctx.fillText("👑 君主席", 0, 24);
     }
     ctx.restore();
 
@@ -799,34 +843,37 @@ window.TD_ART = (function () {
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
     ctx.fillText("敵", p0.x, p0.y + 1);
 
-    // 6. 終點程式動態「八角武聖祭壇」（不再依賴底圖畫死！）
+    // 6. 終點「八角武聖青石祭壇」（優先使用水墨實體模型 prop_altar.png！）
     const pEnd = pts[pts.length - 1];
     const pulse = 0.5 + 0.5 * Math.sin(time * 3);
     ctx.save();
     ctx.translate(pEnd.x, pEnd.y);
-    ctx.fillStyle = "rgba(12, 18, 14, 0.45)";
-    ctx.beginPath(); ctx.ellipse(0, 8, 56, 32, 0, 0, Math.PI * 2); ctx.fill();
-
-    // 八角石台
-    ctx.beginPath();
-    for (let k = 0; k < 8; k++) {
-      const a = (k * Math.PI) / 4 + Math.PI / 8;
-      const rx = Math.cos(a) * 52, ry = Math.sin(a) * 30;
-      if (k === 0) ctx.moveTo(rx, ry); else ctx.lineTo(rx, ry);
+    const altarSp = spriteCache["prop_altar"];
+    if (altarSp && altarSp.ready && altarSp.img) {
+      drawGlow(ctx, 0, -4, 72 + pulse * 8, "#6df5b4", 0.34 + pulse * 0.14);
+      const aw = 148, ah = Math.round(aw * (altarSp.img.height / Math.max(1, altarSp.img.width)));
+      ctx.drawImage(altarSp.img, -aw / 2, -ah / 2 - 4, aw, ah);
+    } else {
+      ctx.fillStyle = "rgba(12, 18, 14, 0.45)";
+      ctx.beginPath(); ctx.ellipse(0, 8, 56, 32, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const ang = (k * Math.PI) / 4 + Math.PI / 8;
+        const rx = Math.cos(ang) * 52, ry = Math.sin(ang) * 30;
+        if (k === 0) ctx.moveTo(rx, ry); else ctx.lineTo(rx, ry);
+      }
+      ctx.closePath();
+      const ag = ctx.createRadialGradient(0, -4, 6, 0, 0, 52);
+      ag.addColorStop(0, "#fff2c2"); ag.addColorStop(0.55, "#c9a55b"); ag.addColorStop(1, "#5c4a26");
+      ctx.fillStyle = ag; ctx.fill();
+      ctx.strokeStyle = "#ffe48a"; ctx.lineWidth = 2.8; ctx.stroke();
+      ctx.strokeStyle = `rgba(124, 242, 192, ${0.48 + pulse * 0.38})`;
+      ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.ellipse(0, 0, 34 + pulse * 4, 19 + pulse * 2, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "#1f4f3c"; ctx.font = "900 14px sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("武聖壇", 0, 1);
     }
-    ctx.closePath();
-    const ag = ctx.createRadialGradient(0, -4, 6, 0, 0, 52);
-    ag.addColorStop(0, "#fff2c2"); ag.addColorStop(0.55, "#c9a55b"); ag.addColorStop(1, "#5c4a26");
-    ctx.fillStyle = ag; ctx.fill();
-    ctx.strokeStyle = "#ffe48a"; ctx.lineWidth = 2.8; ctx.stroke();
-
-    // 祭壇陣法脈動光環
-    ctx.strokeStyle = `rgba(124, 242, 192, ${0.48 + pulse * 0.38})`;
-    ctx.lineWidth = 3;
-    ctx.beginPath(); ctx.ellipse(0, 0, 34 + pulse * 4, 19 + pulse * 2, 0, 0, Math.PI * 2); ctx.stroke();
-    ctx.fillStyle = "#1f4f3c"; ctx.font = "900 14px sans-serif";
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText("武聖壇", 0, 1);
     ctx.restore();
 
     ctx.restore();
@@ -946,22 +993,29 @@ window.TD_ART = (function () {
           ctx.stroke();
         }
       } else if (z.kind === "bagua") {
-        // 諸葛亮 Lv.3B 八卦困龍陣：旋轉青金八卦陣
-        drawGlow(ctx, 0, 0, z.r * 0.85, "#42c6ff", 0.28 * fade);
+        // 諸葛亮／司馬懿 八卦困龍陣：優先渲染水墨旋轉八卦陣圖騰 vfx_bagua.png！
+        drawGlow(ctx, 0, 0, z.r * 0.9, "#42c6ff", 0.30 * fade);
         ctx.scale(1, 0.68);
-        ctx.rotate(time * 1.4 + z.id);
-        ctx.strokeStyle = "rgba(116, 224, 255, 0.76)";
-        ctx.lineWidth = 2.4;
-        ctx.beginPath(); ctx.arc(0, 0, z.r * 0.88, 0, Math.PI * 2); ctx.stroke();
-        ctx.strokeStyle = "rgba(255, 226, 120, 0.72)";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        for (let k = 0; k < 8; k++) {
-          const ang = (k * Math.PI) / 4;
-          const rx = Math.cos(ang) * z.r * 0.74, ry = Math.sin(ang) * z.r * 0.74;
-          if (k === 0) ctx.moveTo(rx, ry); else ctx.lineTo(rx, ry);
+        ctx.rotate(time * 1.15 + z.id);
+        const bgSp = spriteCache["vfx_bagua"];
+        if (bgSp && bgSp.ready && bgSp.img) {
+          ctx.globalAlpha = fade * 0.90;
+          const sz = z.r * 2.15;
+          ctx.drawImage(bgSp.img, -sz / 2, -sz / 2, sz, sz);
+        } else {
+          ctx.strokeStyle = "rgba(116, 224, 255, 0.76)";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath(); ctx.arc(0, 0, z.r * 0.88, 0, Math.PI * 2); ctx.stroke();
+          ctx.strokeStyle = "rgba(255, 226, 120, 0.72)";
+          ctx.lineWidth = 2;
+          ctx.beginPath();
+          for (let k = 0; k < 8; k++) {
+            const ang = (k * Math.PI) / 4;
+            const rx = Math.cos(ang) * z.r * 0.74, ry = Math.sin(ang) * z.r * 0.74;
+            if (k === 0) ctx.moveTo(rx, ry); else ctx.lineTo(rx, ry);
+          }
+          ctx.closePath(); ctx.stroke();
         }
-        ctx.closePath(); ctx.stroke();
       } else if (z.kind === "frost") {
         // 郭嘉 寒冰領域
         drawGlow(ctx, 0, 0, z.r * 0.9, "#66e0ff", 0.30 * fade);
@@ -1116,7 +1170,17 @@ window.TD_ART = (function () {
   function drawTower(ctx, t, state, time) {
     const def = getUnitDef(t.heroId) || HEROES.guanyu;
     const isSoldier = !!t.isSoldier;
-    const sp = spriteCache[def.sprite || t.heroId];
+    const baseKey = def.sprite || t.heroId;
+    let spKey = baseKey;
+    if (isSoldier) {
+      if ((t.tier || 1) >= 5 && spriteCache[baseKey + "_t5"] && spriteCache[baseKey + "_t5"].ready) spKey = baseKey + "_t5";
+      else if ((t.tier || 1) >= 3 && spriteCache[baseKey + "_t3"] && spriteCache[baseKey + "_t3"].ready) spKey = baseKey + "_t3";
+    } else if (t.useMaxSkin) {
+      const mKey = baseKey + "_max";
+      if (!spriteCache[mKey]) loadSprite(mKey, false, 1);
+      if (spriteCache[mKey] && spriteCache[mKey].ready) spKey = mKey;
+    }
+    const sp = spriteCache[spKey] || spriteCache[baseKey];
     const baseSize = isSoldier
       ? (68 + ((t.tier || 1) - 1) * 7.5)
       : (86 + Math.min(9, t.level - 1) * 5.2);
@@ -1564,8 +1628,14 @@ window.TD_ART = (function () {
     const def = getEnemyDef(e.type);
     if (!def) return;
     const isRival = !!e.isRival;
-    const sp = spriteCache[def.sprite];
     const hasTreasure = !!(e.heldEquipId && getEquipDef(e.heldEquipId));
+    let eSpKey = def.sprite;
+    if ((def.boss || e.type === "rival_lubu") && (e.enraged || hasTreasure)) {
+      const emKey = def.sprite + "_max";
+      if (!spriteCache[emKey]) loadSprite(emKey, false, 1);
+      if (spriteCache[emKey] && spriteCache[emKey].ready) eSpKey = emKey;
+    }
+    const sp = spriteCache[eSpKey] || spriteCache[def.sprite];
     const baseSize = (isRival ? 104 : (def.boss ? 138 : 72)) * (def.scale || 1) * (hasTreasure ? 1.16 : 1.0);
     const hitSquash = e.hitFlash > 0 ? 0.13 : 0;
 
@@ -1656,12 +1726,18 @@ window.TD_ART = (function () {
       ctx.fillStyle = "#ffffff"; ctx.font = "900 10.5px sans-serif";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(tLabel, 0, ty);
-      // 繞身旋轉的神兵發光標誌
-      const ox = Math.cos(time * 3.2 + e.id) * 52;
+      // 繞身旋轉的神兵實物模型（assets/items/*.png）
+      const ox = Math.cos(time * 3.2 + e.id) * 54;
       const oy = -baseSize * 0.45 + Math.sin(time * 3.2 + e.id) * 18;
-      drawGlow(ctx, ox, oy, 22, "#ffe066", 0.72);
-      ctx.font = "18px sans-serif";
-      ctx.fillText(eqT.icon, ox, oy);
+      drawGlow(ctx, ox, oy, 26, "#ffe066", 0.78);
+      if (eqT.img && !spriteCache[eqT.img]) loadSprite(eqT.img, false, 2);
+      const eqSp = eqT.img ? spriteCache[eqT.img] : null;
+      if (eqSp && eqSp.ready && eqSp.img) {
+        ctx.drawImage(eqSp.img, ox - 20, oy - 20, 40, 40);
+      } else {
+        ctx.font = "18px sans-serif";
+        ctx.fillText(eqT.icon, ox, oy);
+      }
     }
     if (isRival) {
       const rw = 82;
@@ -1926,6 +2002,24 @@ window.TD_ART = (function () {
         ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
         ctx.setLineDash([]);
         ctx.restore();
+      } else if (fx.kind === "ultTotem") {
+        // 🐉🔥☯️👹 v7.0 無雙大招水墨圖騰（青龍・八卦・赤壁炎鳳・虎牢修羅影）！
+        const tSp = spriteCache[fx.sprite];
+        const pop = Math.min(1, p / 0.22);
+        const fadeOut = p > 0.62 ? Math.max(0, 1 - (p - 0.62) / 0.38) : 1;
+        const sc = (0.65 + 0.55 * Math.sin(pop * Math.PI * 0.5)) * (fx.scale || 1.0);
+        const sz = (fx.size || 235) * sc;
+        drawGlow(ctx, fx.x, fx.y, sz * 0.52, fx.color || "#ffe066", fadeOut * 0.52);
+        if (tSp && tSp.ready && tSp.img) {
+          ctx.save();
+          ctx.translate(fx.x, fx.y - p * (fx.rise || 36));
+          if (fx.spin) ctx.rotate(p * 2.2);
+          ctx.globalAlpha = fadeOut * 0.94;
+          const iw = tSp.img.width || 1, ih = tSp.img.height || 1;
+          const k = sz / Math.max(iw, ih);
+          ctx.drawImage(tSp.img, -(iw * k) / 2, -(ih * k) / 2, iw * k, ih * k);
+          ctx.restore();
+        }
       } else if (fx.kind === "ultDashBurst") {
         // 武將衝陣無雙大爆炸震波！
         drawGlow(ctx, fx.x, fx.y, fx.radius * (0.9 + p * 0.5), fx.color || "#ffe066", alpha * 0.72);
@@ -2134,25 +2228,35 @@ window.TD_ART = (function () {
     ctx.restore();
   }
 
-  // 🎭 A / B 模式突發搞笑事件世界畫面演出
+  // 🎭 v7.0 A / B 模式突發搞笑事件實體水墨道具演出！
   function drawFunnyEventWorld(ctx, fe, state, time) {
     const p = 1 - fe.life / fe.maxLife;
     ctx.save();
     if (fe.id === "delivery") {
-      // 外送員騎機車高速橫切戰場！
-      const sx = -80 + p * (MAP_W + 180);
+      const sx = -95 + p * (MAP_W + 210);
       const sy = fe.y || 660;
-      const bounce = Math.sin(time * 28) * 3;
-      ctx.fillStyle = "rgba(18, 22, 18, 0.35)";
-      ctx.beginPath(); ctx.ellipse(sx, sy + 18, 34, 12, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.font = "44px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.save(); ctx.translate(sx, sy + bounce); ctx.scale(-1, 1); ctx.fillText("🛵", 0, 0); ctx.restore();
+      const bounce = Math.sin(time * 28) * 3.5;
+      ctx.fillStyle = "rgba(18, 22, 18, 0.36)";
+      ctx.beginPath(); ctx.ellipse(sx, sy + 28, 44, 14, 0, 0, Math.PI * 2); ctx.fill();
+      const dSp = spriteCache["event_delivery"];
+      if (dSp && dSp.ready && dSp.img) {
+        ctx.drawImage(dSp.img, sx - 58, sy - 66 + bounce, 116, 116);
+      } else {
+        ctx.font = "44px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.save(); ctx.translate(sx, sy + bounce); ctx.scale(-1, 1); ctx.fillText("🛵", 0, 0); ctx.restore();
+      }
       ctx.fillStyle = "rgba(255, 250, 232, 0.96)";
-      roundRect(ctx, sx - 96, sy - 54, 192, 24, 10); ctx.fill();
+      roundRect(ctx, sx - 96, sy - 86, 192, 24, 10); ctx.fill();
       ctx.strokeStyle = "#d94b2b"; ctx.lineWidth = 2; ctx.stroke();
       ctx.fillStyle = "#1e241d"; ctx.font = "900 11px sans-serif";
-      ctx.fillText("水煮雞胸肉誰點的?! 借過!", sx, sy - 42);
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("水煮雞胸肉誰點的?! 借過!", sx, sy - 74);
     } else if (fe.id === "blow_dryer") {
+      const drSp = spriteCache["event_dryer"];
+      if (drSp && drSp.ready && drSp.img) {
+        const vib = Math.sin(time * 40) * 3;
+        ctx.drawImage(drSp.img, 14 + vib, 575, 138, 138);
+      }
       ctx.strokeStyle = "rgba(255, 240, 210, 0.58)";
       ctx.lineWidth = 3;
       for (let i = 0; i < 14; i++) {
@@ -2162,11 +2266,17 @@ window.TD_ART = (function () {
       }
     } else if (fe.id === "giant_bone") {
       const bx = fe.x || 400, by = fe.y || 665;
-      drawGlow(ctx, bx, by, 54, "#ffe680", 0.55);
-      ctx.font = "40px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText("🦴", bx, by + Math.sin(time * 8) * 4);
-      ctx.font = "16px sans-serif";
-      ctx.fillText("💕", bx + Math.sin(time * 5) * 24, by - 28 - ((time * 24) % 18));
+      const bob = Math.sin(time * 8) * 4;
+      drawGlow(ctx, bx, by, 62, "#ffe680", 0.58);
+      const bSp = spriteCache["event_bone"];
+      if (bSp && bSp.ready && bSp.img) {
+        ctx.drawImage(bSp.img, bx - 46, by - 46 + bob, 92, 92);
+      } else {
+        ctx.font = "40px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("🦴", bx, by + bob);
+      }
+      ctx.font = "18px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("💕", bx + Math.sin(time * 5) * 26, by - 44 - ((time * 24) % 18));
     } else if (fe.id === "sudden_rain") {
       ctx.strokeStyle = "rgba(150, 215, 255, 0.52)";
       ctx.lineWidth = 1.8;
@@ -2183,7 +2293,11 @@ window.TD_ART = (function () {
     if (fe.id === "pet_cam") {
       ctx.save();
       const blink = Math.sin(time * 14) > 0;
-      ctx.fillStyle = "rgba(18, 22, 18, 0.85)";
+      const cSp = spriteCache["event_camera"];
+      if (cSp && cSp.ready && cSp.img) {
+        ctx.drawImage(cSp.img, viewW - 76, 82, 62, 62);
+      }
+      ctx.fillStyle = "rgba(18, 22, 18, 0.88)";
       roundRect(ctx, viewW - 156, 52, 144, 26, 13); ctx.fill();
       ctx.strokeStyle = "#ff4d5a"; ctx.lineWidth = 1.6; ctx.stroke();
       ctx.fillStyle = blink ? "#ff3344" : "#88222a";
