@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.8.2 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v7.8.3 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -525,6 +525,22 @@ window.TD_ART = (function () {
     ctx.fillStyle = stage.mechanicType === "snow" ? "#1e2a34" : (stage.mechanicType === "maple" ? "#261b15" : "#1c251d");
     ctx.fillRect(0, 0, viewW, viewH);
 
+    const facObj = FACTIONS[state.faction] || FACTIONS.shu;
+    const arenaKey = (state.gameMode === "B" && facObj.arenaMap) ? facObj.arenaMap : null;
+    if (arenaKey && !spriteCache[arenaKey]) loadSprite(arenaKey, true, 0);
+    const arenaSp = arenaKey ? spriteCache[arenaKey] : null;
+    const mapSp = (arenaSp && arenaSp.ready && arenaSp.img) ? arenaSp : spriteCache[stage.mapSprite];
+
+    // 🖼️ v7.8.3 寬螢幕／折疊展開屏消除黑邊：以柔暗滿版延展底圖填滿視窗
+    if (mapSp && mapSp.ready && mapSp.img && MAP_W * cam.scale < viewW - 2) {
+      ctx.save();
+      ctx.globalAlpha = 0.34;
+      const covSc = Math.max(viewW / MAP_W, viewH / MAP_H);
+      const cw = MAP_W * covSc, ch = MAP_H * covSc;
+      ctx.drawImage(mapSp.img, (viewW - cw) / 2, (viewH - ch) / 2, cw, ch);
+      ctx.restore();
+    }
+
     const sx = 0, sy = 0;
 
     try {
@@ -532,11 +548,6 @@ window.TD_ART = (function () {
     ctx.scale(cam.scale, cam.scale);
 
     // 1. 滿版手繪底圖（模式 B 優先使用三國專屬角鬥場底圖！）
-    const facObj = FACTIONS[state.faction] || FACTIONS.shu;
-    const arenaKey = (state.gameMode === "B" && facObj.arenaMap) ? facObj.arenaMap : null;
-    if (arenaKey && !spriteCache[arenaKey]) loadSprite(arenaKey, true, 0);
-    const arenaSp = arenaKey ? spriteCache[arenaKey] : null;
-    const mapSp = (arenaSp && arenaSp.ready && arenaSp.img) ? arenaSp : spriteCache[stage.mapSprite];
     if (mapSp && mapSp.ready && mapSp.img) {
       ctx.drawImage(mapSp.img, 0, 0, MAP_W, MAP_H);
     } else {

@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.8.2 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v7.8.3 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -2506,4 +2506,25 @@ body:not(.modeB) #btnNextWave { min-width: 170px; }
   opacity: 0.58;
   color: #b7c2b9;
   border-color: rgba(180, 190, 182, 0.45);
+}
+
+/* ---------- v7.8.3 模式 A 精簡底部空間（釋放更多畫面給戰場） ---------- */
+body:not(.modeB) #bottomActions {
+  bottom: calc(var(--sab) + 5px);
+}
+body:not(.modeB) #btnNextWave {
+  min-height: 36px;
+  padding: 3px 16px;
+}
+body:not(.modeB) #cornerBadges {
+  bottom: calc(var(--sab) + 46px);
+  gap: 3px;
+}
+body:not(.modeB) .miniChip {
+  height: 22px;
+  padding: 0 7px;
+  font-size: 10px;
+}
+body:not(.modeB) .padQuickCard {
+  bottom: calc(var(--sab) + 52px);
 }

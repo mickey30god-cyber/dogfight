@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_UPGRADE_CHOICES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v7.8.2";
+  const APP_VERSION = window.TD_APP_VERSION || "v7.8.3";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -581,9 +581,10 @@
   let lastHitSfxTs = 0;
 
   const BGM_EXTS = [".mp3", ".wav"];
-  const BGM_BASE_VOL = { title: 0.42, prep: 0.30, battle: 0.38, boss: 0.46 };
+  const BGM_BASE_VOL = { title: 0.42, battle: 0.38, boss: 0.46 };
   const bgmPlayers = {};
-  let activeBgmKey = "";
+  let currentPlayingKey = "";  // 目前實際正在發聲的單一曲目（絕不同時疊兩首歌！）
+  let bossBgmHoldTimer = 0;    // 王倒下後防抖緩衝 2.8s，避免雙王或連波來回抽搐切歌
   let bgmSynthLevel = 0;
 
   function loadAudioPrefs() {
@@ -646,24 +647,21 @@
     const entry = {
       key,
       audio,
-      status: "loading", // loading | ready | failed
+      status: "loading",
       extIdx: 0,
-      level: 0,          // 0..1 平滑淡入淡出進度
-      fadeInSec: 1.05,
-      fadeOutSec: 0.90,
+      level: 0,
       pendingPlay: false,
       hasLooped: false,
       lastTime: 0
     };
     const loadCurrentExt = () => {
-      const ext = BGM_EXTS[entry.extIdx];
-      audio.src = `assets/audio/bgm_${key}${ext}`;
+      audio.src = `assets/audio/bgm_${key}${BGM_EXTS[entry.extIdx]}`;
       try { audio.load(); } catch (e) {}
     };
     audio.addEventListener("canplay", () => {
       if (entry.status !== "failed") {
         entry.status = "ready";
-        if (entry.pendingPlay && !isAppBackgrounded && state.bgmEnabled && resolveDesiredBgmKey() === key) {
+        if (entry.pendingPlay && !isAppBackgrounded && state.bgmEnabled && currentPlayingKey === key) {
           entry.audio.play().then(() => {
             audioUnlocked = true;
             entry.pendingPlay = false;
@@ -695,12 +693,23 @@
     ));
   }
 
-  function resolveDesiredBgmKey() {
+  // 🎵 v7.8.3 極簡三段規則：首頁(title) ／ 戰場常駐(battle，波次間不亂切！) ／ 特殊王登場(boss，含2.8s防抖)
+  function resolveDesiredBgmKey(dt) {
     if (!state.bgmEnabled || isAppBackgrounded || document.hidden) return "";
-    if (state.inTitle) return "title";
+    if (state.inTitle) {
+      bossBgmHoldTimer = 0;
+      return "title";
+    }
     if (state.paused || state.phase === "over") return "";
-    if (hasSpecialBossAlive()) return "boss";
-    return state.phase === "battle" ? "battle" : "prep";
+    if (hasSpecialBossAlive()) {
+      bossBgmHoldTimer = 2.8;
+      return "boss";
+    }
+    if (bossBgmHoldTimer > 0) {
+      bossBgmHoldTimer = Math.max(0, bossBgmHoldTimer - (dt || 0));
+      if (currentPlayingKey === "boss" && bossBgmHoldTimer > 0) return "boss";
+    }
+    return "battle";
   }
 
   function syncAudioButtonsUI() {
@@ -735,9 +744,7 @@
         pr.then(() => {
           audioUnlocked = true;
           p.pendingPlay = false;
-        }).catch(() => {
-          // 瀏覽器擋自動播放時絕不標記 failed，待首次使用者互動立即喚醒！
-        });
+        }).catch(() => {});
       }
     } catch (e) {}
   }
@@ -748,12 +755,12 @@
       audioUnlocked = true;
       ensureAudioCtx();
       getOrCreateBgmPlayer("title");
-      getOrCreateBgmPlayer("prep");
       getOrCreateBgmPlayer("battle");
       getOrCreateBgmPlayer("boss");
       startBgmLoop();
-      const desired = resolveDesiredBgmKey();
-      if (desired) {
+      const desired = resolveDesiredBgmKey(0);
+      if (desired && (!currentPlayingKey || currentPlayingKey === desired)) {
+        currentPlayingKey = desired;
         const p = getOrCreateBgmPlayer(desired);
         if (p && p.status !== "failed" && p.audio.paused) attemptPlayPlayer(p);
       }
@@ -762,17 +769,16 @@
 
   function tryBootAutoplayTitle() {
     if (isAppBackgrounded || document.hidden || !state.bgmEnabled) return;
+    currentPlayingKey = "title";
     const p = getOrCreateBgmPlayer("title");
-    if (p && p.status !== "failed") {
-      p.fadeInSec = 1.0;
-      attemptPlayPlayer(p);
-    }
+    if (p && p.status !== "failed") attemptPlayPlayer(p);
   }
 
-  // 🛑 離開遊戲畫面瞬間硬切：立刻歸零＋暫停所有音檔與 AudioContext，杜絕任何背景偷播！
+  // 🛑 離開遊戲畫面瞬間硬切：立刻歸零＋暫停所有音檔與 AudioContext，嚴禁背景播放！
   function hardCutAllAudio() {
     isAppBackgrounded = true;
-    activeBgmKey = "";
+    currentPlayingKey = "";
+    bossBgmHoldTimer = 0;
     for (const k of Object.keys(bgmPlayers)) {
       const p = bgmPlayers[k];
       if (!p) continue;
@@ -806,8 +812,9 @@
       audioCtx.resume().catch(() => {});
     }
     if (audioUnlocked && state.bgmEnabled) {
-      const desired = resolveDesiredBgmKey();
+      const desired = resolveDesiredBgmKey(0);
       if (desired) {
+        currentPlayingKey = desired;
         const p = getOrCreateBgmPlayer(desired);
         if (p && p.status !== "failed" && p.audio.paused) attemptPlayPlayer(p);
       }
@@ -827,94 +834,96 @@
       if (bgmSynthGain && audioCtx) {
         try { bgmSynthGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.03); } catch (e) {}
       }
-      activeBgmKey = "";
+      currentPlayingKey = "";
     }
   }
 
+  // 🎧 v7.8.3 序列式單軌淡出→淡入：先將舊曲俐落淡出停播(0.35s)，再將新曲平滑淡入(0.45s)，絕不同時重疊兩首不同節奏曲！
   function updateBgmCrossfade(dt) {
-    if (isAppBackgrounded || document.hidden) return;
-    if (!audioUnlocked) return;
+    if (isAppBackgrounded || document.hidden || !audioUnlocked) return;
     const safeDt = Math.max(0.001, Math.min(0.12, dt || 0.016));
-    const desiredKey = resolveDesiredBgmKey();
+    const desiredKey = resolveDesiredBgmKey(safeDt);
+    const duckMul = (state.funnyMuteTimer > 0) ? 0.22 : 1.0;
 
-    if (desiredKey !== activeBgmKey) {
-      const prevKey = activeBgmKey;
-      activeBgmKey = desiredKey;
-      if (desiredKey) {
-        const enteringBoss = (desiredKey === "boss" && prevKey !== "boss");
-        const leavingBoss = (prevKey === "boss" && desiredKey === "battle");
-        const isResume = (prevKey === "");
-        const np = getOrCreateBgmPlayer(desiredKey);
-        if (np && np.status !== "failed") {
-          np.fadeInSec = enteringBoss ? 0.85 : (leavingBoss ? 1.25 : (isResume ? 0.65 : 1.05));
-          // 特殊王登場一律從 0:00 重播，完整吃下開場殺氣！
-          if (enteringBoss) {
-            try { np.audio.currentTime = 0; np.hasLooped = false; np.lastTime = 0; } catch (e) {}
-          }
-          if (np.audio.paused) attemptPlayPlayer(np);
-        }
-        if (prevKey && bgmPlayers[prevKey]) {
-          bgmPlayers[prevKey].fadeOutSec = enteringBoss ? 0.70 : (leavingBoss ? 1.45 : 0.95);
-        }
-      } else {
-        for (const k of Object.keys(bgmPlayers)) {
-          if (bgmPlayers[k]) bgmPlayers[k].fadeOutSec = (state.phase === "over") ? 1.15 : 0.32;
+    // 1. 若目前正在播的曲目不是目標曲 → 先把它淡出至 0 並完全暫停
+    if (currentPlayingKey && currentPlayingKey !== desiredKey) {
+      const curP = bgmPlayers[currentPlayingKey];
+      let stillAudible = false;
+      if (curP && curP.status !== "failed" && curP.level > 0.005) {
+        curP.level = Math.max(0, curP.level - safeDt / 0.35);
+        curP.pendingPlay = false;
+        const v = Math.pow(curP.level, 1.55) * (BGM_BASE_VOL[currentPlayingKey] || 0.38) * duckMul;
+        try { curP.audio.volume = Math.max(0, Math.min(1, v)); } catch (e) {}
+        if (curP.level > 0.005) stillAudible = true;
+        else {
+          curP.level = 0;
+          try { curP.audio.volume = 0; if (!curP.audio.paused) curP.audio.pause(); } catch (e) {}
         }
       }
+      if (bgmSynthLevel > 0.005) {
+        bgmSynthLevel = Math.max(0, bgmSynthLevel - safeDt / 0.30);
+        if (bgmSynthGain && audioCtx) {
+          try { bgmSynthGain.gain.setTargetAtTime(Math.max(0.0001, bgmSynthLevel), audioCtx.currentTime, 0.025); } catch (e) {}
+        }
+        if (bgmSynthLevel > 0.005) stillAudible = true;
+      }
+      if (stillAudible) return; // 等舊曲完全安靜再進新曲，零疊音！
+      currentPlayingKey = "";
     }
 
-    const duckMul = (state.funnyMuteTimer > 0) ? 0.22 : 1.0;
-    const activePlayer = desiredKey ? getOrCreateBgmPlayer(desiredKey) : null;
-    const useCustomForDesired = !!(activePlayer && activePlayer.status !== "failed");
-
+    // 2. 確保所有非目標音軌全部處於靜音暫停
     for (const k of Object.keys(bgmPlayers)) {
+      if (k === desiredKey) continue;
       const p = bgmPlayers[k];
-      if (!p || p.status === "failed") continue;
-      const isTarget = (k === desiredKey && desiredKey !== "");
-      if (isTarget) {
-        if (p.audio.paused && p.status === "ready") attemptPlayPlayer(p);
-        const step = safeDt / Math.max(0.15, p.fadeInSec || 1.0);
-        p.level = Math.min(1, p.level + step);
-      } else {
-        const step = safeDt / Math.max(0.15, p.fadeOutSec || 0.85);
-        p.level = Math.max(0, p.level - step);
-        p.pendingPlay = false;
-      }
+      if (!p) continue;
+      p.level = 0;
+      p.pendingPlay = false;
+      try { p.audio.volume = 0; if (!p.audio.paused) p.audio.pause(); } catch (e) {}
+    }
 
-      // 循環尾端微淡化，避免循環回頭出現生硬斷點
+    // 3. 若無目標曲（暫停／靜音／結算）直接結束
+    if (!desiredKey) {
+      bgmSynthLevel = 0;
+      if (bgmSynthGain && audioCtx) {
+        try { bgmSynthGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.025); } catch (e) {}
+      }
+      return;
+    }
+
+    // 4. 切換至唯一目標曲並平滑淡入(0.45s)
+    const isFreshSwitch = (currentPlayingKey !== desiredKey);
+    currentPlayingKey = desiredKey;
+    const p = getOrCreateBgmPlayer(desiredKey);
+    if (p && p.status !== "failed") {
+      if (isFreshSwitch && desiredKey === "boss") {
+        try { p.audio.currentTime = 0; p.hasLooped = false; p.lastTime = 0; } catch (e) {}
+      }
+      if (p.audio.paused) attemptPlayPlayer(p);
+      p.level = Math.min(1, p.level + safeDt / 0.45);
+
       let loopEnv = 1.0;
       const a = p.audio;
       if (isFinite(a.duration) && a.duration > 10) {
         if (a.currentTime + 1.0 < p.lastTime) p.hasLooped = true;
         p.lastTime = a.currentTime;
         const rem = a.duration - a.currentTime;
-        if (rem < 1.6) loopEnv = Math.max(0.04, rem / 1.6);
-        else if (p.hasLooped && a.currentTime < 0.60) loopEnv = Math.max(0.08, a.currentTime / 0.60);
+        if (rem < 1.4) loopEnv = Math.max(0.05, rem / 1.4);
+        else if (p.hasLooped && a.currentTime < 0.50) loopEnv = Math.max(0.08, a.currentTime / 0.50);
       }
+      const v = Math.pow(p.level, 1.55) * (BGM_BASE_VOL[desiredKey] || 0.38) * duckMul * loopEnv;
+      try { a.volume = Math.max(0, Math.min(1, v)); } catch (e) {}
 
-      const baseVol = BGM_BASE_VOL[k] || 0.38;
-      const curved = Math.pow(Math.max(0, Math.min(1, p.level)), 1.55);
-      const finalVol = Math.max(0, Math.min(1, curved * baseVol * duckMul * loopEnv));
-      try { a.volume = finalVol; } catch (e) {}
-
-      if (!isTarget && p.level <= 0.002) {
-        try {
-          a.volume = 0;
-          if (!a.paused) a.pause();
-        } catch (e) {}
+      // 停掉備援合成器
+      bgmSynthLevel = 0;
+      if (bgmSynthGain && audioCtx) {
+        try { bgmSynthGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.025); } catch (e) {}
       }
-    }
-
-    const wantSynth = !!(desiredKey && !useCustomForDesired);
-    if (wantSynth) {
-      bgmSynthLevel = Math.min(1, bgmSynthLevel + safeDt / 1.0);
     } else {
-      const sFade = desiredKey ? 0.70 : 0.30;
-      bgmSynthLevel = Math.max(0, bgmSynthLevel - safeDt / sFade);
-    }
-    if (bgmSynthGain && audioCtx) {
-      const sVol = Math.max(0.0001, Math.pow(bgmSynthLevel, 1.5) * duckMul);
-      try { bgmSynthGain.gain.setTargetAtTime(sVol, audioCtx.currentTime, 0.035); } catch (e) {}
+      // 該曲未放 MP3 時由內建合成器平滑淡入補位
+      bgmSynthLevel = Math.min(1, bgmSynthLevel + safeDt / 0.45);
+      if (bgmSynthGain && audioCtx) {
+        try { bgmSynthGain.gain.setTargetAtTime(Math.max(0.0001, Math.pow(bgmSynthLevel, 1.5) * duckMul), audioCtx.currentTime, 0.03); } catch (e) {}
+      }
     }
   }
 
@@ -1080,7 +1089,7 @@
     if (bgmTimer) return;
     bgmTimer = setInterval(() => {
       if (!audioUnlocked || isAppBackgrounded || document.hidden || bgmSynthLevel <= 0.01) return;
-      const modeKey = resolveDesiredBgmKey();
+      const modeKey = resolveDesiredBgmKey(0);
       if (!modeKey) return;
       try {
         if (!audioCtx || audioCtx.state !== "running" || !bgmSynthGain) return;
@@ -1325,12 +1334,13 @@
     canvas.height = Math.round(cam.viewH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const topSafe = 42, botSafe = isB ? 204 : 74;
+    const topSafe = 40, botSafe = isB ? 196 : 80;
     const availH = Math.max(240, cam.viewH - topSafe - botSafe);
-    // 🖥️📱 v7.7 電腦／折疊機／手機統一固定全景：永遠將完整核心戰區一次納入畫面，零上下裁切免拖曳！
-    const playableH = isB ? 865 : 1075;
-    const centerY = isB ? 585 : 685;
-    cam.baseScale = Math.min(cam.viewW / MAP_W, availH / playableH);
+    // 🖥️📱 v7.8.3 精準裁邊全景框：直接鎖定有效核心戰區，裁掉多餘屋頂、左右竹牆與底部空石板地！
+    const playW = isB ? 735 : 660;
+    const playH = isB ? 730 : 1170;
+    const centerY = isB ? 665 : 715;
+    cam.baseScale = Math.min(cam.viewW / playW, availH / playH);
     cam.scale = cam.baseScale * cam.zoom;
     if (resetView) {
       cam.zoom = 1.0; cam.scale = cam.baseScale;
@@ -1352,21 +1362,22 @@
     cam.scale = cam.baseScale * cam.zoom;
     const mw = MAP_W * cam.scale, mh = MAP_H * cam.scale;
     const isB = state.gameMode === "B";
-    const topSafe = 42, botSafe = isB ? 202 : 76;
+    const topSafe = 40, botSafe = isB ? 196 : 80;
     const availH = Math.max(240, cam.viewH - topSafe - botSafe);
-    cam.x = mw <= cam.viewW + 1 ? (cam.viewW - mw) / 2 : Math.min(0, Math.max(cam.viewW - mw, cam.x));
-    if (mh <= availH) {
-      cam.y = topSafe + (availH - mh) / 2;
-    } else {
-      const topPadY = isB ? 115 * cam.scale : 90 * cam.scale;
-      const botPadY = isB ? 330 * cam.scale : 115 * cam.scale;
-      const maxY = topSafe + topPadY * (cam.zoom <= 1.02 ? 0 : 0) - 0;
+    const centerY = isB ? 665 : 715;
+    if (cam.zoom <= 1.02) {
+      cam.x = (cam.viewW - mw) / 2;
+      const targetY = topSafe + availH / 2 - centerY * cam.scale;
       const minY = cam.viewH - botSafe - mh;
-      // 允許折疊展開屏自由置中在核心戰區（不強迫死貼 top=0 導致下半場被切！）
-      cam.y = Math.min(topSafe, Math.max(minY, cam.y));
-      if (cam.zoom <= 1.02) {
-        const centerY = isB ? 585 : 685;
-        cam.y = Math.min(topSafe, Math.max(minY, topSafe + availH / 2 - centerY * cam.scale));
+      const maxY = topSafe;
+      cam.y = mh <= availH ? (topSafe + (availH - mh) / 2) : Math.min(maxY, Math.max(minY, targetY));
+    } else {
+      cam.x = mw <= cam.viewW + 1 ? (cam.viewW - mw) / 2 : Math.min(0, Math.max(cam.viewW - mw, cam.x));
+      if (mh <= availH) {
+        cam.y = topSafe + (availH - mh) / 2;
+      } else {
+        const minY = cam.viewH - botSafe - mh;
+        cam.y = Math.min(topSafe, Math.max(minY, cam.y));
       }
     }
   }
