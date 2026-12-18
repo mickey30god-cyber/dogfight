@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v8.1 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v8.2 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -1285,85 +1285,122 @@ window.TD_ART = (function () {
   function drawPads(ctx, state, time) {
     if (state.gameMode === "B") return;
     const movingTower = state.movingTowerId ? state.towers.find(t => t.id === state.movingTowerId) : null;
-    const unlockedSet = new Set(Array.isArray(state.unlockedPads) ? state.unlockedPads : []);
-    const unlockedCnt = unlockedSet.size;
-    const maxSlots = (DATA.ECON && DATA.ECON.maxModeASlots) || 7;
-    const padCosts = (DATA.ECON && DATA.ECON.padUnlockCosts) || [110, 165, 230, 310];
-    const nextUnlockCost = unlockedCnt < maxSlots ? (padCosts[Math.max(0, unlockedCnt - 3)] || 310) : 0;
+    const curDeployed = state.towers.filter(t => !t.isSoldier).length;
+    const curSlots = Math.max((ECON && ECON.initModeASlots) || 3, state.modeASlots || 3);
+    const maxSlots = (ECON && ECON.maxModeASlots) || 7;
+    const slotsFull = curDeployed >= curSlots;
+    const padCosts = (ECON && ECON.padUnlockCosts) || [110, 165, 230, 310];
+    const nextExpandCost = curSlots < maxSlots ? (padCosts[Math.max(0, curSlots - 3)] || 310) : 0;
 
     for (const pad of (state.activePads || state.stage.pads)) {
-      const isUnlocked = unlockedSet.size === 0 || unlockedSet.has(pad.id);
-      const occupant = state.towers.find(t => t.padId === pad.id);
+      const occupant = state.towers.find(t => !t.isSoldier && t.padId === pad.id);
       const isSel = state.selectedPadId === pad.id;
-      const isMoveCandidate = isUnlocked && movingTower && movingTower.padId !== pad.id;
+      const isMoveCandidate = !!movingTower && movingTower.padId !== pad.id;
+      // v8.2 開局所有空點位全開；放滿目前帥位後其餘空位才鎖起來（移防時全圖空位仍可自由移入！）
+      const isLockedEmpty = !occupant && !movingTower && slotsFull;
 
       ctx.save();
       ctx.translate(pad.x, pad.y);
 
-      ctx.fillStyle = "rgba(15, 24, 18, 0.34)";
-      ctx.beginPath(); ctx.ellipse(0, 6, 30, 16, 0, 0, Math.PI * 2); ctx.fill();
+      const rx = 44, ry = 25;
 
-      if (!isUnlocked) {
-        const canBuy = nextUnlockCost > 0 && state.gold >= nextUnlockCost;
-        const gradL = ctx.createRadialGradient(-4, -2, 3, 0, 0, 29);
-        gradL.addColorStop(0, canBuy ? "#5e5038" : "#3a3e3a");
-        gradL.addColorStop(1, canBuy ? "#2e2517" : "#1f2320");
+      // 落地柔影 + 2.5D 石座厚底邊（大尺寸更有立體戰台質感！）
+      ctx.fillStyle = "rgba(8, 14, 10, 0.44)";
+      ctx.beginPath(); ctx.ellipse(0, 10, rx + 4, ry + 2.5, 0, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = isLockedEmpty ? "#1b1d1a" : (isMoveCandidate ? "#124259" : "#153d2e");
+      ctx.beginPath(); ctx.ellipse(0, 5, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+
+      if (isLockedEmpty) {
+        const canBuy = nextExpandCost > 0 && state.gold >= nextExpandCost;
+        const pulse = 0.5 + 0.5 * Math.sin(time * 4.2 + pad.id);
+        const gradL = ctx.createRadialGradient(-8, -5, 4, 0, 0, rx);
+        gradL.addColorStop(0, canBuy ? "#6e5a36" : "#444a44");
+        gradL.addColorStop(1, canBuy ? "#332714" : "#222723");
         ctx.fillStyle = gradL;
-        ctx.beginPath(); ctx.ellipse(0, 0, 35, 19, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = canBuy ? "#ffe066" : "rgba(195, 200, 190, 0.65)";
-        ctx.lineWidth = canBuy ? 2.6 : 1.8;
-        ctx.setLineDash([5, 4]);
+        ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+
+        ctx.strokeStyle = isSel ? "#fff2a6" : (canBuy ? `rgba(255, 224, 102, ${0.72 + pulse * 0.28})` : "rgba(188, 194, 184, 0.58)");
+        ctx.lineWidth = isSel ? 3.4 : (canBuy ? 2.8 : 2.0);
+        ctx.setLineDash([7, 5]);
         ctx.stroke();
         ctx.setLineDash([]);
 
+        // 內圈石紋細框
+        ctx.strokeStyle = "rgba(255, 240, 190, 0.16)";
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.ellipse(0, 0, rx - 7, ry - 4.5, 0, 0, Math.PI * 2); ctx.stroke();
+
+        const lockTxt = nextExpandCost > 0 ? `🔒$${nextExpandCost}` : "🔒滿7將";
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillStyle = canBuy ? "#fff099" : "#d0d6cc";
-        ctx.font = "900 12.5px sans-serif";
-        ctx.fillText(nextUnlockCost > 0 ? `🔒$${nextUnlockCost}` : "🔒滿7位", 0, 0.5);
+        ctx.font = "900 14px sans-serif";
+        ctx.lineWidth = 3.2;
+        ctx.strokeStyle = "rgba(14, 12, 10, 0.88)";
+        ctx.strokeText(lockTxt, 0, 0.5);
+        ctx.fillStyle = canBuy ? "#fff29e" : "#cfd6cc";
+        ctx.fillText(lockTxt, 0, 0.5);
+
+        if (isSel) {
+          ctx.strokeStyle = "#ffe57a"; ctx.lineWidth = 2.8;
+          ctx.setLineDash([8, 6]); ctx.lineDashOffset = -time * 28;
+          ctx.beginPath(); ctx.ellipse(0, 0, rx + 9, ry + 5.5, 0, 0, Math.PI * 2); ctx.stroke();
+        }
         ctx.restore();
         continue;
       }
 
-      const grad = ctx.createRadialGradient(-5, -3, 3, 0, 0, 29);
+      const grad = ctx.createRadialGradient(-8, -5, 4, 0, 0, rx);
       if (isMoveCandidate) {
-        grad.addColorStop(0, "#8fe6ff"); grad.addColorStop(1, "#1e6e8f");
+        grad.addColorStop(0, "#9beaff"); grad.addColorStop(1, "#1e6e8f");
       } else if (isSel) {
-        grad.addColorStop(0, "#86ecc3"); grad.addColorStop(1, "#1e6e52");
+        grad.addColorStop(0, "#9cf5d0"); grad.addColorStop(1, "#1e6e52");
       } else if (pad.onWall) {
-        grad.addColorStop(0, occupant ? "#84a4c4" : "#6bb0e0"); grad.addColorStop(1, occupant ? "#2a4159" : "#22537a");
+        grad.addColorStop(0, occupant ? "#84a4c4" : "#70b8ea"); grad.addColorStop(1, occupant ? "#2a4159" : "#22537a");
       } else if (occupant) {
-        grad.addColorStop(0, "#50a884"); grad.addColorStop(1, "#1e5642");
+        grad.addColorStop(0, "#55b58d"); grad.addColorStop(1, "#1e5642");
       } else {
-        grad.addColorStop(0, "#63c79e"); grad.addColorStop(1, "#25694f");
+        grad.addColorStop(0, "#72dba9"); grad.addColorStop(1, "#256e52");
       }
       ctx.fillStyle = grad;
-      ctx.beginPath(); ctx.ellipse(0, 0, 28, 15.5, 0, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = isMoveCandidate ? "#fff08a" : (isSel ? "#ffe57a" : "#d9ab4e");
-      ctx.lineWidth = (isSel || isMoveCandidate) ? 3.2 : 2.1;
+      ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+
+      // 雙層金邊玉環，質感更像精緻塔防底座
+      ctx.strokeStyle = isMoveCandidate ? "#fff29e" : (isSel ? "#ffe880" : "#e6bc5c");
+      ctx.lineWidth = (isSel || isMoveCandidate) ? 3.6 : 2.6;
       ctx.stroke();
+
+      ctx.strokeStyle = "rgba(255, 250, 224, 0.28)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.ellipse(0, 0, rx - 7, ry - 4.5, 0, 0, Math.PI * 2); ctx.stroke();
 
       if (isMoveCandidate) {
         const pulse = 0.5 + 0.5 * Math.sin(time * 6 + pad.id);
-        ctx.strokeStyle = `rgba(140, 232, 255, ${0.55 + pulse * 0.45})`;
-        ctx.lineWidth = 2.8;
-        ctx.beginPath(); ctx.ellipse(0, 0, 35 + pulse * 4, 20 + pulse * 2.5, 0, 0, Math.PI * 2); ctx.stroke();
-        ctx.fillStyle = "#fff9d6"; ctx.font = "900 11.5px sans-serif";
+        ctx.strokeStyle = `rgba(140, 232, 255, ${0.60 + pulse * 0.40})`;
+        ctx.lineWidth = 3.0;
+        ctx.beginPath(); ctx.ellipse(0, 0, rx + 7 + pulse * 4, ry + 4 + pulse * 2.5, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText(occupant ? "⇄互換" : "➔移此", 0, -0.5);
+        ctx.font = "900 14px sans-serif";
+        ctx.lineWidth = 3.2; ctx.strokeStyle = "rgba(10, 28, 38, 0.85)";
+        const mvTxt = occupant ? "⇄互換" : "➔移此";
+        ctx.strokeText(mvTxt, 0, 0);
+        ctx.fillStyle = "#fffad6";
+        ctx.fillText(mvTxt, 0, 0);
       } else if (!occupant) {
-        const pulse = 0.72 + 0.28 * Math.sin(time * 3.2 + pad.id);
+        const pulse = 0.78 + 0.22 * Math.sin(time * 3.4 + pad.id);
         ctx.globalAlpha = pulse;
-        ctx.fillStyle = "#fffdf2";
-        ctx.font = "900 17px sans-serif";
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillText("+", 0, -1);
+        ctx.font = "900 26px sans-serif";
+        ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(16, 48, 34, 0.72)";
+        ctx.strokeText("+", 0, -0.5);
+        ctx.fillStyle = "#fffef2";
+        ctx.fillText("+", 0, -0.5);
       }
 
       if (isSel) {
         ctx.globalAlpha = 1;
-        ctx.strokeStyle = "#ffe57a"; ctx.lineWidth = 2.4;
-        ctx.setLineDash([7, 5]); ctx.lineDashOffset = -time * 28;
-        ctx.beginPath(); ctx.ellipse(0, 0, 37, 21, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = "#ffe57a"; ctx.lineWidth = 2.8;
+        ctx.setLineDash([8, 6]); ctx.lineDashOffset = -time * 28;
+        ctx.beginPath(); ctx.ellipse(0, 0, rx + 9, ry + 5.5, 0, 0, Math.PI * 2); ctx.stroke();
       }
       ctx.restore();
     }
@@ -1390,9 +1427,12 @@ window.TD_ART = (function () {
       if (spriteCache[mKey] && spriteCache[mKey].ready) spKey = mKey;
     }
     const sp = (spriteCache[spKey] && spriteCache[spKey].ready) ? spriteCache[spKey] : spriteCache[baseKey];
+    const isModeA = state.gameMode === "A";
     const baseSize = isSoldier
-      ? (t.isEscort ? (48 + ((t.tier || 1) - 1) * 2.5) : (78 + ((t.tier || 1) - 1) * 5.5))
-      : (118 + Math.min(4, t.level - 1) * 4.5 + Math.min(4, (t.meritRank || 1) - 1) * 2.0);
+      ? (t.isEscort ? (58 + ((t.tier || 1) - 1) * 2.5) : (78 + ((t.tier || 1) - 1) * 5.5))
+      : (isModeA
+          ? (152 + Math.min(4, t.level - 1) * 5.5 + Math.min(4, (t.meritRank || 1) - 1) * 2.5)
+          : (122 + Math.min(4, t.level - 1) * 4.5 + Math.min(4, (t.meritRank || 1) - 1) * 2.0));
 
     // 1. 計算實際渲染位置（支援「奔跑移防」與「武將衝入怪群放無雙」！）
     let renderX = t.x, renderY = t.y;
@@ -1710,24 +1750,26 @@ window.TD_ART = (function () {
     }
 
     // 頭頂銘牌（v8.0 親衛小兵不掛頭頂黑框，徹底杜絕遮擋主將；滿級武將只留乾淨文字）
-    const badgeY = -baseSize + 10 + jumpY;
+    const badgeY = -baseSize + (isModeA && !isSoldier ? 14 : 10) + jumpY;
     const isMaxLv = !isSoldier && (isMaxHero || t.level >= 5);
     if (!t.isEscort) {
-      const bw = isSoldier ? 44 : (isMaxLv ? 58 : 54);
+      const bigBadge = isModeA && !isSoldier;
+      const bw = isSoldier ? 44 : (bigBadge ? (isMaxLv ? 68 : 64) : (isMaxLv ? 58 : 54));
+      const bh = bigBadge ? 21 : 18;
       if (isMaxLv) {
-        const mg = ctx.createLinearGradient(-bw / 2, badgeY - 10, bw / 2, badgeY + 8);
+        const mg = ctx.createLinearGradient(-bw / 2, badgeY - bh / 2, bw / 2, badgeY + bh / 2);
         mg.addColorStop(0, "#b86b08"); mg.addColorStop(0.5, "#ffe066"); mg.addColorStop(1, "#b86b08");
         ctx.fillStyle = mg;
       } else {
         ctx.fillStyle = isSoldier ? "rgba(24, 34, 28, 0.86)" : "rgba(38, 16, 20, 0.92)";
       }
-      roundRect(ctx, -bw / 2, badgeY - 10, bw, 18, 9); ctx.fill();
+      roundRect(ctx, -bw / 2, badgeY - bh / 2, bw, bh, bh / 2); ctx.fill();
       ctx.strokeStyle = isMaxLv ? "#fff5cc" : (isSoldier
         ? ((t.tier || 1) >= 3 ? "#ffe066" : ((t.tier || 1) === 2 ? "#7ce8ff" : "#b5965a"))
         : "#ffd859");
-      ctx.lineWidth = isMaxLv ? 2.0 : (isSoldier ? 1.4 : 1.8); ctx.stroke();
+      ctx.lineWidth = isMaxLv ? 2.2 : (isSoldier ? 1.4 : 2.0); ctx.stroke();
       ctx.fillStyle = isMaxLv ? "#3a1600" : (isSoldier ? "#fff6dc" : "#ffe680");
-      ctx.font = "900 10.5px sans-serif";
+      ctx.font = bigBadge ? "900 12px sans-serif" : "900 10.5px sans-serif";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       if (isSoldier) {
         ctx.fillText(`Lv.${t.tier || 1}`, 0, badgeY - 0.5);
@@ -1869,7 +1911,8 @@ window.TD_ART = (function () {
       if (spriteCache[emKey] && spriteCache[emKey].ready) eSpKey = emKey;
     }
     const sp = (spriteCache[eSpKey] && spriteCache[eSpKey].ready) ? spriteCache[eSpKey] : spriteCache[def.sprite];
-    const baseSize = (isRival ? 116 : (def.boss ? 152 : 84)) * (def.scale || 1) * (hasTreasure ? 1.14 : 1.0);
+    const modeAMulE = (state.gameMode === "A") ? 1.20 : 1.0;
+    const baseSize = (isRival ? 116 : (def.boss ? 152 : 85)) * modeAMulE * (def.scale || 1) * (hasTreasure ? 1.14 : 1.0);
     const hitSquash = e.hitFlash > 0 ? 0.13 : 0;
 
     // 13 種生物專屬 2.5D 動態姿勢（飛翔、疾奔、扭行、重踏、撞盾搏鬥！）

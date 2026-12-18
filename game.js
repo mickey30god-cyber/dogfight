@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v8.1";
+  const APP_VERSION = window.TD_APP_VERSION || "v8.2";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -1614,7 +1614,7 @@
     const oldPad = state.activePads[mover.padId];
     const newPad = state.activePads[targetPadId];
     if (!newPad) { cancelActionModes(); return; }
-    if (!isPadUnlocked(targetPadId)) { showToast("🔒 此戰位尚未解鎖，請先點擊點位購買解鎖！"); cancelActionModes(); return; }
+    /* v8.2 移防不增加武將總數，全圖任意空石座皆可自由移入或互換！ */
     if (moveFee > 0) state.gold -= moveFee;
     if (hasRelic("r_swiftmv")) mover.moveBoostTimer = 5.0;
 
@@ -1685,9 +1685,7 @@
     document.body.classList.remove("duelOpen"); const _dbSt = document.getElementById("duelBanner"); if (_dbSt) _dbSt.classList.add("hidden"); state.rallyOrderCd = 0; state.rallyOrderTimer = 0; state.fireOilCd = 0; state.spawnPathCursor = 0; state.funnyRolledRun = false;
     state.enemyTacticId = "three_way"; state.enemyTacticName = "三路齊攻";
     state.modeASlots = ECON.initModeASlots || 3;
-    const initP = (st && Array.isArray(st.initPads) && st.initPads.length) ? [...st.initPads] : [0, 1, 4];
-    state.unlockedPads = initP.filter(pid => (st.pads || []).some(p => p.id === pid));
-    if (state.unlockedPads.length === 0 && st.pads && st.pads.length) state.unlockedPads = st.pads.slice(0, 3).map(p => p.id);
+    state.unlockedPads = (st && st.pads) ? st.pads.map(p => p.id) : [];
     state.padQuickPadId = null; state.padQuickMode = "actions"; state.padQuickChoices = [];
     const pqInitEl = document.getElementById("padQuickCard"); if (pqInitEl) pqInitEl.classList.add("hidden");
     state.formationId = "f_arrow"; state.formationLv = 1;
@@ -1782,9 +1780,9 @@
     state.scoreSubmitted = false;
     state.relics = Array.isArray(obj.relics) ? obj.relics.filter(rid => RELICS.some(r => r.id === rid)) : [];
     state.tactics = Array.isArray(obj.tactics) ? obj.tactics.filter(tid => TACTIC_CARDS.some(x => x.id === tid)) : [];
-    state.modeASlots = Math.max(ECON.initModeASlots || 3, Number(obj.modeASlots) || (ECON.initModeASlots || 3));
-    const defInitP = (st && Array.isArray(st.initPads) && st.initPads.length) ? [...st.initPads] : [0, 1, 4];
-    state.unlockedPads = (Array.isArray(obj.unlockedPads) && obj.unlockedPads.length) ? [...obj.unlockedPads] : defInitP;
+    const legacyCnt = (Array.isArray(obj.unlockedPads) && obj.unlockedPads.length) ? obj.unlockedPads.length : 3;
+    state.modeASlots = Math.min(ECON.maxModeASlots || 7, Math.max(ECON.initModeASlots || 3, Number(obj.modeASlots) || 3, legacyCnt));
+    state.unlockedPads = (st.pads || []).map(p => p.id);
     state.padQuickPadId = null; state.padQuickMode = "actions"; state.padQuickChoices = [];
     const pqResEl = document.getElementById("padQuickCard"); if (pqResEl) pqResEl.classList.add("hidden");
     state.formationId = (obj.formationId && FORMATIONS[obj.formationId]) ? obj.formationId : "f_arrow";
@@ -4735,8 +4733,8 @@
     // 補足新增親衛小兵
     for (let slot = existing.length; slot < wantCnt; slot++) {
       const ang = slot === 0 ? -2.35 : -0.78;
-      const sx = hero.x + (slot === 0 ? -48 : 48);
-      const sy = hero.y + 26;
+      const sx = hero.x + (slot === 0 ? -56 : 56);
+      const sy = hero.y + 30;
       const inst = createUnitInstance({ id: -1, x: sx, y: sy }, sType);
       inst.isEscort = true;
       inst.ownerHeroId = hero.id;
@@ -7067,7 +7065,15 @@
     const mp = document.getElementById("mightPill");
     if (mp) {
       if (state.gameMode !== "B") {
-        mp.classList.add("hidden");
+        mp.classList.remove("hidden");
+        const depA = getModeADeployedCount();
+        const capA = Math.max(ECON.initModeASlots || 3, state.modeASlots || 3);
+        const nxtCA = getNextPadUnlockCost();
+        const canExpNow = depA >= capA && nxtCA > 0 && state.gold >= nxtCA;
+        mp.classList.toggle("ready", canExpNow);
+        mp.textContent = depA < capA
+          ? `⚔️ ${depA}/${capA}將 · 全點開放`
+          : (nxtCA > 0 ? `🔒 ${depA}/${capA}將 · 擴位$${nxtCA}` : `👑 ${depA}/${capA}將滿編`);
       } else {
         mp.classList.remove("hidden");
         const unlocked = getUnlockedHeroSlots();
@@ -7125,7 +7131,7 @@
       else wBtn.classList.add("hidden");
     }
 
-    if (state.padQuickPadId !== null && state.padQuickMode === "actions") renderPadQuickCard();
+    if (state.padQuickPadId !== null) { if (state.padQuickMode === "actions") renderPadQuickCard(); else if (state.padQuickMode === "expand") openExpandSlotQuickCard(state.padQuickPadId); }
     // v7.2 底部戰術雙鍵（模式 B：衝鋒令＋齊射令｜模式 A：赤壁火油＋全軍陣法！）
     const btnDrum = document.getElementById("btnDrum");
     const dMain = document.getElementById("drumMain");
@@ -7366,42 +7372,102 @@
   }
 
 
-  // 🔒🔓 v7.8 地圖點位直購解鎖（買點位取代買名額，上限 7 格！）
+  // 🔒🔓 v8.2 模式 A 全圖點位自由佈陣：開局全開放，放滿目前帥位後其餘空位才鎖定（移防不受限！）
+  function getModeADeployedCount() {
+    return state.towers.filter(t => !t.isSoldier).length;
+  }
+
+  function isModeASlotsFull() {
+    if (state.gameMode === "B") return false;
+    const curSlots = Math.max(ECON.initModeASlots || 3, state.modeASlots || 3);
+    return getModeADeployedCount() >= curSlots;
+  }
+
   function isPadUnlocked(padId) {
     if (state.gameMode === "B") return true;
-    return Array.isArray(state.unlockedPads) && state.unlockedPads.includes(padId);
+    // 有武將的格、或移防模式、或帥位還沒滿時，全部開放！
+    if (state.movingTowerId) return true;
+    if (state.towers.some(t => !t.isSoldier && t.padId === padId)) return true;
+    return !isModeASlotsFull();
   }
 
   function getNextPadUnlockCost() {
-    const cnt = Array.isArray(state.unlockedPads) ? state.unlockedPads.length : 3;
+    const curSlots = Math.max(ECON.initModeASlots || 3, state.modeASlots || 3);
     const maxSlots = ECON.maxModeASlots || 7;
-    if (cnt >= maxSlots) return 0;
+    if (curSlots >= maxSlots) return 0;
     const costs = ECON.padUnlockCosts || [110, 165, 230, 310];
-    return costs[Math.max(0, cnt - 3)] || 310;
+    return costs[Math.max(0, curSlots - 3)] || 310;
   }
 
   function tryUnlockPad(padId) {
-    if (isPadUnlocked(padId)) return true;
-    const cnt = state.unlockedPads.length;
+    const curSlots = Math.max(ECON.initModeASlots || 3, state.modeASlots || 3);
     const maxSlots = ECON.maxModeASlots || 7;
-    if (cnt >= maxSlots) {
-      showToast(`已達最大出陣戰位上限（${maxSlots} 格）！`, "", true);
+    if (curSlots >= maxSlots) {
+      showToast(`👑 已達最大出陣上限（${maxSlots} 位）！可透過移防或退場調整陣型`, "", true);
       return false;
     }
     const cost = getNextPadUnlockCost();
     if (state.gold < cost) {
-      showToast(`銅錢不足（解鎖此點位需 💰${cost}）`, "", true);
+      showToast(`銅錢不足（擴編第 ${curSlots + 1} 帥位需 💰${cost}）`, "", true);
       return false;
     }
     state.gold -= cost;
-    state.unlockedPads.push(padId);
-    state.modeASlots = state.unlockedPads.length;
+    state.modeASlots = curSlots + 1;
     const pad = state.activePads.find(p => p.id === padId);
-    if (pad) addRing(pad.x, pad.y, 76, "#ffe066", 4.5);
+    if (pad) addRing(pad.x, pad.y, 92, "#ffe066", 4.8);
     playSfx("build");
-    showToast(`🔓 解鎖新戰位（${state.unlockedPads.length}/${maxSlots}）！再點一次即可派將`, "cardDrop", true);
+    showToast(`🔓 帥位擴編成功（${state.modeASlots}/${maxSlots} 將）！可直接於此部署新武將`, "cardDrop", true);
     updateHud(); autoSave();
     return true;
+  }
+
+  // 點擊鎖定空石座時彈出防誤觸小卡：確認後一鍵擴編並直開點將台！
+  function openExpandSlotQuickCard(padId) {
+    const pad = state.activePads.find(p => p.id === padId);
+    if (!pad) return;
+    const curDeployed = getModeADeployedCount();
+    const curSlots = Math.max(ECON.initModeASlots || 3, state.modeASlots || 3);
+    const maxSlots = ECON.maxModeASlots || 7;
+    const cost = getNextPadUnlockCost();
+    state.selectedPadId = padId;
+    state.padQuickPadId = padId;
+    state.padQuickMode = "expand";
+    document.body.classList.add("pqOpen");
+    if (!isWideDocked()) {
+      state.drawerMode = "none";
+      drawer.classList.add("hidden");
+    }
+    const el = document.getElementById("padQuickCard");
+    if (!el) return;
+    const canExpand = curSlots < maxSlots;
+    const canAfford = canExpand && state.gold >= cost;
+    el.innerHTML = `
+      <div class="pqHead" style="margin-bottom:6px">
+        <div class="pqTitleWrap">
+          <div class="pqTitle">🔒 戰位 #${pad.id + 1} · 帥位已滿 (${curDeployed}/${curSlots})</div>
+          <div class="pqMeta">${canExpand
+            ? `花費 💰${cost} 擴編至 ${curSlots + 1}/${maxSlots} 位即可派將（移防調位完全免費不受鎖定限制）`
+            : `已達本局最高 ${maxSlots} 位武將上限！可點場上武將「🏃移防」或「♻️退場」變陣`}</div>
+        </div>
+        <button id="btnPqClose" class="pqClose" type="button">✕</button>
+      </div>
+      <div style="display:grid;grid-template-columns:${canExpand ? "1.6fr 0.85fr" : "1fr"};gap:7px">
+        ${canExpand ? `<button id="btnPqExpandGo" type="button" class="pqBtn upBtn" ${canAfford ? "" : "disabled"}>🔓 擴編並派將 💰${cost}</button>` : ""}
+        <button id="btnPqCancelExp" type="button" class="pqBtn">取消</button>
+      </div>
+    `;
+    el.classList.remove("hidden");
+    document.getElementById("btnPqClose").onclick = () => { closePadQuickCard(); state.selectedPadId = null; };
+    document.getElementById("btnPqCancelExp").onclick = () => { closePadQuickCard(); state.selectedPadId = null; };
+    const bGo = document.getElementById("btnPqExpandGo");
+    if (bGo) {
+      bGo.onclick = () => {
+        if (tryUnlockPad(padId)) {
+          closePadQuickCard();
+          openPadDrawer(padId);
+        }
+      };
+    }
   }
 
   function closePadQuickCard() {
@@ -7717,11 +7783,11 @@
     if (!unit) {
       const facObj = FACTIONS[state.faction] || FACTIONS.shu;
       const curDeployed = state.towers.filter(t => !t.isSoldier).length;
-      const maxSlots = (state.unlockedPads && state.unlockedPads.length) ? state.unlockedPads.length : 3;
+      const maxSlots = Math.max(ECON.initModeASlots || 3, state.modeASlots || 3);
       const isFull = curDeployed >= maxSlots;
 
       drawerTitle.textContent = `${facObj.badge}點將台 · 戰位 #${pad.id + 1}`;
-      drawerSub.textContent = `已派 ${curDeployed}/${maxSlots} 將（想多上將請直接點地圖上的 🔒 點位購買）`;
+      drawerSub.textContent = `全圖自由佈陣 · 已派 ${curDeployed}/${maxSlots} 將（放滿將鎖定其餘空位）`;
 
       drawerBody.innerHTML = `
         <div class="heroGrid">
@@ -7777,8 +7843,15 @@
           state.towers.push(inst);
           recalcBondsAndStats();
           playSfx("build");
-          addRing(pad.x, pad.y, 82, u.color || "#ffe066", 4.5);
-          /* v8.0 嚴禁佈陣時重複偷骰宿敵！ */
+          addRing(pad.x, pad.y, 88, u.color || "#ffe066", 4.5);
+          const nowDep = getModeADeployedCount();
+          const nowCap = Math.max(ECON.initModeASlots || 3, state.modeASlots || 3);
+          if (nowDep >= nowCap) {
+            const nxtC = getNextPadUnlockCost();
+            showToast(nxtC > 0
+              ? `🔒 已出陣 ${nowDep}/${nowCap} 將，其餘空位已鎖定（點任意 🔒 可花 💰${nxtC} 擴編，移防不受限）`
+              : `👑 已達 ${nowCap} 將滿編！可隨時點武將移防或升級技能樹`, "", true);
+          }
           updateHud(); autoSave(); closeDrawer();
         };
       });
@@ -8689,7 +8762,7 @@
         <div class="manualList">
           • <b>雙模式分工</b>：先打 <b>模式 A（12波）</b>解鎖陣營與裝備池，再進 <b>模式 B</b>刷持寶魔王農專武與材料。<br>
           • <b>雙軌養成</b>：局內花 💰 升 <b>等級 Lv.1→5</b>；打怪/助攻/放 Buff 賺戰功自動升 <b>5 階軍階</b>，帶 <b>親衛兵</b> 並解鎖金輪。<br>
-          • <b>買點位與強化</b>：點地圖上 <b>🔒 點位</b>直接花💰解鎖；點場上武將跳出 <b>3選1 強化小卡</b>（猛攻/擴距/致命/疾影/破軍）。<br>• <b>破防與親衛</b>：高防重甲怪需靠各國破甲／破魔專精將或「🛡️破軍」擊破；低階親衛遇王慌亂時，主將開大或君主在場會自動安撫。<br>
+          • <b>自由佈陣與技能樹</b>：開局全圖點位全部開放，前 3 將任意擺位；放滿後其餘空位才鎖定（點 🔒 可花💰擴編，<b>移防與退場不受限</b>）。點場上武將即可覺醒各將專屬 3 階技能樹！<br>• <b>破防與親衛</b>：高防重甲怪需靠各國破甲／破魔專精將或「🛡️破軍」擊破；低階親衛遇王慌亂時，主將開大或君主在場會自動安撫。<br>
           • <b>潛行反制</b>：靠近友軍 148px 或走到末段 22% 自動現身；反隱裝可遠距提早破隱並 +55% 傷。<br>
           • <b>三國軍令</b>：模式 B 用 <b>⚔️衝鋒 / 🏹齊射 / 🛡️固守</b> 控場，並隨時用亮金招兵鈕補兵。<br>
           • <b>排行榜</b>：過關自動以目前主公名稱登榜（可在「主公名冊」改名覆蓋舊名）。<br>• <b>電腦快捷鍵</b>：<code>1 / 2 / 3</code> 施放底部軍令、<code>Space</code> 開波或暫停、<code>Q / E</code> 切換石座、<code>Esc</code> 關閉視窗。
@@ -8888,7 +8961,7 @@
       return;
     }
 
-    const hitR = Math.max(46, 30 / cam.scale);
+    const hitR = Math.max(58, 42 / cam.scale);
     let best = null, bestD = hitR;
     for (const pad of state.activePads) {
       const d = Math.hypot(w.x - pad.x, w.y - pad.y);
@@ -8900,13 +8973,14 @@
       return;
     }
     if (best) {
-      if (!isPadUnlocked(best.id)) {
-        closePadQuickCard();
-        tryUnlockPad(best.id);
+      const occ = state.towers.find(t => !t.isSoldier && t.padId === best.id);
+      if (occ) {
+        openPadQuickCard(best.id, "actions");
+      } else if (isModeASlotsFull()) {
+        openExpandSlotQuickCard(best.id);
       } else {
-        const occ = state.towers.find(t => !t.isSoldier && t.padId === best.id);
-        if (occ) openPadQuickCard(best.id, "actions");
-        else { closePadQuickCard(); openPadDrawer(best.id); }
+        closePadQuickCard();
+        openPadDrawer(best.id);
       }
     } else {
       closePadQuickCard();
