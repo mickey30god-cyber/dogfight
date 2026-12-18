@@ -1,5 +1,5 @@
-/* 犬關羽：墨影塔防 PWA Service Worker v8.0 (開機自動追版) */
-const CACHE_NAME = "dogguanyu-pwa-v80";
+/* 犬關羽：墨影塔防 PWA Service Worker v8.1 (開機自動追版) */
+const CACHE_NAME = "dogguanyu-pwa-v81";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();

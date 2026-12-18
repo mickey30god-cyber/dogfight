@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v8.0 — 犬國無雙：武將專屬技能樹復活 × 宿敵降頻 × 經濟精算瘦身 × 護眼比例與零溢出排版
+   犬關羽：墨影塔防 v8.1 — 犬國無雙：模式 B 單兵徵召 × 慢節奏厚血交鋒 × 寬敞大按鈕排版 × 主公自動進場 × 單挑零遮擋
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -91,6 +91,13 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v8.1", items: [
+      "模式 B 改為「一次招 1 隻小兵」(盾💰28／槍💰32／弓💰32)並收緊金幣產出(0.72x)，買滿兵後可持續花錢升兵階與點武將技能樹，全程有事做、絕不浮濫",
+      "大幅放慢模式 B 戰鬥步調：增兵間隔拉長、攻速降為 0.76x、開局改 7 隻先鋒不暴斃、我軍小兵與敵兵血量同步加厚，不再一下就秒殺",
+      "大幅強化模式 B 敵將與主魔王（血量 2.35x・護盾 2.0x・新增單擊爆發上限），讓單挑、破圈圍毆與三戰法完整打滿節奏",
+      "全面翻新模式 B 底部操控列：3 張寬敞大兵種卡清楚顯示「現有隻數(×N)」與整排大升階鈕＋獨立武將橫條；主公達成條件自動進場督戰",
+      "修復單挑橫幅被通知擋住點不到的問題：單挑橫幅拉至最頂層(z-index:50)，顯示期間所有系統通知自動下移讓路"
+    ]},
     { ver: "v8.0", items: [
       "🌳 全面復活 22 位武將「專屬 3 階技能樹（Lv.2 / Lv.4 / Lv.5 二選一覺醒）」＋專屬職責成長，廢除全員通用灌水升級卡！",
       "⚔️ 宿敵（宿命武將）出場率大降：改從第 5 波起算、每場 12 波上限最多 2 次、強制間隔 4 波冷卻，並移除佈陣偷重骰暗雷",
@@ -562,7 +569,7 @@ window.TD_DATA = (function () {
     soldier_shield: {
       id: "soldier_shield", name: "重盾犬兵", shortName: "重盾營",
       row: "front", rowLabel: "前排鐵盾", sprite: "soldier_shield",
-      cost: 45, pairCost: 45, color: "#c9963a", dmgType: "phys",
+      cost: 28, singleCost: 28, pairCost: 45, color: "#c9963a", dmgType: "phys",
       maxHp: 660, dmgRed: 0.52, thorns: 0.26,
       dmg: 8, range: 120, meleeReach: 56, rate: 0.54, crit: 0.05, splash: 74, maxTargets: 5, block: 6,
       moveSpeed: 174, idealDist: 42, retreatDist: 0,
@@ -579,7 +586,7 @@ window.TD_DATA = (function () {
     soldier_spear: {
       id: "soldier_spear", name: "長槍犬兵", shortName: "長槍營",
       row: "mid", rowLabel: "中距刺殺", sprite: "soldier_spear",
-      cost: 50, pairCost: 50, color: "#d65a3a", dmgType: "phys",
+      cost: 32, singleCost: 32, pairCost: 50, color: "#d65a3a", dmgType: "phys",
       maxHp: 225, dmgRed: 0.18, thorns: 0,
       dmg: 40, range: 168, meleeReach: 145, rate: 1.02, crit: 0.18, pierce: 2, block: 1,
       moveSpeed: 178, idealDist: 105, retreatDist: 65,
@@ -596,7 +603,7 @@ window.TD_DATA = (function () {
     soldier_archer: {
       id: "soldier_archer", name: "弓弩犬兵", shortName: "弓弩營",
       row: "back", rowLabel: "遠距齊射", sprite: "soldier_archer",
-      cost: 50, pairCost: 50, color: "#3b92c9", dmgType: "phys",
+      cost: 32, singleCost: 32, pairCost: 50, color: "#3b92c9", dmgType: "phys",
       maxHp: 88, dmgRed: 0.02, thorns: 0,
       dmg: 45, range: 475, meleeReach: 450, rate: 0.96, crit: 0.25, multiShot: 1, block: 0,
       moveSpeed: 198, idealDist: 380, retreatDist: 255,

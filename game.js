@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v8.0";
+  const APP_VERSION = window.TD_APP_VERSION || "v8.1";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -1343,7 +1343,7 @@
     canvas.height = Math.round(cam.viewH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const topSafe = 54, botSafe = isB ? 196 : 74;
+    const topSafe = 54, botSafe = isB ? 236 : 74;
     const availH = Math.max(240, cam.viewH - topSafe - botSafe);
     // 🖥️📱 v7.8.3 精準裁邊全景框：直接鎖定有效核心戰區，裁掉多餘屋頂、左右竹牆與底部空石板地！
     const playW = isB ? 735 : 665;
@@ -1371,7 +1371,7 @@
     cam.scale = cam.baseScale * cam.zoom;
     const mw = MAP_W * cam.scale, mh = MAP_H * cam.scale;
     const isB = state.gameMode === "B";
-    const topSafe = 54, botSafe = isB ? 196 : 74;
+    const topSafe = 54, botSafe = isB ? 236 : 74;
     const availH = Math.max(240, cam.viewH - topSafe - botSafe);
     const centerY = isB ? 665 : 712;
     if (cam.zoom <= 1.02) {
@@ -1648,7 +1648,7 @@
     state.stageId = st.id;
     state.stage = st;
     state.activePads = state.gameMode === "B" ? [] : st.pads;
-    state.gold = st.startGold || ECON.startGold;
+    state.gold = state.gameMode === "B" ? 180 : (st.startGold || ECON.startGold);
     state.hp = ECON.startHp; state.maxHp = ECON.startHp;
     state.campHp = ECON.campMaxHp; state.campMaxHp = ECON.campMaxHp; state.campHitFlash = 0;
     state.arenaTime = 0; state.arenaStep = 0; state.arenaReinforceCd = 0;
@@ -1682,7 +1682,7 @@
     state.volleyOrderCd = 0; state.volleyOrderTimer = 0; state.volleyChargeTimer = 0; state.volleyWavesLeft = 0; state.volleyWaveTimer = 0;
     state.guardOrderCd = 0; state.guardOrderTimer = 0; state.shieldWallOn = false; state.enemyFrenzyTimer = 0;
     state.duel = null; state.duelBannerSig = "";
-    const _dbSt = document.getElementById("duelBanner"); if (_dbSt) _dbSt.classList.add("hidden"); state.rallyOrderCd = 0; state.rallyOrderTimer = 0; state.fireOilCd = 0; state.spawnPathCursor = 0; state.funnyRolledRun = false;
+    document.body.classList.remove("duelOpen"); const _dbSt = document.getElementById("duelBanner"); if (_dbSt) _dbSt.classList.add("hidden"); state.rallyOrderCd = 0; state.rallyOrderTimer = 0; state.fireOilCd = 0; state.spawnPathCursor = 0; state.funnyRolledRun = false;
     state.enemyTacticId = "three_way"; state.enemyTacticName = "三路齊攻";
     state.modeASlots = ECON.initModeASlots || 3;
     const initP = (st && Array.isArray(st.initPads) && st.initPads.length) ? [...st.initPads] : [0, 1, 4];
@@ -2004,16 +2004,20 @@
     return { mid, def: mDef, active: null, ready: ok, progressTxt: `💰${Math.min(450, state.goldEarnedB)}/450` };
   }
 
-  function summonMonarchSidelineB() {
+  function summonMonarchSidelineB(isAuto) {
     const st = getMonarchStatusB();
     if (st.active) {
-      if ((st.active.rage || 0) >= 100) castUltimate(st.active);
-      else openUnitDrawerB(st.active.id);
+      if (!isAuto) {
+        if ((st.active.rage || 0) >= 100) castUltimate(st.active);
+        else openUnitDrawerB(st.active.id);
+      }
       return;
     }
     if (!st.ready) {
-      const mc = MONARCH_COMMANDS[st.mid];
-      showToast(`👑 請駕【${st.def.name}】需：${mc ? mc.condLabel : ""}（目前 ${st.progressTxt}）`, "", true);
+      if (!isAuto) {
+        const mc = MONARCH_COMMANDS[st.mid];
+        showToast(`👑 【${st.def.name}】達成「${mc ? mc.condLabel : ""}」後會自動進場督戰（目前 ${st.progressTxt}）`, "", true);
+      }
       return;
     }
     const inst = createUnitInstance({ id: -1, x: MODE_B_FIELD.monarchX, y: MODE_B_FIELD.monarchY }, st.mid);
@@ -2028,6 +2032,7 @@
     inst.hp = inst.maxHp;
     playSfx("meat");
     addRing(inst.x, inst.y, 92, "#ffe066", 5);
+    if (isAuto) showToast(`👑 條件達成！【${st.def.name}】自動御駕親征場邊督戰！`, "cardDrop", true);
     updateHud();
     renderModeBBar();
   }
@@ -2194,13 +2199,13 @@
       showToast(`兵力已滿（${curSoldiers}/${maxS}），再召 1 位武將可多帶 2 兵！`, "", true);
       return;
     }
-    const cost = s.pairCost || s.cost;
+    const cost = s.singleCost || s.cost;
     if (state.gold < cost) {
-      showToast(`銅錢不足（出 2 兵需 💰${cost}，目前 💰${Math.floor(state.gold)}）`, "", true);
+      showToast(`銅錢不足（招 1 兵需 💰${cost}，目前 💰${Math.floor(state.gold)}）`, "", true);
       return;
     }
     state.gold -= cost;
-    const spawnCnt = Math.min(2, maxS - curSoldiers);
+    const spawnCnt = 1;
     state.soldiersRecruitedB += spawnCnt;
     for (let i = 0; i < spawnCnt; i++) {
       const pt = getOrganicSpawnPosB(s.row);
@@ -2222,8 +2227,13 @@
     if (!h || h.isSupport || state.phase === "over") return;
     const existing = state.towers.find(t => !t.isSoldier && t.heroId === heroId);
     if (existing) {
-      if ((existing.rage || 0) >= 100 && state.enemies.length > 0) castUltimate(existing);
-      else openUnitDrawerB(existing.id);
+      if ((existing.rage || 0) >= 100 && state.enemies.length > 0) {
+        castUltimate(existing);
+      } else {
+        const lvCost = existing.level < ECON.maxLevel ? ((ECON.heroLvCosts && ECON.heroLvCosts[existing.level]) || 120) : 0;
+        if (lvCost > 0 && state.gold >= lvCost) openHeroSkillModalB(existing);
+        else openUnitDrawerB(existing.id);
+      }
       return;
     }
     if (state.deadHeroesB.some(dh => dh.heroId === heroId)) {
@@ -3475,7 +3485,7 @@
       if (t.isSoldier) {
         if (!t.isEscort) t.tier = state.classTiers[t.heroId] || t.tier || 1;
         const td = u.tiers[Math.min(u.tiers.length - 1, t.tier - 1)] || u.tiers[0];
-        let hpAdd = (t.level - 1) * 0.08 + trHp + (hasRelic("r_medic") ? 0.30 : 0);
+        let hpAdd = (t.level - 1) * 0.08 + trHp + (hasRelic("r_medic") ? 0.30 : 0) + (state.gameMode === "B" ? 0.35 : 0);
         let dmgAdd = (t.level - 1) * 0.10 + trAtk;
         let rateAdd = (t.level - 1) * 0.025 + trSpd + (hasZhouyu9B ? 0.20 : 0);
         let rangeAdd = (t.level - 1) * 0.012;
@@ -3829,10 +3839,9 @@
       // v7.1 開局直接湧出 24 隻妖獸大軍，滿場割草零冷場！
       // v7.7 開場 14 隻先鋒分三路迎戰，讓前排重盾・中排長槍・後排弓手紮實廝殺，不再開場一秒蒸發！
       const openers = [
-        "rat","rat","rat","rat","rat",
-        "wolf","wolf","wolf","wolf",
-        "snake","snake","snake",
-        "boar","turtle"
+        "rat","rat","rat","rat",
+        "wolf","wolf",
+        "snake"
       ];
       state.enemyTacticId = "three_way"; state.enemyTacticName = "三路齊攻";
       openers.forEach((ot, idx) => spawnEnemy(ot, { tactic: "three_way", laneIdx: idx }));
@@ -3884,7 +3893,7 @@
     const isRival = !!RIVALS[type];
     const isTrashMob = (type === "rat" || type === "wolf" || type === "snake" || type === "cat" || type === "bat");
     const stepHpMul = 1 + (state.arenaStep || 0) * 0.24;
-    const modeScale = state.gameMode === "B" ? (isTrashMob ? (0.92 * stepHpMul) : (isRival || def.boss ? 1.05 : (0.98 * (1 + (state.arenaStep || 0) * 0.18)))) : (isTrashMob ? 1.38 : (isRival || def.boss ? 1.25 : 1.48));
+    const modeScale = state.gameMode === "B" ? (isTrashMob ? (1.35 * stepHpMul) : (isRival || def.boss ? 2.35 : (1.45 * (1 + (state.arenaStep || 0) * 0.22)))) : (isTrashMob ? 1.38 : (isRival || def.boss ? 1.25 : 1.48));
     const baseWavePow = state.waveIdx < 10
       ? Math.pow(1.22, state.waveIdx)
       : Math.pow(1.22, 9) * Math.pow(1.30, state.waveIdx - 9);
@@ -3935,7 +3944,7 @@
       type, isRival, isArenaBoss: !!opts.isArenaBoss, heldEquipId, bossAtkCount: 0, laneX, tacticRole, flankArcher: (tacticRole === 'backlineDiver') || ((type === 'wolf' || type === 'cat' || type === 'bat' || type === 'rival_lumeng' || type === 'rival_zhangliao') && Math.random() < 0.52),
       rivalAtkCd: 1.0, siegeTargetX, attackingCamp: false, atkCd: 0.6, x: sx, y: sy, wp: 1, pathIdx: (typeof chosenPathIdx === "number" ? chosenPathIdx : 0), laneOffX: state.gameMode === "A" ? ((Math.random() - 0.5) * 18) : 0, laneOffY: state.gameMode === "A" ? ((Math.random() - 0.5) * 12) : 0, facing: 1,
       hp: maxHp, maxHp, shield: maxShield, maxShield,
-      speed: def.speed * (state.gameMode === "B" ? 0.74 : 1.0) * endlessSpdMul,
+      speed: def.speed * (state.gameMode === "B" ? 0.62 : 1.0) * endlessSpdMul,
       armor: def.armor || 0, magRes: def.magRes || 0,
       armorBrokenTimer: 0, armorBreakVal: 0,
       magBrokenTimer: 0, magBreakVal: 0,
@@ -4283,6 +4292,7 @@
   function skipDuelChallenge() {
     state.duel = null;
     state.duelBannerSig = "";
+    document.body.classList.remove("duelOpen");
     const el = document.getElementById("duelBanner");
     if (el) el.classList.add("hidden");
   }
@@ -4324,13 +4334,14 @@
     const duel = state.duel;
     state.duel = null;
     state.duelBannerSig = "";
+    document.body.classList.remove("duelOpen");
     const el = document.getElementById("duelBanner");
     if (el) el.classList.add("hidden");
 
     const cx = duel ? duel.x : (enemy ? enemy.x : 400);
     const cy = duel ? duel.y : (enemy ? enemy.y : 600);
-    state.gold += 65;
-    state.goldEarnedB += 65;
+    state.gold += 40;
+    state.goldEarnedB += 40;
     state.might += 18;
     addRing(cx, cy, 260, "#ffe066", 5.5);
     playSfx("ult");
@@ -4344,8 +4355,8 @@
       oe.slowFactor = Math.max(oe.slowFactor || 0, 0.35);
       applyStun(oe, 1.2);
     }
-    addFloatText(cx, cy - 86, "🏆 單挑斬將！敵全軍崩潰 (+💰65 +18魂)", "#ffe066", 18, true);
-    showToast("🏆 【單挑大勝】敵軍全體士氣崩潰 7 秒（易傷+35%・緩速・暈眩）＋賞 💰65、18 戰魂！", "cardDrop", true);
+    addFloatText(cx, cy - 86, "🏆 單挑斬將！敵全軍崩潰 (+💰40 +18魂)", "#ffe066", 18, true);
+    showToast("🏆 【單挑大勝】敵軍全體士氣崩潰 7 秒（易傷+35%・緩速・暈眩）＋賞 💰40、18 戰魂！", "cardDrop", true);
     updateHud();
     renderModeBBar();
   }
@@ -4354,6 +4365,7 @@
     const duel = state.duel;
     state.duel = null;
     state.duelBannerSig = "";
+    document.body.classList.remove("duelOpen");
     const el = document.getElementById("duelBanner");
     if (el) el.classList.add("hidden");
 
@@ -4370,6 +4382,7 @@
     if (!el) return;
     const duel = state.duel;
     if (state.gameMode !== "B" || !duel || state.inTitle || state.phase !== "battle") {
+      document.body.classList.remove("duelOpen");
       if (!el.classList.contains("hidden")) el.classList.add("hidden");
       state.duelBannerSig = "";
       return;
@@ -4389,11 +4402,12 @@
       const sig = `P_${duel.enemyId}_${duel.heroId}_${sec}`;
       if (state.duelBannerSig === sig) return;
       state.duelBannerSig = sig;
+      document.body.classList.add("duelOpen");
       el.className = "duelBanner";
       el.innerHTML = `
         <div class="duelInfo">
           <div class="duelTitle">⚔️ ${eName} 陣前叫陣！</div>
-          <div class="duelSub">派【${hName}】單挑（勝賞 💰65＋敵全軍崩潰 · ${sec}s）</div>
+          <div class="duelSub">派【${hName}】單挑（勝賞 💰40＋敵全軍崩潰 · ${sec}s）</div>
         </div>
         <div class="duelBtns">
           <button id="btnDuelAccept" type="button" class="duelBtn accept">⚔️ 應戰單挑</button>
@@ -4415,6 +4429,7 @@
     if (state.duelBannerSig === sig) return;
     state.duelBannerSig = sig;
 
+    document.body.classList.add("duelOpen");
     el.className = "duelBanner activeDuel" + (duel.gankUnlocked ? " gankActive" : "");
     const statusSub = duel.gankUnlocked
       ? `🔥 兄弟已破圈合擊！集火斬殺 ${eName}`
@@ -4618,7 +4633,11 @@
         dmg *= (1 - Math.max(0, e.magRes * (1 - Math.min(0.90, mb))));
       }
       if (tower) { if (!e.hitByIds) e.hitByIds = new Set(); e.hitByIds.add(tower.isEscort ? tower.ownerHeroId : tower.id); }
-    e.hp -= dmg;
+      if (state.gameMode === "B" && ((getEnemyDef(e.type) || {}).boss || e.isRival || e.isArenaBoss)) {
+        const capPct = opts.isUlt ? 0.15 : 0.07;
+        dmg = Math.min(dmg, Math.max(45, e.maxHp * capPct));
+      }
+      e.hp -= dmg;
     }
 
     e.hitFlash = 0.08;
@@ -4970,7 +4989,7 @@
     }
 
     // 💰 銅錢入帳
-    if (state.gameMode === "B") goldReward = Math.max(2, Math.round(goldReward * 1.45));
+    if (state.gameMode === "B") goldReward = Math.max(1, Math.round(goldReward * 0.72));
     state.gold += goldReward;
     state.goldEarnedB += goldReward;
     if (state.gameMode === "A" || def.boss || e.isRival || state.enemies.length <= 16) addFloatText(e.x, e.y - 28, `+💰${goldReward}`, "#ffdf6e", 12.5, false);
@@ -5817,25 +5836,35 @@
       }
       if (state.comboPop > 0) state.comboPop = Math.max(0, state.comboPop - dt * 4.5);
 
+      // 👑 v8.1 主公達成條件自動御駕出場督戰！
+      const _monChk = getMonarchStatusB();
+      if (_monChk.ready && !_monChk.active) {
+        summonMonarchSidelineB(true);
+      } else if (_monChk.active && state.autoUlt && (_monChk.active.rage || 0) >= 100 && state.enemies.length > 0 && !_monChk.active.ultDash) {
+        castUltimate(_monChk.active);
+      }
+
       state.arenaMightTick += step;
-      if (state.arenaMightTick >= 2.6) {
-        state.arenaMightTick -= 2.6;
+      if (state.arenaMightTick >= 3.2) {
+        state.arenaMightTick -= 3.2;
         const prevS = getUnlockedHeroSlots();
         state.might += 1;
+        state.gold += 2;
+        state.goldEarnedB += 2;
         if (getUnlockedHeroSlots() > prevS && getUnlockedHeroSlots() <= ECON.maxCombatHeroesB) {
           showToast(`👑 戰魂達標！可召第 ${getUnlockedHeroSlots()} 位戰鬥犬將！`, "cardDrop", true);
         }
       }
 
-      // ⚔️ v7.7 模式 B 漸進式 5 階段廝殺節奏（前期兵團互砍 → 中期敵將逐一登場 → 165s 討伐主魔王決戰！）
-      const phaseCaps = [34, 48, 62, 76, 88];
-      const phaseIvs  = [3.2, 2.5, 2.1, 1.8, 1.55];
-      const phasePacks = [7, 9, 11, 13, 15];
+      // ⚔️ v8.1 模式 B 沉穩慢節奏 5 階段兵陣會戰（不秒殺・不瞬間淹沒・拉出單挑與戰法空間！）
+      const phaseCaps  = [20, 28, 36, 44, 52];
+      const phaseIvs   = [5.4, 4.6, 4.0, 3.5, 3.1];
+      const phasePacks = [4, 5, 6, 7, 8];
       const curStepIdx = Math.min(4, state.arenaStep || 0);
       const curCap = phaseCaps[curStepIdx];
       state.arenaReinforceCd -= step;
-      const minFloor = curStepIdx === 0 ? 10 : (14 + curStepIdx * 3);
-      if (state.enemies.length < minFloor && state.arenaReinforceCd > 0.65) state.arenaReinforceCd = 0.55;
+      const minFloor = 5 + curStepIdx * 2;
+      if (state.enemies.length < minFloor && state.arenaReinforceCd > 1.55) state.arenaReinforceCd = 1.45;
       if (state.arenaReinforceCd <= 0 && state.enemies.length < curCap) {
         state.arenaReinforceCd = phaseIvs[curStepIdx];
         const trashPool = ["rat", "rat", "rat", "rat", "wolf", "wolf", "wolf", "snake", "snake", "bat", "cat"];
@@ -5859,7 +5888,7 @@
         const oppRivals = Object.values(RIVALS).filter(r => r.faction !== state.faction && r.id !== "rival_lubu");
         const r1 = oppRivals[Math.floor(Math.random() * oppRivals.length)] || RIVALS.rival_lumeng;
         if (ART.ensureSprites) ART.ensureSprites([r1.sprite], false, 1);
-        spawnEnemy(r1.id, { hpMul: 0.62 });
+        spawnEnemy(r1.id, { hpMul: 1.15 });
         for (let i = 0; i < 10; i++) spawnEnemy(["rat", "rat", "wolf", "snake"][i % 4], { tactic: state.enemyTacticId, laneIdx: i });
         showToast(`⚔️ 【第2階段】敵先鋒大將 ${r1.name} 率軍壓境！`, "cardDrop", true);
       }
@@ -5869,7 +5898,7 @@
         const oppRivals = Object.values(RIVALS).filter(r => r.faction !== state.faction);
         const r2 = oppRivals[Math.floor(Math.random() * oppRivals.length)] || RIVALS.rival_zhangliao;
         if (ART.ensureSprites) ART.ensureSprites([r2.sprite], false, 1);
-        spawnEnemy(r2.id, { hpMul: 0.78 });
+        spawnEnemy(r2.id, { hpMul: 1.45 });
         for (let i = 0; i < 12; i++) spawnEnemy(["rat", "wolf", "cat", "snake", "bat"][i % 5], { tactic: state.enemyTacticId, laneIdx: i });
         showToast(`⚔️ 【第3階段】中軍名將 ${r2.name} 領大軍殺到！`, "cardDrop", true);
       }
@@ -5880,8 +5909,8 @@
         const r3 = oppRivals[Math.floor(Math.random() * oppRivals.length)] || RIVALS.rival_dianwei;
         const r4 = oppRivals[(Math.floor(Math.random() * oppRivals.length) + 1) % oppRivals.length] || RIVALS.rival_zhouyu;
         if (ART.ensureSprites) ART.ensureSprites([r3.sprite, r4.sprite], false, 1);
-        spawnEnemy(r3.id, { hpMul: 0.82 });
-        spawnEnemy(r4.id, { hpMul: 0.78 });
+        spawnEnemy(r3.id, { hpMul: 1.55 });
+        spawnEnemy(r4.id, { hpMul: 1.45 });
         for (let i = 0; i < 14; i++) spawnEnemy(["rat", "wolf", "cat", "bat", "boar", "snake"][i % 6], { tactic: state.enemyTacticId, laneIdx: i });
         showToast(`🔥 【第4階段】雙敵將圍攻壓陣！全力迎戰！`, "cardDrop", true);
       }
@@ -5898,7 +5927,7 @@
         const heldEq = isTreasure ? bossEquipPool[Math.floor(Math.random() * bossEquipPool.length)] : null;
         const bDef = getEnemyDef(mainType);
         if (ART.ensureSprites && bDef) ART.ensureSprites([bDef.sprite], false, 1);
-        spawnEnemy(mainType, { isArenaBoss: true, heldEquipId: heldEq, hpMul: 1.12 });
+        spawnEnemy(mainType, { isArenaBoss: true, heldEquipId: heldEq, hpMul: 2.10 });
         for (let i = 0; i < 20; i++) spawnEnemy(["rat", "rat", "wolf", "cat", "snake", "boar"][i % 6]);
       }
     }
@@ -6094,7 +6123,7 @@
 
         const modSpdMul = state.monarchModTimer > 0 ? Math.max(0.65, 1 + state.monarchModSpd) : 1.0;
         const spearChargeSpd = (state.chargeOrderTimer > 0 && isSpearSol) ? 1.85 : 1.0;
-        const moveSpd = (uDef.moveSpeed || 172) * spdBonusRelic * modSpdMul * spearChargeSpd;
+        const moveSpd = (uDef.moveSpeed || 172) * 0.86 * spdBonusRelic * modSpdMul * spearChargeSpd;
         let vx = 0, vy = 0;
 
         const friendlyShields = state.towers.filter(u => !u.isSidelineMonarch && !(u.respawnTimer > 0) && ((getUnitDef(u.heroId) || {}).row === "front"));
@@ -6548,9 +6577,10 @@
             }
             e.atkCd -= step * chituSpd * (isDuelBoss ? 1.25 : 1.0);
             if (e.atkCd <= 0) {
-              e.atkCd = (def.boss || e.isRival) ? 1.40 : 1.18;
+              e.atkCd = (def.boss || e.isRival) ? 1.72 : 1.48;
               const rawAtk = def.heroAtkDmg || def.atkDmg || 18;
-              const vsSoldierMul = (targetUnit.isSoldier && !def.boss && !e.isRival) ? (state.arenaStep <= 1 ? 0.68 : 0.85) : 1.0;
+              const stepDmgArr = [0.56, 0.72, 0.85, 0.96, 1.08];
+              const vsSoldierMul = (targetUnit.isSoldier && !def.boss && !e.isRival) ? (stepDmgArr[Math.min(4, state.arenaStep || 0)] || 0.85) : 1.0;
               const eDmg = Math.round(rawAtk * (1 + state.stage.index * 0.12) * vsSoldierMul);
               let actualVictim = targetUnit;
               if (isRangedEnemy && !isDuelBoss && state.shieldWallOn && ((getUnitDef(targetUnit.heroId) || {}).row !== "front")) {
@@ -6729,6 +6759,7 @@
           if (state.gameMode === "B" && state.chargeOrderTimer > 0 && t.isSoldier && t.heroId === "soldier_spear") effSpd *= 1.35;
           if (state.gameMode === "B" && state.shieldWallOn && t.isSoldier && t.heroId === "soldier_shield") effSpd *= 0.40;
           if (state.volleyOrderTimer > 0 && uDefAct.row === "back") effSpd *= 1.45;
+          if (state.gameMode === "B") effSpd *= 0.76;
           if (isUnitInActiveDuel(t)) effSpd *= 1.25;
           if (state.rallyOrderTimer > 0) effSpd *= 1.20;
           if ((t.monFireTimer || 0) > 0) effSpd *= 1.35;
@@ -7174,44 +7205,45 @@
       <span class="bArmyInfo" id="bArmyInfoTxt"></span>
       <button id="btnCallMonarchB" type="button" class="bMonarchBtn"></button>
     `;
-    document.getElementById("btnCallMonarchB").onclick = () => { unlockAudio(); summonMonarchSidelineB(); };
+    document.getElementById("btnCallMonarchB").onclick = () => { unlockAudio(); summonMonarchSidelineB(false); };
 
     const facCombatHeroes = getPlayableFactionHeroes(state.faction).filter(h => !h.isSupport);
     const colSpecs = [
-      { row: "front", sid: "soldier_shield", cls: "c-front" },
-      { row: "mid",   sid: "soldier_spear",  cls: "c-mid" },
-      { row: "back",  sid: "soldier_archer", cls: "c-back" }
+      { row: "front", sid: "soldier_shield", cls: "c-front", icon: "🛡️", short: "重盾" },
+      { row: "mid",   sid: "soldier_spear",  cls: "c-mid",   icon: "⚔️", short: "長槍" },
+      { row: "back",  sid: "soldier_archer", cls: "c-back",  icon: "🏹", short: "弓兵" }
     ];
 
-    colsWrap.innerHTML = colSpecs.map(col => {
-      const s = SOLDIERS[col.sid];
-      const rowHeroes = facCombatHeroes.filter(h => h.row === col.row);
-      const hCntCls = rowHeroes.length >= 3 ? "cnt3" : (rowHeroes.length === 1 ? "cnt1" : "");
-      return `
-        <div class="bColGroup ${col.cls}">
-          <div class="bColSoldierRow">
-            <button type="button" class="bTroopRecruit" id="bRec_${s.id}" data-rec-sid="${s.id}">
-              <img class="bTroopImg" id="bRecImg_${s.id}" src="${ART.getPortrait(getSoldierDisplaySprite(s.id), "hero", state.classTiers[s.id] || 1)}" alt="${s.shortName}">
-              <div class="bTroopMeta">
-                <div class="bTroopName" id="bRecName_${s.id}"></div>
-                <div class="bTroopSub" id="bRecSub_${s.id}"></div>
-              </div>
-            </button>
-            <button type="button" class="bTroopUpBtn" id="bUp_${s.id}" data-up-sid="${s.id}"></button>
-          </div>
-          <div class="bColHeroesRow ${hCntCls}">
-            ${rowHeroes.map(h => `
-              <button type="button" class="bHeroBtn" id="bHero_${h.id}" data-bhid="${h.id}">
-                <img class="bHeroThumb" id="bHeroImg_${h.id}" src="${ART.getPortrait(getHeroDisplaySprite(h.id), "hero", 2)}" alt="${h.name}">
-                <span class="bHeroLbl">${h.name}</span>
-                <span class="bHeroCost" id="bHeroSub_${h.id}"></span>
-                <span class="bHeroRage" id="bHeroRageWrap_${h.id}" style="display:none"><i id="bHeroRageBar_${h.id}" style="width:0%"></i></span>
+    colsWrap.className = "bCols3 bLayoutV81";
+    colsWrap.innerHTML = `
+      <div class="bTroopGrid3">
+        ${colSpecs.map(col => {
+          const s = SOLDIERS[col.sid];
+          return `
+            <div class="bTroopBigCard ${col.cls}">
+              <button type="button" class="bTroopRecruit" id="bRec_${s.id}" data-rec-sid="${s.id}">
+                <img class="bTroopImg" id="bRecImg_${s.id}" src="${ART.getPortrait(getSoldierDisplaySprite(s.id), "hero", state.classTiers[s.id] || 1)}" alt="${s.shortName}">
+                <div class="bTroopMeta">
+                  <div class="bTroopName"><span>${col.icon}${col.short}</span><span class="bTroopCntPill" id="bRecCnt_${s.id}">×0</span></div>
+                  <div class="bTroopSub" id="bRecSub_${s.id}"></div>
+                </div>
               </button>
-            `).join("")}
-          </div>
-        </div>
-      `;
-    }).join("");
+              <button type="button" class="bTroopUpBtn" id="bUp_${s.id}" data-up-sid="${s.id}"></button>
+            </div>
+          `;
+        }).join("")}
+      </div>
+      <div class="bHeroStrip">
+        ${facCombatHeroes.map(h => `
+          <button type="button" class="bHeroBtn" id="bHero_${h.id}" data-bhid="${h.id}">
+            <img class="bHeroThumb" id="bHeroImg_${h.id}" src="${ART.getPortrait(getHeroDisplaySprite(h.id), "hero", 2)}" alt="${h.name}">
+            <span class="bHeroLbl">${h.name}</span>
+            <span class="bHeroCost" id="bHeroSub_${h.id}"></span>
+            <span class="bHeroRage" id="bHeroRageWrap_${h.id}" style="display:none"><i id="bHeroRageBar_${h.id}" style="width:0%"></i></span>
+          </button>
+        `).join("")}
+      </div>
+    `;
 
     colsWrap.querySelectorAll("[data-rec-sid]").forEach(btn => {
       btn.onclick = () => { unlockAudio(); recruitSoldierB(btn.dataset.recSid); };
@@ -7244,18 +7276,16 @@
     const infoEl = document.getElementById("bArmyInfoTxt");
     if (infoEl) {
       const soulStr = (nxtTh && everHeroes < ECON.maxCombatHeroesB) ? ` · 魂${Math.floor(state.might)}/${nxtTh}` : "";
-      infoEl.textContent = `⚔️將 ${everHeroes}/${Math.min(ECON.maxCombatHeroesB, unlockedSlots)} · 🐕兵 ${totalSoldiers}/${maxS}${soulStr}`;
+      infoEl.textContent = `🐕兵 ${totalSoldiers}/${maxS} · ⚔️將 ${everHeroes}/${Math.min(ECON.maxCombatHeroesB, unlockedSlots)}${soulStr}`;
     }
     const bMon = document.getElementById("btnCallMonarchB");
     if (bMon) {
       const ms = getMonarchStatusB();
-      let mCls = "bMonarchBtn", mLbl = `👑${ms.def.name}(${ms.progressTxt})`;
+      let mCls = "bMonarchBtn", mLbl = `👑${ms.def.name} ${ms.progressTxt}自動進場`;
       if (ms.active) {
         const mr = Math.round(ms.active.rage || 0);
         if (mr >= 100) { mCls += " ultReady"; mLbl = `🔥${ms.def.name}開無雙!`; }
         else { mCls += " active"; mLbl = `👑${ms.def.name}督戰 ${mr}%`; }
-      } else if (ms.ready) {
-        mCls += " ready"; mLbl = `👑點我請${ms.def.name}!(免)`;
       }
       if (bMon.className !== mCls) bMon.className = mCls;
       if (bMon.textContent !== mLbl) bMon.textContent = mLbl;
@@ -7265,24 +7295,23 @@
       const lv = state.classTiers[s.id] || 1;
       const nextT = lv < s.tiers.length ? s.tiers[lv] : null;
       const aliveCnt = state.towers.filter(t => t.isSoldier && t.heroId === s.id).length;
-      const pCost = s.pairCost || s.cost;
-      const canBuy = state.gold >= pCost && totalSoldiers < maxS;
+      const sCost = s.singleCost || s.cost;
+      const canBuy = state.gold >= sCost && totalSoldiers < maxS;
       const canUp = !!(nextT && state.gold >= nextT.cost);
 
       const recBtn = document.getElementById("bRec_" + s.id);
       if (recBtn) { recBtn.disabled = !canBuy; recBtn.classList.toggle("canBuy", !!canBuy); }
-      const sShort = s.id === "soldier_shield" ? "盾" : (s.id === "soldier_spear" ? "槍" : "弓");
-      const nEl = document.getElementById("bRecName_" + s.id);
-      if (nEl) nEl.textContent = `${sShort}×2(${aliveCnt})`;
+      const cntEl = document.getElementById("bRecCnt_" + s.id);
+      if (cntEl) cntEl.textContent = `×${aliveCnt}`;
       const sEl = document.getElementById("bRecSub_" + s.id);
-      if (sEl) sEl.textContent = `💰${pCost}`;
+      if (sEl) sEl.textContent = totalSoldiers >= maxS ? "兵額已滿" : `+1兵 💰${sCost}`;
       const upBtn = document.getElementById("bUp_" + s.id);
       if (upBtn) {
         upBtn.disabled = !canUp;
         const upTxt = nextT ? `${nextT.tier}|${nextT.cost}` : "MAX";
         if (upBtn.dataset.lbl !== upTxt) {
           upBtn.dataset.lbl = upTxt;
-          upBtn.innerHTML = nextT ? `<span>⬆️${nextT.tier}階</span><span>💰${nextT.cost}</span>` : `<span>👑</span><span>滿階</span>`;
+          upBtn.innerHTML = nextT ? `<span>⬆️升${nextT.tier}階</span><span>💰${nextT.cost}</span>` : `<span>👑 滿階</span>`;
         }
       }
     }
@@ -7298,18 +7327,20 @@
 
       if (inst) {
         ragePct = Math.min(100, Math.round(inst.rage || 0));
+        const lvCost = inst.level < ECON.maxLevel ? ((ECON.heroLvCosts && ECON.heroLvCosts[inst.level]) || 120) : 0;
         if (ragePct >= 100) { cls += " ultReady"; subTxt = "🔥開大!"; }
+        else if (lvCost > 0 && state.gold >= lvCost) { cls += " deployed canUpSkill"; subTxt = `⬆️$${lvCost}`; }
         else { cls += " deployed"; subTxt = `Lv.${inst.level}`; }
       } else if (isDead) {
         cls += " deadB"; subTxt = "💀待救";
       } else if (everHeroes >= ECON.maxCombatHeroesB) {
         cls += " locked"; subTxt = "全出陣";
       } else if (canSummonMore) {
-        if (state.gold >= h.cost) { cls += " canSummon"; subTxt = `✨💰${h.cost}`; }
+        if (state.gold >= h.cost) { cls += " canSummon"; subTxt = `✨$${h.cost}`; }
         else { cls += " needGold"; subTxt = `💰${h.cost}`; }
       } else {
         cls += " locked";
-        subTxt = nxtTh ? `🔒差${Math.max(1, nxtTh - Math.floor(state.might))}魂` : "🔒鎖";
+        subTxt = nxtTh ? `🔒${Math.max(1, nxtTh - Math.floor(state.might))}魂` : "🔒鎖";
       }
 
       if (btn.className !== cls) btn.className = cls;
