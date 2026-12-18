@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v7.5";
+  const APP_VERSION = window.TD_APP_VERSION || "v7.5.1";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -74,6 +74,7 @@
   }
 
   function persistLordsLocal() {
+    if (isWipingAll) return;
     try {
       localStorage.setItem(LORDS_KEY, JSON.stringify(lordsMap));
       if (activeLordName) localStorage.setItem(ACTIVE_LORD_KEY, activeLordName);
@@ -93,6 +94,22 @@
   const DEV_PW = "888888";
   const DEV_CFG_KEY = "dogGuanyu_dev_cfg_v75";
   const WIPE_TS_KEY = "dogGuanyu_wipe_ts";
+  const WIPE_SELF_KEY = "dogGuanyu_wipe_self_ts";
+  let isWipingAll = false;
+  let lastCloudSyncTs = 0;
+
+  function hasAnyLocalPlayerData() {
+    try {
+      const rawLords = localStorage.getItem(LORDS_KEY);
+      const hasLords = Boolean(rawLords && rawLords !== "{}");
+      const rawLb = localStorage.getItem(LB_KEY);
+      const hasLb = Boolean(rawLb && rawLb !== "[]");
+      return Boolean(hasLords || localStorage.getItem(ACTIVE_LORD_KEY) || localStorage.getItem(OLD_CAMP_KEY) || hasLb);
+    } catch (e) {
+      return false;
+    }
+  }
+  const bootHadLocalData = hasAnyLocalPlayerData();
   let devCfg = { hpMul: 1.0, dropMul: 1.0, meritMul: 1.0, spawnMul: 1.0, forceUnlockAll: false };
   try {
     const _dc = JSON.parse(localStorage.getItem(DEV_CFG_KEY) || "null");
@@ -378,31 +395,62 @@
   leaderboard = dedupAndSortLb(leaderboard);
 
   function saveLeaderboard() {
+    if (isWipingAll) return;
     try { localStorage.setItem(LB_KEY, JSON.stringify(dedupAndSortLb(leaderboard))); } catch (e) {}
   }
 
-  async function syncCloudLeaderboard(forceRender) {
-    if (!CLOUD_LB_URL) return;
+  async function syncCloudLeaderboard(forceRender, isInitialSync) {
+    if (!CLOUD_LB_URL || isWipingAll) return;
+    lastCloudSyncTs = Date.now();
     cloudLbLoading = true;
     try {
-      const res = await fetch(CLOUD_LB_URL + "?meta=1&t=" + Date.now(), { method: "GET" });
+      const res = await fetch(CLOUD_LB_URL + "?meta=1&t=" + Date.now(), { method: "GET", cache: "no-store" });
       if (res.ok) {
         const payload = await res.json();
         const rows = Array.isArray(payload) ? payload : (payload && Array.isArray(payload.rows) ? payload.rows : null);
         const remoteWipeTs = (!Array.isArray(payload) && payload && Number(payload.wipeTs)) ? Number(payload.wipeTs) : 0;
         const localWipeTs = Number(localStorage.getItem(WIPE_TS_KEY) || 0);
-        if (remoteWipeTs > localWipeTs && localWipeTs > 0) {
-          // 開發者已執行全體重置：自動清空本機舊資料與排行榜，所有玩家同步重來！
-          localStorage.removeItem(LORDS_KEY);
-          localStorage.removeItem(ACTIVE_LORD_KEY);
-          localStorage.removeItem(LB_KEY);
-          localStorage.setItem(WIPE_TS_KEY, String(remoteWipeTs));
-          leaderboard = []; lordsMap = {}; activeLordName = "";
-          showToast("🧹 伺服器已重置，本機存檔與排行榜已同步清空！");
-          location.reload();
-          return;
+        const selfWipeTs = Number(localStorage.getItem(WIPE_SELF_KEY) || 0);
+
+        if (remoteWipeTs > localWipeTs) {
+          // 若是本裝置剛按下的清空（雲端執行時間可能比 clientTs 晚數秒），只同步時間戳不重複清空自己
+          const isOwnRecentWipe = selfWipeTs > 0
+            && remoteWipeTs >= selfWipeTs
+            && (remoteWipeTs - selfWipeTs) <= 120000
+            && Math.abs(Date.now() - selfWipeTs) <= 300000;
+
+          if (isOwnRecentWipe) {
+            localStorage.setItem(WIPE_TS_KEY, String(remoteWipeTs));
+            localStorage.removeItem(WIPE_SELF_KEY);
+          } else {
+            const shouldWipe = isInitialSync ? bootHadLocalData : hasAnyLocalPlayerData();
+            if (shouldWipe) {
+              if (isWipingAll) return;
+              isWipingAll = true;
+              try {
+                localStorage.removeItem(LORDS_KEY);
+                localStorage.removeItem(ACTIVE_LORD_KEY);
+                localStorage.removeItem(OLD_CAMP_KEY);
+                localStorage.removeItem(LB_KEY);
+                localStorage.removeItem("dogGuanyu_tutSeen_v61_A");
+                localStorage.removeItem("dogGuanyu_tutSeen_v61_B");
+                localStorage.removeItem(WIPE_SELF_KEY);
+                localStorage.setItem(WIPE_TS_KEY, String(remoteWipeTs));
+                sessionStorage.setItem("dg_wiped_notice", "1");
+              } catch (e) {}
+              leaderboard = []; lordsMap = {}; activeLordName = "";
+              location.reload();
+              return;
+            }
+            // 全新訪客（無舊資料）僅靜默記下最新重置戳記，不觸發重整
+            localStorage.setItem(WIPE_TS_KEY, String(remoteWipeTs));
+            localStorage.removeItem(WIPE_SELF_KEY);
+          }
+        } else if (selfWipeTs > 0 && (remoteWipeTs === localWipeTs || Math.abs(Date.now() - selfWipeTs) > 300000)) {
+          // 雲端時間戳已完全對齊或旗標逾期，清掉自我重置標記
+          localStorage.removeItem(WIPE_SELF_KEY);
         }
-        if (remoteWipeTs > localWipeTs) localStorage.setItem(WIPE_TS_KEY, String(remoteWipeTs));
+
         if (rows) {
           leaderboard = dedupAndSortLb(rows.length ? [...leaderboard, ...rows] : []);
           saveLeaderboard();
@@ -1202,7 +1250,7 @@
   }
 
   function autoSave(pushCloud) {
-    if (!activeLordName || !lordsMap[activeLordName]) return;
+    if (isWipingAll || !activeLordName || !lordsMap[activeLordName]) return;
     const snap = state.phase === "battle" && state.waveSnapshot ? state.waveSnapshot : (state.phase === "over" ? null : makeSerializableRun());
     lordsMap[activeLordName].run = snap;
     lordsMap[activeLordName].mode = state.gameMode;
@@ -7095,18 +7143,22 @@
       if (!confirm("⚠️ 確定要清除所有資料（包含全球排行榜，所有人都重頭來）嗎？")) return;
       if (!confirm("再次確認：這個動作無法復原！")) return;
       const nowTs = Date.now();
+      isWipingAll = true;
       try {
         if (CLOUD_LB_URL) {
           await fetch(CLOUD_LB_URL, {
             method: "POST",
             mode: "no-cors",
             headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify({ action: "wipe_all", pw: DEV_PW })
+            body: JSON.stringify({ action: "wipe_all", pw: DEV_PW, clientTs: nowTs })
           });
         }
       } catch (e) {}
-      localStorage.clear();
-      localStorage.setItem(WIPE_TS_KEY, String(nowTs));
+      try {
+        localStorage.clear();
+        localStorage.setItem(WIPE_TS_KEY, String(nowTs));
+        localStorage.setItem(WIPE_SELF_KEY, String(nowTs));
+      } catch (e) {}
       alert("✅ 已清空本機與送出雲端清空指令，即將重新載入！");
       location.reload();
     };
@@ -7422,7 +7474,13 @@
   window.addEventListener("resize", scheduleResize);
   window.addEventListener("orientationchange", scheduleResize);
   if (window.visualViewport) window.visualViewport.addEventListener("resize", scheduleResize);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) autoSave(true); });
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      autoSave(true);
+    } else if (!isWipingAll && Date.now() - lastCloudSyncTs > 30000) {
+      syncCloudLeaderboard(false, false);
+    }
+  });
 
   let artRedrawTimer = null;
   function onArtLoaded() {
@@ -7452,6 +7510,13 @@
   }
   updateTitleScreenUI();
   ART.preloadStageCore(state.stage, onArtLoaded, null, state.waveIdx, state.faction);
+  try {
+    if (sessionStorage.getItem("dg_wiped_notice") === "1") {
+      sessionStorage.removeItem("dg_wiped_notice");
+      setTimeout(() => showToast("🧹 伺服器已重置，本機存檔與排行榜已同步清空！", "", true), 250);
+    }
+  } catch (e) {}
+  syncCloudLeaderboard(false, true);
 
   let lastTs = performance.now();
   let hudTick = 0;

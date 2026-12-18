@@ -9,9 +9,9 @@
 <link rel="apple-touch-icon" href="guanyu.png">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1e241d">
-<meta name="app-version" content="v7.5">
-<title>犬國無雙 v7.5</title>
-<link rel="stylesheet" href="style.css?v=7.5">
+<meta name="app-version" content="v7.5.1">
+<title>犬國無雙 v7.5.1</title>
+<link rel="stylesheet" href="style.css?v=7.5.1">
 </head>
 <body>
 <div id="errBanner" role="alert"></div>
@@ -23,7 +23,7 @@
     <div class="titleVignette"></div>
     <div class="titleContent">
       <div class="titleTopPills singlePill">
-        <button id="titleUpdatePill" type="button" class="updPill latest">v7.5</button>
+        <button id="titleUpdatePill" type="button" class="updPill latest">v7.5.1</button>
       </div>
 
       <button id="btnTitleLord" class="lordBannerBtn" title="切換或改名主公">
@@ -74,7 +74,7 @@
         </div>
       </div>
 
-      <div class="titleFootNote">版本 v7.5</div>
+      <div class="titleFootNote">版本 v7.5.1</div>
     </div>
   </section>
 
@@ -135,7 +135,7 @@
         <button id="btnCheckUpdate" class="popRowBtn">🆕 檢查更新</button>
       </div>
       <button id="btnBackTitle" class="popRowBtn fullRowBtn">🏠 儲存並回主畫面</button>
-      <div class="menuVerFooter">版本 v7.5 · 犬國無雙</div>
+      <div class="menuVerFooter">版本 v7.5.1 · 犬國無雙</div>
     </div>
 
     <!-- 移動調度／指定衝陣提示條 -->
@@ -228,12 +228,12 @@
   </div>
 </div>
 
-<script src="data.js?v=7.5"></script>
-<script src="art.js?v=7.5"></script>
-<script src="game.js?v=7.5"></script>
+<script src="data.js?v=7.5.1"></script>
+<script src="art.js?v=7.5.1"></script>
+<script src="game.js?v=7.5.1"></script>
 <script>
 (function () {
-  const APP_VER = "v7.5";
+  const APP_VER = "v7.5.1";
   window.TD_APP_VERSION = APP_VER;
   let swReg = null;
   let reloading = false;
@@ -282,7 +282,7 @@
         return true;
       }
       if (!remoteVer) {
-        setUpdatePill("offline", `v7.5`);
+        setUpdatePill("offline", APP_VER);
         return false;
       }
       if (remoteVer !== APP_VER) {
@@ -292,10 +292,10 @@
           return true;
         }
       }
-      setUpdatePill("latest", `v7.5`);
+      setUpdatePill("latest", APP_VER);
       return false;
     } catch (e) {
-      setUpdatePill("offline", `v7.5`);
+      setUpdatePill("offline", APP_VER);
       return false;
     }
   };
