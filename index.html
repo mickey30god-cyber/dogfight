@@ -9,9 +9,9 @@
 <link rel="apple-touch-icon" href="guanyu.png">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1e241d">
-<meta name="app-version" content="v7.8.3">
-<title>犬國無雙 v7.8.3</title>
-<link rel="stylesheet" href="style.css?v=7.8.3">
+<meta name="app-version" content="v7.9">
+<title>犬國無雙 v7.9</title>
+<link rel="stylesheet" href="style.css?v=7.9">
 </head>
 <body>
 <div id="errBanner" role="alert"></div>
@@ -27,7 +27,7 @@
           <button id="btnTitleBgm" type="button" class="updPill audioQuickPill" title="開關背景音樂">🎵 音樂</button>
           <button id="btnTitleSfx" type="button" class="updPill audioQuickPill" title="開關遊戲音效">🔊 音效</button>
         </div>
-        <button id="titleUpdatePill" type="button" class="updPill latest">v7.8.3</button>
+        <button id="titleUpdatePill" type="button" class="updPill latest">v7.9</button>
       </div>
 
       <button id="btnTitleLord" class="lordBannerBtn" title="切換或改名主公">
@@ -78,7 +78,7 @@
         </div>
       </div>
 
-      <div class="titleFootNote">版本 v7.8.3</div>
+      <div class="titleFootNote">版本 v7.9</div>
     </div>
   </section>
 
@@ -109,6 +109,7 @@
 
     <!-- v7.4 四軌獨立通知頻道（互不遮擋・字大好讀！） -->
     <div id="bossAlert" class="bossAlert hidden"></div>
+    <div id="duelBanner" class="duelBanner hidden" aria-label="武將單挑與圍毆指揮列"></div>
     <div id="funnyBanner" class="funnyBanner hidden"></div>
     <div id="monarchSpeechBar" class="monarchSpeechBar hidden"></div>
     <div id="lootToastBox" class="lootToastBox hidden"></div>
@@ -140,7 +141,7 @@
         <button id="btnCheckUpdate" class="popRowBtn">🆕 檢查更新</button>
       </div>
       <button id="btnBackTitle" class="popRowBtn fullRowBtn">🏠 儲存並回主畫面</button>
-      <div class="menuVerFooter">版本 v7.8.3 · 犬國無雙</div>
+      <div class="menuVerFooter">版本 v7.9 · 犬國無雙</div>
     </div>
 
     <!-- 移動調度／指定衝陣提示條 -->
@@ -187,7 +188,7 @@
       </button>
     </div>
 
-    <!-- v7.8.3 模式 A 點位快捷操作＆升級 3 選 1 強化小卡（不擋戰場・免反覆開大選單！） -->
+    <!-- v7.9 模式 A 點位快捷操作＆升級 3 選 1 強化小卡（不擋戰場・免反覆開大選單！） -->
     <div id="padQuickCard" class="padQuickCard hidden" aria-label="武將快捷操作小卡"></div>
 
     <!-- 輕量 Toast -->
@@ -236,12 +237,12 @@
   </div>
 </div>
 
-<script src="data.js?v=7.8.3"></script>
-<script src="art.js?v=7.8.3"></script>
-<script src="game.js?v=7.8.3"></script>
+<script src="data.js?v=7.9"></script>
+<script src="art.js?v=7.9"></script>
+<script src="game.js?v=7.9"></script>
 <script>
 (function () {
-  const APP_VER = "v7.8.3";
+  const APP_VER = "v7.9";
   window.TD_APP_VERSION = APP_VER;
   let swReg = null;
   let reloading = false;

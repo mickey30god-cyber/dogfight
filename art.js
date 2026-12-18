@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.8.3 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v7.9 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -516,6 +516,132 @@ window.TD_ART = (function () {
   // =========================================================
   // 主繪製入口
   // =========================================================
+
+  // ⚔️🛡️🏹 v7.9 模式 B：鐵壁盾牆光柵、槍兵突陣流光、弓兵蓄力陣與「武將單挑黃金決鬥圈」
+  function drawDuelArenaAndTactics(ctx, state, time) {
+    if (state.gameMode !== "B") return;
+    const pulse = 0.5 + 0.5 * Math.sin(time * 5.2);
+
+    // 1. 鐵壁盾牆連線光幕（盾兵固守開啟時清楚標示防線！）
+    if (state.shieldWallOn) {
+      const shields = state.towers
+        .filter(u => u.isSoldier && u.heroId === "soldier_shield" && !(u.respawnTimer > 0))
+        .sort((a, b) => a.x - b.x);
+      if (shields.length > 0) {
+        ctx.save();
+        if (shields.length >= 2) {
+          ctx.beginPath();
+          shields.forEach((s, idx) => idx ? ctx.lineTo(s.x, s.y - 16) : ctx.moveTo(s.x, s.y - 16));
+          ctx.strokeStyle = `rgba(125, 242, 184, ${0.42 + pulse * 0.24})`;
+          ctx.lineWidth = 10;
+          ctx.lineCap = "round";
+          ctx.stroke();
+          ctx.strokeStyle = "#eafff4";
+          ctx.lineWidth = 2.6;
+          ctx.stroke();
+        }
+        for (const s of shields) {
+          drawGlow(ctx, s.x, s.y - 18, 46, "#6ef5b8", 0.34 + pulse * 0.14);
+          ctx.strokeStyle = "#9effd4";
+          ctx.lineWidth = 2.6;
+          ctx.beginPath();
+          ctx.arc(s.x, s.y - 18, 32, Math.PI * 1.12, Math.PI * 1.88);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    // 2. 槍兵突陣赤金突刺氣浪
+    if ((state.chargeOrderTimer || 0) > 0) {
+      ctx.save();
+      for (const s of state.towers) {
+        if (!s.isSoldier || s.heroId !== "soldier_spear" || s.respawnTimer > 0) continue;
+        drawGlow(ctx, s.x, s.y - 20, 42, "#ff6838", 0.38 + pulse * 0.16);
+        ctx.strokeStyle = "#ffe066";
+        ctx.lineWidth = 2.4;
+        ctx.beginPath();
+        ctx.moveTo(s.x - 16, s.y - 4);
+        ctx.lineTo(s.x, s.y - 38);
+        ctx.lineTo(s.x + 16, s.y - 4);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 3. 弓兵齊射站樁蓄力光環
+    if ((state.volleyChargeTimer || 0) > 0) {
+      ctx.save();
+      const prog = Math.max(0, Math.min(1, 1 - state.volleyChargeTimer / 0.75));
+      for (const s of state.towers) {
+        if (!s.isSoldier || s.heroId !== "soldier_archer" || s.respawnTimer > 0) continue;
+        drawGlow(ctx, s.x, s.y - 22, 34 + prog * 18, "#66e0ff", 0.42);
+        ctx.strokeStyle = "#aef6ff";
+        ctx.lineWidth = 2.8;
+        ctx.beginPath();
+        ctx.arc(s.x, s.y - 22, 36 - prog * 16, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // 4. ⚔️ 武將單挑黃金決鬥圈（1v1 / 兄弟破圈圍毆）
+    const duel = state.duel;
+    if (duel && duel.phase === "active") {
+      const r = duel.radius || 108;
+      const isGank = !!duel.gankUnlocked;
+      const isEnemyGank = !!duel.enemyGank;
+      const ringCol = isGank ? "#ffe066" : (isEnemyGank ? "#ff5252" : "#f6c95b");
+
+      ctx.save();
+      ctx.translate(duel.x, duel.y);
+
+      // 內圈水墨金紅光場
+      const g = ctx.createRadialGradient(0, 0, r * 0.15, 0, 0, r);
+      g.addColorStop(0, "rgba(255, 224, 102, 0.12)");
+      g.addColorStop(0.72, isEnemyGank ? "rgba(180, 26, 26, 0.22)" : "rgba(140, 28, 22, 0.18)");
+      g.addColorStop(1, "rgba(255, 200, 72, 0.34)");
+      ctx.fillStyle = g;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r, r * 0.76, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      // 外環旋轉金線
+      ctx.strokeStyle = ringCol;
+      ctx.lineWidth = 3.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r, r * 0.76, 0, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.strokeStyle = "rgba(255, 248, 210, 0.85)";
+      ctx.lineWidth = 2.0;
+      ctx.setLineDash([12, 10]);
+      ctx.lineDashOffset = -time * 42;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, r + 8, (r + 8) * 0.76, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 頂部決鬥狀態銘牌
+      const lbl = isGank ? "🔥 兄弟破圈圍毆！" : (isEnemyGank ? "⚠️ 敵軍破圈圍攻！" : "⚔️ 武將單挑 1v1");
+      const tw = lbl.length * 12 + 24;
+      const ly = -r * 0.76 - 14;
+      ctx.fillStyle = isGank ? "rgba(186, 88, 12, 0.94)" : "rgba(140, 24, 22, 0.94)";
+      roundRect(ctx, -tw / 2, ly - 12, tw, 24, 12);
+      ctx.fill();
+      ctx.strokeStyle = "#ffe680";
+      ctx.lineWidth = 1.8;
+      ctx.stroke();
+      ctx.fillStyle = "#fff8dc";
+      ctx.font = "900 12px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(lbl, 0, ly);
+
+      ctx.restore();
+    }
+  }
+
   function render(ctx, state, cam, viewW, viewH) {
     const time = state.time;
     const stage = state.stage;
@@ -569,6 +695,7 @@ window.TD_ART = (function () {
 
     // 4.5 英雄獨門場地法陣（張飛赤墨裂地火・諸葛八卦困龍陣）
     drawGroundZones(ctx, state, time);
+    drawDuelArenaAndTactics(ctx, state, time);
 
     // 4.8 三國龍架大戰鼓（擂鼓發動時於場邊震動敲響金波！）
     const drumSp = spriteCache["prop_drum"];
@@ -2188,6 +2315,32 @@ window.TD_ART = (function () {
         ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
         ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 4 * alpha;
         ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      } else if (fx.kind === "arrowRain") {
+        // 🏹 v7.9 弓兵齊射：三波蒼藍覆蓋箭雨落點光圈＋密集斜刺箭光！
+        const p = 1 - alpha;
+        const rad = fx.radius || 150;
+        drawGlow(ctx, fx.x, fx.y, rad * 0.95, "#66e0ff", alpha * 0.42);
+        ctx.save();
+        ctx.strokeStyle = `rgba(140, 238, 255, ${alpha * 0.85})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.ellipse(fx.x, fx.y, rad * (0.72 + p * 0.28), rad * 0.56 * (0.72 + p * 0.28), 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalCompositeOperation = "lighter";
+        for (let k = 0; k < 14; k++) {
+          const ang = (k / 14) * Math.PI * 2 + 0.35;
+          const dist = ((k * 37) % 85) / 100 * rad;
+          const ax = fx.x + Math.cos(ang) * dist;
+          const ay = fx.y + Math.sin(ang) * dist * 0.6;
+          const drop = Math.max(0, 1 - p * 1.45) * 140;
+          ctx.strokeStyle = k % 2 === 0 ? "#ffffff" : "#7ce8ff";
+          ctx.lineWidth = 2.4;
+          ctx.beginPath();
+          ctx.moveTo(ax - 14, ay - drop - 34);
+          ctx.lineTo(ax, ay - drop);
+          ctx.stroke();
+        }
         ctx.restore();
       } else if (fx.kind === "fireNova") {
         drawGlow(ctx, fx.x, fx.y, fx.radius * 1.15, "#ff5518", alpha * 0.72);

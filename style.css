@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.8.3 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v7.9 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -2527,4 +2527,100 @@ body:not(.modeB) .miniChip {
 }
 body:not(.modeB) .padQuickCard {
   bottom: calc(var(--sab) + 52px);
+}
+
+/* ---------- v7.9 模式 B：鐵壁盾牆切換高亮 ＋ 蓄力狀態 ＋ 武將單挑／圍毆橫幅 ---------- */
+.actBtn.guardBtn.wallOn {
+  background: linear-gradient(135deg, #1b6e52, #0d3d2c) !important;
+  border-color: #8effca !important;
+  box-shadow: 0 0 14px rgba(110, 255, 190, 0.55), inset 0 0 8px rgba(142, 255, 202, 0.25);
+}
+.actBtn.drum.tacticActive {
+  background: linear-gradient(135deg, #c9381e, #7a180c) !important;
+  border-color: #ffe066 !important;
+  box-shadow: 0 0 14px rgba(255, 110, 64, 0.58);
+}
+.actBtn.snack.tacticActive {
+  background: linear-gradient(135deg, #167294, #0c3d54) !important;
+  border-color: #8ceeff !important;
+  box-shadow: 0 0 14px rgba(102, 224, 255, 0.55);
+}
+
+.duelBanner {
+  position: absolute;
+  top: calc(var(--sat) + 46px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 26;
+  width: min(94%, 440px);
+  padding: 7px 11px;
+  border-radius: 14px;
+  background: linear-gradient(135deg, rgba(46, 16, 18, 0.94), rgba(22, 18, 16, 0.95));
+  border: 2px solid #f6c95b;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 14px rgba(246, 201, 91, 0.28);
+  color: #fff8e2;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  pointer-events: auto;
+  animation: toastIn 0.18s ease-out;
+}
+.duelBanner.hidden { display: none !important; }
+.duelBanner.activeDuel {
+  border-color: #ff6b52;
+  background: linear-gradient(135deg, rgba(58, 16, 20, 0.94), rgba(26, 20, 14, 0.95));
+}
+.duelBanner.gankActive {
+  border-color: #ffe066;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55), 0 0 18px rgba(255, 224, 102, 0.55);
+}
+.duelInfo {
+  flex: 1;
+  min-width: 0;
+}
+.duelTitle {
+  font-size: 13px;
+  font-weight: 900;
+  color: #ffe885;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.duelSub {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: #ffd6cc;
+  margin-top: 2px;
+  line-height: 1.25;
+}
+.duelBtns {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.duelBtn {
+  min-height: 32px;
+  padding: 4px 10px;
+  border-radius: 9px;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  border: 1.6px solid #ffe066;
+  color: #fffdf4;
+  white-space: nowrap;
+}
+.duelBtn.accept {
+  background: linear-gradient(135deg, #d4421f, #8f1d0d);
+}
+.duelBtn.gank {
+  background: linear-gradient(135deg, #e08e12, #9e4706);
+  border-color: #fff099;
+  box-shadow: 0 0 10px rgba(255, 224, 102, 0.55);
+}
+.duelBtn.skip {
+  background: rgba(255, 255, 255, 0.12);
+  border-color: rgba(255, 255, 255, 0.32);
+  color: #e2e8e4;
 }
