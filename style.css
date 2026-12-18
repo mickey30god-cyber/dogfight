@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v5.0 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v5.1 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -1739,3 +1739,63 @@ body.modeB .miniPopover.bottomPop {
 .barracksTab.active.f-shu { background: #227d58; color: #fff; border-color: #ffe066; }
 .barracksTab.active.f-wei { background: #2c62b0; color: #fff; border-color: #ffe066; }
 .barracksTab.active.f-wu  { background: #b8332a; color: #fff; border-color: #ffe066; }
+
+/* ---------- v5.1 神兵裝備 3 格・清兵/打王無雙選擇・鍛造 ---------- */
+.actionRow2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+.actionRow2 .primaryBtn { margin-top: 0; min-height: 36px; font-size: 12px; }
+.equipSection {
+  margin-top: 7px; padding: 7px 8px; border-radius: 11px;
+  background: linear-gradient(180deg, #faf4e3, #eee1c1); border: 1.6px solid #c9983a;
+}
+.equipHeader { display: flex; align-items: center; justify-content: space-between; font-size: 11px; font-weight: 900; color: #6e4406; margin-bottom: 5px; }
+.equipGrid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.equipSlotBtn {
+  padding: 5px 4px; border-radius: 9px; border: 1.6px dashed #bfa266;
+  background: rgba(255, 253, 245, 0.85); color: var(--ink); text-align: center; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 54px; transition: transform 0.1s;
+}
+.equipSlotBtn:active { transform: scale(0.95); }
+.equipSlotBtn.filled { border-style: solid; background: #fffdf6; }
+.equipSlotBtn.r-common { border-color: #3da881; background: #effbf5; }
+.equipSlotBtn.r-rare   { border-color: #3888db; background: #edf6ff; }
+.equipSlotBtn.r-epic   { border-color: #8f4be0; background: #f6eeff; }
+.equipSlotBtn.r-legend { border-color: #e6a825; background: #fff8df; box-shadow: 0 0 8px rgba(246,201,91,0.45); }
+.eqIco { font-size: 17px; line-height: 1.1; }
+.eqName { font-size: 10px; font-weight: 900; color: #1e241d; margin-top: 2px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.eqFx { font-size: 9px; font-weight: 800; color: #266b51; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+.eqEmptyLbl { font-size: 9.8px; font-weight: 800; color: #8c7a58; margin-top: 2px; }
+.ultModePair { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 6px; }
+.ultTypeBtn {
+  padding: 6px 7px; border-radius: 9px; border: 1.6px solid rgba(255, 224, 128, 0.38);
+  background: rgba(255, 255, 255, 0.08); color: #e6dfd0; text-align: left; cursor: pointer;
+}
+.ultTypeBtn:active { transform: scale(0.96); }
+.ultTypeBtn.active {
+  border-color: #ffe46b; background: linear-gradient(135deg, rgba(217, 114, 24, 0.42), rgba(162, 42, 24, 0.48));
+  color: #fffdf4; box-shadow: 0 0 10px rgba(255, 210, 82, 0.35);
+}
+.ultTypeBtn b { display: block; font-size: 11px; color: #ffe58a; }
+.ultTypeBtn span { display: block; font-size: 9.5px; color: #e8ece2; margin-top: 2px; line-height: 1.25; }
+.forgeBanner {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 8px 10px; margin-bottom: 9px; border-radius: 11px;
+  background: linear-gradient(135deg, #331e12, #1f130b); border: 1.8px solid #f6c95b; color: #fff6dc;
+}
+.forgeBanner b { display: block; font-size: 12.5px; color: #ffe480; }
+.forgeBanner span { display: block; font-size: 10.5px; color: #dfd6c2; margin-top: 2px; }
+.equipListCard { display: flex; align-items: center; gap: 8px; padding: 7px 9px; margin-bottom: 6px; border-radius: 11px; background: #fffdf6; border: 2px solid #bfa266; }
+.equipListCard.r-common { border-color: #3da881; background: #f2fcf7; }
+.equipListCard.r-rare   { border-color: #3888db; background: #f0f7ff; }
+.equipListCard.r-epic   { border-color: #8f4be0; background: #f8f2ff; }
+.equipListCard.r-legend { border-color: #e6a825; background: #fffbe6; }
+.eqListIco { width: 38px; height: 38px; border-radius: 9px; background: rgba(34, 46, 36, 0.08); display: flex; align-items: center; justify-content: center; font-size: 21px; flex-shrink: 0; }
+.eqListMeta { flex: 1; min-width: 0; }
+.eqListMeta b { display: block; font-size: 12.5px; color: var(--ink); }
+.eqListMeta .eqSub { display: block; font-size: 10.2px; font-weight: 800; color: #266b51; margin-top: 1.5px; }
+.eqListMeta .eqStat { display: block; font-size: 10px; font-weight: 700; color: #7a4b06; margin-top: 1.5px; }
+.eqActionBtn {
+  min-height: 32px; padding: 0 10px; border-radius: 8px; border: 1.5px solid #d4a13e;
+  background: linear-gradient(135deg, #277d5e, #1a543f); color: #fff; font-size: 11.5px; font-weight: 900; cursor: pointer; white-space: nowrap; flex-shrink: 0;
+}
+.eqActionBtn.unequip { background: linear-gradient(135deg, #b8332a, #851e18); border-color: #f3a69e; }
+.eqActionBtn:active { transform: scale(0.95); }

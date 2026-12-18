@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v5.0 — 三國犬軍團 × 雙模式割草 × 主公養角
+   犬關羽：墨影塔防 v5.1 — 神兵特技 × 無雙分流 × 慢節奏重擊 × 雙模式割草 × 主公養角
    ========================================================= */
 (function () {
   window.onerror = function (msg, url, line) {
@@ -13,16 +13,16 @@
   const DATA = window.TD_DATA;
   const ART = window.TD_ART;
   const {
-    MAP_W, MAP_H, ECON, EXP_TABLE, SPRITE_PATHS, FACTIONS, RELICS, SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES,
-    MODE_B_FIELD, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes
+    MAP_W, MAP_H, ECON, EXP_TABLE, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES,
+    MODE_B_FIELD, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, getEquipDef, getEquipStarMul
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v5.0";
+  const APP_VERSION = window.TD_APP_VERSION || "v5.1";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
-  const LB_KEY = "dogGuanyu_lb_v50";
-  const LB_SEASON_TAG = "v5.0";
+  const LB_KEY = "dogGuanyu_lb_v51";
+  const LB_SEASON_TAG = "v5.1";
   const CLOUD_LB_URL = "https://script.google.com/macros/s/AKfycbykMWWNVxH34YAAXMQRb_uc3TcvCT-2ufSDWRxqJ2MEsYakLtleC8Yi9YGVfIrQPxTi/exec";
 
   // =========================================================
@@ -69,6 +69,7 @@
     if (!l.heroMetaLv) l.heroMetaLv = Object.fromEntries(Object.keys(HEROES).map(k => [k, 1]));
     if (!l.stars) l.stars = {};
     if (typeof l.meat !== "number" || isNaN(l.meat)) l.meat = 0;
+    ensureLordEquipData(l);
     return l;
   }
 
@@ -91,6 +92,148 @@
 
   function getMetaUpgradeCost(curLv) {
     return Math.round(18 + (curLv - 1) * 14 + Math.pow(Math.max(0, curLv - 5), 1.35) * 4);
+  }
+
+  // =========================================================
+  // 🗡️ v5.1 神兵坐騎兵法裝備系統（小技能全面移入裝備特技！）
+  // =========================================================
+  const FORGE_MEAT_COST = 35;
+
+  function ensureLordEquipData(l) {
+    if (!l) return;
+    if (!l.equip || typeof l.equip !== "object") l.equip = {};
+    if (!Array.isArray(l.bag)) l.bag = [];
+    if (l.bag.length === 0) {
+      l.bag = [
+        { id: "eq_w_shred", star: 1 },
+        { id: "eq_m_warhorse", star: 1 },
+        { id: "eq_b_jinfan", star: 1 }
+      ];
+    }
+  }
+
+  function getHeroEquipSlot(heroId, slotId) {
+    const l = getActiveLord();
+    ensureLordEquipData(l);
+    const rec = l.equip[heroId];
+    if (!rec || !rec[slotId]) return null;
+    const eqId = rec[slotId];
+    const def = getEquipDef(eqId);
+    const bagIt = l.bag.find(x => x.id === eqId);
+    if (!def || !bagIt) return null;
+    return { def, star: bagIt.star || 1 };
+  }
+
+  function getHeroEquipList(heroId) {
+    const out = [];
+    for (const sl of EQUIP_SLOTS) {
+      const it = getHeroEquipSlot(heroId, sl.id);
+      if (it) out.push(it);
+    }
+    return out;
+  }
+
+  function hasEquipFx(unit, fxId) {
+    if (!unit || unit.isSoldier) return false;
+    if (unit.equipFxSet) return unit.equipFxSet.has(fxId);
+    return getHeroEquipList(unit.heroId).some(it => it.def.fx === fxId);
+  }
+
+  function findEquipOwner(eqId) {
+    const l = getActiveLord();
+    ensureLordEquipData(l);
+    for (const hid of Object.keys(l.equip)) {
+      const rec = l.equip[hid];
+      if (!rec) continue;
+      if (rec.weapon === eqId || rec.mount === eqId || rec.book === eqId) return hid;
+    }
+    return null;
+  }
+
+  function equipItemToHero(heroId, eqId) {
+    if (!activeLordName || !lordsMap[activeLordName]) return false;
+    const l = lordsMap[activeLordName];
+    ensureLordEquipData(l);
+    const def = getEquipDef(eqId);
+    if (!def || !l.bag.some(x => x.id === eqId)) return false;
+    const prevOwner = findEquipOwner(eqId);
+    if (prevOwner && prevOwner !== heroId && l.equip[prevOwner]) l.equip[prevOwner][def.slot] = null;
+    if (!l.equip[heroId]) l.equip[heroId] = { weapon: null, mount: null, book: null };
+    l.equip[heroId][def.slot] = eqId;
+    persistLordsLocal();
+    recalcBondsAndStats();
+    playSfx("build");
+    return true;
+  }
+
+  function unequipHeroSlot(heroId, slotId) {
+    if (!activeLordName || !lordsMap[activeLordName]) return;
+    const l = lordsMap[activeLordName];
+    ensureLordEquipData(l);
+    if (l.equip[heroId]) l.equip[heroId][slotId] = null;
+    persistLordsLocal();
+    recalcBondsAndStats();
+    playSfx("coin");
+  }
+
+  function grantEquipItem(eqId) {
+    const def = getEquipDef(eqId);
+    if (!def || !activeLordName || !lordsMap[activeLordName]) return null;
+    const l = lordsMap[activeLordName];
+    ensureLordEquipData(l);
+    const ex = l.bag.find(x => x.id === eqId);
+    if (ex) {
+      if ((ex.star || 1) < 5) {
+        ex.star = (ex.star || 1) + 1;
+        persistLordsLocal();
+        recalcBondsAndStats();
+        return { def, star: ex.star, isNew: false, maxedMeat: 0 };
+      } else {
+        l.meat = Math.floor((l.meat || 0) + 25);
+        persistLordsLocal();
+        return { def, star: 5, isNew: false, maxedMeat: 25 };
+      }
+    } else {
+      l.bag.push({ id: eqId, star: 1 });
+      persistLordsLocal();
+      return { def, star: 1, isNew: true, maxedMeat: 0 };
+    }
+  }
+
+  function rollRandomEquip(tier, preferredIds) {
+    if (preferredIds && preferredIds.length && Math.random() < 0.65) {
+      return preferredIds[Math.floor(Math.random() * preferredIds.length)];
+    }
+    const all = Object.values(EQUIPMENTS);
+    const r = Math.random();
+    let rarity = "rare";
+    if (tier === "legend") rarity = r < 0.55 ? "legend" : "epic";
+    else if (tier === "boss") rarity = r < 0.30 ? "legend" : (r < 0.78 ? "epic" : "rare");
+    else if (tier === "forge") rarity = r < 0.22 ? "legend" : (r < 0.66 ? "epic" : "rare");
+    else rarity = r < 0.08 ? "epic" : (r < 0.45 ? "rare" : "common");
+    const pool = all.filter(x => x.rarity === rarity);
+    const chosen = (pool.length ? pool : all)[Math.floor(Math.random() * (pool.length ? pool.length : all.length))];
+    return chosen.id;
+  }
+
+  function formatEquipStats(def, star) {
+    const m = getEquipStarMul(star);
+    const st = def.stats || {};
+    const parts = [];
+    if (st.dmgPct) parts.push(`攻+${Math.round(st.dmgPct * m * 100)}%`);
+    if (st.ratePct) parts.push(`速+${Math.round(st.ratePct * m * 100)}%`);
+    if (st.rangePct) parts.push(`程+${Math.round(st.rangePct * m * 100)}%`);
+    if (st.crit) parts.push(`暴+${Math.round(st.crit * m * 100)}%`);
+    if (st.critMult) parts.push(`暴傷+${Math.round(st.critMult * m * 100)}%`);
+    if (st.hpPct) parts.push(`血+${Math.round(st.hpPct * m * 100)}%`);
+    if (st.dmgRed) parts.push(`減傷+${Math.round(st.dmgRed * m * 100)}%`);
+    if (st.healPct) parts.push(`奶盾+${Math.round(st.healPct * m * 100)}%`);
+    if (st.ragePct) parts.push(`充怒+${Math.round(st.ragePct * m * 100)}%`);
+    return parts.join(" · ");
+  }
+
+  function getRarityLabel(r) {
+    return r === "legend" ? "🟡傳說" : r === "epic" ? "🟣史詩" : r === "rare" ? "🔵稀有" : "🟢精良";
   }
 
   // =========================================================
@@ -350,7 +493,7 @@
     previewHeroId: "soldier_shield",
     movingTowerId: null,
     aimingUltTowerId: null, // 手動指定位置衝陣無雙
-    autoUltMode: "boss",    // "boss" | "auto" | "off"
+    autoUltMode: "auto",    // "auto" | "off"
     showCutIn: true,
     autoWave: false,
     autoWaveTimer: 0,
@@ -888,7 +1031,7 @@
       lockedEnemyId: null, kiteTimer: 0, kiteCd: 0, kiteDirX: 0, kiteDirY: 1,
       exp: restore ? (restore.exp || 0) : 0,
       skills: restore && restore.skills ? { ...restore.skills } : { 3: null, 6: null, 9: null },
-      ultChoice: restore ? (restore.ultChoice || null) : null,
+      ultChoice: restore ? (restore.ultChoice || "A") : "A",
       hasPendingSkill: false,
       rage: restore ? (restore.rage || 0) : 0,
       ultDash: null,
@@ -1042,7 +1185,7 @@
     unit.hp -= dmg;
 
     if (attacker && !attacker.dead) {
-      if (unit.heroId === "dianwei" && hasSkill(unit, 6, "B") && attacker.isRival) {
+      if (hasEquipFx(unit, "rival_counter") && attacker.isRival) {
         damageEnemy(attacker, unit.effDmg * 3.0, "true", unit, true, { silent: true, noCombo: true });
         addFloatText(attacker.x, attacker.y - 68, "⚔️死士反劈!", "#ff7a7a", 13.5, true);
       } else if ((unit.effThorns || 0) > 0) {
@@ -1079,12 +1222,10 @@
   function performMonarchSupport(t) {
     const def = HEROES[t.heroId];
     if (!def || !def.isSupport) return;
-    const isGlobal = hasSkill(t, 9, "A");
+    const isGlobal = hasEquipFx(t, "global_aura");
     const r = isGlobal ? 2400 : (t.effAuraRange || t.effRange);
-    const maxTargets = ((t.heroId === "liubei" && hasSkill(t, 3, "A")) || (t.heroId === "sunquan" && hasSkill(t, 3, "B"))) ? 2 : 1;
-    const fastRevive = (t.heroId === "liubei" && hasSkill(t, 6, "B"))
-      || (t.heroId === "caocao" && hasSkill(t, 3, "B"))
-      || (t.heroId === "sunquan" && hasSkill(t, 6, "B"));
+    const maxTargets = hasEquipFx(t, "monarch_double") ? 2 : 1;
+    const fastRevive = hasEquipFx(t, "monarch_double");
     const reviveCut = fastRevive ? 4.4 : 2.6;
 
     const allies = state.towers.filter(a => a.id !== t.id && !(a.respawnTimer > 0) && (isGlobal || Math.hypot(a.x - t.x, a.y - t.y) <= r));
@@ -1289,12 +1430,8 @@
     }
   }
 
-  function hasSkill(t, lv, choice) { return !!(t && !t.isSoldier && t.skills && t.skills[lv] === choice); }
-  function getNextPendingSkillLv(t) {
-    if (!t || t.isSoldier) return null;
-    for (const lv of [3, 6, 9]) if (t.level >= lv && (!t.skills || !t.skills[lv])) return lv;
-    return null;
-  }
+  function hasSkill() { return false; }
+  function getNextPendingSkillLv() { return null; }
   function hasRelic(id) { return state.relics.includes(id); }
   function getWaveDef(idx) { return idx < state.stage.waves.length ? state.stage.waves[idx] : makeEndlessWave(idx); }
 
@@ -1316,9 +1453,9 @@
     const alive = state.enemies.filter(e => !e.dead && e.spawnInvuln <= 0);
     if (!alive.length) return { x: t.x, y: t.y };
 
-    const isBossUlt = (t.heroId === "lubu" && ch === "A") || (t.heroId !== "lubu" && t.heroId !== "liubei" && ch === "B");
+    const isBossUlt = (ch === "B");
     if (isBossUlt) {
-      const bosses = alive.filter(e => (getEnemyDef(e.type) || {}).boss);
+      const bosses = alive.filter(e => (getEnemyDef(e.type) || {}).boss || e.isRival);
       const pool = bosses.length ? bosses : alive;
       const best = [...pool].sort((a, b) => (b.hp + b.shield) - (a.hp + a.shield))[0];
       return { x: best.x, y: best.y };
@@ -1916,11 +2053,10 @@
     for (const t of towers) {
       const dM = HEROES[t.heroId];
       if (!t.isSoldier && dM && dM.isSupport) {
-        if (hasSkill(t, 9, "A")) t.effAuraRange = 2200;
-        else {
-          const brMult = (t.heroId === "liubei" && hasSkill(t, 3, "A")) ? 1.18 : 1.0;
-          t.effAuraRange = dM.range * brMult * (1 + (t.level - 1) * 0.015);
-        }
+        const eqListM = getHeroEquipList(t.heroId);
+        t.equipFxSet = new Set(eqListM.map(x => x.def.fx));
+        if (t.equipFxSet.has("global_aura")) t.effAuraRange = 2200;
+        else t.effAuraRange = dM.range * (1 + (t.level - 1) * 0.015);
       }
     }
 
@@ -2045,7 +2181,7 @@
           buffs.push({ cls: "jade", text: `👑${HEROES[rowHeroes[0].heroId].name}統帥` });
         }
         for (const m of activeMonarchs) {
-          if (hasSkill(m, 9, "A") || Math.hypot(m.x - t.x, m.y - t.y) <= m.effAuraRange) { dmgAdd += 0.25; rateAdd += 0.18; break; }
+          if (hasEquipFx(m, "global_aura") || Math.hypot(m.x - t.x, m.y - t.y) <= m.effAuraRange) { dmgAdd += 0.25; rateAdd += 0.18; break; }
         }
 
         const oldMax = t.maxHp || u.maxHp || 200;
@@ -2057,7 +2193,7 @@
         t.effThorns = (u.thorns || 0) + (t.heroId === "soldier_shield" && t.tier >= 5 ? 0.16 : 0);
         t.buffs = buffs;
         t.effDmg = u.dmg * td.dmgMul * (1 + dmgAdd);
-        t.effRate = Math.min(5.2, u.rate * td.rateMul * Math.min(2.5, 1 + rateAdd));
+        t.effRate = Math.min(3.2, u.rate * td.rateMul * Math.min(2.1, 1 + rateAdd));
         t.effRange = Math.min(390, u.range * td.rangeMul * Math.min(1.50, 1 + rangeAdd));
         t.effCrit = Math.min(0.70, crit);
         t.effCritMult = critMult;
@@ -2076,7 +2212,7 @@
 
       const metaLv = getHeroMetaLv(t.heroId);
       let dmgAdd = (metaLv - 1) * 0.08 + (t.level - 1) * 0.14 + (t.level >= 8 ? 0.18 : 0) + (t.level >= 10 ? 0.26 : 0) + trAtk;
-      let rateAdd = (metaLv - 1) * 0.015 + (t.level - 1) * 0.032 + (t.level >= 8 ? 0.08 : 0) + trSpd + (hasZhouyu9B ? 0.20 : 0);
+      let rateAdd = (metaLv - 1) * 0.012 + (t.level - 1) * 0.020 + (t.level >= 8 ? 0.05 : 0) + trSpd;
       let rangeAdd = (t.level - 1) * 0.015;
       let crit = (u.crit || 0) + (t.level - 1) * 0.01 + (metaLv - 1) * 0.005 + trCrit + (hasRelic("r_crit") ? 0.12 : 0);
       let critMult = 1.88 + (t.level >= 10 ? 0.30 : 0) + trCritM + (hasRelic("r_crit") ? 0.35 : 0);
@@ -2094,6 +2230,32 @@
 
       if (metaLv > 1) buffs.push({ cls: "purple", text: `🍖養將Lv.${metaLv}` });
       if (t.level >= 10) buffs.push({ cls: "red", text: "✨無雙滿級" });
+
+      const eqItems = getHeroEquipList(t.heroId);
+      t.equipFxSet = new Set();
+      let eqHealAdd = 0, eqShieldAdd = 0;
+      for (const item of eqItems) {
+        const sm = getEquipStarMul(item.star);
+        const st = item.def.stats || {};
+        if (st.dmgPct) dmgAdd += st.dmgPct * sm;
+        if (st.ratePct) rateAdd += st.ratePct * sm;
+        if (st.rangePct) rangeAdd += st.rangePct * sm;
+        if (st.crit) crit += st.crit * sm;
+        if (st.critMult) critMult += st.critMult * sm;
+        if (st.hpPct) hpAdd += st.hpPct * sm;
+        if (st.dmgRed) dmgRed = Math.min(0.78, dmgRed + st.dmgRed * sm);
+        if (st.healPct) { eqHealAdd += st.healPct * sm; eqShieldAdd += st.healPct * sm; }
+        if (st.ragePct) rageGainMult += st.ragePct * sm;
+        if (item.def.fx) {
+          t.equipFxSet.add(item.def.fx);
+          buffs.push({ cls: item.def.rarity === "legend" ? "" : "blue", text: `${item.def.icon}${item.def.fxName}` });
+        }
+      }
+      if (t.equipFxSet.has("starfall") || t.equipFxSet.has("bagua_zone")) canSee = true;
+      if (t.equipFxSet.has("execute_22")) execPct = Math.max(execPct, 0.22);
+      if (t.equipFxSet.has("shield_shred")) shieldBonusMult += 1.10;
+      if (t.equipFxSet.has("armor_pen_air")) armorPen = Math.min(0.85, armorPen + 0.48);
+      if (t.equipFxSet.has("rival_counter")) eqShieldAdd += 0.35;
 
       if (t.heroId === "guanyu") {
         if (hasSkill(t, 3, "B")) { armorBreak = Math.min(0.85, armorBreak + 0.15); magBreak = Math.min(0.55, magBreak + 0.15); }
@@ -2141,7 +2303,7 @@
 
       for (const m of activeMonarchs) {
         if (m.id === t.id) continue;
-        const inAura = hasSkill(m, 9, "A") || Math.hypot(m.x - t.x, m.y - t.y) <= m.effAuraRange;
+        const inAura = hasEquipFx(m, "global_aura") || Math.hypot(m.x - t.x, m.y - t.y) <= m.effAuraRange;
         if (!inAura) continue;
         if (m.heroId === "liubei") {
           const av = hasSkill(m, 9, "A") ? 0.48 : (hasSkill(m, 3, "A") ? 0.40 : 0.24);
@@ -2194,8 +2356,8 @@
       if (t.twinStratBonus) { canSee = true; buffs.push({ cls: "purple", text: "❄️魏武雙謀" }); }
       if (state.wuSailArcherActive && (t.heroId === "ganning" || t.heroId === "taishici")) { rateAdd += 0.25; shieldBonusMult += 0.45; buffs.push({ cls: "red", text: "⚓錦帆神射" }); }
 
-      let healMul = 1 + (metaLv - 1) * 0.08 + (t.level - 1) * 0.14 + (hasRelic("r_medic") ? 0.45 : 0);
-      let shMul = healMul;
+      let healMul = 1 + (metaLv - 1) * 0.08 + (t.level - 1) * 0.14 + eqHealAdd + (hasRelic("r_medic") ? 0.45 : 0);
+      let shMul = 1 + (metaLv - 1) * 0.08 + (t.level - 1) * 0.14 + eqShieldAdd + (hasRelic("r_medic") ? 0.45 : 0);
       if (t.heroId === "liubei" && hasSkill(t, 6, "B")) { healMul += 0.60; shMul += 0.60; }
       if (t.heroId === "caocao" && hasSkill(t, 3, "B")) shMul += 0.75;
       if (t.heroId === "sunquan" && hasSkill(t, 3, "B")) { healMul += 0.60; shMul += 0.60; }
@@ -2212,7 +2374,7 @@
       t.effDmg = u.isSupport ? 0 : u.dmg * (1 + dmgAdd);
       t.effHeal = u.isSupport ? Math.round((u.healAmt || 150) * healMul) : 0;
       t.effShield = u.isSupport ? Math.round((u.shieldAmt || 150) * shMul) : 0;
-      t.effRate = Math.min(5.5, u.rate * Math.min(2.65, 1 + rateAdd));
+      t.effRate = Math.min(3.4, u.rate * Math.min(2.25, 1 + rateAdd));
       t.effRange = Math.min(430, u.range * Math.min(1.45, 1 + rangeAdd));
       t.effCrit = Math.min(0.82, crit);
       t.effCritMult = critMult;
@@ -2264,7 +2426,7 @@
     if (!state.leakedThisWave) { state.streak++; perfect = ECON.perfectBonusBase + state.waveIdx * 2; }
     else state.streak = 0;
     let liubeiBonus = 0;
-    for (const t of state.towers) { if (t.isSoldier) continue; if (t.heroId === "liubei" && hasSkill(t, 3, "B")) liubeiBonus += 55; if (t.heroId === "caocao" && hasSkill(t, 6, "B")) liubeiBonus += 60; if (t.heroId === "sunquan" && hasSkill(t, 3, "A")) liubeiBonus += 65; }
+    for (const t of state.towers) { if (t.isSoldier) continue; if (hasEquipFx(t, "kill_gold")) liubeiBonus += 35; }
     const total = gain + perfect + liubeiBonus;
     const waveMeat = Math.round((3 + Math.min(18, state.waveIdx * 1.4)) * (hasRelic("r_meat") ? 1.5 : 1.0));
     addLordMeat(waveMeat);
@@ -2331,8 +2493,8 @@
     const isRival = !!RIVALS[type];
     const modeScale = state.gameMode === "B" ? 0.92 : 1.0;
     const baseWavePow = state.waveIdx < 10
-      ? Math.pow(1.26, state.waveIdx)
-      : Math.pow(1.26, 9) * Math.pow(1.34, state.waveIdx - 9);
+      ? Math.pow(1.22, state.waveIdx)
+      : Math.pow(1.22, 9) * Math.pow(1.30, state.waveIdx - 9);
     const waveScale = (isRival ? Math.pow(1.18, Math.max(0, state.waveIdx - 2)) : baseWavePow) * (state.stage.hpScale || 1.0) * modeScale;
     const endlessSpdMul = state.waveIdx >= 10 ? Math.min(1.45, 1 + (state.waveIdx - 9) * 0.03) : 1.0;
     const maxHp = Math.round(def.hp * waveScale);
@@ -2364,7 +2526,7 @@
       vulnTimer: 0, vulnMult: 1, bleedTimer: 0, bleedDps: 0,
       burnTimer: 0, burnDps: 0, burnSource: null, burnTick: 0,
       curseTimer: 0, curseDps: 0, curseSource: null, curseTick: 0,
-      spawnInvuln: 0.90,
+      spawnInvuln: 1.15,
       blockedById: null,
       hitFlash: 0, onSlip: false, enraged: false, hasteTimer: 0,
       progress: 0, dead: false
@@ -2475,7 +2637,7 @@
       if (e.stunTimer > 0) debuffs++; if (e.antiHealTimer > 0) debuffs++; if (e.vulnTimer > 0) debuffs++; if (e.bleedTimer > 0) debuffs++;
       if (debuffs > 0) dmg *= (1 + Math.min(4, debuffs) * 0.12);
     }
-    if (tower && tower.heroId === "xuchu" && hasSkill(tower, 6, "B") && e.stunTimer > 0) dmg *= 2.0;
+    if (tower && hasEquipFx(tower, "debuff_amp") && (e.slowTimer > 0 || e.armorBrokenTimer > 0 || e.stunTimer > 0 || e.burnTimer > 0 || e.curseTimer > 0 || e.vulnTimer > 0 || e.bleedTimer > 0)) dmg *= 1.42;
     if (tower && tower.heroId === "dianwei" && hasSkill(tower, 9, "B") && e.bleedTimer > 0) dmg *= 1.65;
     if (tower && tower.heroId === "xiahoudun") {
       if (hasSkill(tower, 3, "A") && (e.armorBrokenTimer > 0 || e.slowTimer > 0 || e.bleedTimer > 0)) dmg *= 1.40;
@@ -2511,7 +2673,7 @@
         addRing(e.x, e.y - 32, 58, "#7be0ff", 4.5);
         addFloatText(e.x, e.y - 68, "💥 碎盾!", "#7be0ff", 16, true);
         if (overflow > 0) e.hp -= overflow * 0.5;
-        if (tower && !tower.isSoldier && tower.heroId === "zhaoyun" && hasSkill(tower, 3, "B")) {
+        if (tower && !tower.isSoldier && hasEquipFx(tower, "shield_shred")) {
           tower.rage = Math.min(100, (tower.rage || 0) + 25);
           addFloatText(tower.x, tower.y - 84, "⚡碎盾+25%怒!", "#7be8ff", 13.5, true);
         }
@@ -2573,7 +2735,7 @@
     if (tower && !tower.isSoldier && e.hp > 0) {
       const isB = !!((getEnemyDef(e.type) || {}).boss || e.isRival);
       let execTh = tower.adjLubuExec || 0;
-      const canBossExec = (tower.heroId === "lumeng" && hasSkill(tower, 9, "A") && e.hp / e.maxHp <= 0.10);
+      const canBossExec = (hasEquipFx(tower, "execute_22") && e.hp / e.maxHp <= 0.10);
       if (tower.heroId === "zhangliao" && hasSkill(tower, 9, "B") && e.slowTimer > 0) execTh = Math.max(execTh, 0.25);
       if (tower.heroId === "simayi" && hasSkill(tower, 9, "A") && e.curseTimer > 0) execTh = Math.max(execTh, 0.22);
       if ((!isB && execTh > 0 && e.hp / e.maxHp <= execTh) || (isB && canBossExec)) {
@@ -2641,21 +2803,14 @@
     }
 
     if (killer && !killer.isSoldier) {
-      if (killer.heroId === "guanyu" && hasSkill(killer, 9, "A")) killer.cd *= 0.40;
-      if (killer.heroId === "zhangliao" && hasSkill(killer, 6, "B")) { killer.cd *= 0.50; killer.frenzyTimer = 2.5; }
-      if (killer.heroId === "dianwei" && hasSkill(killer, 9, "A")) killer.hp = Math.min(killer.maxHp, killer.hp + killer.maxHp * 0.15);
-      if (killer.heroId === "lumeng" && hasSkill(killer, 6, "B")) { killer.cd = 0; killer.rage = Math.min(100, (killer.rage || 0) + 15); }
-      if (killer.heroId === "ganning") {
-        if (hasSkill(killer, 3, "A")) goldReward += 2;
-        if (hasSkill(killer, 9, "A")) killer.frenzyTimer = 3.2;
-      }
-      if (killer.heroId === "sunshangxiang" && hasSkill(killer, 9, "B") && e.burnTimer > 0) goldReward += 2;
+      if (hasEquipFx(killer, "kill_reset")) killer.cd *= 0.45;
+      if (hasEquipFx(killer, "kill_gold")) goldReward += 2;
     }
     if (state.towers.some(m => !m.isSoldier && m.heroId === "caocao" && hasSkill(m, 3, "A"))) {
       for (const ally of state.towers) if (!ally.isSoldier && !HEROES[ally.heroId].isSupport) ally.frenzyTimer = Math.max(ally.frenzyTimer || 0, 1.4);
     }
 
-    if (e.burnTimer > 0 && (state.wuRedCliffActive || (e.burnSource && e.burnSource.heroId === "zhouyu" && hasSkill(e.burnSource, 9, "A")))) {
+    if (e.burnTimer > 0 && (state.wuRedCliffActive || (e.burnSource && hasEquipFx(e.burnSource, "fire_spread")))) {
       const bRad = 108;
       state.skillFx.push({ kind: "fireNova", x: e.x, y: e.y - 18, radius: bRad, life: 0.30, maxLife: 0.30 });
       const bDmg = Math.max(45, (e.burnDps || 30) * 1.85);
@@ -2668,7 +2823,7 @@
     }
 
     if (e.curseTimer > 0 && e.curseSource) {
-      if (hasSkill(e.curseSource, 3, "A")) {
+      if (hasEquipFx(e.curseSource, "shadow_curse")) {
         let spread = 0;
         for (const oe of state.enemies) {
           if (!oe.dead && oe.id !== e.id && Math.hypot(oe.x - e.x, oe.y - e.y) <= 135 && spread < 2) {
@@ -2743,8 +2898,34 @@
         showToast(`🏆 擊退宿敵 ${def.name}！+💰${goldReward} · +🍖${mRival}鮮肉！`, "cardDrop");
       }
       playSfx("meat");
+      const dropId = rollRandomEquip("boss", def.dropEquip);
+      const dropRes = grantEquipItem(dropId);
+      if (dropRes) {
+        const tag = dropRes.maxedMeat ? `滿星換🍖+${dropRes.maxedMeat}` : (dropRes.isNew ? "新入手!" : `升至★${dropRes.star}!`);
+        addFloatText(e.x, e.y - 84, `🗡️${dropRes.def.name}(${tag})`, "#ffe46b", 15, true);
+        showToast(`🗡️ 擊退宿敵掉落【${dropRes.def.icon}${dropRes.def.name}】(${tag})`, "cardDrop");
+      }
     } else if (def.boss) {
-      showToast(`🏆 斬殺 ${def.name}！+💰${goldReward} · 爆出大量鮮肉！`);
+      const dropId = rollRandomEquip("boss");
+      const dropRes = grantEquipItem(dropId);
+      if (dropRes) {
+        const tag = dropRes.maxedMeat ? `滿星換🍖+${dropRes.maxedMeat}` : (dropRes.isNew ? "新入手!" : `升至★${dropRes.star}!`);
+        addFloatText(e.x, e.y - 84, `🗡️${dropRes.def.name}(${tag})`, "#ffe46b", 15, true);
+        showToast(`🏆 斬殺 ${def.name} 噴出【${dropRes.def.icon}${dropRes.def.name}】(${tag})！`, "cardDrop");
+      } else {
+        showToast(`🏆 斬殺 ${def.name}！+💰${goldReward} · 爆出大量鮮肉！`);
+      }
+    } else {
+      const dropRate = def.special ? 0.05 : 0.015;
+      if (Math.random() < dropRate) {
+        const dropId = rollRandomEquip("mob");
+        const dropRes = grantEquipItem(dropId);
+        if (dropRes) {
+          const tag = dropRes.maxedMeat ? `換🍖+${dropRes.maxedMeat}` : (dropRes.isNew ? "新!" : `★${dropRes.star}`);
+          addFloatText(e.x, e.y - 72, `🗡️${dropRes.def.name} ${tag}`, "#ffe46b", 13.5, true);
+          playSfx("meat");
+        }
+      }
     }
   }
 
@@ -2839,8 +3020,90 @@
       return;
     }
 
-    // ---- v5.0 魏・蜀・吳 18 位戰鬥犬武將獨門絕技攻擊（3位君主為純輔助不進此函式！）----
+    // ---- v5.1 魏・蜀・吳 18 位戰鬥犬武將攻擊 ＋ 裝備自帶特殊技能觸發！----
     if (u.isSupport) return;
+
+    if (hasEquipFx(t, "armor_pen_air") && ((getEnemyDef(target.type) || {}).flying || (getEnemyDef(target.type) || {}).boss || target.isRival)) {
+      damageEnemy(target, t.effDmg * (t.effCritMult - 1) * 0.55, "phys", t, true, { silent: true, noCombo: true, shredShield: true });
+    }
+    if (hasEquipFx(t, "bleed_frenzy")) {
+      target.bleedTimer = Math.max(target.bleedTimer || 0, 4.5);
+      target.bleedDps = Math.max(target.bleedDps || 0, t.effDmg * 0.45);
+      if (isCrit) t.frenzyTimer = Math.max(t.frenzyTimer || 0, 3.0);
+    }
+    if (hasEquipFx(t, "anti_heal")) {
+      target.antiHealTimer = Math.max(target.antiHealTimer || 0, 4.5);
+      target.antiHealPct = Math.max(target.antiHealPct || 0, 0.85);
+    }
+    if (hasEquipFx(t, "stun_break")) {
+      target.armorBrokenTimer = Math.max(target.armorBrokenTimer || 0, 5.0);
+      target.armorBreakVal = Math.max(target.armorBreakVal || 0, 0.65);
+      if (Math.random() < 0.26) applyStun(target, 0.80);
+    }
+    if (hasEquipFx(t, "fire_spread")) applyBurn(target, t.effDmg * 0.65, 5.0, t, 105);
+    if (hasEquipFx(t, "shadow_curse")) applyCurse(target, t.effDmg * 0.68, 5.0, t);
+    if (hasEquipFx(t, "fire_detonate") && target.burnTimer > 0 && t.heroId !== "luxun") triggerFireDetonate(target, t, 1.55, false);
+    if (hasEquipFx(t, "lava_zone")) {
+      target.antiHealTimer = Math.max(target.antiHealTimer || 0, 5.0); target.antiHealPct = 1.0; target.reverseHealSource = t;
+      const exL = state.groundZones.filter(z => z.kind === "lava" && z.ownerId === t.id);
+      if (exL.length >= 2) state.groundZones.splice(state.groundZones.indexOf(exL[0]), 1);
+      state.groundZones.push({ id: state.nextEntityId++, kind: "lava", ownerId: t.id, owner: t, x: target.x, y: target.y - 6, r: 78, life: 3.5, tick: 0.1 });
+    }
+    if (hasEquipFx(t, "frost_zone")) {
+      const prevF = state.groundZones.findIndex(z => z.kind === "frost" && z.ownerId === t.id);
+      if (prevF !== -1) state.groundZones.splice(prevF, 1);
+      state.groundZones.push({ id: state.nextEntityId++, kind: "frost", ownerId: t.id, owner: t, x: target.x, y: target.y - 4, r: 92, life: 4.0, tick: 0.1 });
+      if (t.atkCount % 3 === 0) {
+        state.skillFx.push({ kind: "frostNova", x: target.x, y: target.y - 14, radius: 92, life: 0.30, maxLife: 0.30 });
+        for (const fe of state.enemies) if (!fe.dead && Math.hypot(fe.x - target.x, fe.y - target.y) <= 95) applyStun(fe, 1.0);
+      }
+    }
+    if (hasEquipFx(t, "bagua_zone")) {
+      const prevB = state.groundZones.findIndex(z => z.kind === "bagua" && z.ownerId === t.id);
+      if (prevB !== -1) state.groundZones.splice(prevB, 1);
+      state.groundZones.push({ id: state.nextEntityId++, kind: "bagua", ownerId: t.id, owner: t, x: target.x, y: target.y - 4, r: 94, life: 4.0, tick: 0.1 });
+    }
+    if (hasEquipFx(t, "dragon_wave") && t.atkCount % 3 === 0) {
+      state.skillFx.push({ kind: "bladeWave", x: target.x, y: target.y - 24, angle: aimAngle, dist: 220, life: 0.34, maxLife: 0.34 });
+      const ux = Math.cos(aimAngle), uy = Math.sin(aimAngle);
+      let wHits = 0;
+      for (const oe of state.enemies) {
+        if (oe.dead || wHits >= 8) continue;
+        const rx = oe.x - target.x, ry = oe.y - target.y;
+        const proj = rx * ux + ry * uy, perp = Math.abs(rx * (-uy) + ry * ux);
+        if (proj >= -10 && proj <= 220 && perp <= 54) {
+          oe.armorBrokenTimer = Math.max(oe.armorBrokenTimer, 5.0); oe.armorBreakVal = Math.max(oe.armorBreakVal, 0.65);
+          oe.magBrokenTimer = Math.max(oe.magBrokenTimer, 5.0); oe.magBreakVal = Math.max(oe.magBreakVal, 0.45);
+          damageEnemy(oe, t.effDmg * 1.30, "true", t, false, { silent: true, shredShield: true, noCombo: true }); wHits++;
+        }
+      }
+    }
+    if (hasEquipFx(t, "starfall") && t.atkCount % 3 === 0) {
+      const high = state.enemies.filter(e => !e.dead && e.spawnInvuln <= 0).sort((a, b) => (b.hp + b.shield) - (a.hp + a.shield)).slice(0, 2);
+      for (const he of high) {
+        state.skillFx.push({ kind: "starfall", x: he.x, y: he.y - 14, life: 0.36, maxLife: 0.36 });
+        damageEnemy(he, t.effDmg * 1.85, "true", t, true, { silent: true, noCombo: true });
+      }
+    }
+    if (hasEquipFx(t, "water_kb") && t.atkCount % 3 === 0) {
+      state.skillFx.push({ kind: "waterVortex", x: target.x, y: target.y - 16, radius: 95, life: 0.38, maxLife: 0.38 });
+      for (const we of state.enemies) {
+        if (!we.dead && Math.hypot(we.x - target.x, we.y - target.y) <= 98) {
+          knockbackEnemy(we, 38);
+          we.slowTimer = Math.max(we.slowTimer, 3.0); we.slowFactor = Math.max(we.slowFactor, 0.42);
+        }
+      }
+    }
+    if (hasEquipFx(t, "steady_charge") && t.atkCount % 4 === 0) {
+      addRing(target.x, target.y - 16, 85, "#ffe078", 3.5);
+      for (const ce of state.enemies) if (!ce.dead && ce.id !== target.id && Math.hypot(ce.x - target.x, ce.y - target.y) <= 85) {
+        damageEnemy(ce, t.effDmg * 0.60, "phys", t, false, { silent: true, noCombo: true });
+      }
+    }
+    if (hasEquipFx(t, "double_strike") && Math.random() < 0.30 && !target.dead) {
+      state.skillFx.push({ kind: "spearThrust", x: t.x, y: t.y - 42, angle: aimAngle, len: 120, life: 0.16, maxLife: 0.16 });
+      damageEnemy(target, baseDmg * 0.80, "phys", t, false, { silent: true, noCombo: true });
+    }
 
     if (t.heroId === "guanyu") {
       const isDragon = t.atkCount % (hasSkill(t, 9, "B") ? 2 : 3) === 0;
@@ -3309,17 +3572,18 @@
     if (state.teamAtkBuffTimer > 0) state.teamAtkBuffTimer = Math.max(0, state.teamAtkBuffTimer - step);
     if (state.campHitFlash > 0) state.campHitFlash = Math.max(0, state.campHitFlash - dt);
 
-    // 三國君主 Lv.9B 全圖怒氣／護盾注入（每 4 秒觸發）
     state.liubeiRageTick += step;
     if (state.liubeiRageTick >= 4.0) {
       state.liubeiRageTick -= 4.0;
       for (const m of state.towers) {
-        const md = HEROES[m.heroId];
-        if (!m.isSoldier && md && md.isSupport && !(m.respawnTimer > 0) && !(m.downTimer > 0) && hasSkill(m, 9, "B")) {
+        if (m.isSoldier || (m.respawnTimer > 0) || (m.downTimer > 0)) continue;
+        if (hasEquipFx(m, "auto_rage") && state.phase === "battle" && state.enemies.length > 0) {
+          m.rage = Math.min(100, (m.rage || 0) + 12);
+        }
+        if (hasEquipFx(m, "global_aura")) {
           for (const ally of state.towers) {
             if (ally.isSoldier || ally.id === m.id || ally.respawnTimer > 0) continue;
-            ally.rage = Math.min(100, (ally.rage || 0) + 12);
-            if (m.heroId === "caocao") ally.shieldHp = Math.min(ally.maxHp * 0.55, (ally.shieldHp || 0) + m.effShield * 0.55);
+            ally.rage = Math.min(100, (ally.rage || 0) + 10);
           }
         }
       }
@@ -3844,8 +4108,7 @@
       const isPureSupport = !!(uDefAct && uDefAct.isSupport);
 
       if (!t.isSoldier && (t.rage || 0) >= 100 && state.enemies.length > 0) {
-        const anyDownOrHurt = state.towers.some(a => (a.downTimer > 0) || a.hp < a.maxHp * 0.65);
-        if (state.autoUltMode === "auto" || (state.autoUltMode === "boss" && (hasBossAlive || (isPureSupport && anyDownOrHurt)))) {
+        if (state.autoUltMode === "auto") {
           castUltimate(t);
           continue;
         }
@@ -3870,7 +4133,7 @@
         if (tgt) {
           fireUnit(t, tgt);
           if (!t.isSoldier) {
-            const baseGain = Math.min(3.2, Math.max(1.0, 1.8 / Math.max(0.55, HEROES[t.heroId].rate)));
+            const baseGain = Math.min(5.2, Math.max(2.2, 2.7 / Math.max(0.42, HEROES[t.heroId].rate)));
             t.rage = Math.min(100, (t.rage || 0) + baseGain * (t.rageGainMult || 1.0) * (hasRelic("r_rage") ? 1.45 : 1.0) * (state.feastTimer > 0 ? 2.0 : 1.0));
           }
           let effSpd = t.effRate;
@@ -3887,7 +4150,7 @@
           if (t.frenzyTimer > 0) effSpd *= 1.55;
           if (t.ultFrenzyTimer > 0) effSpd *= 1.90;
           if (t.moveBoostTimer > 0) effSpd *= 1.45;
-          t.cd = 1 / Math.min(8.5, effSpd);
+          t.cd = 1 / Math.min(4.8, effSpd);
         }
       }
     }
@@ -3994,7 +4257,14 @@
     const winBonus = win ? 3000 : 0;
     const finalScore = Math.round(state.score + hpBonus + winBonus);
     state.score = finalScore;
-    if (win) addLordMeat(25 + state.stage.index * 10);
+    if (win) {
+      addLordMeat(25 + state.stage.index * 10);
+      const winEq = grantEquipItem(rollRandomEquip("legend"));
+      if (winEq) {
+        const tag = winEq.maxedMeat ? `滿星換🍖+${winEq.maxedMeat}` : (winEq.isNew ? "新入手!" : `升至★${winEq.star}!`);
+        showToast(`🏆 通關賞賜神兵【${winEq.def.icon}${winEq.def.name}】(${tag})！`, "cardDrop");
+      }
+    }
     updateHud();
 
     let stars = 0, newlyUnlocked = null;
@@ -4559,40 +4829,32 @@
       return;
     }
 
-    // 3. 已部署唯一犬武將（統帥光環 ＋ 升級天賦 ＋ 衝陣無雙＋指定點衝陣！）
+    // 3. 已部署犬武將（v5.1：移除局內花錢升等＆小技能 → 改為 3 格神兵配裝 ＋ 清兵/打王無雙！）
     drawerTitle.textContent = `👑 ${u.fullName} Lv.${unit.level}`;
-    drawerSub.textContent = `局外養將 Lv.${getHeroMetaLv(unit.heroId)} · ${u.rowLabel}`;
-
-    const pendingLv = getNextPendingSkillLv(unit);
-    const pickedTags = [3, 6, 9]
-      .filter(lv => unit.skills && unit.skills[lv] && u.skills[lv])
-      .map(lv => `<span class="talentTag">Lv.${lv} ${u.skills[lv][unit.skills[lv]].name}（${u.skills[lv][unit.skills[lv]].stat}）</span>`).join("");
-
-    let talentSectionHtml = "";
-    if (pendingLv && u.skills && u.skills[pendingLv]) {
-      const pair = u.skills[pendingLv];
-      talentSectionHtml = `
-        <div class="talentSection">
-          <div class="talentHeader"><span>📘 升級天賦（被動・免費2選1）</span><span>Lv.${pendingLv}解鎖</span></div>
-          <div class="talentPickRow">
-            <button class="talentBtn" data-sk-lv="${pendingLv}" data-sk-ch="A"><b>${pair.A.name}</b><span>${pair.A.stat}</span></button>
-            <button class="talentBtn" data-sk-lv="${pendingLv}" data-sk-ch="B"><b>${pair.B.name}</b><span>${pair.B.stat}</span></button>
-          </div>
-          ${pickedTags ? `<div class="talentDoneList" style="margin-top:5px">${pickedTags}</div>` : ""}
-        </div>
-      `;
-    } else {
-      const nextLvHint = unit.level < 3 ? "Lv.3" : unit.level < 6 ? "Lv.6" : unit.level < 9 ? "Lv.9" : "全解鎖";
-      talentSectionHtml = `
-        <div class="talentSection">
-          <div class="talentHeader"><span>📘 升級天賦（被動）</span><span class="talentHint">${nextLvHint === "全解鎖" ? "已全習得" : nextLvHint + " 解鎖新天賦"}</span></div>
-          ${pickedTags ? `<div class="talentDoneList">${pickedTags}</div>` : `<div class="talentHint">升至 Lv.3 / 6 / 9 解鎖永久被動強化</div>`}
-        </div>
-      `;
-    }
+    drawerSub.textContent = `養將 Lv.${getHeroMetaLv(unit.heroId)} · ${u.rowLabel}`;
 
     const rageVal = Math.min(100, Math.round(unit.rage || 0));
     const ultReady = rageVal >= 100;
+    const curUltCh = unit.ultChoice || "A";
+
+    const eqSlotsHtml = EQUIP_SLOTS.map(sl => {
+      const eq = getHeroEquipSlot(unit.heroId, sl.id);
+      if (eq) {
+        return `
+          <button class="equipSlotBtn filled r-${eq.def.rarity}" data-eq-slot="${sl.id}">
+            <span class="eqIco">${eq.def.icon}</span>
+            <span class="eqName">${eq.def.name}★${eq.star}</span>
+            <span class="eqFx">${eq.def.fxName}</span>
+          </button>
+        `;
+      }
+      return `
+        <button class="equipSlotBtn" data-eq-slot="${sl.id}">
+          <span class="eqIco">${sl.icon}</span>
+          <span class="eqEmptyLbl">+ ${sl.name}</span>
+        </button>
+      `;
+    }).join("");
 
     drawerBody.innerHTML = `
       <div class="towerTopRow">
@@ -4618,33 +4880,34 @@
         ? `<div class="cmdAuraBox">👑 <b>統帥光環</b>：${u.commanderBuff}</div>
            <div class="weaponBar"><span>❤️ 血量 <b>${Math.ceil(unit.hp)}/${unit.maxHp}</b></span><span>🛡️ 減傷 ${Math.round((unit.effDmgRed || 0) * 100)}% · 自由衝鋒中</span></div>`
         : `<div class="cmdAuraBox">${u.tdTag || u.tag}</div>
-           <div class="actionRow3">
-             ${unit.level < ECON.maxLevel
-               ? `<button id="btnTrainHero" class="primaryBtn weaponBtn" ${state.gold < getHeroTrainCost(unit) ? "disabled" : ""}>⬆️ 特訓Lv.${unit.level + 1} 💰${getHeroTrainCost(unit)}</button>`
-               : `<button class="primaryBtn weaponBtn w-t4" disabled>👑 Lv.10滿級</button>`}
+           <div class="actionRow2">
              <button id="btnMoveTower" class="primaryBtn moveBtn">${moveText}</button>
-             <button id="btnSell" class="primaryBtn danger">♻️ +💰${refundGold}</button>
+             <button id="btnSell" class="primaryBtn danger">♻️ 退場 +💰${refundGold}</button>
            </div>`}
 
-      ${talentSectionHtml}
+      <div class="equipSection">
+        <div class="equipHeader">
+          <span>🗡️ 神兵裝備（裝上自帶特殊技能）</span>
+          <span style="color:#8a5508">點擊配裝</span>
+        </div>
+        <div class="equipGrid3">${eqSlotsHtml}</div>
+      </div>
 
       <div class="ultSection">
         <div class="ultSectionHead">
-          <span>🔥 衝陣無雙必殺（主動大招）</span>
-          <div style="display:flex;gap:4px">
-            ${unit.ultChoice ? `<button id="btnSwitchUlt" class="ultSwitchBtn">切換</button>` : ""}
-            <button id="btnToggleAutoUlt" class="ultModeBtn m-${state.autoUltMode}">${state.autoUltMode === "boss" ? "👑 僅王開" : state.autoUltMode === "auto" ? "⚡ 自動開" : "✋ 手動開"}</button>
-          </div>
+          <span>🔥 無雙必殺（選清兵技或打王技）</span>
+          <button id="btnToggleAutoUlt" class="ultModeBtn ${state.autoUltMode === "auto" ? "m-auto" : ""}">${state.autoUltMode === "auto" ? "⚡ 自動施放" : "✋ 手動施放"}</button>
         </div>
-        ${!unit.ultChoice ? `
-          <div class="ultPickRow">
-            <button class="ultPickBtn" data-ult-ch="A"><b>${u.ults.A.name}</b><span>${u.ults.A.stat}</span></button>
-            <button class="ultPickBtn" data-ult-ch="B"><b>${u.ults.B.name}</b><span>${u.ults.B.stat}</span></button>
-          </div>
-        ` : `
-          <div style="font-size:12px;font-weight:900;color:#fff4c2">${u.ults[unit.ultChoice].name}</div>
-          <div class="ultDesc">${u.ults[unit.ultChoice].stat}</div>
-        `}
+        <div class="ultModePair">
+          <button class="ultTypeBtn ${curUltCh === "A" ? "active" : ""}" data-ult-ch="A">
+            <b>🌊 ${u.ults.A.name}</b>
+            <span>${u.ults.A.stat}</span>
+          </button>
+          <button class="ultTypeBtn ${curUltCh === "B" ? "active" : ""}" data-ult-ch="B">
+            <b>👑 ${u.ults.B.name}</b>
+            <span>${u.ults.B.stat}</span>
+          </button>
+        </div>
         <div class="ultRow">
           <div class="ultBarTrack"><div class="ultBarFill ${ultReady ? "ready" : ""}" style="width:${rageVal}%"></div></div>
           <button id="btnAimUlt" class="ultDashBtn" ${ultReady ? "" : "disabled"} title="點擊地圖指定衝入位置">🎯指點</button>
@@ -4653,32 +4916,22 @@
       </div>
     `;
 
+    drawerBody.querySelectorAll("[data-eq-slot]").forEach(btn => {
+      btn.onclick = () => openHeroEquipPickerModal(unit.heroId, btn.dataset.eqSlot, true);
+    });
     const bCast = document.getElementById("btnCastUlt");
     if (bCast) bCast.onclick = () => { if (castUltimate(unit)) closeDrawer(); };
     const bAim = document.getElementById("btnAimUlt");
     if (bAim) bAim.onclick = () => enterAimUltMode(unit.id);
     drawerBody.querySelectorAll("[data-ult-ch]").forEach(btn => {
       btn.onclick = () => {
-        unit.ultChoice = btn.dataset.ultCh; playSfx("meat");
-        showToast(`🔥 ${u.name} 裝備無雙【${u.ults[unit.ultChoice].name}】！`);
+        unit.ultChoice = btn.dataset.ultCh; playSfx("coin");
+        showToast(`🔥 ${u.name} 切換為【${u.ults[unit.ultChoice].name}】！`);
         renderDrawer(); autoSave();
       };
     });
-    const bSw = document.getElementById("btnSwitchUlt");
-    if (bSw) bSw.onclick = () => { unit.ultChoice = null; renderDrawer(); autoSave(); };
     const bAutoU = document.getElementById("btnToggleAutoUlt");
     if (bAutoU) bAutoU.onclick = cycleAutoUltMode;
-    drawerBody.querySelectorAll("[data-sk-lv]").forEach(btn => {
-      btn.onclick = () => {
-        const lv = Number(btn.dataset.skLv), ch = btn.dataset.skCh;
-        unit.skills[lv] = ch; recalcBondsAndStats(); playSfx("meat");
-        addRing(unit.x, unit.y, 78, "#7cf2c0", 4.5);
-        showToast(`🌟 ${u.name} 習得【${u.skills[lv][ch].name}】！`);
-        updateHud(); renderDrawer(); autoSave();
-      };
-    });
-    const bTrain = document.getElementById("btnTrainHero");
-    if (bTrain) bTrain.onclick = () => trainHeroWithGold(unit);
     const bMvH = document.getElementById("btnMoveTower");
     if (bMvH) bMvH.onclick = () => enterMoveMode(unit.id);
     const bSellH = document.getElementById("btnSell");
@@ -4807,71 +5060,199 @@
     modalOverlay.classList.remove("hidden");
   }
 
-  // 局外「🍖 養將練武堂」（三國分頁：21 位犬將永久練等！）
+  function openHeroEquipPickerModal(heroId, slotId, returnToDrawer) {
+    const h = HEROES[heroId];
+    const slotObj = EQUIP_SLOTS.find(s => s.id === slotId) || EQUIP_SLOTS[0];
+    const lord = getActiveLord();
+    ensureLordEquipData(lord);
+    const curEq = getHeroEquipSlot(heroId, slotId);
+    const rarityOrder = { legend: 4, epic: 3, rare: 2, common: 1 };
+    const items = lord.bag
+      .map(b => ({ def: getEquipDef(b.id), star: b.star || 1 }))
+      .filter(x => x.def && x.def.slot === slotId)
+      .sort((a, b) => (rarityOrder[b.def.rarity] - rarityOrder[a.def.rarity]) || (b.star - a.star));
+
+    modalTitle.textContent = `${slotObj.icon} ${h.name}・選擇${slotObj.name}`;
+    modalBody.innerHTML = `
+      <div class="stageFeat" style="margin-top:0;margin-bottom:8px">
+        ${curEq ? `目前配戴：<b>${curEq.def.icon} ${curEq.def.name} ★${curEq.star}</b>（${curEq.def.desc}）` : `此欄位目前空白，請挑選背包中的${slotObj.name}裝備！`}
+      </div>
+      ${curEq ? `<button id="btnUnequipCur" class="primaryBtn danger" style="margin-top:0;margin-bottom:8px;min-height:34px">♻️ 卸下【${curEq.def.name}】</button>` : ""}
+      ${items.length === 0
+        ? `<div style="text-align:center;padding:18px;font-size:12px;color:#686f62">背包裡尚無${slotObj.name}，擊殺頭目／宿敵或在「🗡️ 神兵庫」鍛造即可獲得！</div>`
+        : items.map(it => {
+            const ownerId = findEquipOwner(it.def.id);
+            const isSelf = ownerId === heroId;
+            const ownerName = ownerId && HEROES[ownerId] ? HEROES[ownerId].name : "";
+            return `
+              <div class="equipListCard r-${it.def.rarity}">
+                <div class="eqListIco">${it.def.icon}</div>
+                <div class="eqListMeta">
+                  <b>${it.def.name} <span style="color:#9c6208">★${it.star}</span> <span style="font-size:10px">${getRarityLabel(it.def.rarity)}</span></b>
+                  <span class="eqSub">✨【${it.def.fxName}】${it.def.desc}</span>
+                  <span class="eqStat">${formatEquipStats(it.def, it.star)}${ownerName && !isSelf ? ` · 目前由 ${ownerName} 配戴` : ""}</span>
+                </div>
+                <button class="eqActionBtn ${isSelf ? "unequip" : ""}" data-pick-eq="${it.def.id}">
+                  ${isSelf ? "卸下" : (ownerName ? "轉移" : "裝備")}
+                </button>
+              </div>
+            `;
+          }).join("")}
+    `;
+
+    const bUn = document.getElementById("btnUnequipCur");
+    if (bUn) bUn.onclick = () => {
+      unequipHeroSlot(heroId, slotId);
+      modalOverlay.classList.add("hidden");
+      if (returnToDrawer) renderDrawer(); else openBarracksModal();
+    };
+    modalBody.querySelectorAll("[data-pick-eq]").forEach(btn => {
+      btn.onclick = () => {
+        const eqId = btn.dataset.pickEq;
+        if (findEquipOwner(eqId) === heroId) unequipHeroSlot(heroId, slotId);
+        else {
+          equipItemToHero(heroId, eqId);
+          showToast(`🗡️ ${h.name} 裝備【${getEquipDef(eqId).name}】！`);
+        }
+        modalOverlay.classList.add("hidden");
+        if (returnToDrawer) renderDrawer(); else openBarracksModal();
+      };
+    });
+    modalOverlay.classList.remove("hidden");
+  }
+
   function openBarracksModal() {
     const lord = getActiveLord();
-    const bTab = FACTIONS[state.barracksTab] ? state.barracksTab : state.faction;
-    const fList = getFactionHeroes(bTab);
-    if (ART.ensureSprites) ART.ensureSprites(fList.map(h => h.sprite || h.id), false, 1);
+    ensureLordEquipData(lord);
+    const bTab = (state.barracksTab === "armory" || FACTIONS[state.barracksTab]) ? state.barracksTab : state.faction;
 
-    modalTitle.textContent = `🍖 養將練武堂（存肉：🍖${Math.floor(lord.meat || 0)}）`;
-    modalBody.innerHTML = `
-      <div class="barracksTabs">
+    modalTitle.textContent = `🗡️ 練武堂＆神兵庫（存肉：🍖${Math.floor(lord.meat || 0)}）`;
+    const tabsHtml = `
+      <div class="barracksTabs" style="grid-template-columns:repeat(4,1fr)">
         ${Object.values(FACTIONS).map(f => `
-          <button class="barracksTab f-${f.id} ${bTab === f.id ? "active" : ""}" data-btab="${f.id}">${f.badge}</button>
+          <button class="barracksTab f-${f.id} ${bTab === f.id ? "active" : ""}" data-btab="${f.id}">${f.shortName}軍</button>
         `).join("")}
+        <button class="barracksTab ${bTab === "armory" ? "active" : ""}" style="${bTab === "armory" ? "background:#a85b0b;color:#fff;border-color:#ffe066" : ""}" data-btab="armory">🗡️神兵庫</button>
       </div>
-      <div class="stageFeat" style="margin-top:0;margin-bottom:8px">
-        永久強化各國犬武將！每升 1 等永久 <b>攻/奶+8%・速+1.5%・血+6%</b>，模式 A / B 通用！
-      </div>
-      ${fList.map(h => {
-        const mlv = getHeroMetaLv(h.id);
-        const cost = getMetaUpgradeCost(mlv);
-        const maxed = mlv >= ECON.maxMetaLv;
-        return `
-          <div class="barracksCard">
-            <img class="codexImg" src="${ART.getPortrait(h.sprite, "hero", Math.min(10, mlv))}" alt="${h.name}">
-            <div class="barracksMeta">
-              <b>${h.fullName} <span style="color:#9c6208">永久 Lv.${mlv}/${ECON.maxMetaLv}</span></b>
-              <span>${h.isSupport ? "💚純輔助治療" : "⚔️攻擊"} +${(mlv - 1) * 8}% · 速 +${((mlv - 1) * 1.5).toFixed(1)}% · ${h.rowLabel}</span>
-            </div>
-            <button class="barracksUpBtn" data-meta-hid="${h.id}" ${maxed || (lord.meat || 0) < cost ? "disabled" : ""}>
-              ${maxed ? "👑滿級" : `🍖${cost}<br>升級`}
-            </button>
-          </div>
-        `;
-      }).join("")}
     `;
+
+    if (bTab === "armory") {
+      const rarityOrder = { legend: 4, epic: 3, rare: 2, common: 1 };
+      const allBag = lord.bag
+        .map(b => ({ def: getEquipDef(b.id), star: b.star || 1 }))
+        .filter(x => x.def)
+        .sort((a, b) => (rarityOrder[b.def.rarity] - rarityOrder[a.def.rarity]) || (b.star - a.star));
+
+      modalBody.innerHTML = tabsHtml + `
+        <div class="forgeBanner">
+          <div>
+            <b>🔥 鮮肉神兵鍛造（保底稀有～傳說）</b>
+            <span>重複獲得自動升星（★1→★5，每星數值+25%）</span>
+          </div>
+          <button id="btnForgeEquip" class="barracksUpBtn" ${(lord.meat || 0) < FORGE_MEAT_COST ? "disabled" : ""}>🍖${FORGE_MEAT_COST}<br>鍛造</button>
+        </div>
+        <div class="secLabel"><span>🎒 已擁有神兵裝備（共 ${allBag.length}/${Object.keys(EQUIPMENTS).length} 種）</span><span>點武將即可穿戴</span></div>
+        ${allBag.map(it => {
+          const ownerId = findEquipOwner(it.def.id);
+          const ownerTxt = ownerId && HEROES[ownerId] ? `👑 ${HEROES[ownerId].name} 配戴中` : "閒置中";
+          return `
+            <div class="equipListCard r-${it.def.rarity}">
+              <div class="eqListIco">${it.def.icon}</div>
+              <div class="eqListMeta">
+                <b>${it.def.name} <span style="color:#9c6208">★${it.star}</span> <span style="font-size:10px">${getRarityLabel(it.def.rarity)}</span></b>
+                <span class="eqSub">✨【${it.def.fxName}】${it.def.desc}</span>
+                <span class="eqStat">${formatEquipStats(it.def, it.star)} · ${ownerTxt}</span>
+              </div>
+            </div>
+          `;
+        }).join("")}
+      `;
+
+      const bForge = document.getElementById("btnForgeEquip");
+      if (bForge) bForge.onclick = () => {
+        const l = getActiveLord();
+        if ((l.meat || 0) < FORGE_MEAT_COST) return;
+        if (activeLordName && lordsMap[activeLordName]) {
+          lordsMap[activeLordName].meat -= FORGE_MEAT_COST;
+          persistLordsLocal();
+        }
+        const res = grantEquipItem(rollRandomEquip("forge"));
+        playSfx("meat");
+        updateHud(); updateTitleScreenUI();
+        if (res) {
+          const tag = res.maxedMeat ? `滿星換🍖+${res.maxedMeat}` : (res.isNew ? "新神兵!" : `升至★${res.star}!`);
+          showToast(`🔥 鍛造出【${res.def.icon}${res.def.name}】(${tag})！`, "cardDrop");
+        }
+        openBarracksModal();
+      };
+    } else {
+      const fList = getFactionHeroes(bTab);
+      if (ART.ensureSprites) ART.ensureSprites(fList.map(h => h.sprite || h.id), false, 1);
+
+      modalBody.innerHTML = tabsHtml + `
+        <div class="stageFeat" style="margin-top:0;margin-bottom:8px">
+          花鮮肉永久強化犬武將（每等 <b>攻/奶+8%・血+6%</b>），並直接配戴 3 格神兵特技！
+        </div>
+        ${fList.map(h => {
+          const mlv = getHeroMetaLv(h.id);
+          const cost = getMetaUpgradeCost(mlv);
+          const maxed = mlv >= ECON.maxMetaLv;
+          const eqMini = EQUIP_SLOTS.map(sl => {
+            const eq = getHeroEquipSlot(h.id, sl.id);
+            return `<button class="mPill ${eq ? "jade" : ""}" style="cursor:pointer" data-bar-eq="${h.id}|${sl.id}">${eq ? `${eq.def.icon}${eq.def.name.slice(0, 4)}★${eq.star}` : `+${sl.icon}`}</button>`;
+          }).join("");
+          return `
+            <div class="barracksCard">
+              <img class="codexImg" src="${ART.getPortrait(h.sprite, "hero", Math.min(10, mlv))}" alt="${h.name}">
+              <div class="barracksMeta">
+                <b>${h.fullName} <span style="color:#9c6208">Lv.${mlv}/${ECON.maxMetaLv}</span></b>
+                <span>${h.isSupport ? "💚純輔" : "⚔️攻"} +${(mlv - 1) * 8}% · ${h.rowLabel}</span>
+                <div style="display:flex;flex-wrap:wrap;gap:3px;margin-top:4px">${eqMini}</div>
+              </div>
+              <button class="barracksUpBtn" data-meta-hid="${h.id}" ${maxed || (lord.meat || 0) < cost ? "disabled" : ""}>
+                ${maxed ? "👑滿級" : `🍖${cost}<br>升級`}
+              </button>
+            </div>
+          `;
+        }).join("")}
+      `;
+
+      modalBody.querySelectorAll("[data-bar-eq]").forEach(btn => {
+        btn.onclick = () => {
+          const [hid, sid] = btn.dataset.barEq.split("|");
+          openHeroEquipPickerModal(hid, sid, false);
+        };
+      });
+      modalBody.querySelectorAll("[data-meta-hid]").forEach(btn => {
+        btn.onclick = () => {
+          const hid = btn.dataset.metaHid;
+          const l = getActiveLord();
+          const mlv = getHeroMetaLv(hid);
+          const cost = getMetaUpgradeCost(mlv);
+          if (mlv >= ECON.maxMetaLv || (l.meat || 0) < cost) return;
+          if (activeLordName && lordsMap[activeLordName]) {
+            lordsMap[activeLordName].meat -= cost;
+            lordsMap[activeLordName].heroMetaLv[hid] = mlv + 1;
+            persistLordsLocal();
+          }
+          recalcBondsAndStats();
+          playSfx("meat");
+          updateHud(); updateTitleScreenUI();
+          showToast(`🍖 ${HEROES[hid].name} 永久升至 Lv.${mlv + 1}！`);
+          openBarracksModal();
+        };
+      });
+    }
 
     modalBody.querySelectorAll("[data-btab]").forEach(btn => {
       btn.onclick = () => { state.barracksTab = btn.dataset.btab; openBarracksModal(); };
-    });
-    modalBody.querySelectorAll("[data-meta-hid]").forEach(btn => {
-      btn.onclick = () => {
-        const hid = btn.dataset.metaHid;
-        const l = getActiveLord();
-        const mlv = getHeroMetaLv(hid);
-        const cost = getMetaUpgradeCost(mlv);
-        if (mlv >= ECON.maxMetaLv || (l.meat || 0) < cost) return;
-        if (activeLordName && lordsMap[activeLordName]) {
-          lordsMap[activeLordName].meat -= cost;
-          lordsMap[activeLordName].heroMetaLv[hid] = mlv + 1;
-          persistLordsLocal();
-        }
-        recalcBondsAndStats();
-        playSfx("meat");
-        updateHud();
-        updateTitleScreenUI();
-        showToast(`🍖 ${HEROES[hid].name} 永久升至 Lv.${mlv + 1}！`);
-        openBarracksModal();
-      };
     });
     modalOverlay.classList.remove("hidden");
   }
 
   function openLeaderboardModal(skipFetch) {
     if (CLOUD_LB_URL && !skipFetch) syncCloudLeaderboard(true);
-    modalTitle.textContent = "🏆 武聖排行榜（v5.0 三國陣營季）";
+    modalTitle.textContent = "🏆 武聖排行榜（v5.1 神兵特技季）";
     const isEndlessTab = state.lbTab === "endless";
     const list = leaderboard.filter(x => isEndlessTab ? x.endless : !x.endless).slice(0, 15);
     const statusTxt = cloudLbLoading ? "⏳ 同步雲端戰績中…" : "🏆 已重置・僅收錄手動登榜戰績";
@@ -5012,7 +5393,7 @@
     if (tab === "guide") {
       bodyHtml = `
         <div class="manualSec">
-          <h3>🚩 v5.0 魏・蜀・吳三大陣營＆君主純輔助</h3>
+          <h3>🗡️ v5.1 神兵特技 × 清兵/打王無雙 × 魏蜀吳三國陣營</h3>
           <ul class="manualList">
             <li><b>🟢 蜀漢（五虎破陣）</b>：劉備（純輔）、關羽、張飛、趙雲、馬超、黃忠、諸葛亮。湊齊 <b>🐯 五虎上將(5/5)</b> 每 10 秒觸發全場「五虎齊鳴合擊斬」！</li>
             <li><b>🔵 曹魏（冰咒處決）</b>：曹操（純輔）、典韋、許褚、夏侯惇、張遼、司馬懿、郭嘉。<b>🐺 曹魏霸業(5+)</b> 讓敵人身上每多 1 種負面狀態受魏傷 +12%！</li>
@@ -5024,7 +5405,7 @@
         <div class="manualSec">
           <h3>🎮 雙模式自由選擇（共用主公存檔、鮮肉與永久養將）</h3>
           <ul class="manualList">
-            <li><b>🗺️ 模式 A・三國武將塔防</b>：純粹六大犬武將佈陣塔防（無小兵・無軍威鎖），點石座直接請將！除戰鬥與全圖 <b>55% 均分經驗</b>外，還可直接花 <b>💰 銅錢特訓升等</b>衝天賦、湊桃園／虎將／臥龍羈絆！</li>
+            <li><b>🗺️ 模式 A・三國武將塔防</b>：純粹三國犬武將佈陣塔防，點石座花 💰 請將，靠戰鬥與全圖均分經驗自然升級！所有特殊小技能全面整合至 <b>🗡️ 神兵裝備（武器／坐騎／兵法 3 格）</b>，裝上即自帶刀浪、裂地火、八卦陣、赤兔連斬等特效；每位武將可自由切換 <b>🌊 清兵無雙</b> 或 <b>👑 打王無雙</b>！</li>
             <li><b>⚔️ 模式 B・三國群英野戰</b>：純淨開闊三國戰場！小兵與武將全場自由走位——<b>🛡️ 重盾營（高血560＋45%～65%減傷＋反傷嘲諷）</b>貼臉硬扛、<b>⚔️ 長槍營（中距拉打高貫穿）</b>與<b>🏹 弓弩營（遠距風箏玻璃砲）</b>在後方狂轟！點底部兵營即可<b>全營同步升階（1→5階）</b>；武將出場後同排小兵自動跟隨護衛，放無雙時<b>📣 軍令散開</b>空出舞台！小兵負傷倒地 <b>5 秒</b>於蜀漢大營自動滿血重整歸陣。</li>
           </ul>
         </div>
@@ -5080,7 +5461,7 @@
               </div>
             </div>
             <div class="manualHeroGrid">
-              <div>📘 <b>天賦</b>：Lv.3 ${h.skills[3].A.name}/${h.skills[3].B.name} · Lv.6 ${h.skills[6].A.name}/${h.skills[6].B.name} · Lv.9 ${h.skills[9].A.name}/${h.skills[9].B.name}</div>
+              <div>🗡️ <b>配裝</b>：可穿戴 武器・坐騎・兵法 3 格神兵（自帶特殊技能效果）</div>
               <div>🔥 <b>衝陣無雙</b>：${h.ults.A.name}（${h.ults.A.stat}）／ ${h.ults.B.name}（${h.ults.B.stat}）</div>
             </div>
           </div>
@@ -5326,13 +5707,13 @@
   document.getElementById("btnWarnSummary").onclick = () => { closePopovers(); state.manualTab = "enemies"; openCodexModal(); };
 
   function cycleAutoUltMode() {
-    state.autoUltMode = state.autoUltMode === "boss" ? "auto" : (state.autoUltMode === "auto" ? "off" : "boss");
+    state.autoUltMode = state.autoUltMode === "auto" ? "off" : "auto";
     const setBtn = document.getElementById("btnAutoUlt");
     if (setBtn) {
-      setBtn.textContent = state.autoUltMode === "boss" ? "👑 僅王開大" : (state.autoUltMode === "auto" ? "⚡ 全自動大" : "✋ 手動開大");
-      setBtn.classList.toggle("on", state.autoUltMode !== "off");
+      setBtn.textContent = state.autoUltMode === "auto" ? "⚡ 自動無雙" : "✋ 手動無雙";
+      setBtn.classList.toggle("on", state.autoUltMode === "auto");
     }
-    showToast(state.autoUltMode === "boss" ? "👑 無雙模式：僅對王自動衝陣" : (state.autoUltMode === "auto" ? "⚡ 無雙模式：滿怒自動衝陣" : "✋ 無雙模式：手動點擊／指點衝陣"));
+    showToast(state.autoUltMode === "auto" ? "⚡ 無雙模式：滿怒自動施放（依所選清兵／打王技）" : "✋ 無雙模式：手動點擊施放");
     if (state.drawerMode === "pad") renderDrawer();
   }
   document.getElementById("btnAutoUlt").onclick = cycleAutoUltMode;

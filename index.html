@@ -9,21 +9,21 @@
 <link rel="apple-touch-icon" href="guanyu.png">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1e241d">
-<meta name="app-version" content="v5.0">
-<title>犬關羽：墨影塔防 v5.0</title>
-<link rel="stylesheet" href="style.css?v=5.0">
+<meta name="app-version" content="v5.1">
+<title>犬關羽：墨影塔防 v5.1</title>
+<link rel="stylesheet" href="style.css?v=5.1">
 </head>
 <body>
 <div id="errBanner" role="alert"></div>
 
 <div id="app">
-  <!-- v5.0 進遊戲啟動主畫面（雙模式選擇＋主公名號＋局外養將練武堂） -->
+  <!-- v5.1 進遊戲啟動主畫面（雙模式選擇＋主公名號＋局外養將練武堂） -->
   <section id="titleScreen" class="titleScreen" aria-label="遊戲主畫面">
     <div class="titleBackdrop"></div>
     <div class="titleVignette"></div>
     <div class="titleContent">
       <div class="titleTopPills">
-        <span class="verBadge" id="titleVerBadge">v5.0</span>
+        <span class="verBadge" id="titleVerBadge">v5.1</span>
         <span class="updPill checking" id="titleUpdatePill">🔄 檢查更新中…</span>
         <span class="starBadge" id="titleStarBadge">⭐ 0/15</span>
       </div>
@@ -35,7 +35,7 @@
       </button>
 
       <div class="titleLogoWrap">
-        <div class="titleKicker">魏蜀吳三國陣營・君主輔助・宿敵踢館</div>
+        <div class="titleKicker">神兵特技・清兵/打王無雙・三國陣營</div>
         <h1 class="titleMain">犬關羽：墨影塔防</h1>
       </div>
 
@@ -49,7 +49,7 @@
         <img class="tHero h-center" id="tHero5" src="assets/heroes/shu/guanyu.png?img=500" alt="犬關羽">
       </div>
 
-      <!-- v5.0 選擇出征陣營（魏・蜀・吳） -->
+      <!-- v5.1 選擇出征陣營（魏・蜀・吳） -->
       <div class="factionSwitchBox" role="radiogroup" aria-label="選擇三國陣營">
         <button id="btnFacShu" class="factionCard f-shu active" data-faction="shu">
           <b>🟢 蜀漢</b>
@@ -69,7 +69,7 @@
       <div class="modeSwitchBox" role="radiogroup" aria-label="選擇遊戲模式">
         <button id="btnModeA" class="modeCard active" data-mode="A">
           <b>🗺️ 模式 A・武將塔防</b>
-          <span>六大犬將佈陣・銅錢特訓・羈絆無雙</span>
+          <span>三國犬將佈陣・神兵特技・無雙割草</span>
         </button>
         <button id="btnModeB" class="modeCard" data-mode="B">
           <b>⚔️ 模式 B・三國野戰</b>
@@ -83,7 +83,7 @@
           <span class="ctaSub" id="titlePlaySub">第一關・竹林短曲陣</span>
         </button>
         <div class="titleMidRow">
-          <button id="btnTitleBarracks" class="titleCta secondary meatBtn">🍖 養將練武堂</button>
+          <button id="btnTitleBarracks" class="titleCta secondary meatBtn">🗡️ 練武＆神兵</button>
           <button id="btnTitleStages" class="titleCta secondary">🗺️ 關卡進度</button>
         </div>
         <div class="titleSubRow">
@@ -93,7 +93,7 @@
         </div>
       </div>
 
-      <div class="titleFootNote">本機多主公存檔・全球登榜排行・版本 v5.0</div>
+      <div class="titleFootNote">本機多主公存檔・全球登榜排行・版本 v5.1</div>
     </div>
   </section>
 
@@ -101,7 +101,7 @@
   <div id="stageWrap">
     <canvas id="gameCanvas"></canvas>
 
-    <!-- v5.0 極簡一體玻璃頂欄（💰銅錢・🍖鮮肉・❤️氣血・🚩波數） -->
+    <!-- v5.1 極簡一體玻璃頂欄（💰銅錢・🍖鮮肉・❤️氣血・🚩波數） -->
     <header id="topBar">
       <div class="hudBar" aria-label="戰況狀態">
         <div class="hudStat gold" title="局內銅錢（買兵／請將）"><span class="ico">💰</span><b id="valGold">220</b></div>
@@ -136,21 +136,21 @@
         <button id="btnLeaderboard" class="popRowBtn">🏆 排行</button>
         <button id="btnCodex" class="popRowBtn">📖 說明書</button>
         <button id="btnRestartStage" class="popRowBtn">🔄 重開本關</button>
-        <button id="btnBarracksMenu" class="popRowBtn">🍖 練武堂</button>
+        <button id="btnBarracksMenu" class="popRowBtn">🗡️ 練武/神兵</button>
         <button id="btnZoomCycle" class="popRowBtn">🔍 1.0x</button>
         <button id="btnCamReset" class="popRowBtn">🎯 歸位</button>
       </div>
       <div class="popDivider"></div>
       <div class="menuGrid2">
         <button id="btnAutoWaveMenu" class="popRowBtn">🔁 連續出波：關</button>
-        <button id="btnAutoUlt" class="popRowBtn on">👑 僅王開大</button>
+        <button id="btnAutoUlt" class="popRowBtn on">⚡ 自動無雙</button>
         <button id="btnCutIn" class="popRowBtn on">🎬 奧義提示</button>
         <button id="btnSound" class="popRowBtn on">🔊 音效開</button>
         <button id="btnFps" class="popRowBtn">🔋 60FPS</button>
         <button id="btnCheckUpdate" class="popRowBtn">🆕 檢查更新</button>
       </div>
       <button id="btnBackTitle" class="popRowBtn fullRowBtn">🏠 儲存並回主畫面</button>
-      <div class="menuVerFooter">版本 v5.0 · 魏蜀吳三國陣營版</div>
+      <div class="menuVerFooter">版本 v5.1 · 神兵裝備特技版</div>
     </div>
 
     <!-- 移動調度／指定衝陣提示條 -->
@@ -173,7 +173,7 @@
     <!-- 羈絆向上展開小浮卡 -->
     <div id="bondPopover" class="miniPopover bottomPop hidden"></div>
 
-    <!-- v5.0 模式 B 專用：三國自由軍團指令列（一鍵出兵＋兵營整體升階＋六將迎請） -->
+    <!-- v5.1 模式 B 專用：三國自由軍團指令列（一鍵出兵＋兵營整體升階＋六將迎請） -->
     <div id="modeBBar" class="modeBBar hidden" aria-label="三國軍團指令列">
       <div class="bTroopRow" id="bTroopRow"></div>
       <div class="bHeroRow" id="bHeroRow"></div>
@@ -243,12 +243,12 @@
   </div>
 </div>
 
-<script src="data.js?v=5.0"></script>
-<script src="art.js?v=5.0"></script>
-<script src="game.js?v=5.0"></script>
+<script src="data.js?v=5.1"></script>
+<script src="art.js?v=5.1"></script>
+<script src="game.js?v=5.1"></script>
 <script>
 (function () {
-  const APP_VER = "v5.0";
+  const APP_VER = "v5.1";
   window.TD_APP_VERSION = APP_VER;
   let swReg = null;
   let reloading = false;

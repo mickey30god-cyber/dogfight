@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v5.0 — 魏蜀吳三國陣營 × 君主純輔助 × 宿敵武將踢館
+   犬關羽：墨影塔防 v5.1 — 神兵裝備特技 × 清兵/打王無雙 × 慢節奏重擊手感
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -117,6 +117,170 @@ window.TD_DATA = (function () {
     { id: "r_medic",   icon: "💚", name: "仁心妙手", stat: "君主治療與護盾 +45%・全軍血量 +30%" }
   ];
 
+  // =========================================================
+  // 🗡️ v5.1 神兵坐騎兵法裝備系統（原小技能全面移入裝備特技！3格配裝・重複自動升星 ★1~★5）
+  // =========================================================
+  const EQUIP_SLOTS = [
+    { id: "weapon", name: "神兵武器", icon: "🗡️" },
+    { id: "mount",  name: "戰場坐騎", icon: "🐎" },
+    { id: "book",   name: "兵法秘笈", icon: "📜" }
+  ];
+
+  const EQUIPMENTS = {
+    // -------------------- 🗡️ 武器類（10件） --------------------
+    eq_w_dragonwave: {
+      id: "eq_w_dragonwave", slot: "weapon", rarity: "legend", icon: "🐉",
+      name: "青龍真焰刀", stats: { dmgPct: 0.26 },
+      fx: "dragon_wave", fxName: "青龍刀浪",
+      desc: "每3擊斬出220px貫穿翡翠真傷刀浪＋雙破甲"
+    },
+    eq_w_halberd: {
+      id: "eq_w_halberd", slot: "weapon", rarity: "legend", icon: "👹",
+      name: "方天鬼神戟", stats: { dmgPct: 0.30, crit: 0.12 },
+      fx: "execute_22", fxName: "鬼神斬殺",
+      desc: "小怪血<22%直接斬殺（王/宿敵<10%直斬！）"
+    },
+    eq_w_feather: {
+      id: "eq_w_feather", slot: "weapon", rarity: "legend", icon: "⚡",
+      name: "諸葛天雷扇", stats: { dmgPct: 0.24, rangePct: 0.15 },
+      fx: "starfall", fxName: "星落天劫",
+      desc: "永久👁️反隱・每3擊喚2道星隕真雷轟最高血敵"
+    },
+    eq_w_firefan: {
+      id: "eq_w_firefan", slot: "weapon", rarity: "legend", icon: "🔥",
+      name: "赤壁烈焰扇", stats: { dmgPct: 0.24 },
+      fx: "fire_spread", fxName: "赤壁傳火",
+      desc: "命中點燃敵軍並傳火・燃燒敵死後原地烈焰爆炸"
+    },
+    eq_w_serpent: {
+      id: "eq_w_serpent", slot: "weapon", rarity: "epic", icon: "🌋",
+      name: "丈八赤焰矛", stats: { dmgPct: 0.22 },
+      fx: "lava_zone", fxName: "裂地岩漿",
+      desc: "命中留3.5s灼熱岩漿真傷區＋100%封療反噬"
+    },
+    eq_w_frost: {
+      id: "eq_w_frost", slot: "weapon", rarity: "epic", icon: "❄️",
+      name: "寒冰鬼才簡", stats: { dmgPct: 0.18, ratePct: 0.10 },
+      fx: "frost_zone", fxName: "極寒領域",
+      desc: "命中留4s寒冰領域（緩48%＋易傷30%・每3擊凍結）"
+    },
+    eq_w_pierce: {
+      id: "eq_w_pierce", slot: "weapon", rarity: "epic", icon: "🏹",
+      name: "養由基神弓", stats: { dmgPct: 0.20, rangePct: 0.22 },
+      fx: "armor_pen_air", fxName: "穿楊破甲",
+      desc: "無視48%物防・對空中與頭目必暴擊"
+    },
+    eq_w_jade: {
+      id: "eq_w_jade", slot: "weapon", rarity: "epic", icon: "💚",
+      name: "仁德翡翠玉璽", stats: { healPct: 0.50, hpPct: 0.20 },
+      fx: "monarch_double", fxName: "仁心妙手",
+      desc: "君主神裝：單次多奶1名友軍・急救復活加速2倍"
+    },
+    eq_w_shred: {
+      id: "eq_w_shred", slot: "weapon", rarity: "rare", icon: "💎",
+      name: "亮銀碎甲槍", stats: { dmgPct: 0.16, ratePct: 0.10 },
+      fx: "shield_shred", fxName: "碎盾回怒",
+      desc: "碎盾傷害+110%・擊碎護盾立即回復25%怒氣"
+    },
+    eq_w_blood: {
+      id: "eq_w_blood", slot: "weapon", rarity: "rare", icon: "🩸",
+      name: "嗜血大砍刀", stats: { dmgPct: 0.18 },
+      fx: "bleed_frenzy", fxName: "流血狂怒",
+      desc: "命中附4.5s流血真傷・暴擊攻速飆升+35%"
+    },
+
+    // -------------------- 🐎 坐騎類（6件） --------------------
+    eq_m_chitu: {
+      id: "eq_m_chitu", slot: "mount", rarity: "legend", icon: "🐎",
+      name: "赤兔神駒", stats: { ratePct: 0.24, crit: 0.10 },
+      fx: "kill_reset", fxName: "單刀連斬",
+      desc: "擊殺敵軍立即重置55%攻擊冷卻！收割神駒"
+    },
+    eq_m_jueying: {
+      id: "eq_m_jueying", slot: "mount", rarity: "epic", icon: "⚡",
+      name: "絕影快馬", stats: { ratePct: 0.18, ragePct: 0.35 },
+      fx: "double_strike", fxName: "雙龍疾擊",
+      desc: "30%機率瞬發額外追擊一次（80%傷害）"
+    },
+    eq_m_dilu: {
+      id: "eq_m_dilu", slot: "mount", rarity: "epic", icon: "🐴",
+      name: "的盧寶馬", stats: { hpPct: 0.32, dmgRed: 0.12 },
+      fx: "rival_counter", fxName: "死士反劈",
+      desc: "受宿敵攻擊反劈280%真傷・護盾厚度+35%"
+    },
+    eq_m_zhuafeng: {
+      id: "eq_m_zhuafeng", slot: "mount", rarity: "rare", icon: "🌊",
+      name: "爪黃飛電", stats: { dmgPct: 0.14, ratePct: 0.10 },
+      fx: "water_kb", fxName: "激流擊退",
+      desc: "每3擊激流漩渦擊退敵軍38px並緩速42%"
+    },
+    eq_m_ironhorse: {
+      id: "eq_m_ironhorse", slot: "mount", rarity: "rare", icon: "🛡️",
+      name: "西涼鐵騎", stats: { hpPct: 0.22, dmgPct: 0.12 },
+      fx: "stun_break", fxName: "鐵騎震暈",
+      desc: "26%機率震暈敵軍0.8s並附65%破甲"
+    },
+    eq_m_warhorse: {
+      id: "eq_m_warhorse", slot: "mount", rarity: "common", icon: "🐴",
+      name: "烏騅戰馬", stats: { dmgPct: 0.10, ratePct: 0.08, hpPct: 0.12 },
+      fx: "steady_charge", fxName: "穩健奔襲",
+      desc: "每4擊對周圍敵人造成一次60%衝鋒餘震"
+    },
+
+    // -------------------- 📜 兵法類（8件） --------------------
+    eq_b_bagua: {
+      id: "eq_b_bagua", slot: "book", rarity: "legend", icon: "☯️",
+      name: "八卦陣圖", stats: { dmgPct: 0.18, rangePct: 0.16 },
+      fx: "bagua_zone", fxName: "八卦困龍",
+      desc: "永久👁️反隱・命中布下八卦陣（緩42%＋易傷32%）"
+    },
+    eq_b_sunzi: {
+      id: "eq_b_sunzi", slot: "book", rarity: "legend", icon: "📜",
+      name: "孫子兵法", stats: { dmgPct: 0.20, critMult: 0.45, ragePct: 0.40 },
+      fx: "auto_rage", fxName: "兵聖蓄勢",
+      desc: "戰中每4秒自動額外回復12%無雙怒氣！"
+    },
+    eq_b_taiping: {
+      id: "eq_b_taiping", slot: "book", rarity: "epic", icon: "✨",
+      name: "太平要術", stats: { healPct: 0.40, hpPct: 0.25 },
+      fx: "global_aura", fxName: "皇威全圖",
+      desc: "君主光環與治療覆蓋全圖！每4秒全軍+10%怒"
+    },
+    eq_b_firebook: {
+      id: "eq_b_firebook", slot: "book", rarity: "epic", icon: "💥",
+      name: "連營火攻策", stats: { dmgPct: 0.18 },
+      fx: "fire_detonate", fxName: "火燒連營",
+      desc: "攻擊著火敵人直接觸發範圍真傷大爆炸！"
+    },
+    eq_b_shadow: {
+      id: "eq_b_shadow", slot: "book", rarity: "epic", icon: "🌑",
+      name: "狼顧密卷", stats: { dmgPct: 0.18 },
+      fx: "shadow_curse", fxName: "狼顧詛咒",
+      desc: "命中掛暗影詛咒持續真傷・敵亡自動傳染2名"
+    },
+    eq_b_mengde: {
+      id: "eq_b_mengde", slot: "book", rarity: "epic", icon: "📘",
+      name: "孟德新書", stats: { dmgPct: 0.16, crit: 0.12 },
+      fx: "debuff_amp", fxName: "乘勝追擊",
+      desc: "對緩速/破甲/暈眩/燃燒/詛咒敵傷+42%"
+    },
+    eq_b_jinfan: {
+      id: "eq_b_jinfan", slot: "book", rarity: "rare", icon: "💰",
+      name: "錦帆劫營策", stats: { ratePct: 0.10, crit: 0.08 },
+      fx: "kill_gold", fxName: "劫營生財",
+      desc: "擊殺敵軍額外劫取 +💰2 銅錢（波末+💰35）"
+    },
+    eq_b_iron: {
+      id: "eq_b_iron", slot: "book", rarity: "common", icon: "🛡️",
+      name: "陷陣兵書", stats: { hpPct: 0.20, dmgRed: 0.10 },
+      fx: "anti_heal", fxName: "陷陣封療",
+      desc: "攻擊附帶85%封療4.5秒・剋制回血妖道"
+    }
+  };
+
+  function getEquipDef(id) { return EQUIPMENTS[id] || null; }
+  function getEquipStarMul(star) { return 1 + (Math.max(1, star || 1) - 1) * 0.25; }
+
   // 三大三國犬兵營（模式 B 專用）
   const SOLDIERS = {
     soldier_shield: {
@@ -124,7 +288,7 @@ window.TD_DATA = (function () {
       row: "front", rowLabel: "前排鐵盾", sprite: "soldier_shield",
       cost: 45, color: "#c9963a", dmgType: "phys",
       maxHp: 560, dmgRed: 0.45, thorns: 0.22,
-      dmg: 22, range: 170, meleeReach: 72, rate: 0.88, crit: 0.08, splash: 82, maxTargets: 5, block: 4,
+      dmg: 22, range: 170, meleeReach: 72, rate: 0.56, crit: 0.08, splash: 82, maxTargets: 5, block: 4,
       moveSpeed: 136, idealDist: 44, retreatDist: 0,
       tag: "🛡️ 鐵壁扛傷・嘲諷拉怪",
       commanderHint: "跟隨前排猛將扛線",
@@ -141,7 +305,7 @@ window.TD_DATA = (function () {
       row: "mid", rowLabel: "中距刺殺", sprite: "soldier_spear",
       cost: 55, color: "#d65a3a", dmgType: "phys",
       maxHp: 210, dmgRed: 0.14, thorns: 0,
-      dmg: 38, range: 225, meleeReach: 165, rate: 1.62, crit: 0.18, pierce: 2, block: 1,
+      dmg: 38, range: 225, meleeReach: 165, rate: 1.04, crit: 0.18, pierce: 2, block: 1,
       moveSpeed: 148, idealDist: 132, retreatDist: 82,
       tag: "⚔️ 高攻脆皮・貫穿破盾",
       commanderHint: "跟隨中排突擊武將",
@@ -158,7 +322,7 @@ window.TD_DATA = (function () {
       row: "back", rowLabel: "遠距齊射", sprite: "soldier_archer",
       cost: 55, color: "#3b92c9", dmgType: "phys",
       maxHp: 145, dmgRed: 0.05, thorns: 0,
-      dmg: 36, range: 288, meleeReach: 265, rate: 1.46, crit: 0.18, multiShot: 1, block: 0,
+      dmg: 36, range: 288, meleeReach: 265, rate: 0.93, crit: 0.18, multiShot: 1, block: 0,
       moveSpeed: 142, idealDist: 235, retreatDist: 150,
       tag: "🏹 遠距玻璃砲・防空反隱",
       commanderHint: "跟隨遠程軍師齊射",
@@ -187,11 +351,11 @@ window.TD_DATA = (function () {
       commanderBuff: "純輔助君主：不攻擊，提供仁德光環＋持續回血護盾＋急拉負傷隊友",
       ult: { name: "仁德天降", stat: "[全軍急救] 全員滿血＋拉起負傷・攻+40%・+💰55" },
       ults: {
-        A: { name: "仁德天降", stat: "[全軍急救] 全員滿血＋拉起負傷・攻+40%・+💰55" },
-        B: { name: "漢帝討逆令", stat: "[決戰狂熱] 全軍厚盾＋攻+55%速+30%・補40%怒" }
+        A: { name: "仁德天降", stat: "[🌊清兵技] 全員滿血＋拉起負傷・攻+40%・+💰55" },
+        B: { name: "漢帝討逆令", stat: "[👑打王技] 全軍厚盾＋攻+55%速+30%・補40%怒" }
       },
       cost: 100, color: "#e09f24", block: 0,
-      dmg: 0, healAmt: 165, shieldAmt: 130, range: 295, rate: 0.72, crit: 0, auraAtk: 0.24, auraSpd: 0.16, goldBonus: 1, dmgType: "support",
+      dmg: 0, healAmt: 165, shieldAmt: 130, range: 295, rate: 0.46, crit: 0, auraAtk: 0.24, auraSpd: 0.16, goldBonus: 1, dmgType: "support",
       skills: {
         3: { A: { name: "仁德盛世", stat: "光環+40%攻/26%速・單次奶2友軍" }, B: { name: "漢室財庫", stat: "光環殺敵+💰2・波末發放+💰55" } },
         6: { A: { name: "桃園戰鼓", stat: "光環暴+16%・怒氣充能+35%" },       B: { name: "仁心妙手", stat: "奶量護盾+60%・急救復活加速2倍" } },
@@ -207,11 +371,11 @@ window.TD_DATA = (function () {
       commanderBuff: "率領🛡️重盾營：血+30%・攻+30%・阻擋+1",
       ult: { name: "青龍偃月破", stat: "[衝陣清場] 殺入敵群 460%真傷・雙破" },
       ults: {
-        A: { name: "青龍偃月破", stat: "[衝陣清場] 殺入敵群 460%真傷・雙破" },
-        B: { name: "單騎武聖斬", stat: "[突王必殺] 飛斬頭目 1050%真傷・暈1.8s" }
+        A: { name: "青龍偃月破", stat: "[🌊清兵技] 殺入敵群 460%真傷・雙破" },
+        B: { name: "單騎武聖斬", stat: "[👑打王技] 飛斬頭目 1050%真傷・暈1.8s" }
       },
       cost: 110, color: "#22a86e", block: 6,
-      dmg: 70, range: 205, rate: 0.98, crit: 0.20, splash: 92, maxTargets: 6, armorBreak: 0.60, magBreak: 0.35, dmgType: "phys",
+      dmg: 78, range: 205, rate: 0.63, crit: 0.20, splash: 92, maxTargets: 6, armorBreak: 0.60, magBreak: 0.35, dmgType: "phys",
       skills: {
         3: { A: { name: "溫酒斬華雄", stat: "對>70%血敵必2.4倍暴斬" },         B: { name: "刮骨破堅",   stat: "雙破75%/50%・敵易傷+20%" } },
         6: { A: { name: "青龍真焰波", stat: "青龍改真傷＋射出貫穿刀浪" },       B: { name: "水淹七軍",   stat: "刀氣激流緩45%並擊退敵軍" } },
@@ -227,11 +391,11 @@ window.TD_DATA = (function () {
       commanderBuff: "率領🛡️重盾營：血+35%・封療60%・暈率+15%",
       ult: { name: "長坂斷橋吼", stat: "[衝陣清場] 躍入敵陣震暈1.8s・破隱封療" },
       ults: {
-        A: { name: "長坂斷橋吼", stat: "[衝陣清場] 躍入敵陣震暈1.8s・破隱封療" },
-        B: { name: "萬夫裂地吼", stat: "[突王必殺] 猛砸頭目 700%真傷・封療8s" }
+        A: { name: "長坂斷橋吼", stat: "[🌊清兵技] 躍入敵陣震暈1.8s・破隱封療" },
+        B: { name: "萬夫裂地吼", stat: "[👑打王技] 猛砸頭目 700%真傷・封療8s" }
       },
       cost: 110, color: "#d94b2b", block: 7,
-      dmg: 56, range: 192, rate: 0.85, crit: 0.12, splash: 92, maxTargets: 6, stunChance: 0.28, antiHeal: 0.80, dmgType: "phys",
+      dmg: 63, range: 192, rate: 0.54, crit: 0.12, splash: 92, maxTargets: 6, stunChance: 0.28, antiHeal: 0.80, dmgType: "phys",
       skills: {
         3: { A: { name: "長坂咆哮",   stat: "每4擊全場怒吼擊退+破隱+暈" },      B: { name: "丈八血矛",   stat: "範圍+25%・100%封療並反噬奶量" } },
         6: { A: { name: "赤墨裂地火", stat: "砸出3.5秒灼熱裂地岩漿真傷區" },     B: { name: "當陽重壓",   stat: "緩42%・暈眩敵受全隊傷+30%" } },
@@ -247,11 +411,11 @@ window.TD_DATA = (function () {
       commanderBuff: "率領⚔️長槍營：攻速+25%・破盾+50%・貫穿+1",
       ult: { name: "七進七出", stat: "[衝陣清場] 穿梭怪群連刺・5.5秒狂速" },
       ults: {
-        A: { name: "七進七出", stat: "[衝陣清場] 穿梭怪群連刺・5.5秒狂速" },
-        B: { name: "龍膽破王槍", stat: "[突王必殺] 衝臉頭目 5 連刺 920%・碎盾" }
+        A: { name: "七進七出", stat: "[🌊清兵技] 穿梭怪群連刺・5.5秒狂速" },
+        B: { name: "龍膽破王槍", stat: "[👑打王技] 衝臉頭目 5 連刺 920%・碎盾" }
       },
       cost: 105, color: "#3888db", block: 2,
-      dmg: 27, range: 230, rate: 2.02, crit: 0.18, pierce: 4, dmgType: "phys",
+      dmg: 30, range: 230, rate: 1.29, crit: 0.18, pierce: 4, dmgType: "phys",
       skills: {
         3: { A: { name: "百鳥朝鳳", stat: "每4擊化出扇形3道銀槍虛影" },         B: { name: "銀槍碎甲", stat: "碎盾+120%・破盾立回25%怒" } },
         6: { A: { name: "七進幻影", stat: "連刺5層喚分身補刺65%傷" },           B: { name: "龍鳴穿雲", stat: "程+16%・易傷+35%・疊速上限16" } },
@@ -267,11 +431,11 @@ window.TD_DATA = (function () {
       commanderBuff: "率領⚔️長槍營：攻+28%・暴+12%・擊退壓制",
       ult: { name: "西涼鐵騎破", stat: "[衝陣清場] 鐵騎踏破敵群 520%真傷＋大擊退" },
       ults: {
-        A: { name: "西涼鐵騎破", stat: "[衝陣清場] 鐵騎踏破敵群 520%真傷＋大擊退" },
-        B: { name: "神威天將槍", stat: "[突王必殺] 鎖王貫穿重擊 980%・破甲85%" }
+        A: { name: "西涼鐵騎破", stat: "[🌊清兵技] 鐵騎踏破敵群 520%真傷＋大擊退" },
+        B: { name: "神威天將槍", stat: "[👑打王技] 鎖王貫穿重擊 980%・破甲85%" }
       },
       cost: 115, color: "#34b89c", block: 3,
-      dmg: 62, range: 220, rate: 1.24, crit: 0.24, pierce: 4, armorBreak: 0.50, dmgType: "phys",
+      dmg: 69, range: 220, rate: 0.79, crit: 0.24, pierce: 4, armorBreak: 0.50, dmgType: "phys",
       skills: {
         3: { A: { name: "錦馬衝鋒", stat: "每3擊貫穿擊退36px＋破甲70%" },       B: { name: "西涼狂狼", stat: "暴擊時攻速+35%持續3秒" } },
         6: { A: { name: "獅盔威嚇", stat: "被擊退敵緩40%且受暴擊傷+40%" },       B: { name: "銀龍旋風", stat: "貫穿末端爆開85px範圍風暴" } },
@@ -287,11 +451,11 @@ window.TD_DATA = (function () {
       commanderBuff: "率領🏹弓弩營：射程+30%・暴擊+18%・對空+45%",
       ult: { name: "百步穿楊箭", stat: "[貫穿狙殺] 射出貫穿全圖金龍巨箭 680%真傷" },
       ults: {
-        A: { name: "百步穿楊箭", stat: "[貫穿狙殺] 射出貫穿全圖金龍巨箭 680%真傷" },
-        B: { name: "定軍斬將矢", stat: "[突王必殺] 狙殺最高血王/宿敵 1150%必暴" }
+        A: { name: "百步穿楊箭", stat: "[🌊清兵技] 射出貫穿全圖金龍巨箭 680%真傷" },
+        B: { name: "定軍斬將矢", stat: "[👑打王技] 狙殺最高血王/宿敵 1150%必暴" }
       },
       cost: 120, color: "#c9972e", block: 0,
-      dmg: 92, range: 355, rate: 0.86, crit: 0.30, dmgType: "phys",
+      dmg: 103, range: 355, rate: 0.55, crit: 0.30, dmgType: "phys",
       skills: {
         3: { A: { name: "老當益壯", stat: "距離越遠越痛（最高+65%）" },          B: { name: "落雁神箭", stat: "對空必暴＋附2連分裂箭" } },
         6: { A: { name: "穿楊破甲", stat: "箭矢直線貫穿3敵並無視50%防" },        B: { name: "烈火龍矢", stat: "命中爆出85px炎環並附燃燒" } },
@@ -307,11 +471,11 @@ window.TD_DATA = (function () {
       commanderBuff: "率領🏹弓弩營：射程+25%・永久👁️反隱・附感電",
       ult: { name: "七星落雷陣", stat: "[衝陣清場] 降 10 道天雷・大範圍緩速" },
       ults: {
-        A: { name: "七星落雷陣", stat: "[衝陣清場] 降 10 道天雷・大範圍緩速" },
-        B: { name: "八陣天牢雷", stat: "[突王必殺] 鎖王 5 連天雷 850%・易傷50%" }
+        A: { name: "七星落雷陣", stat: "[🌊清兵技] 降 10 道天雷・大範圍緩速" },
+        B: { name: "八陣天牢雷", stat: "[👑打王技] 鎖王 5 連天雷 850%・易傷50%" }
       },
       cost: 120, color: "#228be6", block: 0,
-      dmg: 32, range: 268, rate: 1.00, crit: 0.12, chain: 5, trueSight: true, slow: 0.34, dmgType: "lightning",
+      dmg: 36, range: 268, rate: 0.64, crit: 0.12, chain: 5, trueSight: true, slow: 0.34, dmgType: "lightning",
       skills: {
         3: { A: { name: "九霄天雷",   stat: "連鎖+3・25%機率追加天罰落雷" },     B: { name: "八卦困龍陣", stat: "程+18%・布下八卦緩40%易傷陣" } },
         6: { A: { name: "東風寒潮",   stat: "緩48%・15%麻痺暈(冰道必暈)" },       B: { name: "連環引雷訣", stat: "引雷+90%且不消感電連環炸！" } },
@@ -330,11 +494,11 @@ window.TD_DATA = (function () {
       commanderBuff: "純輔助君主：不攻擊，提供魏武光環＋厚實護盾＋治療速拉負傷隊友",
       ult: { name: "魏武揮鞭", stat: "[全軍統帥] 全員套巨盾＋拉起負傷・攻+50%速+35%" },
       ults: {
-        A: { name: "魏武揮鞭", stat: "[全軍統帥] 全員套巨盾＋拉起負傷・攻+50%速+35%" },
-        B: { name: "挾天子令", stat: "[霸道處決] 全員回血＋全場敵易傷45%緩50% 7s" }
+        A: { name: "魏武揮鞭", stat: "[🌊清兵技] 全員套巨盾＋拉起負傷・攻+50%速+35%" },
+        B: { name: "挾天子令", stat: "[👑打王技] 全員回血＋全場敵易傷45%緩50% 7s" }
       },
       cost: 105, color: "#3b6fd8", block: 0,
-      dmg: 0, healAmt: 140, shieldAmt: 210, range: 295, rate: 0.72, crit: 0, auraAtk: 0.28, auraSpd: 0.18, dmgType: "support",
+      dmg: 0, healAmt: 140, shieldAmt: 210, range: 295, rate: 0.46, crit: 0, auraAtk: 0.28, auraSpd: 0.18, dmgType: "support",
       skills: {
         3: { A: { name: "唯才是舉", stat: "光環攻+42%・每殺敵全軍疊速" },        B: { name: "虎符鐵壁", stat: "護盾厚度+75%・急救復活加速2倍" } },
         6: { A: { name: "短歌行",   stat: "光環暴率+18%・暴傷+35%" },            B: { name: "屯田積糧", stat: "波末額外發放+💰60・全軍經驗+35%" } },
@@ -350,11 +514,11 @@ window.TD_DATA = (function () {
       commanderBuff: "率領🛡️重盾營：血+40%・反傷+25%・阻擋+2",
       ult: { name: "惡來狂嵐", stat: "[衝陣清場] 躍入敵群雙戟旋風 500%真傷＋破甲" },
       ults: {
-        A: { name: "惡來狂嵐", stat: "[衝陣清場] 躍入敵群雙戟旋風 500%真傷＋破甲" },
-        B: { name: "飛戟絕命", stat: "[突王必殺] 飛擲雙鐵戟斬王 980%真傷・流血" }
+        A: { name: "惡來狂嵐", stat: "[🌊清兵技] 躍入敵群雙戟旋風 500%真傷＋破甲" },
+        B: { name: "飛戟絕命", stat: "[👑打王技] 飛擲雙鐵戟斬王 980%真傷・流血" }
       },
       cost: 110, color: "#4d648d", block: 7,
-      dmg: 62, range: 196, rate: 1.05, crit: 0.16, splash: 95, maxTargets: 6, armorBreak: 0.45, dmgType: "phys",
+      dmg: 69, range: 196, rate: 0.67, crit: 0.16, splash: 95, maxTargets: 6, armorBreak: 0.45, dmgType: "phys",
       skills: {
         3: { A: { name: "浴血奮戰", stat: "周圍每1敵攻速+8%(上限+64%)" },        B: { name: "雙戟破甲", stat: "破甲70%・附5秒流血真傷" } },
         6: { A: { name: "古之惡來", stat: "每3擊飛擲鐵戟額外追擊遠敵" },         B: { name: "死士護主", stat: "減傷+15%・受宿敵打反劈3倍真傷" } },
@@ -370,11 +534,11 @@ window.TD_DATA = (function () {
       commanderBuff: "率領🛡️重盾營：血+38%・暴傷+35%・暈率+18%",
       ult: { name: "虎癡崩山砸", stat: "[衝陣清場] 巨錘崩地 480%重傷＋全暈2.0s" },
       ults: {
-        A: { name: "虎癡崩山砸", stat: "[衝陣清場] 巨錘崩地 480%重傷＋全暈2.0s" },
-        B: { name: "裸衣決鬥錘", stat: "[突王必殺] 單挑頭目 1020%必暴・暈2.4s" }
+        A: { name: "虎癡崩山砸", stat: "[🌊清兵技] 巨錘崩地 480%重傷＋全暈2.0s" },
+        B: { name: "裸衣決鬥錘", stat: "[👑打王技] 單挑頭目 1020%必暴・暈2.4s" }
       },
       cost: 112, color: "#b5742c", block: 7,
-      dmg: 86, range: 190, rate: 0.72, crit: 0.24, splash: 98, maxTargets: 6, stunChance: 0.34, antiHeal: 0.75, dmgType: "phys",
+      dmg: 96, range: 190, rate: 0.46, crit: 0.24, splash: 98, maxTargets: 6, stunChance: 0.34, antiHeal: 0.75, dmgType: "phys",
       skills: {
         3: { A: { name: "裸衣狂錘", stat: "攻+35%・暴傷+50%・碎盾+80%" },        B: { name: "震山鐵印", stat: "暈率45%・砸出裂地緩45%區" } },
         6: { A: { name: "虎嘯撼地", stat: "每3擊全範圍衝擊波擊退35px" },         B: { name: "泰山壓頂", stat: "對暈眩敵傷害直接翻倍！" } },
@@ -390,11 +554,11 @@ window.TD_DATA = (function () {
       commanderBuff: "率領⚔️長槍營：攻+30%・無視35%防・破甲",
       ult: { name: "剛烈拔矢斬", stat: "[衝陣清場] 紅黑大刀狂斬 540%真傷＋破甲80%" },
       ults: {
-        A: { name: "剛烈拔矢斬", stat: "[衝陣清場] 紅黑大刀狂斬 540%真傷＋破甲80%" },
-        B: { name: "獨眼滅神刀", stat: "[突王必殺] 重劈王/宿敵 1080%真傷・流血" }
+        A: { name: "剛烈拔矢斬", stat: "[🌊清兵技] 紅黑大刀狂斬 540%真傷＋破甲80%" },
+        B: { name: "獨眼滅神刀", stat: "[👑打王技] 重劈王/宿敵 1080%真傷・流血" }
       },
       cost: 115, color: "#3d5a80", block: 4,
-      dmg: 80, range: 215, rate: 0.96, crit: 0.22, splash: 82, maxTargets: 5, armorBreak: 0.65, dmgType: "phys",
+      dmg: 90, range: 215, rate: 0.61, crit: 0.22, splash: 82, maxTargets: 5, armorBreak: 0.65, dmgType: "phys",
       skills: {
         3: { A: { name: "剛烈反斬", stat: "對負面狀態敵傷+40%且流血" },          B: { name: "拔矢啖睛", stat: "每3擊斬出180%貫穿血刃波" } },
         6: { A: { name: "破軍刀勢", stat: "破甲升至85%・敵易傷+30%" },           B: { name: "狂狼嗜血", stat: "暴率+20%・攻速隨連擊疊加" } },
@@ -410,11 +574,11 @@ window.TD_DATA = (function () {
       commanderBuff: "率領⚔️長槍營：速+30%・暴+15%・機率恐懼擊退",
       ult: { name: "威震逍遙津", stat: "[衝陣清場] 疾風連斬 500%＋全場恐懼大倒退" },
       ults: {
-        A: { name: "威震逍遙津", stat: "[衝陣清場] 疾風連斬 500%＋全場恐懼大倒退" },
-        B: { name: "突陣斬將戟", stat: "[突王必殺] 6連極速突刺頭目 950%・碎盾" }
+        A: { name: "威震逍遙津", stat: "[🌊清兵技] 疾風連斬 500%＋全場恐懼大倒退" },
+        B: { name: "突陣斬將戟", stat: "[👑打王技] 6連極速突刺頭目 950%・碎盾" }
       },
       cost: 115, color: "#2d6cb4", block: 2,
-      dmg: 38, range: 235, rate: 1.88, crit: 0.22, pierce: 4, dmgType: "phys",
+      dmg: 43, range: 235, rate: 1.20, crit: 0.22, pierce: 4, dmgType: "phys",
       skills: {
         3: { A: { name: "止啼威名", stat: "每4擊威震恐懼擊退42px＋緩40%" },      B: { name: "月牙連突", stat: "貫穿+2・碎盾傷害+110%" } },
         6: { A: { name: "八百破十萬", stat: "每3擊分身3道鉤戟扇形橫掃" },         B: { name: "疾風追影", stat: "擊殺敵軍重置50%冷卻並加速" } },
@@ -430,11 +594,11 @@ window.TD_DATA = (function () {
       commanderBuff: "率領🏹弓弩營：射程+25%・永久👁️反隱・附暗影詛咒",
       ult: { name: "狼顧天劫陣", stat: "[全場引爆] 引爆全圖暗影詛咒 620%真傷＋易傷" },
       ults: {
-        A: { name: "狼顧天劫陣", stat: "[全場引爆] 引爆全圖暗影詛咒 620%真傷＋易傷" },
-        B: { name: "冢虎噬魂咒", stat: "[突王必殺] 鎖王 5 層深淵真傷咒 1020%" }
+        A: { name: "狼顧天劫陣", stat: "[🌊清兵技] 引爆全圖暗影詛咒 620%真傷＋易傷" },
+        B: { name: "冢虎噬魂咒", stat: "[👑打王技] 鎖王 5 層深淵真傷咒 1020%" }
       },
       cost: 125, color: "#7642b8", block: 0,
-      dmg: 44, range: 278, rate: 1.04, crit: 0.16, chain: 4, trueSight: true, dmgType: "true",
+      dmg: 49, range: 278, rate: 0.67, crit: 0.16, chain: 4, trueSight: true, dmgType: "true",
       skills: {
         3: { A: { name: "鬼才狼顧", stat: "詛咒每0.5s跳真傷・敵陣亡傳染" },      B: { name: "深淵封魔", stat: "詛咒附100%封療＋雙抗-35%" } },
         6: { A: { name: "黑影噬心", stat: "對冰緩/破甲敵詛咒傷+85%" },           B: { name: "陰雷天牢", stat: "連鎖+3・每3擊降下暗紫星隕真雷" } },
@@ -450,11 +614,11 @@ window.TD_DATA = (function () {
       commanderBuff: "率領🏹弓弩營：附冰緩35%・對緩速敵傷+35%",
       ult: { name: "十勝極寒陣", stat: "[全場冰封] 凍結大範圍敵軍 2.2s＋易傷50%" },
       ults: {
-        A: { name: "十勝極寒陣", stat: "[全場冰封] 凍結大範圍敵軍 2.2s＋易傷50%" },
-        B: { name: "遺計冰棺", stat: "[突王必殺] 冰封頭目降 6 道寒冰槍 860%" }
+        A: { name: "十勝極寒陣", stat: "[🌊清兵技] 凍結大範圍敵軍 2.2s＋易傷50%" },
+        B: { name: "遺計冰棺", stat: "[👑打王技] 冰封頭目降 6 道寒冰槍 860%" }
       },
       cost: 112, color: "#4db8e8", block: 0,
-      dmg: 36, range: 272, rate: 1.08, crit: 0.14, splash: 98, slow: 0.42, dmgType: "lightning",
+      dmg: 40, range: 272, rate: 0.69, crit: 0.14, splash: 98, slow: 0.42, dmgType: "lightning",
       skills: {
         3: { A: { name: "寒冰玉簡", stat: "留4秒寒冰領域・內敵緩50%易傷30%" },  B: { name: "冰晶連爆", stat: "攻擊冰緩敵額外彈射3道冰錐" } },
         6: { A: { name: "極寒凍結", stat: "每3擊強制凍結範圍敵1.1s" },           B: { name: "鬼謀破防", stat: "凍傷附加物防魔抗雙降40%" } },
@@ -473,11 +637,11 @@ window.TD_DATA = (function () {
       commanderBuff: "純輔助君主：不攻擊，提供江東制衡光環＋回血護盾＋殺燃燒敵掉錢",
       ult: { name: "江東制衡令", stat: "[全軍急救] 全員滿血厚盾＋拉起負傷・+💰70" },
       ults: {
-        A: { name: "江東制衡令", stat: "[全軍急救] 全員滿血厚盾＋拉起負傷・+💰70" },
-        B: { name: "坐斷東南", stat: "[赤壁狂熱] 全軍攻+45%速+35%・全圖敵點燃" }
+        A: { name: "江東制衡令", stat: "[🌊清兵技] 全員滿血厚盾＋拉起負傷・+💰70" },
+        B: { name: "坐斷東南", stat: "[👑打王技] 全軍攻+45%速+35%・全圖敵點燃" }
       },
       cost: 100, color: "#d65a24", block: 0,
-      dmg: 0, healAmt: 155, shieldAmt: 165, range: 295, rate: 0.72, crit: 0, auraAtk: 0.24, auraSpd: 0.18, goldBonus: 2, dmgType: "support",
+      dmg: 0, healAmt: 155, shieldAmt: 165, range: 295, rate: 0.46, crit: 0, auraAtk: 0.24, auraSpd: 0.18, goldBonus: 2, dmgType: "support",
       skills: {
         3: { A: { name: "制衡軍餉", stat: "燃燒敵陣亡+💰2・波末+💰65" },         B: { name: "碧眼仁治", stat: "奶量護盾+60%・單次奶2友軍" } },
         6: { A: { name: "赤壁燃軍", stat: "光環友軍燃燒與引爆傷+55%" },          B: { name: "江東鐵衛", stat: "急救復活加速2倍・光環暴率+15%" } },
@@ -493,11 +657,11 @@ window.TD_DATA = (function () {
       commanderBuff: "率領🏹弓弩營：普攻全附燃燒・燃燒傷+40%",
       ult: { name: "火燒赤壁", stat: "[全場焚燒] 召喚烈焰火海 520%＋全圖掛滿強火" },
       ults: {
-        A: { name: "火燒赤壁", stat: "[全場焚燒] 召喚烈焰火海 520%＋全圖掛滿強火" },
-        B: { name: "炎鳳焚王", stat: "[突王必殺] 炎鳳直撲頭目 980%真傷＋強燒8s" }
+        A: { name: "火燒赤壁", stat: "[🌊清兵技] 召喚烈焰火海 520%＋全圖掛滿強火" },
+        B: { name: "炎鳳焚王", stat: "[👑打王技] 炎鳳直撲頭目 980%真傷＋強燒8s" }
       },
       cost: 118, color: "#e84a27", block: 0,
-      dmg: 42, range: 270, rate: 1.06, crit: 0.16, splash: 105, maxTargets: 6, burnDps: 36, dmgType: "lightning",
+      dmg: 47, range: 270, rate: 0.68, crit: 0.16, splash: 105, maxTargets: 6, burnDps: 36, dmgType: "lightning",
       skills: {
         3: { A: { name: "風助火勢", stat: "火種擴散範圍+50%・燃燒傷+60%" },      B: { name: "反間破防", stat: "燃燒敵雙抗-35%・易傷+25%" } },
         6: { A: { name: "赤壁火牆", stat: "留4秒烈焰火域持續燒真傷" },           B: { name: "英姿烈扇", stat: "每3擊扇出3道巨型火龍捲" } },
@@ -513,11 +677,11 @@ window.TD_DATA = (function () {
       commanderBuff: "率領⚔️長槍營：打燃燒敵觸發火爆・攻+25%",
       ult: { name: "火燒連營", stat: "[全場引爆] 引爆全圖著火敵 650%真傷大爆炸！" },
       ults: {
-        A: { name: "火燒連營", stat: "[全場引爆] 引爆全圖著火敵 650%真傷大爆炸！" },
-        B: { name: "謙謙炎劍", stat: "[突王必殺] 鎖王雙劍連斬引爆 980%真傷" }
+        A: { name: "火燒連營", stat: "[🌊清兵技] 引爆全圖著火敵 650%真傷大爆炸！" },
+        B: { name: "謙謙炎劍", stat: "[👑打王技] 鎖王雙劍連斬引爆 980%真傷" }
       },
       cost: 118, color: "#e66a22", block: 2,
-      dmg: 48, range: 245, rate: 1.32, crit: 0.18, burnDps: 24, dmgType: "phys",
+      dmg: 54, range: 245, rate: 0.84, crit: 0.18, burnDps: 24, dmgType: "phys",
       skills: {
         3: { A: { name: "連營爆炎", stat: "引爆範圍+45%・真傷倍率+65%" },        B: { name: "儒將雙劍", stat: "同時攻擊2名著火敵人" } },
         6: { A: { name: "夷陵火陣", stat: "引爆附暈0.7s＋傳火給周圍敵" },        B: { name: "謙遜疊炎", stat: "每次引爆自身攻速+12%(上限+60%)" } },
@@ -533,11 +697,11 @@ window.TD_DATA = (function () {
       commanderBuff: "率領⚔️長槍營：永久👁️反隱・碎盾+70%・斬殺殘血",
       ult: { name: "白衣渡江", stat: "[衝陣突襲] 奇襲切入 540%真傷・碎盾破隱" },
       ults: {
-        A: { name: "白衣渡江", stat: "[衝陣突襲] 奇襲切入 540%真傷・碎盾破隱" },
-        B: { name: "克己斬將刀", stat: "[突王必殺] 鎖王/奶媽背刺 1050%真傷" }
+        A: { name: "白衣渡江", stat: "[🌊清兵技] 奇襲切入 540%真傷・碎盾破隱" },
+        B: { name: "克己斬將刀", stat: "[👑打王技] 鎖王/奶媽背刺 1050%真傷" }
       },
       cost: 115, color: "#c93848", block: 3,
-      dmg: 68, range: 235, rate: 1.28, crit: 0.24, trueSight: true, executePct: 0.20, dmgType: "phys",
+      dmg: 76, range: 235, rate: 0.82, crit: 0.24, trueSight: true, executePct: 0.20, dmgType: "phys",
       skills: {
         3: { A: { name: "士別三日", stat: "碎盾+130%・破盾追斬150%真傷" },       B: { name: "白衣突襲", stat: "優先專切奶媽/刺客・必暴擊" } },
         6: { A: { name: "涉獵破軍", stat: "附100%封療＋破甲65%" },               B: { name: "克己連斬", stat: "擊殺敵人立即回滿下擊並+15%怒" } },
@@ -553,11 +717,11 @@ window.TD_DATA = (function () {
       commanderBuff: "率領🛡️重盾營：攻速+30%・暴率+15%・殺敵+💰1",
       ult: { name: "百騎劫魏營", stat: "[衝陣清場] 狂刀連斬敵群 500%＋劫💰60" },
       ults: {
-        A: { name: "百騎劫魏營", stat: "[衝陣清場] 狂刀連斬敵群 500%＋劫💰60" },
-        B: { name: "錦帆絕命斬", stat: "[突王必殺] 瘋狂連劈王 960%必暴・流血" }
+        A: { name: "百騎劫魏營", stat: "[🌊清兵技] 狂刀連斬敵群 500%＋劫💰60" },
+        B: { name: "錦帆絕命斬", stat: "[👑打王技] 瘋狂連劈王 960%必暴・流血" }
       },
       cost: 110, color: "#d63b2f", block: 5,
-      dmg: 54, range: 200, rate: 1.56, crit: 0.26, splash: 84, maxTargets: 5, dmgType: "phys",
+      dmg: 60, range: 200, rate: 1.00, crit: 0.26, splash: 84, maxTargets: 5, dmgType: "phys",
       skills: {
         3: { A: { name: "銅鈴奪魄", stat: "擊殺劫💰2・對燃燒敵必暴擊" },         B: { name: "鋸齒狂刃", stat: "暴擊附流血真傷＋點燃" } },
         6: { A: { name: "錦帆連斬", stat: "每3擊瞬發旋風3連橫掃" },              B: { name: "奇襲無畏", stat: "攻速+35%・對宿敵減傷+20%" } },
@@ -573,11 +737,11 @@ window.TD_DATA = (function () {
       commanderBuff: "率領🏹弓弩營：額外+1箭・對空+50%・攻速+20%",
       ult: { name: "猿臂天箭雨", stat: "[全場箭雨] 傾瀉 18 支燃燒神箭轟炸敵群" },
       ults: {
-        A: { name: "猿臂天箭雨", stat: "[全場箭雨] 傾瀉 18 支燃燒神箭轟炸敵群" },
-        B: { name: "貫日雙龍矢", stat: "[突王必殺] 6連雙矢貫穿頭目 1040%・碎盾" }
+        A: { name: "猿臂天箭雨", stat: "[🌊清兵技] 傾瀉 18 支燃燒神箭轟炸敵群" },
+        B: { name: "貫日雙龍矢", stat: "[👑打王技] 6連雙矢貫穿頭目 1040%・碎盾" }
       },
       cost: 115, color: "#c4452b", block: 0,
-      dmg: 44, range: 310, rate: 1.54, crit: 0.24, multiShot: 2, dmgType: "phys",
+      dmg: 49, range: 310, rate: 0.99, crit: 0.24, multiShot: 2, dmgType: "phys",
       skills: {
         3: { A: { name: "三連神矢", stat: "每次齊射升至3箭・優先射飛怪" },        B: { name: "赤焰重箭", stat: "箭矢點燃敵人並破盾+100%" } },
         6: { A: { name: "天義連射", stat: "連射同目標越射越痛（上限+80%）" },     B: { name: "爆炎穿雲", stat: "暴擊觸發80px烈焰爆炸" } },
@@ -593,11 +757,11 @@ window.TD_DATA = (function () {
       commanderBuff: "率領🏹弓弩營：攻速+25%・飛彈彈射・傳播火種",
       ult: { name: "烈焰日月舞", stat: "[衝陣彈射] 擲出 3 枚巨火輪狂彈 16 次！" },
       ults: {
-        A: { name: "烈焰日月舞", stat: "[衝陣彈射] 擲出 3 枚巨火輪狂彈 16 次！" },
-        B: { name: "梟姬絕殺輪", stat: "[突王必殺] 鎖定頭目高速旋切 920%真傷" }
+        A: { name: "烈焰日月舞", stat: "[🌊清兵技] 擲出 3 枚巨火輪狂彈 16 次！" },
+        B: { name: "梟姬絕殺輪", stat: "[👑打王技] 鎖定頭目高速旋切 920%真傷" }
       },
       cost: 110, color: "#e64968", block: 0,
-      dmg: 38, range: 268, rate: 1.48, crit: 0.22, bounce: 4, burnDps: 20, dmgType: "phys",
+      dmg: 43, range: 268, rate: 0.95, crit: 0.22, bounce: 4, burnDps: 20, dmgType: "phys",
       skills: {
         3: { A: { name: "六連火輪", stat: "彈射次數+2（共6次）不衰減" },          B: { name: "梟姬傳火", stat: "每彈1敵必點燃並降物防40%" } },
         6: { A: { name: "雙輪齊飛", stat: "每3擊同時擲出2枚烈焰日月輪" },         B: { name: "火舞旋風", stat: "彈中著火敵觸發小火爆真傷" } },
@@ -612,8 +776,8 @@ window.TD_DATA = (function () {
   const RIVALS = {
     rival_lubu: {
       id: "rival_lubu", name: "👹 鬼神・呂布", sprite: "lubu", faction: "neutral",
-      hp: 4600, shield: 1600, speed: 58, gold: 150, meatVal: 26, exp: 260, pts: 720, dmg: 6,
-      heroAtkDmg: 185, heroAtkRange: 225, heroAtkCd: 1.75, heroAtkAoe: 110, campDmg: 55, blockWeight: 3,
+      hp: 3300, shield: 1050, speed: 52, gold: 150, meatVal: 26, exp: 260, pts: 720, dmg: 6,
+      heroAtkDmg: 132, dropEquip: ["eq_w_shred", "eq_b_jinfan"], dropEquip: ["eq_w_halberd", "eq_m_chitu"], heroAtkRange: 225, heroAtkCd: 1.75, heroAtkAoe: 110, campDmg: 55, blockWeight: 3,
       armor: 0.38, magRes: 0.28, scale: 1.42, color: "#ff2a4b",
       title: "三英戰呂布",
       triggerDesc: "劉備＋關羽＋張飛同場高機率引來踢館！",
@@ -621,8 +785,8 @@ window.TD_DATA = (function () {
     },
     rival_lumeng: {
       id: "rival_lumeng", name: "🦊 白衣・呂蒙", sprite: "lumeng", faction: "wu",
-      hp: 3400, shield: 1100, speed: 74, gold: 120, meatVal: 20, exp: 210, pts: 560, dmg: 5,
-      heroAtkDmg: 155, heroAtkRange: 210, heroAtkCd: 1.55, heroAtkAoe: 0, campDmg: 42, blockWeight: 2,
+      hp: 2450, shield: 750, speed: 66, gold: 120, meatVal: 20, exp: 210, pts: 560, dmg: 5,
+      heroAtkDmg: 132, dropEquip: ["eq_w_shred", "eq_m_ironhorse"], heroAtkRange: 210, heroAtkCd: 1.55, heroAtkAoe: 0, campDmg: 42, blockWeight: 2,
       armor: 0.30, stealth: true, scale: 1.32, color: "#e0485a",
       title: "白衣渡江",
       triggerDesc: "關羽在場時機率引來東吳呂蒙潛行偷襲！",
@@ -630,8 +794,8 @@ window.TD_DATA = (function () {
     },
     rival_simayi: {
       id: "rival_simayi", name: "🌑 冢虎・司馬懿", sprite: "simayi", faction: "wei",
-      hp: 3600, shield: 1300, speed: 62, gold: 125, meatVal: 22, exp: 220, pts: 580, dmg: 5,
-      heroAtkDmg: 145, heroAtkRange: 270, heroAtkCd: 1.85, heroAtkAoe: 125, campDmg: 44, blockWeight: 2,
+      hp: 2600, shield: 880, speed: 56, gold: 125, meatVal: 22, exp: 220, pts: 580, dmg: 5,
+      heroAtkDmg: 125, dropEquip: ["eq_b_shadow", "eq_b_bagua"], heroAtkRange: 270, heroAtkCd: 1.85, heroAtkAoe: 125, campDmg: 44, blockWeight: 2,
       magRes: 0.45, scale: 1.34, color: "#8c52e0",
       title: "臥龍與冢虎",
       triggerDesc: "諸葛亮在場時機率引來司馬懿暗影襲營！",
@@ -639,8 +803,8 @@ window.TD_DATA = (function () {
     },
     rival_zhangliao: {
       id: "rival_zhangliao", name: "🐺 威震・張遼", sprite: "zhangliao", faction: "wei",
-      hp: 3700, shield: 1100, speed: 78, gold: 125, meatVal: 22, exp: 220, pts: 580, dmg: 5,
-      heroAtkDmg: 160, heroAtkRange: 215, heroAtkCd: 1.45, heroAtkAoe: 95, campDmg: 46, blockWeight: 2,
+      hp: 2650, shield: 750, speed: 68, gold: 125, meatVal: 22, exp: 220, pts: 580, dmg: 5,
+      heroAtkDmg: 135, dropEquip: ["eq_m_jueying", "eq_m_zhuafeng"], heroAtkRange: 215, heroAtkCd: 1.45, heroAtkAoe: 95, campDmg: 46, blockWeight: 2,
       armor: 0.36, scale: 1.34, color: "#3888db",
       title: "威震逍遙津",
       triggerDesc: "孫權在場時高機率引來張遼極速突陣！",
@@ -648,8 +812,8 @@ window.TD_DATA = (function () {
     },
     rival_guanyu: {
       id: "rival_guanyu", name: "🐉 武聖・關羽", sprite: "guanyu", faction: "shu",
-      hp: 4100, shield: 1200, speed: 64, gold: 135, meatVal: 24, exp: 240, pts: 620, dmg: 5,
-      heroAtkDmg: 175, heroAtkRange: 220, heroAtkCd: 1.75, heroAtkAoe: 115, campDmg: 48, blockWeight: 3,
+      hp: 2950, shield: 820, speed: 56, gold: 135, meatVal: 24, exp: 240, pts: 620, dmg: 5,
+      heroAtkDmg: 148, dropEquip: ["eq_w_dragonwave", "eq_m_chitu"], heroAtkRange: 220, heroAtkCd: 1.75, heroAtkAoe: 115, campDmg: 48, blockWeight: 3,
       armor: 0.40, scale: 1.38, color: "#22a86e",
       title: "單刀赴會",
       triggerDesc: "曹操或呂蒙在場時機率引來武聖關羽截擊！",
@@ -657,8 +821,8 @@ window.TD_DATA = (function () {
     },
     rival_zhouyu: {
       id: "rival_zhouyu", name: "🔥 都督・周瑜", sprite: "zhouyu", faction: "wu",
-      hp: 3500, shield: 1250, speed: 66, gold: 125, meatVal: 22, exp: 220, pts: 580, dmg: 5,
-      heroAtkDmg: 145, heroAtkRange: 265, heroAtkCd: 1.75, heroAtkAoe: 130, campDmg: 44, blockWeight: 2,
+      hp: 2550, shield: 850, speed: 58, gold: 125, meatVal: 22, exp: 220, pts: 580, dmg: 5,
+      heroAtkDmg: 125, dropEquip: ["eq_w_firefan", "eq_b_firebook"], heroAtkRange: 265, heroAtkCd: 1.75, heroAtkAoe: 130, campDmg: 44, blockWeight: 2,
       magRes: 0.40, scale: 1.34, color: "#ff5c2b",
       title: "赤壁炎浪",
       triggerDesc: "曹操或諸葛亮在場時機率引來美周郎火攻！",
@@ -666,8 +830,8 @@ window.TD_DATA = (function () {
     },
     rival_dianwei: {
       id: "rival_dianwei", name: "⚔️ 惡來・典韋", sprite: "dianwei", faction: "wei",
-      hp: 4400, shield: 1000, speed: 58, gold: 130, meatVal: 22, exp: 230, pts: 600, dmg: 5,
-      heroAtkDmg: 170, heroAtkRange: 205, heroAtkCd: 1.60, heroAtkAoe: 105, campDmg: 50, blockWeight: 3,
+      hp: 3100, shield: 700, speed: 52, gold: 130, meatVal: 22, exp: 230, pts: 600, dmg: 5,
+      heroAtkDmg: 142, dropEquip: ["eq_m_dilu", "eq_w_blood"], heroAtkRange: 205, heroAtkCd: 1.60, heroAtkAoe: 105, campDmg: 50, blockWeight: 3,
       armor: 0.44, scale: 1.38, color: "#5c749e",
       title: "惡來狂襲",
       triggerDesc: "曹魏宿敵猛將，雙鐵戟猛劈我方前排！",
@@ -675,7 +839,7 @@ window.TD_DATA = (function () {
     },
     rival_zhaoyun: {
       id: "rival_zhaoyun", name: "⚡ 常山・趙雲", sprite: "zhaoyun", faction: "shu",
-      hp: 3650, shield: 1200, speed: 78, gold: 130, meatVal: 22, exp: 230, pts: 600, dmg: 5,
+      hp: 2650, shield: 800, speed: 68, gold: 130, meatVal: 22, exp: 230, pts: 600, dmg: 5,
       heroAtkDmg: 155, heroAtkRange: 235, heroAtkCd: 1.40, heroAtkAoe: 85, campDmg: 45, blockWeight: 2,
       armor: 0.34, scale: 1.34, color: "#4cc3ff",
       title: "七進七出",
@@ -690,12 +854,12 @@ window.TD_DATA = (function () {
   const ENEMIES = {
     rat: {
       id: "rat", name: "🐭 黃巾鼠兵", sprite: "enemy_rat",
-      hp: 72, speed: 94, gold: 3, meatRate: 0.06, meatVal: 1, exp: 8, pts: 15, dmg: 1, atkDmg: 14, campDmg: 6, blockWeight: 1, scale: 0.86,
+      hp: 84, speed: 96, gold: 3, meatRate: 0.06, meatVal: 1, exp: 8, pts: 15, dmg: 1, atkDmg: 14, campDmg: 6, blockWeight: 1, scale: 0.86,
       tag: "割草鼠海", counter: "成群脆皮｜範圍橫掃／火燒連營爽快清屏"
     },
     wolf: {
       id: "wolf", name: "🐺 疾風灰狼賊", sprite: "enemy_wolf",
-      hp: 136, speed: 110, gold: 5, meatRate: 0.10, meatVal: 1, exp: 13, pts: 24, dmg: 1, atkDmg: 24, campDmg: 10, blockWeight: 1, scale: 0.98,
+      hp: 155, speed: 112, gold: 5, meatRate: 0.10, meatVal: 1, exp: 13, pts: 24, dmg: 1, atkDmg: 24, campDmg: 10, blockWeight: 1, scale: 0.98,
       tag: "高速雙匕突擊", counter: "衝線極快｜冰緩／八卦減速＋擊退攔截"
     },
     snake: {
@@ -740,17 +904,17 @@ window.TD_DATA = (function () {
     },
     boss_bear: {
       id: "boss_bear", name: "🐻 黑熊魔將", sprite: "boss_bear",
-      hp: 5200, shield: 2000, speed: 50, gold: 105, meatRate: 1.0, meatVal: 15, exp: 210, pts: 480, dmg: 6, atkDmg: 95, campDmg: 48, blockWeight: 3, armor: 0.48, boss: true, scale: 1.72,
+      hp: 3600, shield: 1300, speed: 44, gold: 105, meatRate: 1.0, meatVal: 15, exp: 210, pts: 480, dmg: 6, atkDmg: 95, campDmg: 48, blockWeight: 3, armor: 0.48, boss: true, scale: 1.72,
       tag: "重裝大將・狼牙重擊", counter: "半血狂暴再盾｜開破甲與全軍無雙集火！"
     },
     boss_tiger: {
       id: "boss_tiger", name: "🐯 金虎魔將", sprite: "boss_tiger",
-      hp: 8600, shield: 3000, speed: 52, gold: 145, meatRate: 1.0, meatVal: 24, exp: 310, pts: 750, dmg: 8, atkDmg: 118, campDmg: 62, blockWeight: 3, armor: 0.42, magRes: 0.36, boss: true, scale: 1.85,
+      hp: 5800, shield: 1900, speed: 46, gold: 145, meatRate: 1.0, meatVal: 24, exp: 310, pts: 750, dmg: 8, atkDmg: 118, campDmg: 62, blockWeight: 3, armor: 0.42, magRes: 0.36, boss: true, scale: 1.85,
       tag: "獸軍大將・大量鮮肉", counter: "高攻狂暴｜吃肉犒賞三軍＋全軍齊放無雙！"
     },
     boss_dragon: {
       id: "boss_dragon", name: "🐉 墨焰魔龍王", sprite: "boss_dragon",
-      hp: 12600, shield: 4400, speed: 47, gold: 210, meatRate: 1.0, meatVal: 38, exp: 440, pts: 1100, dmg: 12, atkDmg: 135, campDmg: 78, blockWeight: 0, armor: 0.38, magRes: 0.38, healer: true, flying: true, boss: true, scale: 1.98,
+      hp: 8400, shield: 2600, speed: 42, gold: 210, meatRate: 1.0, meatVal: 38, exp: 440, pts: 1100, dmg: 12, atkDmg: 135, campDmg: 78, blockWeight: 0, armor: 0.38, magRes: 0.38, healer: true, flying: true, boss: true, scale: 1.98,
       tag: "終極魔龍・盤空霸主", counter: "高血厚盾自回血｜封療＋碎盾＋全軍衝陣無雙！"
     }
   };
@@ -941,7 +1105,7 @@ window.TD_DATA = (function () {
   }
 
   return {
-    MAP_W, MAP_H, ECON, EXP_TABLE, SPRITE_PATHS, FACTIONS, RELICS,
+    MAP_W, MAP_H, ECON, EXP_TABLE, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, getEquipDef, getEquipStarMul,
     SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES, MODE_B_FIELD,
     makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes,
     getStage: (id) => STAGES.find(s => s.id === id) || STAGES[0]
