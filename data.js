@@ -91,6 +91,11 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v7.8.1", items: [
+      "修復 art.js 缺少頂層 DATA 宣告導致的 ReferenceError 與畫面重複縮放問題（並加上 render 安全恢復）",
+      "內建音樂重製為「無雙電吉他破音搖滾＋貝斯＋戰鼓」多聲部引擎",
+      "完整開通 assets/audio/ 自訂 MP3 自動接管（支援 bgm_prep/battle/boss 與 8 種 sfx_*.mp3）"
+    ]},
     { ver: "v7.8", items: [
       "重排第一章為「經典大S三折彎道」＋9顆雙面夾擊點位；A/B 兩模式射程徹底拆家",
       "取消買名額→改成「地圖點位直接花💰解鎖」；點武將直接跳出「精簡操作＆3選1強化小卡」",

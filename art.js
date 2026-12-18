@@ -1,9 +1,10 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.8 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v7.8.1 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
-  const { MAP_W, MAP_H, SPRITE_PATHS, FACTIONS, EQUIPMENTS, SOLDIERS, HEROES, RIVALS, ENEMIES, MODE_B_FIELD, getUnitDef, getEnemyDef, getFactionHeroes, getEquipDef } = window.TD_DATA;
+  const DATA = window.TD_DATA;
+  const { MAP_W, MAP_H, ECON, SPRITE_PATHS, FACTIONS, EQUIPMENTS, SOLDIERS, HEROES, RIVALS, ENEMIES, MODE_B_FIELD, getUnitDef, getEnemyDef, getFactionHeroes, getEquipDef } = DATA;
 
   const spriteCache = {};
   const thumbCache = {};
@@ -526,6 +527,7 @@ window.TD_ART = (function () {
 
     const sx = 0, sy = 0;
 
+    try {
     ctx.translate(cam.x + sx, cam.y + sy);
     ctx.scale(cam.scale, cam.scale);
 
@@ -614,8 +616,9 @@ window.TD_ART = (function () {
       drawFunnyEventWorld(ctx, state.funnyEvent, state, time);
     }
     drawFloatTexts(ctx, state);
-
-    ctx.restore();
+    } finally {
+      ctx.restore();
+    }
 
     // 10. v7.8 無雙招式圖＋名稱改直接浮在施放武將頭頂（絕不擋畫面！）
     // 10.5 戰場角色實景對話氣泡（螢幕空間渲染：清晰大字、直接浮在君主旁邊／外送狗仔頭上、絕不壓頂欄！）

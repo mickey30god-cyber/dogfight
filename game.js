@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_UPGRADE_CHOICES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v7.8";
+  const APP_VERSION = window.TD_APP_VERSION || "v7.8.1";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -562,24 +562,40 @@
   const moveBannerText = document.getElementById("moveBannerText");
   const titleScreen = document.getElementById("titleScreen");
 
-  // 🎵🔊 v7.7 升級音訊引擎：多層次刀劍戰鼓音效 ＋ 古風五聲音階動態 BGM（並支援自動接管 assets/audio/bgm_*.mp3！）
+  // 🎸🥁 v7.8.1 無雙搖滾音訊引擎：電吉他失真 Riff＋重低音貝斯＋戰鼓，並支援 assets/audio/ 自訂 BGM & SFX MP3 無痛接管！
   let audioCtx = null;
   let noiseBuf = null;
+  let distCurve = null;
   let bgmTimer = null;
   let bgmStepIdx = 0;
   let customBgmAudio = null;
   let customBgmTrack = "";
   let customMp3Blocked = {};
+  let customSfxBlocked = {};
+  let customSfxPools = {};
+  let lastHitSfxTs = 0;
+
+  function makeDistortionCurve(amount) {
+    const n = 256;
+    const curve = new Float32Array(n);
+    const k = amount || 45;
+    for (let i = 0; i < n; i++) {
+      const x = (i * 2) / n - 1;
+      curve[i] = ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
+    }
+    return curve;
+  }
 
   function ensureAudioCtx() {
     if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
     if (audioCtx.state === "suspended") audioCtx.resume();
     if (!noiseBuf && audioCtx) {
-      const len = Math.floor(audioCtx.sampleRate * 0.25);
+      const len = Math.floor(audioCtx.sampleRate * 0.35);
       noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
       const data = noiseBuf.getChannelData(0);
       for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
     }
+    if (!distCurve) distCurve = makeDistortionCurve(55);
     return audioCtx;
   }
 
@@ -599,8 +615,8 @@
     flt.frequency.setValueAtTime(freq, now);
     flt.Q.setValueAtTime(q || 1.8, now);
     const gn = ctxA.createGain();
-    gn.gain.setValueAtTime(vol, now);
-    gn.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+    gn.gain.setValueAtTime(Math.max(0.0005, vol), now);
+    gn.gain.exponentialRampToValueAtTime(0.0006, now + dur);
     src.connect(flt); flt.connect(gn); gn.connect(ctxA.destination);
     src.start(now); src.stop(now + dur + 0.01);
   }
@@ -617,47 +633,131 @@
     osc.start(now); osc.stop(now + dur + 0.015);
   }
 
+  // 🎸 破音電吉他（無雙戰場招牌失真金屬音色！）
+  function playRockGuitar(ctxA, now, dur, freq, vol, powerChord) {
+    const shaper = ctxA.createWaveShaper();
+    shaper.curve = distCurve;
+    shaper.oversample = "2x";
+    const lp = ctxA.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(2600, now);
+    lp.frequency.exponentialRampToValueAtTime(1100, now + dur);
+    const gn = ctxA.createGain();
+    gn.gain.setValueAtTime(0.001, now);
+    gn.gain.linearRampToValueAtTime(Math.max(0.002, vol), now + 0.012);
+    gn.gain.exponentialRampToValueAtTime(0.0006, now + dur);
+    shaper.connect(lp); lp.connect(gn); gn.connect(ctxA.destination);
+
+    const freqs = powerChord ? [freq, freq * 1.498] : [freq];
+    for (const f of freqs) {
+      const osc = ctxA.createOscillator();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(f, now);
+      osc.connect(shaper);
+      osc.start(now); osc.stop(now + dur + 0.02);
+    }
+  }
+
+  // 🥁 強勁重鼓（Kick＋Snare）
+  function playKick(ctxA, now, vol) {
+    playTone(ctxA, now, 0.14, 138, 42, vol, "sine");
+  }
+  function playSnare(ctxA, now, vol) {
+    playNoiseBurst(ctxA, now, 0.11, 1850, 1.1, vol, "bandpass");
+    playTone(ctxA, now, 0.065, 210, 110, vol * 0.65, "triangle");
+  }
+
+  // 🎧 優先偵測並播放玩家放入 assets/audio/sfx_*.mp3 的真人音效（無檔案則自動切回升級合成音效）
+  function tryPlayCustomSfx(key, volMul) {
+    if (customSfxBlocked[key]) return false;
+    const path = `assets/audio/sfx_${key}.mp3`;
+    let pool = customSfxPools[key];
+    if (!pool) {
+      pool = { ready: false, idx: 0, voices: [] };
+      const probe = new Audio();
+      probe.preload = "auto";
+      probe.oncanplaythrough = () => { pool.ready = true; };
+      probe.onerror = () => { customSfxBlocked[key] = true; };
+      probe.src = path;
+      pool.voices.push(probe);
+      for (let i = 1; i < 4; i++) {
+        const v = new Audio(path);
+        v.preload = "auto";
+        pool.voices.push(v);
+      }
+      customSfxPools[key] = pool;
+      return false;
+    }
+    if (!pool.ready) return false;
+    try {
+      const a = pool.voices[pool.idx % pool.voices.length];
+      pool.idx++;
+      a.currentTime = 0;
+      a.volume = Math.min(1, 0.55 * volMul);
+      a.play().catch(() => {});
+      return true;
+    } catch (e) {
+      return false;
+    }
+  }
+
   function playSfx(type) {
     if (!state.soundEnabled) return;
     const volMul = (state.funnyMuteTimer > 0) ? 0.14 : 1.0;
+    const nowMs = performance.now();
+    if (type === "hit" && nowMs - lastHitSfxTs < 55) return;
+    if (type === "hit") lastHitSfxTs = nowMs;
+
+    const sfxKey = (type === "combo") ? "ult" : (type === "move" ? "build" : type);
+    if (tryPlayCustomSfx(sfxKey, volMul)) return;
+
     try {
       const ctxA = ensureAudioCtx();
       const now = ctxA.currentTime;
       if (type === "hit") {
-        playNoiseBurst(ctxA, now, 0.065, 2200, 1.5, 0.042 * volMul, "bandpass");
-        playTone(ctxA, now, 0.055, 195, 78, 0.055 * volMul, "triangle");
+        // 刀劍劈砍：高速刃風＋低頻砍擊
+        playNoiseBurst(ctxA, now, 0.06, 2600, 1.4, 0.048 * volMul, "bandpass");
+        playTone(ctxA, now, 0.055, 220, 75, 0.060 * volMul, "triangle");
       } else if (type === "crit") {
-        playNoiseBurst(ctxA, now, 0.09, 3200, 2.4, 0.060 * volMul, "highpass");
-        playTone(ctxA, now, 0.14, 980, 1480, 0.055 * volMul, "sine");
-        playTone(ctxA, now, 0.11, 280, 95, 0.085 * volMul, "sawtooth");
+        // 鋼刃爆閃重擊
+        playNoiseBurst(ctxA, now, 0.10, 3400, 2.2, 0.068 * volMul, "highpass");
+        playTone(ctxA, now, 0.15, 1046, 1568, 0.052 * volMul, "sine");
+        playRockGuitar(ctxA, now, 0.13, 293.66, 0.065 * volMul, true);
       } else if (type === "ult" || type === "combo") {
-        playTone(ctxA, now, 0.34, 138, 46, 0.14 * volMul, "sine");
-        playNoiseBurst(ctxA, now, 0.14, 1800, 1.2, 0.075 * volMul, "bandpass");
-        playTone(ctxA, now + 0.03, 0.28, 587, 880, 0.065 * volMul, "triangle");
-        playTone(ctxA, now + 0.06, 0.36, 1174, 1170, 0.045 * volMul, "sine");
+        // 無雙奧義：大鼓震撼＋電吉他強力雙音＋金屬銅鑼！
+        playKick(ctxA, now, 0.18 * volMul);
+        playNoiseBurst(ctxA, now, 0.22, 1600, 0.9, 0.085 * volMul, "bandpass");
+        playRockGuitar(ctxA, now + 0.02, 0.36, 293.66, 0.090 * volMul, true);
+        playTone(ctxA, now + 0.05, 0.42, 587.33, 880, 0.065 * volMul, "triangle");
+        playTone(ctxA, now + 0.08, 0.48, 1174.66, 1160, 0.042 * volMul, "sine");
       } else if (type === "wave") {
-        playTone(ctxA, now, 0.22, 115, 52, 0.11 * volMul, "sine");
-        playTone(ctxA, now + 0.05, 0.28, 293.66, 293.66, 0.062 * volMul, "sawtooth");
-        playTone(ctxA, now + 0.12, 0.32, 440, 440, 0.065 * volMul, "triangle");
+        // 出征戰鼓號角
+        playKick(ctxA, now, 0.16 * volMul);
+        playSnare(ctxA, now + 0.11, 0.075 * volMul);
+        playRockGuitar(ctxA, now + 0.04, 0.34, 220, 0.070 * volMul, true);
+        playTone(ctxA, now + 0.12, 0.36, 440, 440, 0.065 * volMul, "sawtooth");
       } else if (type === "meat") {
-        playTone(ctxA, now, 0.14, 587.33, 587.33, 0.065 * volMul, "triangle");
-        playTone(ctxA, now + 0.06, 0.16, 659.25, 659.25, 0.065 * volMul, "triangle");
-        playTone(ctxA, now + 0.12, 0.24, 880, 880, 0.075 * volMul, "sine");
+        playTone(ctxA, now, 0.13, 587.33, 587.33, 0.065 * volMul, "triangle");
+        playTone(ctxA, now + 0.06, 0.15, 659.25, 659.25, 0.065 * volMul, "triangle");
+        playTone(ctxA, now + 0.12, 0.25, 880, 880, 0.075 * volMul, "sine");
       } else if (type === "coin") {
-        playTone(ctxA, now, 0.09, 880, 1174.66, 0.055 * volMul, "sine");
-        playTone(ctxA, now + 0.045, 0.12, 1318.5, 1318.5, 0.045 * volMul, "sine");
+        playTone(ctxA, now, 0.08, 987.77, 1318.5, 0.055 * volMul, "sine");
+        playTone(ctxA, now + 0.045, 0.12, 1480, 1480, 0.045 * volMul, "sine");
       } else if (type === "build" || type === "move") {
-        playTone(ctxA, now, 0.08, 160, 72, 0.08 * volMul, "sine");
-        playTone(ctxA, now + 0.03, 0.13, 440, 659.25, 0.06 * volMul, "triangle");
+        playKick(ctxA, now, 0.10 * volMul);
+        playTone(ctxA, now + 0.02, 0.12, 440, 659.25, 0.058 * volMul, "triangle");
       } else if (type === "panic") {
-        playTone(ctxA, now, 0.18, 520, 310, 0.07 * volMul, "sawtooth");
+        playTone(ctxA, now, 0.18, 520, 290, 0.075 * volMul, "sawtooth");
       }
     } catch (e) {}
   }
 
-  const PENTA_PREP   = [293.66, 329.63, 440.00, 369.99, 493.88, 440.00, 329.63, 293.66];
-  const PENTA_BATTLE = [293.66, 440.00, 493.88, 587.33, 440.00, 369.99, 329.63, 440.00, 587.33, 659.25, 587.33, 493.88, 440.00, 369.99, 329.63, 293.66];
-  const PENTA_BOSS   = [293.66, 293.66, 440.00, 329.63, 587.33, 493.88, 440.00, 369.99, 293.66, 440.00, 659.25, 587.33, 493.88, 440.00, 329.63, 293.66];
+  // 🎸 無雙搖滾原創五聲小調 Riff（D小調搖滾：D / F / G / A / C，有電吉他主奏＋貝斯＋雙踏鼓！）
+  const PREP_MEL   = [293.66, 0, 349.23, 0, 440.00, 0, 392.00, 0, 349.23, 0, 329.63, 0, 293.66, 0, 220.00, 0];
+  const ROCK_BASS  = [146.83, 146.83, 146.83, 146.83, 174.61, 174.61, 196.00, 196.00, 220.00, 220.00, 196.00, 174.61, 130.81, 130.81, 146.83, 146.83];
+  const ROCK_LEAD  = [587.33, 0, 523.25, 440.00, 587.33, 659.25, 698.46, 0, 659.25, 587.33, 523.25, 440.00, 523.25, 0, 440.00, 392.00];
+  const BOSS_BASS  = [146.83, 146.83, 155.56, 146.83, 174.61, 174.61, 196.00, 174.61, 220.00, 220.00, 233.08, 220.00, 196.00, 174.61, 164.81, 146.83];
+  const BOSS_LEAD  = [587.33, 698.46, 659.25, 587.33, 880.00, 0, 783.99, 698.46, 880.00, 932.33, 880.00, 783.99, 698.46, 659.25, 587.33, 0];
 
   function tryCustomMp3Bgm(modeKey) {
     if (customMp3Blocked[modeKey]) return false;
@@ -667,7 +767,7 @@
       if (!customBgmAudio) {
         customBgmAudio = new Audio();
         customBgmAudio.loop = true;
-        customBgmAudio.volume = 0.28;
+        customBgmAudio.volume = 0.34;
       }
       customBgmTrack = modeKey;
       customBgmAudio.onerror = () => { customMp3Blocked[modeKey] = true; customBgmTrack = ""; };
@@ -693,33 +793,44 @@
       }
       const hasBoss = state.enemies.some(e => !e.dead && ((getEnemyDef(e.type) || {}).boss || e.isRival));
       const modeKey = state.phase !== "battle" ? "prep" : (hasBoss ? "boss" : "battle");
+      // 優先播放玩家放進 assets/audio/bgm_prep.mp3 / bgm_battle.mp3 / bgm_boss.mp3 的真人配樂！
       if (!customMp3Blocked[modeKey] && customBgmTrack === modeKey && customBgmAudio && !customBgmAudio.paused) return;
-      if (!customMp3Blocked[modeKey] && bgmStepIdx === 0) tryCustomMp3Bgm(modeKey);
+      if (!customMp3Blocked[modeKey] && (bgmStepIdx % 16 === 0)) tryCustomMp3Bgm(modeKey);
 
       try {
         if (!audioCtx || audioCtx.state !== "running") return;
         const now = audioCtx.currentTime;
         const volMul = (state.funnyMuteTimer > 0) ? 0.16 : 1.0;
+        const step16 = bgmStepIdx % 16;
 
         if (modeKey === "prep") {
-          if (bgmStepIdx % 2 === 0) {
-            const note = PENTA_PREP[(bgmStepIdx / 2) % PENTA_PREP.length];
-            playTone(audioCtx, now, 0.48, note, note * 0.996, 0.022 * volMul, "triangle");
-          }
+          const n = PREP_MEL[step16];
+          if (n > 0) playTone(audioCtx, now, 0.42, n, n * 0.997, 0.020 * volMul, "triangle");
+          if (step16 % 8 === 0) playKick(audioCtx, now, 0.038 * volMul);
         } else if (modeKey === "battle") {
-          const note = PENTA_BATTLE[bgmStepIdx % PENTA_BATTLE.length];
-          playTone(audioCtx, now, 0.24, note, note * 0.998, 0.024 * volMul, "triangle");
-          if (bgmStepIdx % 4 === 0) playTone(audioCtx, now, 0.19, 108, 48, 0.048 * volMul, "sine");
-          else if (bgmStepIdx % 4 === 2) playNoiseBurst(audioCtx, now, 0.04, 1400, 1.5, 0.015 * volMul, "bandpass");
+          // 🎸 無雙戰場搖滾：強力和弦貝斯＋失真電吉他主奏＋搖滾鼓組
+          const bFreq = ROCK_BASS[step16];
+          if (step16 % 2 === 0) playTone(audioCtx, now, 0.16, bFreq, bFreq, 0.042 * volMul, "sawtooth");
+          if (step16 % 4 === 0) playRockGuitar(audioCtx, now, 0.24, bFreq * 2, 0.028 * volMul, true);
+          const lFreq = ROCK_LEAD[step16];
+          if (lFreq > 0) playRockGuitar(audioCtx, now, 0.17, lFreq, 0.026 * volMul, false);
+          if (step16 % 4 === 0 || step16 === 10) playKick(audioCtx, now, 0.075 * volMul);
+          if (step16 % 4 === 2) playSnare(audioCtx, now, 0.036 * volMul);
+          else playNoiseBurst(audioCtx, now, 0.028, 7200, 1.4, 0.011 * volMul, "highpass");
         } else {
-          const note = PENTA_BOSS[bgmStepIdx % PENTA_BOSS.length];
-          playTone(audioCtx, now, 0.20, note, note, 0.028 * volMul, "sawtooth");
-          if (bgmStepIdx % 2 === 0) playTone(audioCtx, now, 0.16, 122, 44, 0.062 * volMul, "sine");
-          else playNoiseBurst(audioCtx, now, 0.045, 1900, 1.8, 0.020 * volMul, "bandpass");
+          // 🔥 魔王決戰疾走金屬：雙踏戰鼓＋高張力電吉他飆速主奏
+          const bFreq = BOSS_BASS[step16];
+          playTone(audioCtx, now, 0.14, bFreq, bFreq, 0.046 * volMul, "sawtooth");
+          if (step16 % 2 === 0) playRockGuitar(audioCtx, now, 0.18, bFreq * 2, 0.032 * volMul, true);
+          const lFreq = BOSS_LEAD[step16];
+          if (lFreq > 0) playRockGuitar(audioCtx, now, 0.16, lFreq, 0.032 * volMul, false);
+          if (step16 % 2 === 0) playKick(audioCtx, now, 0.088 * volMul);
+          if (step16 % 4 === 2) playSnare(audioCtx, now, 0.046 * volMul);
+          else playNoiseBurst(audioCtx, now, 0.026, 7800, 1.5, 0.014 * volMul, "highpass");
         }
         bgmStepIdx = (bgmStepIdx + 1) % 32;
       } catch (e) {}
-    }, 260);
+    }, 185);
   }
 
   // 關卡進度解鎖判定（過一關才解鎖下一關）
