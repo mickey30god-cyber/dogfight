@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.5 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v7.7 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -124,7 +124,7 @@ window.TD_ART = (function () {
     return out;
   }
 
-  const IMG_CACHE_VER = "750";
+  const IMG_CACHE_VER = "770";
   const IDB_NAME = "dogGuanyu_artCache_v1";
   const IDB_STORE = "blobs";
   const MAX_CONCURRENT = 6;
@@ -632,88 +632,104 @@ window.TD_ART = (function () {
   }
 
   // v3.5 無框、小巧、去背武將「吼出來」招式提示（絕不擋場、沒有對話框！）
+  // 🎬 v7.7 兩段式無雙大特寫 Cut-in（斜切水墨橫幅＋高清大立繪＋毛筆招式名，特寫完再衝鋒！）
   function drawCutInBanner(ctx, ci, viewW, viewH) {
-    const p = 1 - ci.life / ci.maxLife;
-    const enter = Math.min(1, p / 0.14);
-    const exit = p > 0.72 ? Math.max(0, 1 - (p - 0.72) / 0.28) : 1;
+    const p = Math.max(0, Math.min(1, 1 - ci.life / ci.maxLife));
+    const enter = Math.min(1, p / 0.18);
+    const exit = p > 0.78 ? Math.max(0, 1 - (p - 0.78) / 0.22) : 1;
     const alpha = enter * exit;
     if (alpha <= 0.01) return;
 
-    // 停在畫面左上方小巧區塊（完全不佔中路戰場！）
-    const baseX = Math.max(48, Math.min(76, viewW * 0.15));
-    const baseY = Math.max(88, Math.min(114, viewH * 0.12));
-    const popScale = enter < 1 ? (0.65 + 0.45 * Math.sin(enter * Math.PI * 0.65)) : 1.0;
-    // 吼叫微震（只動頭像與文字，螢幕絕不震動）
-    const roarVib = p < 0.35 ? Math.sin(p * 85) * 2.2 * (1 - p / 0.35) : 0;
+    const bandY = viewH * 0.41;
+    const bandH = Math.min(136, Math.max(96, viewH * 0.16));
+    const slideIn = (1 - Math.pow(1 - enter, 3)) * 0 + Math.pow(1 - enter, 3) * 160;
+    const roarVib = p < 0.36 ? Math.sin(p * 95) * 3.0 * (1 - p / 0.36) : 0;
+    const accent = ci.color || "#ffe066";
 
     ctx.save();
     ctx.globalAlpha = alpha;
 
-    // 1. 背後柔和放射氣勢光線（無方框、無邊線）
-    drawGlow(ctx, baseX, baseY, 48, ci.color || "#f6c95b", alpha * 0.48);
+    // 1. 全屏微暗聚焦層（突出無雙大招瞬間）
+    ctx.fillStyle = "rgba(8, 12, 10, 0.36)";
+    ctx.fillRect(0, 0, viewW, viewH);
+
+    // 2. 斜切墨金大橫幅
     ctx.save();
-    ctx.translate(baseX, baseY);
+    ctx.translate(viewW / 2, bandY);
+    ctx.rotate(-0.045);
+    const fullW = viewW * 1.25;
+    const bgG = ctx.createLinearGradient(-fullW / 2, 0, fullW / 2, 0);
+    bgG.addColorStop(0, "rgba(14, 18, 16, 0.94)");
+    bgG.addColorStop(0.55, "rgba(28, 22, 18, 0.92)");
+    bgG.addColorStop(1, "rgba(14, 18, 16, 0.88)");
+    ctx.fillStyle = bgG;
+    ctx.fillRect(-fullW / 2, -bandH / 2, fullW, bandH);
+
+    // 上下金焰邊線＋飛白速度線
+    ctx.fillStyle = accent;
+    ctx.fillRect(-fullW / 2, -bandH / 2, fullW, 4);
+    ctx.fillRect(-fullW / 2, bandH / 2 - 4, fullW, 4);
+
     ctx.globalCompositeOperation = "lighter";
-    ctx.strokeStyle = ci.color || "#ffe066";
-    for (let i = 0; i < 8; i++) {
-      const a = -0.75 + i * 0.22;
-      const r1 = 22 + (i % 2) * 8;
-      const r2 = 44 + (i % 3) * 14 + p * 12;
-      ctx.globalAlpha = alpha * (0.25 + (i % 2) * 0.2);
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.moveTo(Math.cos(a) * r1, Math.sin(a) * r1);
-      ctx.lineTo(Math.cos(a) * r2, Math.sin(a) * r2);
-      ctx.stroke();
+    for (let i = 0; i < 9; i++) {
+      const ly = -bandH * 0.42 + (i / 8) * bandH * 0.84;
+      const lx = -fullW * 0.48 + ((i * 173 + p * 680) % (fullW * 0.9));
+      ctx.fillStyle = i % 2 === 0 ? "rgba(255, 232, 130, 0.24)" : "rgba(255, 255, 255, 0.16)";
+      ctx.fillRect(lx, ly, 90 + (i % 3) * 55, 2.2);
     }
     ctx.restore();
 
-    // 2. 純去背武將頭像探出吼招（已經過 processCutout 去背！）
-    const sp = (ci.useMaxSkin && spriteCache[ci.heroId + '_max'] && spriteCache[ci.heroId + '_max'].ready) ? spriteCache[ci.heroId + '_max'] : spriteCache[ci.heroId];
+    // 3. 左側大立繪（支援神化封頂 _max 立繪！）
+    const sp = (ci.useMaxSkin && spriteCache[ci.heroId + "_max"] && spriteCache[ci.heroId + "_max"].ready)
+      ? spriteCache[ci.heroId + "_max"] : spriteCache[ci.heroId];
+    const heroX = Math.max(82, viewW * 0.23) - slideIn * 0.75 + roarVib;
+    const heroY = bandY - 4 + roarVib * 0.4;
+    drawGlow(ctx, heroX, heroY, bandH * 0.88, accent, alpha * 0.65);
     if (sp && sp.ready && sp.img) {
       const iw = sp.img.naturalWidth || sp.img.width || 100;
       const ih = sp.img.naturalHeight || sp.img.height || 100;
-      const targetSz = 66;
-      const sc = (targetSz / Math.max(iw, ih)) * popScale;
+      const targetSz = Math.min(182, Math.max(126, bandH * 1.42));
+      const sc = targetSz / Math.max(iw, ih);
       const dw = iw * sc, dh = ih * sc;
       ctx.save();
-      ctx.translate(baseX + roarVib, baseY + roarVib * 0.5);
-      ctx.rotate(-0.08 + roarVib * 0.012);
+      ctx.translate(heroX, heroY);
+      ctx.rotate(-0.04);
       ctx.drawImage(sp.img, -dw / 2, -dh / 2, dw, dh);
       ctx.restore();
     }
 
-    // 3. 旁邊直接浮出斜向書法喊招大字（無底盒、像從嘴邊吼出來！）
-    const txtX = baseX + 34 + (1 - enter) * -18 + roarVib;
-    const txtY = baseY - 2;
+    // 4. 右側毛筆招式名＋武將名號
+    const txtX = Math.max(heroX + 76, viewW * 0.40) + slideIn * 0.85;
     ctx.save();
-    ctx.translate(txtX, txtY);
-    ctx.rotate(-0.05);
+    ctx.translate(txtX, bandY - 4);
+    ctx.rotate(-0.035);
     ctx.textAlign = "left";
     ctx.textBaseline = "middle";
 
-    // 淡墨筆刷飛白光暈（純文字襯底，絕非方框）
-    const swG = ctx.createLinearGradient(0, 0, 145, 0);
-    swG.addColorStop(0, "rgba(18, 16, 12, 0.58)");
-    swG.addColorStop(0.7, "rgba(18, 16, 12, 0.22)");
-    swG.addColorStop(1, "rgba(18, 16, 12, 0)");
-    ctx.fillStyle = swG;
-    ctx.beginPath();
-    ctx.ellipse(62, 2, 74, 15, -0.02, 0, Math.PI * 2);
-    ctx.fill();
+    // 上方小標（武將稱號）
+    ctx.font = "900 13px sans-serif";
+    ctx.fillStyle = "#ffe99e";
+    ctx.strokeStyle = "rgba(10, 12, 10, 0.9)";
+    ctx.lineWidth = 3.5;
+    const subTxt = `🔥 無雙奧義 · ${ci.sub || ""}`;
+    ctx.strokeText(subTxt, 0, -24);
+    ctx.fillText(subTxt, 0, -24);
 
-    ctx.font = "900 20px sans-serif";
-    ctx.lineWidth = 5;
+    // 主招式名（大字毛筆描邊漸層）
+    const titleSz = Math.min(34, Math.max(22, Math.round(viewW * 0.062)));
+    ctx.font = `900 ${titleSz}px sans-serif`;
+    ctx.lineWidth = 7;
     ctx.lineJoin = "round";
-    ctx.strokeStyle = "rgba(18, 12, 8, 0.94)";
-    ctx.strokeText(`${ci.name}！`, 0, 0);
+    ctx.strokeStyle = "rgba(16, 10, 8, 0.96)";
+    const mainTxt = `${ci.name}！`;
+    ctx.strokeText(mainTxt, 0, 12);
 
-    const tg = ctx.createLinearGradient(0, -11, 0, 11);
+    const tg = ctx.createLinearGradient(0, -8, 0, 28);
     tg.addColorStop(0, "#ffffff");
     tg.addColorStop(0.45, "#ffe57f");
-    tg.addColorStop(1, "#ff9e3d");
+    tg.addColorStop(1, "#ff8b2b");
     ctx.fillStyle = tg;
-    ctx.fillText(`${ci.name}！`, 0, 0);
+    ctx.fillText(mainTxt, 0, 12);
     ctx.restore();
 
     ctx.restore();
@@ -818,16 +834,16 @@ window.TD_ART = (function () {
       ctx.beginPath();
       pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
       ctx.strokeStyle = isSnow ? "rgba(22, 38, 52, 0.56)" : (isMaple ? "rgba(24, 15, 10, 0.62)" : "rgba(22, 30, 20, 0.54)");
-      ctx.lineWidth = 48;
+      ctx.lineWidth = 32;
       ctx.stroke();
 
       ctx.strokeStyle = isSnow ? "rgba(182, 206, 224, 0.50)" : (isMaple ? "rgba(140, 104, 72, 0.48)" : "rgba(228, 214, 178, 0.48)");
-      ctx.lineWidth = 40;
+      ctx.lineWidth = 26;
       ctx.stroke();
 
       ctx.globalAlpha = isPrep ? 0.94 : 0.56;
       ctx.strokeStyle = isSnow ? "#9eeeff" : "#ffe07d";
-      ctx.lineWidth = isPrep ? 4.0 : 2.8;
+      ctx.lineWidth = isPrep ? 3.2 : 2.2;
       ctx.setLineDash([12, 16]);
       ctx.lineDashOffset = -time * (isPrep ? 64 : 36);
       ctx.stroke();
@@ -1208,8 +1224,8 @@ window.TD_ART = (function () {
     }
     const sp = (spriteCache[spKey] && spriteCache[spKey].ready) ? spriteCache[spKey] : spriteCache[baseKey];
     const baseSize = isSoldier
-      ? (t.isEscort ? (52 + ((t.tier || 1) - 1) * 4.5) : (68 + ((t.tier || 1) - 1) * 7.5))
-      : (88 + Math.min(4, t.level - 1) * 5.0 + Math.min(4, (t.meritRank || 1) - 1) * 2.5);
+      ? (t.isEscort ? (68 + ((t.tier || 1) - 1) * 4.5) : (74 + ((t.tier || 1) - 1) * 6.5))
+      : (106 + Math.min(4, t.level - 1) * 5.5 + Math.min(4, (t.meritRank || 1) - 1) * 3.0);
 
     // 1. 計算實際渲染位置（支援「奔跑移防」與「武將衝入怪群放無雙」！）
     let renderX = t.x, renderY = t.y;
@@ -1220,45 +1236,55 @@ window.TD_ART = (function () {
     if (t.ultDash && t.ultDash.life > 0) {
       isDashingUlt = true;
       const ud = t.ultDash;
-      const elapsed = ud.total - ud.life;
-      if (ud.style === "leap") {
-        const k = Math.min(1, elapsed / ud.total);
+      const tCut = ud.tCut || 0;
+      const rawElapsed = ud.total - ud.life;
+      if (rawElapsed < tCut) {
+        // 🎬 第一階段（奧義 Cut-in 蓄力起手）：原地蓄力發光，等大立繪特寫結束才衝！
+        const ck = rawElapsed / Math.max(0.01, tCut);
         renderX = ud.sx; renderY = ud.sy;
-        dashJump = -Math.sin(k * Math.PI) * 46;
+        dashJump = -Math.sin(ck * Math.PI) * 14;
       } else {
-        const qBez = (x0, y0, cx, cy, x1, y1, u) => ({
-          x: (1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * cx + u * u * x1,
-          y: (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * cy + u * u * y1
-        });
-        const cx = ud.cx != null ? ud.cx : (ud.sx + ud.tx) / 2;
-        const cy = ud.cy != null ? ud.cy : (ud.sy + ud.ty) / 2 - 90;
-        if (elapsed < ud.tIn) {
-          const k = elapsed / ud.tIn;
-          const ease = 1 - Math.pow(1 - k, 3);
-          const pt = qBez(ud.sx, ud.sy, cx, cy, ud.tx, ud.ty, ease);
-          renderX = pt.x; renderY = pt.y;
-          dashJump = -Math.sin(k * Math.PI) * 38;
-          for (let g = 1; g <= 5; g++) {
-            const gk = Math.max(0, ease - g * 0.12);
-            const gp = qBez(ud.sx, ud.sy, cx, cy, ud.tx, ud.ty, gk);
-            dashGhosts.push({ x: gp.x, y: gp.y, a: 0.50 / g });
-          }
-        } else if (elapsed < ud.tIn + ud.tBurst) {
-          const bk = (elapsed - ud.tIn) / ud.tBurst;
-          renderX = ud.tx; renderY = ud.ty;
-          dashJump = -Math.sin(bk * Math.PI) * 48;
+        const elapsed = rawElapsed - tCut;
+        const actTotal = Math.max(0.1, ud.total - tCut);
+        if (ud.style === "leap") {
+          const k = Math.min(1, elapsed / actTotal);
+          renderX = ud.sx; renderY = ud.sy;
+          dashJump = -Math.sin(k * Math.PI) * 52;
         } else {
-          const rk = Math.min(1, (elapsed - ud.tIn - ud.tBurst) / ud.tBack);
-          const ease = rk * rk;
-          const cx2 = ud.cx2 != null ? ud.cx2 : (ud.sx + ud.tx) / 2;
-          const cy2 = ud.cy2 != null ? ud.cy2 : (ud.sy + ud.ty) / 2 + 70;
-          const pt = qBez(ud.tx, ud.ty, cx2, cy2, ud.sx, ud.sy, ease);
-          renderX = pt.x; renderY = pt.y;
-          dashJump = -Math.sin(rk * Math.PI) * 26;
-          for (let g = 1; g <= 4; g++) {
-            const gk = Math.max(0, ease - g * 0.14);
-            const gp = qBez(ud.tx, ud.ty, cx2, cy2, ud.sx, ud.sy, gk);
-            dashGhosts.push({ x: gp.x, y: gp.y, a: 0.42 / g });
+          const qBez = (x0, y0, cx, cy, x1, y1, u) => ({
+            x: (1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * cx + u * u * x1,
+            y: (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * cy + u * u * y1
+          });
+          const cx = ud.cx != null ? ud.cx : (ud.sx + ud.tx) / 2;
+          const cy = ud.cy != null ? ud.cy : (ud.sy + ud.ty) / 2 - 90;
+          if (elapsed < ud.tIn) {
+            const k = elapsed / ud.tIn;
+            const ease = 1 - Math.pow(1 - k, 3);
+            const pt = qBez(ud.sx, ud.sy, cx, cy, ud.tx, ud.ty, ease);
+            renderX = pt.x; renderY = pt.y;
+            dashJump = -Math.sin(k * Math.PI) * 40;
+            for (let g = 1; g <= 5; g++) {
+              const gk = Math.max(0, ease - g * 0.12);
+              const gp = qBez(ud.sx, ud.sy, cx, cy, ud.tx, ud.ty, gk);
+              dashGhosts.push({ x: gp.x, y: gp.y, a: 0.50 / g });
+            }
+          } else if (elapsed < ud.tIn + ud.tBurst) {
+            const bk = (elapsed - ud.tIn) / ud.tBurst;
+            renderX = ud.tx; renderY = ud.ty;
+            dashJump = -Math.sin(bk * Math.PI) * 50;
+          } else {
+            const rk = Math.min(1, (elapsed - ud.tIn - ud.tBurst) / ud.tBack);
+            const ease = rk * rk;
+            const cx2 = ud.cx2 != null ? ud.cx2 : (ud.sx + ud.tx) / 2;
+            const cy2 = ud.cy2 != null ? ud.cy2 : (ud.sy + ud.ty) / 2 + 70;
+            const pt = qBez(ud.tx, ud.ty, cx2, cy2, ud.sx, ud.sy, ease);
+            renderX = pt.x; renderY = pt.y;
+            dashJump = -Math.sin(rk * Math.PI) * 26;
+            for (let g = 1; g <= 4; g++) {
+              const gk = Math.max(0, ease - g * 0.14);
+              const gp = qBez(ud.tx, ud.ty, cx2, cy2, ud.sx, ud.sy, gk);
+              dashGhosts.push({ x: gp.x, y: gp.y, a: 0.42 / g });
+            }
           }
         }
       }

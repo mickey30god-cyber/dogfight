@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.6 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v7.7 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -2415,3 +2415,15 @@ button, .bTroopRecruit, .bTroopUpBtn, .bHeroBtn, .bMonarchBtn, .actBtn, .hudCtrl
   border-color: #ffe066; color: #fffdf2;
 }
 .bountyDiffBtn.active span { color: #ffe699; }
+
+/* ---------- v7.7 電腦寬屏固定全景友善排版 ＋ 清晰點擊游標 ---------- */
+@media (min-width: 760px) {
+  body:not(.fullStage) #drawer {
+    width: clamp(320px, 31vw, 370px);
+    box-shadow: -6px 0 24px rgba(0, 0, 0, 0.35);
+  }
+  #gameCanvas { cursor: pointer; }
+  .actBtn { cursor: pointer; transition: transform 0.1s ease, filter 0.12s ease; }
+  .actBtn:hover:not(:disabled) { filter: brightness(1.08); }
+  .titleCta:hover, .factionCard:hover, .modeCard:hover { filter: brightness(1.06); }
+}

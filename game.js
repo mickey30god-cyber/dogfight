@@ -14,10 +14,10 @@
   const ART = window.TD_ART;
   const {
     MAP_W, MAP_H, ECON, EXP_TABLE, MERIT_RANKS, STAGE_UNLOCK_EQUIPS, GLOSSARY_TERMS, CHANGELOG, getMeritRank, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES,
-    MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getEquipImgUrl
+    MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v7.6.1";
+  const APP_VERSION = window.TD_APP_VERSION || "v7.7";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -562,57 +562,164 @@
   const moveBannerText = document.getElementById("moveBannerText");
   const titleScreen = document.getElementById("titleScreen");
 
-  // 音效引擎
+  // 🎵🔊 v7.7 升級音訊引擎：多層次刀劍戰鼓音效 ＋ 古風五聲音階動態 BGM（並支援自動接管 assets/audio/bgm_*.mp3！）
   let audioCtx = null;
+  let noiseBuf = null;
+  let bgmTimer = null;
+  let bgmStepIdx = 0;
+  let customBgmAudio = null;
+  let customBgmTrack = "";
+  let customMp3Blocked = {};
+
+  function ensureAudioCtx() {
+    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === "suspended") audioCtx.resume();
+    if (!noiseBuf && audioCtx) {
+      const len = Math.floor(audioCtx.sampleRate * 0.25);
+      noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
+      const data = noiseBuf.getChannelData(0);
+      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+    }
+    return audioCtx;
+  }
+
   function unlockAudio() {
     try {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === "suspended") audioCtx.resume();
+      ensureAudioCtx();
+      startBgmLoop();
     } catch (e) {}
   }
+
+  function playNoiseBurst(ctxA, now, dur, freq, q, vol, type) {
+    if (!noiseBuf) return;
+    const src = ctxA.createBufferSource();
+    src.buffer = noiseBuf;
+    const flt = ctxA.createBiquadFilter();
+    flt.type = type || "bandpass";
+    flt.frequency.setValueAtTime(freq, now);
+    flt.Q.setValueAtTime(q || 1.8, now);
+    const gn = ctxA.createGain();
+    gn.gain.setValueAtTime(vol, now);
+    gn.gain.exponentialRampToValueAtTime(0.0008, now + dur);
+    src.connect(flt); flt.connect(gn); gn.connect(ctxA.destination);
+    src.start(now); src.stop(now + dur + 0.01);
+  }
+
+  function playTone(ctxA, now, dur, f0, f1, vol, wave) {
+    const osc = ctxA.createOscillator();
+    const gn = ctxA.createGain();
+    osc.type = wave || "triangle";
+    osc.frequency.setValueAtTime(f0, now);
+    if (f1 && f1 !== f0) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), now + dur);
+    gn.gain.setValueAtTime(Math.max(0.0005, vol), now);
+    gn.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+    osc.connect(gn); gn.connect(ctxA.destination);
+    osc.start(now); osc.stop(now + dur + 0.015);
+  }
+
   function playSfx(type) {
     if (!state.soundEnabled) return;
     const volMul = (state.funnyMuteTimer > 0) ? 0.14 : 1.0;
     try {
-      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-      if (audioCtx.state === "suspended") audioCtx.resume();
-      const now = audioCtx.currentTime;
-      const osc = audioCtx.createOscillator();
-      const gain = audioCtx.createGain();
-      osc.connect(gain); gain.connect(audioCtx.destination);
+      const ctxA = ensureAudioCtx();
+      const now = ctxA.currentTime;
       if (type === "hit") {
-        osc.type = "triangle"; osc.frequency.setValueAtTime(240, now);
-        osc.frequency.exponentialRampToValueAtTime(90, now + 0.06);
-        gain.gain.setValueAtTime(0.05 * volMul, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-        osc.start(now); osc.stop(now + 0.065);
-      } else if (type === "crit" || type === "combo") {
-        osc.type = "sawtooth"; osc.frequency.setValueAtTime(type === "combo" ? 680 : 540, now);
-        osc.frequency.exponentialRampToValueAtTime(170, now + 0.13);
-        gain.gain.setValueAtTime(0.085 * volMul, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-        osc.start(now); osc.stop(now + 0.14);
-      } else if (type === "meat") {
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(660, now);
-        osc.frequency.setValueAtTime(990, now + 0.06);
-        gain.gain.setValueAtTime(0.08 * volMul, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-        osc.start(now); osc.stop(now + 0.23);
-      } else if (type === "coin") {
-        osc.type = "sine"; osc.frequency.setValueAtTime(780, now);
-        osc.frequency.setValueAtTime(1060, now + 0.05);
-        gain.gain.setValueAtTime(0.065 * volMul, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
-        osc.start(now); osc.stop(now + 0.15);
-      } else if (type === "build" || type === "move") {
-        osc.type = "triangle"; osc.frequency.setValueAtTime(360, now);
-        osc.frequency.exponentialRampToValueAtTime(680, now + 0.12);
-        gain.gain.setValueAtTime(0.085 * volMul, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.13);
-        osc.start(now); osc.stop(now + 0.14);
+        playNoiseBurst(ctxA, now, 0.065, 2200, 1.5, 0.042 * volMul, "bandpass");
+        playTone(ctxA, now, 0.055, 195, 78, 0.055 * volMul, "triangle");
+      } else if (type === "crit") {
+        playNoiseBurst(ctxA, now, 0.09, 3200, 2.4, 0.060 * volMul, "highpass");
+        playTone(ctxA, now, 0.14, 980, 1480, 0.055 * volMul, "sine");
+        playTone(ctxA, now, 0.11, 280, 95, 0.085 * volMul, "sawtooth");
+      } else if (type === "ult" || type === "combo") {
+        playTone(ctxA, now, 0.34, 138, 46, 0.14 * volMul, "sine");
+        playNoiseBurst(ctxA, now, 0.14, 1800, 1.2, 0.075 * volMul, "bandpass");
+        playTone(ctxA, now + 0.03, 0.28, 587, 880, 0.065 * volMul, "triangle");
+        playTone(ctxA, now + 0.06, 0.36, 1174, 1170, 0.045 * volMul, "sine");
       } else if (type === "wave") {
-        osc.type = "sawtooth"; osc.frequency.setValueAtTime(190, now);
-        osc.frequency.exponentialRampToValueAtTime(420, now + 0.22);
-        gain.gain.setValueAtTime(0.08 * volMul, now); gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
-        osc.start(now); osc.stop(now + 0.25);
+        playTone(ctxA, now, 0.22, 115, 52, 0.11 * volMul, "sine");
+        playTone(ctxA, now + 0.05, 0.28, 293.66, 293.66, 0.062 * volMul, "sawtooth");
+        playTone(ctxA, now + 0.12, 0.32, 440, 440, 0.065 * volMul, "triangle");
+      } else if (type === "meat") {
+        playTone(ctxA, now, 0.14, 587.33, 587.33, 0.065 * volMul, "triangle");
+        playTone(ctxA, now + 0.06, 0.16, 659.25, 659.25, 0.065 * volMul, "triangle");
+        playTone(ctxA, now + 0.12, 0.24, 880, 880, 0.075 * volMul, "sine");
+      } else if (type === "coin") {
+        playTone(ctxA, now, 0.09, 880, 1174.66, 0.055 * volMul, "sine");
+        playTone(ctxA, now + 0.045, 0.12, 1318.5, 1318.5, 0.045 * volMul, "sine");
+      } else if (type === "build" || type === "move") {
+        playTone(ctxA, now, 0.08, 160, 72, 0.08 * volMul, "sine");
+        playTone(ctxA, now + 0.03, 0.13, 440, 659.25, 0.06 * volMul, "triangle");
+      } else if (type === "panic") {
+        playTone(ctxA, now, 0.18, 520, 310, 0.07 * volMul, "sawtooth");
       }
     } catch (e) {}
+  }
+
+  const PENTA_PREP   = [293.66, 329.63, 440.00, 369.99, 493.88, 440.00, 329.63, 293.66];
+  const PENTA_BATTLE = [293.66, 440.00, 493.88, 587.33, 440.00, 369.99, 329.63, 440.00, 587.33, 659.25, 587.33, 493.88, 440.00, 369.99, 329.63, 293.66];
+  const PENTA_BOSS   = [293.66, 293.66, 440.00, 329.63, 587.33, 493.88, 440.00, 369.99, 293.66, 440.00, 659.25, 587.33, 493.88, 440.00, 329.63, 293.66];
+
+  function tryCustomMp3Bgm(modeKey) {
+    if (customMp3Blocked[modeKey]) return false;
+    const path = `assets/audio/bgm_${modeKey}.mp3`;
+    if (customBgmTrack === modeKey && customBgmAudio && !customBgmAudio.paused) return true;
+    try {
+      if (!customBgmAudio) {
+        customBgmAudio = new Audio();
+        customBgmAudio.loop = true;
+        customBgmAudio.volume = 0.28;
+      }
+      customBgmTrack = modeKey;
+      customBgmAudio.onerror = () => { customMp3Blocked[modeKey] = true; customBgmTrack = ""; };
+      customBgmAudio.src = path;
+      customBgmAudio.play().catch(() => { customMp3Blocked[modeKey] = true; customBgmTrack = ""; });
+      return !customMp3Blocked[modeKey];
+    } catch (e) {
+      customMp3Blocked[modeKey] = true;
+      return false;
+    }
+  }
+
+  function stopCustomMp3Bgm() {
+    try { if (customBgmAudio && !customBgmAudio.paused) customBgmAudio.pause(); } catch (e) {}
+  }
+
+  function startBgmLoop() {
+    if (bgmTimer) return;
+    bgmTimer = setInterval(() => {
+      if (!state.bgmEnabled || state.paused || state.inTitle || document.hidden) {
+        stopCustomMp3Bgm();
+        return;
+      }
+      const hasBoss = state.enemies.some(e => !e.dead && ((getEnemyDef(e.type) || {}).boss || e.isRival));
+      const modeKey = state.phase !== "battle" ? "prep" : (hasBoss ? "boss" : "battle");
+      if (!customMp3Blocked[modeKey] && customBgmTrack === modeKey && customBgmAudio && !customBgmAudio.paused) return;
+      if (!customMp3Blocked[modeKey] && bgmStepIdx === 0) tryCustomMp3Bgm(modeKey);
+
+      try {
+        if (!audioCtx || audioCtx.state !== "running") return;
+        const now = audioCtx.currentTime;
+        const volMul = (state.funnyMuteTimer > 0) ? 0.16 : 1.0;
+
+        if (modeKey === "prep") {
+          if (bgmStepIdx % 2 === 0) {
+            const note = PENTA_PREP[(bgmStepIdx / 2) % PENTA_PREP.length];
+            playTone(audioCtx, now, 0.48, note, note * 0.996, 0.022 * volMul, "triangle");
+          }
+        } else if (modeKey === "battle") {
+          const note = PENTA_BATTLE[bgmStepIdx % PENTA_BATTLE.length];
+          playTone(audioCtx, now, 0.24, note, note * 0.998, 0.024 * volMul, "triangle");
+          if (bgmStepIdx % 4 === 0) playTone(audioCtx, now, 0.19, 108, 48, 0.048 * volMul, "sine");
+          else if (bgmStepIdx % 4 === 2) playNoiseBurst(audioCtx, now, 0.04, 1400, 1.5, 0.015 * volMul, "bandpass");
+        } else {
+          const note = PENTA_BOSS[bgmStepIdx % PENTA_BOSS.length];
+          playTone(audioCtx, now, 0.20, note, note, 0.028 * volMul, "sawtooth");
+          if (bgmStepIdx % 2 === 0) playTone(audioCtx, now, 0.16, 122, 44, 0.062 * volMul, "sine");
+          else playNoiseBurst(audioCtx, now, 0.045, 1900, 1.8, 0.020 * volMul, "bandpass");
+        }
+        bgmStepIdx = (bgmStepIdx + 1) % 32;
+      } catch (e) {}
+    }, 260);
   }
 
   // 關卡進度解鎖判定（過一關才解鎖下一關）
@@ -706,6 +813,7 @@
     inTitle: true,
     paused: false,
     soundEnabled: true,
+    bgmEnabled: true,
     fps30: false,
     time: 0,
     drumCd: 0,
@@ -818,17 +926,12 @@
     canvas.height = Math.round(cam.viewH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const topSafe = 42, botSafe = isB ? 202 : 76;
+    const topSafe = 42, botSafe = isB ? 204 : 74;
     const availH = Math.max(240, cam.viewH - topSafe - botSafe);
-    const aspect = cam.viewW / Math.max(1, cam.viewH);
-    // 📱 v7.4 折疊螢幕展開／平板寬屏智能縮放：自動完整容納整座戰場（上敵門＋全石座／角鬥場＋下祭壇一覽無遺！）
-    const playableH = isB ? 875 : 1140;
-    const centerY = isB ? 585 : 715;
-    if (aspect > 0.64) {
-      cam.baseScale = Math.min(cam.viewW / MAP_W, availH / playableH);
-    } else {
-      cam.baseScale = cam.viewW / MAP_W;
-    }
+    // 🖥️📱 v7.7 電腦／折疊機／手機統一固定全景：永遠將完整核心戰區一次納入畫面，零上下裁切免拖曳！
+    const playableH = isB ? 865 : 1075;
+    const centerY = isB ? 585 : 685;
+    cam.baseScale = Math.min(cam.viewW / MAP_W, availH / playableH);
     cam.scale = cam.baseScale * cam.zoom;
     if (resetView) {
       cam.zoom = 1.0; cam.scale = cam.baseScale;
@@ -862,8 +965,8 @@
       const minY = cam.viewH - botSafe - mh;
       // 允許折疊展開屏自由置中在核心戰區（不強迫死貼 top=0 導致下半場被切！）
       cam.y = Math.min(topSafe, Math.max(minY, cam.y));
-      if (cam.zoom <= 1.02 && (cam.viewW / Math.max(1, cam.viewH)) > 0.64) {
-        const centerY = isB ? 585 : 715;
+      if (cam.zoom <= 1.02) {
+        const centerY = isB ? 585 : 685;
         cam.y = Math.min(topSafe, Math.max(minY, topSafe + availH / 2 - centerY * cam.scale));
       }
     }
@@ -2233,14 +2336,17 @@
     t.facing = tgtPt.x >= t.x ? 1 : -1;
     // 主將開無雙瞬間自動穩定自家親衛小兵！
     for (const s of state.towers) if (s.isEscort && s.ownerHeroId === t.id) s.panicTimer = 0;
+    const tCut = state.showCutIn ? 0.52 : 0;
+    const tIn = isLeap ? 0.14 : 0.26, tBurst = 0.34, tBack = isLeap ? 0.16 : 0.26;
+    const totalDur = tCut + tIn + tBurst + tBack;
     t.ultDash = {
       style: isLeap ? "leap" : "arc",
       sx: t.x, sy: t.y,
       tx: tgtPt.x, ty: tgtPt.y,
       cx: mx + nx * bend, cy: my + ny * bend,
       cx2: mx - nx * (bend * 0.65), cy2: my - ny * (bend * 0.65),
-      tIn: isLeap ? 0.14 : 0.26, tBurst: 0.34, tBack: isLeap ? 0.16 : 0.26,
-      total: isLeap ? 0.64 : 0.86, life: isLeap ? 0.64 : 0.86,
+      tCut, tIn, tBurst, tBack,
+      total: totalDur, life: totalDur,
       triggered: false, ch, uInfo
     };
 
@@ -2248,10 +2354,10 @@
       scatterSoldiersAround(t.x, t.y, 240);
       if (Math.hypot(tgtPt.x - t.x, tgtPt.y - t.y) > 90) scatterSoldiersAround(tgtPt.x, tgtPt.y, 185);
     }
-    playSfx("combo");
+    playSfx("ult");
     addRing(t.x, t.y - 20, 86, h.color || "#ffe46b", 4);
     addFloatText(t.x, t.y - 115, `⚡ ${uInfo.name}!`, "#ffe66d", 17, true);
-    if (state.showCutIn) state.cutIn = { heroId: t.heroId, useMaxSkin: !!t.useMaxSkin, name: uInfo.name, sub: h.fullName, color: h.color, life: 0.76, maxLife: 0.76 };
+    if (state.showCutIn) state.cutIn = { heroId: t.heroId, useMaxSkin: !!t.useMaxSkin, name: uInfo.name, sub: h.fullName, color: h.color, life: 0.58, maxLife: 0.58 };
     updateHud();
     if (state.drawerMode === "pad" && state.selectedPadId === t.padId) renderDrawer();
     return true;
@@ -2886,7 +2992,7 @@
       const buffs = [];
 
       if (t.isSoldier) {
-        t.tier = state.classTiers[t.heroId] || t.tier || 1;
+        if (!t.isEscort) t.tier = state.classTiers[t.heroId] || t.tier || 1;
         const td = u.tiers[Math.min(u.tiers.length - 1, t.tier - 1)] || u.tiers[0];
         let hpAdd = (t.level - 1) * 0.08 + trHp + (hasRelic("r_medic") ? 0.30 : 0);
         let dmgAdd = (t.level - 1) * 0.10 + trAtk;
@@ -2924,7 +3030,7 @@
         t.buffs = buffs;
         t.effDmg = u.dmg * td.dmgMul * (1 + dmgAdd);
         t.effRate = Math.min(3.2, u.rate * td.rateMul * Math.min(2.1, 1 + rateAdd));
-        t.effRange = Math.min(540, u.range * td.rangeMul * Math.min(1.50, 1 + rangeAdd));
+        t.effRange = t.isEscort ? (t.heroId === "soldier_archer" ? 235 : (t.heroId === "soldier_spear" ? 150 : 110)) : Math.min(540, u.range * td.rangeMul * Math.min(1.50, 1 + rangeAdd));
         t.effCrit = Math.min(0.70, crit);
         t.effCritMult = critMult;
         t.effBlock = block;
@@ -2941,12 +3047,14 @@
       }
 
       const metaLv = getHeroMetaLv(t.heroId);
+      const mb = getMetaStatBonus(metaLv);
       t.useMaxSkin = isHeroUsingMaxSkin(t.heroId);
       const rkObj = getMeritRank(t.merit || 0); t.meritRank = rkObj.rank;
-      let dmgAdd = (metaLv - 1) * 0.08 + (t.level - 1) * 0.18 + (rkObj.dmgMul - 1) + trAtk;
-      let rateAdd = (metaLv - 1) * 0.012 + (t.level - 1) * 0.03 + rkObj.spdAdd + trSpd;
+      // ⚖️ v7.7 新老平衡：+12% 新手基礎保底 ＋ 練武堂對數遞減成長，壓縮新老倍率差至 ~2.8x！
+      let dmgAdd = 0.12 + mb.dmgAdd + (t.level - 1) * 0.16 + (rkObj.dmgMul - 1) + trAtk;
+      let rateAdd = mb.rateAdd + (t.level - 1) * 0.028 + rkObj.spdAdd + trSpd;
       let rangeAdd = (t.level - 1) * 0.02 + rkObj.rangeAdd;
-      let crit = (u.crit || 0) + (t.level - 1) * 0.02 + rkObj.critAdd + (metaLv - 1) * 0.005 + trCrit + (hasRelic("r_crit") ? 0.12 : 0);
+      let crit = (u.crit || 0) + (t.level - 1) * 0.02 + rkObj.critAdd + mb.critAdd + trCrit + (hasRelic("r_crit") ? 0.12 : 0);
       let critMult = 1.88 + (t.level >= 10 ? 0.30 : 0) + trCritM + (hasRelic("r_crit") ? 0.35 : 0);
       let armorBreak = u.armorBreak || 0;
       let magBreak = u.magBreak || 0;
@@ -2957,7 +3065,7 @@
       let wolongComboBoost = 1.0;
       let rageGainMult = 1.0 + trRage;
       let burnBoost = 0;
-      let hpAdd = (metaLv - 1) * 0.06 + (t.level - 1) * 0.16 + trHp + (hasRelic("r_medic") ? 0.30 : 0) + (hasTactic("tc_guard") ? 0.35 : 0);
+      let hpAdd = 0.10 + mb.hpAdd + (t.level - 1) * 0.15 + trHp + (hasRelic("r_medic") ? 0.30 : 0) + (hasTactic("tc_guard") ? 0.35 : 0);
       if (state.gameMode === "A") {
         const fObj = FORMATIONS[state.formationId] || FORMATIONS.f_arrow;
         const fLv = state.formationLv || 1;
@@ -2974,6 +3082,7 @@
       const eqItems = getHeroEquipList(t.heroId);
       t.equipFxSet = new Set();
       let eqHealAdd = 0, eqShieldAdd = 0;
+      const _dmgBeforeEq = dmgAdd;
       for (const item of eqItems) {
         const ev = evalEquipForHero(item.def, t.heroId, metaLv);
         if (!ev.allowed) continue;
@@ -3005,6 +3114,8 @@
       if (t.equipFxSet.has("armor_pen_air")) armorPen = Math.min(0.85, armorPen + 0.48);
       if (t.equipFxSet.has("rival_counter")) eqShieldAdd += 0.35;
 
+      const _rawEqDmg = dmgAdd - _dmgBeforeEq;
+      if (_rawEqDmg > 0.65) dmgAdd = _dmgBeforeEq + 0.65 + (_rawEqDmg - 0.65) * 0.55;
       if (t.heroId === "guanyu") {
         if (hasSkill(t, 3, "B")) { armorBreak = Math.min(0.85, armorBreak + 0.15); magBreak = Math.min(0.55, magBreak + 0.15); }
       } else if (t.heroId === "zhaoyun") {
@@ -3221,11 +3332,12 @@
       state.arenaBossKilled = false;
       state.comboCount = 0; state.comboTimer = 0; state.comboPop = 0;
       // v7.1 開局直接湧出 24 隻妖獸大軍，滿場割草零冷場！
+      // v7.7 開場 14 隻先鋒分三路迎戰，讓前排重盾・中排長槍・後排弓手紮實廝殺，不再開場一秒蒸發！
       const openers = [
-        "rat","rat","rat","rat","rat","rat","rat","rat","rat","rat",
-        "wolf","wolf","wolf","wolf","wolf","wolf","wolf","wolf",
-        "snake","snake","snake","snake","snake",
-        "cat","cat","bat","bat","boar","boar","turtle"
+        "rat","rat","rat","rat","rat",
+        "wolf","wolf","wolf","wolf",
+        "snake","snake","snake",
+        "boar","turtle"
       ];
       state.enemyTacticId = "three_way"; state.enemyTacticName = "三路齊攻";
       openers.forEach((ot, idx) => spawnEnemy(ot, { tactic: "three_way", laneIdx: idx }));
@@ -3277,7 +3389,7 @@
     const isRival = !!RIVALS[type];
     const isTrashMob = (type === "rat" || type === "wolf" || type === "snake" || type === "cat" || type === "bat");
     const stepHpMul = 1 + (state.arenaStep || 0) * 0.24;
-    const modeScale = state.gameMode === "B" ? (isTrashMob ? (0.88 * stepHpMul) : (isRival || def.boss ? 1.05 : (0.95 * (1 + (state.arenaStep || 0) * 0.18)))) : 1.0;
+    const modeScale = state.gameMode === "B" ? (isTrashMob ? (0.92 * stepHpMul) : (isRival || def.boss ? 1.05 : (0.98 * (1 + (state.arenaStep || 0) * 0.18)))) : (isTrashMob ? 1.38 : (isRival || def.boss ? 1.25 : 1.48));
     const baseWavePow = state.waveIdx < 10
       ? Math.pow(1.22, state.waveIdx)
       : Math.pow(1.22, 9) * Math.pow(1.30, state.waveIdx - 9);
@@ -3345,9 +3457,7 @@
       hitFlash: 0, onSlip: false, enraged: false, hasteTimer: 0,
       progress: 0, dead: false
     });
-    if (state.gameMode === "A" && (def.boss || isRival)) {
-      triggerEscortPanic(def.name || "強敵");
-    }
+    /* v7.7 親衛慌亂改為王/宿敵逼近 260px 內時觸發 12 秒長效慌亂！ */
     if (heldEquipId && getEquipDef(heldEquipId)) {
       const eqT = getEquipDef(heldEquipId);
       showBossAlert(`🌟 持寶魔王【${def.name}】手持 ${eqT.icon}${eqT.name}（擊殺必掉！）`);
@@ -3753,8 +3863,8 @@
     // 補足新增親衛小兵
     for (let slot = existing.length; slot < wantCnt; slot++) {
       const ang = slot === 0 ? -2.35 : -0.78;
-      const sx = hero.x + Math.cos(ang) * 44;
-      const sy = hero.y + Math.sin(ang) * 32 + 18;
+      const sx = hero.x + Math.cos(ang) * 56;
+      const sy = hero.y + Math.sin(ang) * 34 + 22;
       const inst = createUnitInstance({ id: -1, x: sx, y: sy }, sType);
       inst.isEscort = true;
       inst.ownerHeroId = hero.id;
@@ -3869,7 +3979,7 @@
         playSfx("combo");
       }
       const prevSlots = getUnlockedHeroSlots();
-      state.might += (def.boss || e.isRival) ? 12 : 1.5;
+      state.might += (def.boss || e.isRival) ? 10 : 0.65;
       const newSlots = getUnlockedHeroSlots();
       if (newSlots > prevSlots && newSlots <= ECON.maxCombatHeroesB) {
         showToast(`👑 戰魂達標！可召第 ${newSlots} 位戰鬥犬將！`, "cardDrop", true);
@@ -4760,10 +4870,10 @@
   // =========================================================
   function updateSimulation(dt) {
     if (state.inTitle || state.paused || state.phase === "over") return;
-    const step = dt * state.speed;
-    state.time += step;
-
     if (state.cutIn) { state.cutIn.life -= dt; if (state.cutIn.life <= 0) state.cutIn = null; }
+    const cutSlowMul = (state.cutIn && state.cutIn.life > 0.08) ? 0.18 : 1.0;
+    const step = dt * state.speed * cutSlowMul;
+    state.time += step;
     if (state.drumCd > 0) state.drumCd = Math.max(0, state.drumCd - step);
     if (state.drumTimer > 0) state.drumTimer = Math.max(0, state.drumTimer - step);
     if (state.feastTimer > 0) state.feastTimer = Math.max(0, state.feastTimer - step);
@@ -4816,8 +4926,8 @@
       if (state.comboPop > 0) state.comboPop = Math.max(0, state.comboPop - dt * 4.5);
 
       state.arenaMightTick += step;
-      if (state.arenaMightTick >= 1.6) {
-        state.arenaMightTick -= 1.6;
+      if (state.arenaMightTick >= 2.6) {
+        state.arenaMightTick -= 2.6;
         const prevS = getUnlockedHeroSlots();
         state.might += 1;
         if (getUnlockedHeroSlots() > prevS && getUnlockedHeroSlots() <= ECON.maxCombatHeroesB) {
@@ -4825,12 +4935,17 @@
         }
       }
 
-      // 🔥 v7.4 真・無雙大軍狂潮：同場上限 90 隻！每 1.3 秒狂刷 12～18 隻，少於 28 隻立刻爆量急援！
+      // ⚔️ v7.7 模式 B 漸進式 5 階段廝殺節奏（前期兵團互砍 → 中期敵將逐一登場 → 165s 討伐主魔王決戰！）
+      const phaseCaps = [34, 48, 62, 76, 88];
+      const phaseIvs  = [3.2, 2.5, 2.1, 1.8, 1.55];
+      const phasePacks = [7, 9, 11, 13, 15];
+      const curStepIdx = Math.min(4, state.arenaStep || 0);
+      const curCap = phaseCaps[curStepIdx];
       state.arenaReinforceCd -= step;
-      const needRush = state.enemies.length < 28 && state.arenaReinforceCd > 0.25;
-      if (needRush) state.arenaReinforceCd = 0.20;
-      if (state.arenaReinforceCd <= 0 && state.enemies.length < 90) {
-        state.arenaReinforceCd = state.arenaStep >= 3 ? 1.15 : 1.38;
+      const minFloor = curStepIdx === 0 ? 10 : (14 + curStepIdx * 3);
+      if (state.enemies.length < minFloor && state.arenaReinforceCd > 0.65) state.arenaReinforceCd = 0.55;
+      if (state.arenaReinforceCd <= 0 && state.enemies.length < curCap) {
+        state.arenaReinforceCd = phaseIvs[curStepIdx];
         const trashPool = ["rat", "rat", "rat", "rat", "wolf", "wolf", "wolf", "snake", "snake", "bat", "cat"];
         const elitePool = ["boar", "turtle", "fox", "raccoon", "crow"];
         if (ENEMY_TACTICS_B && ENEMY_TACTICS_B.length && Math.random() < 0.45) {
@@ -4838,51 +4953,51 @@
           state.enemyTacticId = pickT.id;
           state.enemyTacticName = pickT.name;
         }
-        const packSz = Math.min(90 - state.enemies.length, Math.max(2, Math.round((12 + state.arenaStep * 2) * (devCfg.spawnMul || 1.0))));
+        const packSz = Math.min(curCap - state.enemies.length, Math.max(2, Math.round(phasePacks[curStepIdx] * (devCfg.spawnMul || 1.0))));
         for (let k = 0; k < packSz; k++) {
-          const useElite = (k === 0 || (state.arenaStep >= 2 && k === 1)) && Math.random() < 0.72;
+          const useElite = (curStepIdx >= 1 && (k === 0 || (curStepIdx >= 2 && k === 1))) && Math.random() < 0.65;
           const pool = useElite ? elitePool : trashPool;
           spawnEnemy(pool[Math.floor(Math.random() * pool.length)], { tactic: state.enemyTacticId, laneIdx: k });
         }
       }
 
-      // 階段 2（第 22 秒）：敵先鋒大將 ＋ 14 隻獸潮突擊！
-      if (state.arenaStep === 0 && state.arenaTime >= 22) {
+      // 階段 2（第 42 秒）：先鋒兵團廝殺告一段落 → 敵先鋒大將率軍突擊！
+      if (state.arenaStep === 0 && state.arenaTime >= 42) {
         state.arenaStep = 1;
         const oppRivals = Object.values(RIVALS).filter(r => r.faction !== state.faction && r.id !== "rival_lubu");
         const r1 = oppRivals[Math.floor(Math.random() * oppRivals.length)] || RIVALS.rival_lumeng;
         if (ART.ensureSprites) ART.ensureSprites([r1.sprite], false, 1);
-        spawnEnemy(r1.id, { hpMul: 0.56 });
-        for (let i = 0; i < 14; i++) spawnEnemy(["rat", "rat", "wolf", "snake"][i % 4]);
-        showToast(`⚔️ 【第2階段】敵先鋒大將 ${r1.name} 率 14 隻獸潮壓境！`, "cardDrop", true);
+        spawnEnemy(r1.id, { hpMul: 0.62 });
+        for (let i = 0; i < 10; i++) spawnEnemy(["rat", "rat", "wolf", "snake"][i % 4], { tactic: state.enemyTacticId, laneIdx: i });
+        showToast(`⚔️ 【第2階段】敵先鋒大將 ${r1.name} 率軍壓境！`, "cardDrop", true);
       }
-      // 階段 3（第 52 秒）：中軍名將 ＋ 16 隻精銳獸潮！
-      if (state.arenaStep === 1 && state.arenaTime >= 52) {
+      // 階段 3（第 82 秒）：中軍名將殺到！
+      if (state.arenaStep === 1 && state.arenaTime >= 82) {
         state.arenaStep = 2;
         const oppRivals = Object.values(RIVALS).filter(r => r.faction !== state.faction);
         const r2 = oppRivals[Math.floor(Math.random() * oppRivals.length)] || RIVALS.rival_zhangliao;
         if (ART.ensureSprites) ART.ensureSprites([r2.sprite], false, 1);
-        spawnEnemy(r2.id, { hpMul: 0.72 });
-        for (let i = 0; i < 16; i++) spawnEnemy(["rat", "wolf", "cat", "snake", "bat"][i % 5]);
-        showToast(`⚔️ 【第3階段】中軍名將 ${r2.name} 領大軍殺到！快開無雙割草！`, "cardDrop", true);
+        spawnEnemy(r2.id, { hpMul: 0.78 });
+        for (let i = 0; i < 12; i++) spawnEnemy(["rat", "wolf", "cat", "snake", "bat"][i % 5], { tactic: state.enemyTacticId, laneIdx: i });
+        showToast(`⚔️ 【第3階段】中軍名將 ${r2.name} 領大軍殺到！`, "cardDrop", true);
       }
-      // 階段 4（第 86 秒）：雙敵將圍攻 ＋ 18 隻狂潮！
-      if (state.arenaStep === 2 && state.arenaTime >= 86) {
+      // 階段 4（第 124 秒）：雙敵將圍攻！
+      if (state.arenaStep === 2 && state.arenaTime >= 124) {
         state.arenaStep = 3;
         const oppRivals = Object.values(RIVALS).filter(r => r.faction !== state.faction);
         const r3 = oppRivals[Math.floor(Math.random() * oppRivals.length)] || RIVALS.rival_dianwei;
         const r4 = oppRivals[(Math.floor(Math.random() * oppRivals.length) + 1) % oppRivals.length] || RIVALS.rival_zhouyu;
         if (ART.ensureSprites) ART.ensureSprites([r3.sprite, r4.sprite], false, 1);
-        spawnEnemy(r3.id, { hpMul: 0.78 });
-        spawnEnemy(r4.id, { hpMul: 0.72 });
-        for (let i = 0; i < 18; i++) spawnEnemy(["rat", "wolf", "cat", "bat", "boar", "snake"][i % 6]);
-        showToast(`🔥 【第4階段】雙敵將帶 18 隻狂潮壓陣！無雙連斬拉滿！`, "cardDrop", true);
+        spawnEnemy(r3.id, { hpMul: 0.82 });
+        spawnEnemy(r4.id, { hpMul: 0.78 });
+        for (let i = 0; i < 14; i++) spawnEnemy(["rat", "wolf", "cat", "bat", "boar", "snake"][i % 6], { tactic: state.enemyTacticId, laneIdx: i });
+        showToast(`🔥 【第4階段】雙敵將圍攻壓陣！全力迎戰！`, "cardDrop", true);
       }
-      // 階段 5（第 120 秒）：壓軸決戰！🌟 持寶主魔王（35% 機率發金光吃特效反打，擊殺必噴！）
-      if (state.arenaStep === 3 && state.arenaTime >= 120) {
+      // 階段 5（第 165 秒）：壓軸決戰！🌟 指定討伐目標魔王登場！
+      if (state.arenaStep === 3 && state.arenaTime >= 165) {
         state.arenaStep = 4;
         state.arenaBossSpawned = true;
-        // 🎯 v7.6 模式 B 指定討伐目標 ＋ 三階難度持寶率！
+        // 🎯 v7.7 模式 B 指定討伐目標 ＋ 三階難度持寶率！
         const bounty = getActiveBountyTarget();
         const bDiff = getActiveModeBDiff();
         const mainType = bounty ? bounty.id : "boss_bear";
@@ -5051,7 +5166,7 @@
       if (t.ultDash) {
         t.ultDash.life -= dt;
         const elapsed = t.ultDash.total - t.ultDash.life;
-        if (!t.ultDash.triggered && elapsed >= t.ultDash.tIn) {
+        if (!t.ultDash.triggered && elapsed >= ((t.ultDash.tCut || 0) + t.ultDash.tIn)) {
           t.ultDash.triggered = true;
           executeUltBurstAt(t, t.ultDash.tx, t.ultDash.ty, t.ultDash.ch);
         }
@@ -5244,6 +5359,32 @@
       } else if (t.isEscort) {
         const owner = state.towers.find(u => u.id === t.ownerHeroId && !u.isSoldier);
         if (!owner) { t.hp = 0; continue; }
+        // 😱 v7.7 近身威壓：王或宿敵真正逼近主將／親衛 260px 內才嚇破膽（長達 12 秒，按穩定軍心／開無雙／斬王立即解除！）
+        if ((owner.meritRank || 1) < 5) {
+          if (!t.panickedBossIds) t.panickedBossIds = new Set();
+          for (const be of state.enemies) {
+            if (be.dead || be.spawnInvuln > 0) continue;
+            const bDef = getEnemyDef(be.type) || {};
+            if (!bDef.boss && !be.isRival) continue;
+            if (t.panickedBossIds.has(be.id)) continue;
+            if (Math.hypot(be.x - t.x, be.y - t.y) <= 260 || Math.hypot(be.x - owner.x, be.y - owner.y) <= 260) {
+              t.panickedBossIds.add(be.id);
+              t.panicTimer = 12.0;
+              t.panicBossId = be.id;
+              t.panicTurnCd = 0.05;
+              playSfx("panic");
+              addFloatText(t.x, t.y - 54, "😱 王來了快逃!!", "#ff9eb0", 13.5, true);
+              if (!be._warnedPanic) {
+                be._warnedPanic = true;
+                showToast(`😱 【${bDef.name || "魔王"}】逼近陣前！親衛嚇到亂竄，快按「📣穩定軍心」`, "", true);
+              }
+              break;
+            }
+          }
+          if (t.panicTimer > 0 && t.panicBossId && !state.enemies.some(be => !be.dead && be.id === t.panicBossId)) {
+            t.panicTimer = 0; t.panicBossId = null;
+          }
+        }
         if (t.panicTimer > 0) {
           t.panicTimer = Math.max(0, t.panicTimer - step);
           t.panicTurnCd = (t.panicTurnCd || 0) - step;
@@ -5262,7 +5403,7 @@
           continue;
         }
         const ang = (t.escortSlot || 0) === 0 ? -2.35 : -0.78;
-        const hx = owner.x + Math.cos(ang) * 44, hy = owner.y + Math.sin(ang) * 28 + 20;
+        const hx = owner.x + Math.cos(ang) * 56, hy = owner.y + Math.sin(ang) * 32 + 22;
         const dx = hx - t.x, dy = hy - t.y, dd = Math.hypot(dx, dy);
         if (dd > 12) { t.x += (dx / dd) * 210 * step; t.y += (dy / dd) * 210 * step; t.facing = dx >= 0 ? 1 : -1; t.isMoving = true; }
         else { t.isMoving = false; }
@@ -5470,7 +5611,7 @@
             if (e.atkCd <= 0) {
               e.atkCd = (def.boss || e.isRival) ? 1.40 : 1.18;
               const rawAtk = def.heroAtkDmg || def.atkDmg || 18;
-              const vsSoldierMul = (targetUnit.isSoldier && !def.boss && !e.isRival) ? 1.12 : 1.0;
+              const vsSoldierMul = (targetUnit.isSoldier && !def.boss && !e.isRival) ? (state.arenaStep <= 1 ? 0.68 : 0.85) : 1.0;
               const eDmg = Math.round(rawAtk * (1 + state.stage.index * 0.12) * vsSoldierMul);
               if (isRangedEnemy) {
                 state.beams.push({ x1: e.x, y1: e.y - 30, x2: targetUnit.x, y2: targetUnit.y - 26, color: "#ff7a90", width: 3.6, jagged: false, life: 0.22, maxLife: 0.22 });
@@ -6225,8 +6366,7 @@
     state.selectedPadId = padId;
     state.drawerMode = "pad";
     drawer.classList.remove("hidden");
-    const pad = state.activePads[padId];
-    if (pad) focusWorldPoint(pad.x, pad.y);
+    /* v7.7 固定全景視角：點選石座地圖絕不亂跳！ */
     renderDrawer();
   }
 
@@ -7305,7 +7445,7 @@
           • <b>穩定軍心</b>：王或宿敵進場會嚇跑低階親衛，按底部 <b>📣 穩定軍心</b>（或主將開無雙）召回歸隊。<br>
           • <b>潛行反制</b>：靠近友軍 148px 或走到末段 22% 自動現身；反隱裝可遠距提早破隱並 +55% 傷。<br>
           • <b>三國軍令</b>：模式 B 用 <b>⚔️衝鋒 / 🏹齊射 / 🛡️固守</b> 控場，並隨時用亮金招兵鈕補兵。<br>
-          • <b>排行榜</b>：過關自動以目前主公名稱登榜（可在「主公名冊」改名覆蓋舊名）。
+          • <b>排行榜</b>：過關自動以目前主公名稱登榜（可在「主公名冊」改名覆蓋舊名）。<br>• <b>電腦快捷鍵</b>：<code>1 / 2 / 3</code> 施放底部軍令、<code>Space</code> 開波或暫停、<code>Q / E</code> 切換石座、<code>Esc</code> 關閉視窗。
         </div>
       `;
     } else if (tab === "glossary") {
@@ -7440,7 +7580,7 @@
     if (pointers.size === 1 && dragStart) {
       const dx = pt.x - dragStart.x, dy = pt.y - dragStart.y;
       movedDist = Math.max(movedDist, Math.hypot(dx, dy));
-      if (movedDist > 6) { cam.x = dragStart.camX + dx; cam.y = dragStart.camY + dy; clampCam(); }
+      if (movedDist > 6 && cam.zoom > 1.02) { cam.x = dragStart.camX + dx; cam.y = dragStart.camY + dy; clampCam(); }
     } else if (pointers.size === 2 && pinchStartDist > 10) {
       const arr = Array.from(pointers.values());
       zoomAtScreenPoint((arr[0].x + arr[1].x) / 2, (arr[0].y + arr[1].y) / 2, pinchStartZoom * (Math.hypot(arr[0].x - arr[1].x, arr[0].y - arr[1].y) / pinchStartDist));
@@ -7618,6 +7758,16 @@
     e.currentTarget.textContent = state.soundEnabled ? "🔊 音效開" : "🔇 靜音";
     e.currentTarget.classList.toggle("on", state.soundEnabled);
   };
+  const _btnBgm = document.getElementById("btnBgm");
+  if (_btnBgm) {
+    _btnBgm.onclick = (e) => {
+      unlockAudio();
+      state.bgmEnabled = !state.bgmEnabled;
+      if (!state.bgmEnabled) stopCustomMp3Bgm();
+      e.currentTarget.textContent = state.bgmEnabled ? "🎵 音樂開" : "🔇 音樂關";
+      e.currentTarget.classList.toggle("on", state.bgmEnabled);
+    };
+  }
   document.getElementById("btnFps").onclick = (e) => {
     state.fps30 = !state.fps30;
     e.currentTarget.textContent = state.fps30 ? "🔋 30FPS" : "🔋 60FPS";
@@ -7713,9 +7863,25 @@
   document.getElementById("btnNextPad").onclick = () => cyclePad(1);
 
   window.addEventListener("keydown", (e) => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toUpperCase() : "";
+    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
+    if (e.key === "Escape") { cancelActionModes(); closePopovers(); closeDrawer(); if (activeLordName) modalOverlay.classList.add("hidden"); return; }
+    if (state.inTitle || !modalOverlay.classList.contains("hidden")) return;
     if (e.key === "q" || e.key === "Q") cyclePad(-1);
-    if (e.key === "e" || e.key === "E") cyclePad(1);
-    if (e.key === "Escape") { cancelActionModes(); closePopovers(); closeDrawer(); if (activeLordName) modalOverlay.classList.add("hidden"); }
+    else if (e.key === "e" || e.key === "E") cyclePad(1);
+    else if (e.key === "1") triggerLeftTacticBtn();
+    else if (e.key === "2") triggerRightTacticBtn();
+    else if (e.key === "3") { const bw = document.getElementById("btnNextWave"); if (bw && !bw.disabled) bw.click(); }
+    else if (e.key === " ") {
+      e.preventDefault();
+      if (state.phase === "prep") launchWave(false);
+      else {
+        state.paused = !state.paused;
+        const bp = document.getElementById("btnPause");
+        if (bp) bp.textContent = state.paused ? "▶ 繼續" : "⏸ 暫停";
+        showToast(state.paused ? "⏸ 已暫停（按空白鍵繼續）" : "▶ 繼續戰鬥");
+      }
+    }
   });
 
   let resizeTimer = null;

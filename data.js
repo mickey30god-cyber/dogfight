@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.6 — 犬國無雙：B模式指定討伐獵場 × 三階難度 × 客卿鬼神呂布參戰
+   犬關羽：墨影塔防 v7.7 — 犬國無雙：電腦固定全景 × 無雙Cut-in × 古風BGM音效 × 兵團節奏＆新老平衡
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -35,7 +35,7 @@ window.TD_DATA = (function () {
     autoWaveDelay: 1.8,
     maxCombatHeroesB: 6,
     baseSoldierPairsB: 3,
-    heroUnlockMight: [22, 54, 92, 138, 192, 255],
+    heroUnlockMight: [24, 58, 102, 155, 215, 285],
     initModeASlots: 3,
     maxModeASlots: 7,
     modeASlotCosts: [0, 0, 0, 110, 175, 250, 340],
@@ -90,6 +90,15 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v7.7", items: [
+      "電腦與折疊大屏友善：鎖定固定全景視野、點石座地圖不再亂跳、右側常駐軍帳＋鍵盤快捷鍵(1/2/3/Space/Q/E)",
+      "路寬瘦身＋武將與親衛小兵全面放大，視覺比例更聚焦",
+      "修復模式 A 親衛小兵階級被洗回 1 階 Bug；改為王/宿敵逼近 260px 觸發 12 秒長效慌亂",
+      "無雙改兩段式演出：先跳「大立繪＋毛筆招式名 Cut-in」配 0.18x 慢動作，再弧線衝陣爆發",
+      "升級古風五聲音階動態 BGM（古箏＋戰鼓）與多層次刀劍音效，新增獨立音樂開關",
+      "模式 B 節奏放慢至 165 秒，前期先鋒兵團紮實廝殺，戰魂與敵軍強度平滑遞增",
+      "壓縮新手與滿級老手數值膨脹（改對數成長＋裝備星級柔化），並微調模式 A 怪血讓全隊 7 人都打得到"
+    ]},
     { ver: "v7.6.1", items: [
       "修復 updateTitleScreenUI 漏定義 unlockedCnt 導致啟動報錯與畫面全暗問題",
       "修復首頁切模式 B 時「討伐獵場」與難度副標被模式 A 蓋掉的問題",
@@ -497,7 +506,20 @@ window.TD_DATA = (function () {
     return { allowed, reason, isOverweight, statMul, spdPenalty, isSig, hasSigList, fxActive, reqText, attrs };
   }
 
-  function getEquipStarMul(star) { return 1 + (Math.max(1, star || 1) - 1) * 0.25; }
+  function getEquipStarMul(star) { return 1 + (Math.max(1, star || 1) - 1) * 0.14; }
+  // ⚖️ v7.7 練武堂平滑遞減成長（壓縮新手與滿級老手 12 倍落差至 ~2.8 倍，維持養成爽感又不破壞關卡！）
+  function getMetaStatBonus(metaLv) {
+    const lv = Math.max(1, Math.min(30, Number(metaLv) || 1));
+    const t1 = Math.min(9, lv - 1);
+    const t2 = Math.min(10, Math.max(0, lv - 10));
+    const t3 = Math.max(0, lv - 20);
+    return {
+      dmgAdd:  t1 * 0.035 + t2 * 0.020 + t3 * 0.012, // Lv.10:+31.5%, Lv.20:+51.5%, Lv.30:+63.5%
+      hpAdd:   t1 * 0.028 + t2 * 0.018 + t3 * 0.012, // Lv.30:+55.2%
+      rateAdd: t1 * 0.008 + t2 * 0.005 + t3 * 0.004, // Lv.30:+16.2%
+      critAdd: t1 * 0.004 + t2 * 0.002 + t3 * 0.001  // Lv.30:+6.6%
+    };
+  }
   function getEquipImgUrl(eqOrId) { const e = typeof eqOrId === "string" ? EQUIPMENTS[eqOrId] : eqOrId; return (e && e.img && SPRITE_PATHS[e.img]) ? (SPRITE_PATHS[e.img] + ".png?img=700") : ""; }
 
   // 三大三國犬兵營（模式 B 專用）
@@ -506,13 +528,13 @@ window.TD_DATA = (function () {
       id: "soldier_shield", name: "重盾犬兵", shortName: "重盾營",
       row: "front", rowLabel: "前排鐵盾", sprite: "soldier_shield",
       cost: 45, pairCost: 45, color: "#c9963a", dmgType: "phys",
-      maxHp: 560, dmgRed: 0.50, thorns: 0.26,
+      maxHp: 660, dmgRed: 0.52, thorns: 0.26,
       dmg: 8, range: 120, meleeReach: 56, rate: 0.54, crit: 0.05, splash: 74, maxTargets: 5, block: 6,
       moveSpeed: 174, idealDist: 42, retreatDist: 0,
       tag: "🛡️ 鐵壁扛傷・嘲諷拉怪",
       commanderHint: "跟隨前排猛將扛線",
       tiers: [
-        { tier: 1, name: "木盾新兵", cost: 0,   hpMul: 1.00, dmgMul: 1.00, rateMul: 1.00, rangeMul: 1.00, dmgRed: 0.45, block: 4, stat: "血560・減傷45%・阻擋4敵" },
+        { tier: 1, name: "木盾新兵", cost: 0,   hpMul: 1.00, dmgMul: 1.00, rateMul: 1.00, rangeMul: 1.00, dmgRed: 0.45, block: 4, stat: "血660・減傷48%・阻擋4敵" },
         { tier: 2, name: "虎賁重盾", cost: 75,  hpMul: 1.45, dmgMul: 1.32, rateMul: 1.10, rangeMul: 1.04, dmgRed: 0.50, block: 5, stat: "血+45%・減傷50%・25%盾擊暈" },
         { tier: 3, name: "白毦鐵衛", cost: 135, hpMul: 1.98, dmgMul: 1.72, rateMul: 1.20, rangeMul: 1.08, dmgRed: 0.55, block: 6, stat: "血+98%・減傷55%・橫掃破甲40%" },
         { tier: 4, name: "陷陣精銳", cost: 210, hpMul: 2.65, dmgMul: 2.20, rateMul: 1.30, rangeMul: 1.12, dmgRed: 0.60, block: 7, stat: "血+165%・減傷60%・附封療60%" },
@@ -523,7 +545,7 @@ window.TD_DATA = (function () {
       id: "soldier_spear", name: "長槍犬兵", shortName: "長槍營",
       row: "mid", rowLabel: "中距刺殺", sprite: "soldier_spear",
       cost: 50, pairCost: 50, color: "#d65a3a", dmgType: "phys",
-      maxHp: 185, dmgRed: 0.15, thorns: 0,
+      maxHp: 225, dmgRed: 0.18, thorns: 0,
       dmg: 40, range: 168, meleeReach: 145, rate: 1.02, crit: 0.18, pierce: 2, block: 1,
       moveSpeed: 178, idealDist: 105, retreatDist: 65,
       tag: "⚔️ 高攻脆皮・貫穿破盾",
@@ -540,7 +562,7 @@ window.TD_DATA = (function () {
       id: "soldier_archer", name: "弓弩犬兵", shortName: "弓弩營",
       row: "back", rowLabel: "遠距齊射", sprite: "soldier_archer",
       cost: 50, pairCost: 50, color: "#3b92c9", dmgType: "phys",
-      maxHp: 72, dmgRed: 0.00, thorns: 0,
+      maxHp: 88, dmgRed: 0.02, thorns: 0,
       dmg: 45, range: 475, meleeReach: 450, rate: 0.96, crit: 0.25, multiShot: 1, block: 0,
       moveSpeed: 198, idealDist: 380, retreatDist: 255,
       tag: "🏹 遠距玻璃砲・防空反隱",
@@ -1384,7 +1406,7 @@ window.TD_DATA = (function () {
     {
       id: "bamboo_coil", index: 2, name: "第二關・盤龍雙匯", shortName: "盤龍雙匯",
       mapSprite: "map_bamboo_arena", unlocked: true, startGold: 255,
-      layoutType: "y_merge", mechanicLabel: "🔱 Y字雙路", mechanicType: "bamboo", hpScale: 1.24,
+      layoutType: "y_merge", mechanicLabel: "🔱 Y字雙路", mechanicType: "bamboo", hpScale: 1.28,
       paths: [
         [
           { x: 190, y: 220 }, { x: 190, y: 535 }, { x: 400, y: 695 },
@@ -1412,7 +1434,7 @@ window.TD_DATA = (function () {
     {
       id: "maple_fort", index: 3, name: "第三關・秋楓十字", shortName: "秋楓十字",
       mapSprite: "map_maple_fort", unlocked: true, startGold: 270,
-      layoutType: "x_cross", mechanicLabel: "⚔️ X字交叉", mechanicType: "maple", hpScale: 1.48,
+      layoutType: "x_cross", mechanicLabel: "⚔️ X字交叉", mechanicType: "maple", hpScale: 1.56,
       paths: [
         [
           { x: 175, y: 220 }, { x: 175, y: 425 }, { x: 400, y: 645 },
@@ -1440,7 +1462,7 @@ window.TD_DATA = (function () {
     {
       id: "snow_pass", index: 4, name: "第四關・寒松冰匯", shortName: "寒松冰匯",
       mapSprite: "map_snow_pass", unlocked: true, startGold: 285,
-      layoutType: "y_merge", mechanicLabel: "❄️ 冰道Y字", mechanicType: "snow", hpScale: 1.72,
+      layoutType: "y_merge", mechanicLabel: "❄️ 冰道Y字", mechanicType: "snow", hpScale: 1.85,
       paths: [
         [
           { x: 190, y: 220 }, { x: 190, y: 535 }, { x: 400, y: 695 },
@@ -1472,7 +1494,7 @@ window.TD_DATA = (function () {
     {
       id: "red_cliff", index: 5, name: "第五關・赤壁十字", shortName: "赤壁十字",
       mapSprite: "map_maple_fort", unlocked: true, startGold: 305,
-      layoutType: "x_cross", mechanicLabel: "🔥 烈焰X字", mechanicType: "maple", hpScale: 1.98,
+      layoutType: "x_cross", mechanicLabel: "🔥 烈焰X字", mechanicType: "maple", hpScale: 2.15,
       paths: [
         [
           { x: 175, y: 220 }, { x: 175, y: 425 }, { x: 400, y: 645 },
@@ -1513,7 +1535,7 @@ window.TD_DATA = (function () {
   }
 
   return {
-    MAP_W, MAP_H, ECON, EXP_TABLE, MERIT_RANKS, STAGE_UNLOCK_EQUIPS, GLOSSARY_TERMS, CHANGELOG, getMeritRank, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getEquipImgUrl,
+    MAP_W, MAP_H, ECON, EXP_TABLE, MERIT_RANKS, STAGE_UNLOCK_EQUIPS, GLOSSARY_TERMS, CHANGELOG, getMeritRank, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl,
     SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES, MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS,
     makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes,
     getStage: (id) => STAGES.find(s => s.id === id) || STAGES[0]
