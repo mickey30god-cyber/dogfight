@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.5 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v7.6 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -2399,3 +2399,19 @@ button, .bTroopRecruit, .bTroopUpBtn, .bHeroBtn, .bMonarchBtn, .actBtn, .hudCtrl
 }
 .verLogCard b { display: block; font-size: 14px; color: #7a4604; margin-bottom: 3px; }
 .verLogCard ul { margin: 0; padding-left: 18px; font-size: 12.5px; line-height: 1.48; color: #2b3529; }
+
+/* ---------- v7.6 模式 B 指定討伐獵場：三階難度選擇鈕 ---------- */
+.bountyDiffRow {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 10px;
+}
+.bountyDiffBtn {
+  padding: 7px 4px; border-radius: 11px; border: 1.8px solid #bfa470;
+  background: var(--parch-card); color: #2b3529; text-align: center; cursor: pointer;
+}
+.bountyDiffBtn b { display: block; font-size: 13.5px; }
+.bountyDiffBtn span { display: block; font-size: 9.8px; color: #556051; margin-top: 2px; line-height: 1.25; }
+.bountyDiffBtn.active {
+  background: linear-gradient(135deg, #2b4a3a, #192d23);
+  border-color: #ffe066; color: #fffdf2;
+}
+.bountyDiffBtn.active span { color: #ffe699; }

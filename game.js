@@ -14,10 +14,10 @@
   const ART = window.TD_ART;
   const {
     MAP_W, MAP_H, ECON, EXP_TABLE, MERIT_RANKS, STAGE_UNLOCK_EQUIPS, GLOSSARY_TERMS, CHANGELOG, getMeritRank, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES,
-    MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getEquipImgUrl
+    MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v7.5.2";
+  const APP_VERSION = window.TD_APP_VERSION || "v7.6";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -167,6 +167,9 @@
     if (typeof l.iron !== "number" || isNaN(l.iron)) l.iron = 10;     // 開局贈送 10 塊百煉玄鐵
     if (!Array.isArray(l.clearedFactions)) l.clearedFactions = [];
     if (!Array.isArray(l.unlockedEquips)) l.unlockedEquips = [...(STAGE_UNLOCK_EQUIPS[1] || [])];
+    if (!Array.isArray(l.defeatedRivals)) l.defeatedRivals = [];
+    if (!l.bountyTargetId) l.bountyTargetId = "boss_bear";
+    if (!l.modeBDiff || !MODE_B_DIFFS[l.modeBDiff]) l.modeBDiff = "normal";
     if (l.bag.length === 0) {
       l.bag = [
         { id: "eq_w_shred", star: 1 },
@@ -200,6 +203,49 @@
     if (fid === "wei") return cf.includes("shu") || totalStars >= 1;
     if (fid === "wu")  return cf.includes("wei") || totalStars >= 4;
     return true;
+  }
+
+  function isGuestLubuUnlocked() {
+    if (devCfg.forceUnlockAll) return true;
+    const l = getActiveLord(); ensureLordEquipData(l);
+    return (l.defeatedRivals || []).includes("rival_lubu");
+  }
+
+  function isBountyUnlocked(bDef) {
+    if (!bDef) return false;
+    if (devCfg.forceUnlockAll) return true;
+    if (bDef.unlockBy === "default") return true;
+    const l = getActiveLord(); ensureLordEquipData(l);
+    if (bDef.unlockBy.startsWith("stage:")) {
+      const needIdx = Number(bDef.unlockBy.split(":")[1]) || 1;
+      const st = STAGES.find(s => s.index === needIdx);
+      return !!(st && (l.stars && l.stars[st.id] >= 1));
+    }
+    if (bDef.unlockBy.startsWith("rival:")) {
+      const rid = bDef.unlockBy.split(":")[1];
+      return (l.defeatedRivals || []).includes(rid);
+    }
+    return false;
+  }
+
+  function getActiveBountyTarget() {
+    const l = getActiveLord(); ensureLordEquipData(l);
+    const found = BOUNTY_TARGETS.find(b => b.id === l.bountyTargetId && isBountyUnlocked(b));
+    return found || BOUNTY_TARGETS[0];
+  }
+
+  function getActiveModeBDiff() {
+    const l = getActiveLord(); ensureLordEquipData(l);
+    return MODE_B_DIFFS[l.modeBDiff] || MODE_B_DIFFS.normal;
+  }
+
+  // 取得目前陣營可用武將清單（若已解鎖客卿鬼神呂布，自動加入三國陣容！）
+  function getPlayableFactionHeroes(fid) {
+    const list = getFactionHeroes(fid);
+    if (isGuestLubuUnlocked() && HEROES.lubu && !list.some(h => h.id === "lubu")) {
+      return [...list, HEROES.lubu];
+    }
+    return list;
   }
 
   function getHeroAttrBadge(heroId) {
@@ -941,6 +987,11 @@
       && (lord.run && lord.run.gameMode === state.gameMode && (lord.run.faction || "shu") === state.faction);
     const playMain = document.getElementById("titlePlayMain");
     const playSub = document.getElementById("titlePlaySub");
+    const stBtnT = document.getElementById("btnTitleStages");
+    if (stBtnT) stBtnT.textContent = state.gameMode === "B" ? "🎯 討伐獵場" : "🗺️ 關卡進度";
+    if (state.gameMode === "B" && document.getElementById("titlePlaySub")) {
+      document.getElementById("titlePlaySub").textContent = `${getActiveModeBDiff().badge} · ${getActiveBountyTarget().name}`;
+    }
     const stagesBtn = document.getElementById("btnTitleStages");
     const modeLabel = `${fac.badge}・${state.gameMode === "B" ? "三國野戰" : "武將塔防"}`;
     if (hasProgress) {
@@ -3212,7 +3263,8 @@
     const hpMul = opts.hpMul || 1.0;
     const heldEquipId = opts.heldEquipId || null;
     const heldMul = heldEquipId ? 1.25 : 1.0;
-    const maxHp = Math.round(def.hp * waveScale * hpMul * heldMul * (devCfg.hpMul || 1.0));
+    const bDiffHp = state.gameMode === "B" ? (getActiveModeBDiff().hpMul || 1.0) : 1.0;
+    const maxHp = Math.round(def.hp * waveScale * hpMul * heldMul * bDiffHp * (devCfg.hpMul || 1.0));
     const maxShield = def.shield ? Math.round(def.shield * waveScale * hpMul * heldMul) : 0;
 
     let sx, sy, siegeTargetX = 400;
@@ -3800,9 +3852,18 @@
         showToast(`👑 戰魂達標！可召第 ${newSlots} 位戰鬥犬將！`, "cardDrop", true);
         playSfx("meat");
       }
+      if (e.isRival && activeLordName && lordsMap[activeLordName]) {
+        const lObjB = lordsMap[activeLordName]; ensureLordEquipData(lObjB);
+        if (!lObjB.defeatedRivals.includes(e.type)) {
+          lObjB.defeatedRivals.push(e.type);
+          if (e.type === "rival_lubu") showToast("👹 討伐鬼神呂布成功！解鎖【客卿武將・呂布】參戰！", "cardDrop", true);
+          persistLordsLocal();
+        }
+      }
       if (e.isRival || def.boss) {
-        const shAdd = e.isArenaBoss ? 4 : 2;
-        const irAdd = e.isArenaBoss ? 8 : 3;
+        const dMul = getActiveModeBDiff().matMul || 1.0;
+        const shAdd = Math.max(1, Math.round((e.isArenaBoss ? 3 : 1) * dMul));
+        const irAdd = Math.max(1, Math.round((e.isArenaBoss ? 6 : 2) * dMul));
         addLordShards(shAdd); addLordIron(irAdd);
         addFloatText(e.x, e.y - 76, `+🧩${shAdd}殘片 +🔩${irAdd}玄鐵`, "#ffe480", 14, true);
       }
@@ -3948,6 +4009,20 @@
         showToast(`🏆 擊退宿敵 ${def.name}！+💰${goldReward} · +🍖${mRival}鮮肉！`, "cardDrop");
       }
       playSfx("meat");
+      // 記錄已擊敗宿敵（解鎖 B 模式指定討伐目標＋客卿鬼神呂布！）
+      if (activeLordName && lordsMap[activeLordName]) {
+        const lObjR = lordsMap[activeLordName];
+        ensureLordEquipData(lObjR);
+        if (!lObjR.defeatedRivals.includes(e.type)) {
+          lObjR.defeatedRivals.push(e.type);
+          if (e.type === "rival_lubu") {
+            showToast("👹 擊退鬼神呂布！已解鎖【客卿武將・呂布】三國通用參戰！", "cardDrop", true);
+          } else {
+            showToast(`🎯 已解鎖 B 模式討伐目標【${def.name}】！`, "cardDrop", true);
+          }
+        }
+        persistLordsLocal();
+      }
       // 解鎖此宿敵專武進「模式 B 刷寶池」！
       if (activeLordName && lordsMap[activeLordName] && Array.isArray(def.dropEquip)) {
         ensureLordEquipData(lordsMap[activeLordName]);
@@ -4621,6 +4696,47 @@
       return;
     }
 
+    if (t.heroId === "lubu") {
+      // 👹 客卿鬼神・呂布：方天畫戟超大範圍橫掃＋殘血斬殺！
+      const rad = (u.splash || 115) * (state.gameMode === "B" ? 1.15 : 1.0);
+      state.skillFx.push({ kind: "halberdCross", x: target.x, y: target.y - 24, radius: rad, life: 0.28, maxLife: 0.28 });
+      const cap = (u.maxTargets || 7) + (state.gameMode === "B" ? 6 : 0);
+      let hits = 0;
+      for (const e of state.enemies) {
+        if (e.dead || hits >= cap) continue;
+        if (e.id === target.id || Math.hypot(e.x - target.x, e.y - target.y) <= rad) {
+          const isMain = e.id === target.id;
+          e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 4.5); e.armorBreakVal = Math.max(e.armorBreakVal, 0.45);
+          damageEnemy(e, baseDmg * (isMain ? 1.05 : 0.78), "phys", t, isCrit && isMain, { silent: !isMain, shredShield: isMain });
+          hits++;
+        }
+      }
+      playSfx(isCrit ? "crit" : "slash");
+      return;
+    }
+    if (t.heroId === "lubu") {
+      if (ch === "B") {
+        const boss = pickNearBoss();
+        if (boss) {
+          state.skillFx.push({ kind: "halberdCross", x: boss.x, y: boss.y - 26, radius: 135, life: 0.48, maxLife: 0.48 });
+          boss.armorBrokenTimer = Math.max(boss.armorBrokenTimer, 8.0); boss.armorBreakVal = Math.max(boss.armorBreakVal, 0.85);
+          damageEnemy(boss, t.effDmg * 12.0, "true", t, true, { shredShield: true });
+          addFloatText(boss.x, boss.y - 84, "👹 鬼神方天一戟!", "#ff3355", 17, true);
+        }
+      } else {
+        state.skillFx.push({ kind: "halberdCross", x: bx, y: by - 22, radius: 225, life: 0.52, maxLife: 0.52 });
+        let hits = 0;
+        for (const e of alive) {
+          if (hits >= (state.gameMode === "B" ? 36 : 18)) break;
+          if (Math.hypot(e.x - bx, e.y - by) <= 235) {
+            damageEnemy(e, t.effDmg * 4.8, "true", t, true, { silent: hits > 0, shredShield: true });
+            hits++;
+          }
+        }
+        addFloatText(bx, by - 78, "👹 天下無雙・修羅降臨!", "#ff4d6d", 17, true);
+      }
+      return;
+    }
     if (t.heroId === "sunshangxiang") {
       const maxBounces = (u.bounce || 4) + (hasSkill(t, 3, "A") ? 2 : 0) + (state.wuSunPairActive ? 2 : 0);
       const wheels = (hasSkill(t, 6, "A") && t.atkCount % 3 === 0) ? 2 : 1;
@@ -4766,11 +4882,12 @@
       if (state.arenaStep === 3 && state.arenaTime >= 120) {
         state.arenaStep = 4;
         state.arenaBossSpawned = true;
-        const bossPool = ["rival_lubu", "boss_bear", "boss_tiger", "boss_dragon"];
-        const mainType = state.stage.index === 1 ? (Math.random() < 0.65 ? "rival_lubu" : "boss_bear") : bossPool[Math.min(bossPool.length - 1, state.stage.index - 1)];
-        const isTreasure = Math.random() < (0.10 * (devCfg.dropMul || 1.0));
-        const lordU = getActiveLord(); ensureLordEquipData(lordU);
-        const bossEquipPool = (lordU.unlockedEquips && lordU.unlockedEquips.length) ? lordU.unlockedEquips : ["eq_w_shred", "eq_w_blood", "eq_m_warhorse", "eq_b_jinfan"];
+        // 🎯 v7.6 模式 B 指定討伐目標 ＋ 三階難度持寶率！
+        const bounty = getActiveBountyTarget();
+        const bDiff = getActiveModeBDiff();
+        const mainType = bounty ? bounty.id : "boss_bear";
+        const isTreasure = Math.random() < ((bDiff.treasChance || 0.12) * (devCfg.dropMul || 1.0));
+        const bossEquipPool = (bounty && bounty.drops && bounty.drops.length) ? bounty.drops : ["eq_w_shred", "eq_w_blood"];
         const heldEq = isTreasure ? bossEquipPool[Math.floor(Math.random() * bossEquipPool.length)] : null;
         const bDef = getEnemyDef(mainType);
         if (ART.ensureSprites && bDef) ART.ensureSprites([bDef.sprite], false, 1);
@@ -5636,9 +5753,10 @@
     const finalScore = Math.round(state.score + hpBonus + winBonus);
     state.score = finalScore;
     if (win) {
-      const mWin = state.gameMode === "B" ? (24 + state.stage.index * 6) : (12 + state.stage.index * 4);
-      const shWin = state.gameMode === "B" ? 2 : 1;
-      const irWin = state.gameMode === "B" ? 4 : 2;
+      const bMatM = state.gameMode === "B" ? (getActiveModeBDiff().matMul || 1.0) : 1.0;
+      const mWin = state.gameMode === "B" ? Math.round((20 + state.stage.index * 5) * bMatM) : (12 + state.stage.index * 4);
+      const shWin = state.gameMode === "B" ? Math.max(1, Math.round(2 * bMatM)) : 1;
+      const irWin = state.gameMode === "B" ? Math.max(2, Math.round(4 * bMatM)) : 2;
       addLordMeat(mWin); addLordShards(shWin); addLordIron(irWin);
       if (activeLordName && lordsMap[activeLordName]) {
         const lObj = lordsMap[activeLordName];
@@ -6210,7 +6328,7 @@
           ${canExpand ? `<button id="btnExpandSlotA" class="eqActionBtn" ${state.gold < expCost ? "disabled" : ""}>+1名額<br>💰${expCost}</button>` : `<span class="mPill jade">滿編</span>`}
         </div>
         <div class="heroGrid">
-          ${getFactionHeroes(state.faction).map(h => {
+          ${getPlayableFactionHeroes(state.faction).map(h => {
             const metaLv = getHeroMetaLv(h.id);
             const dynCost = getHeroDeployCost(h.id);
             const role = HERO_ROLES[h.id] || { badge: "⚔️戰將", cls: "role-sgl", desc: h.tdTag };
@@ -6810,7 +6928,7 @@
         };
       });
     } else {
-      const fList = getFactionHeroes(bTab);
+      const fList = getPlayableFactionHeroes(bTab);
       if (ART.ensureSprites) {
         ART.ensureSprites(fList.map(h => h.sprite || h.id), false, 1);
         ART.ensureSprites(fList.map(h => (h.sprite || h.id) + "_max"), false, 2);
@@ -6944,8 +7062,66 @@
   }
 
   function openStageModal() {
+    const lord = getActiveLord(); ensureLordEquipData(lord);
+    if (state.gameMode === "B") {
+      const curB = getActiveBountyTarget();
+      const curD = getActiveModeBDiff();
+      modalTitle.textContent = "🎯 模式 B・指定討伐獵場";
+      modalBody.innerHTML = `
+        <div class="bountyDiffRow">
+          ${Object.values(MODE_B_DIFFS).map(df => `
+            <button class="bountyDiffBtn ${df.id === curD.id ? "active" : ""}" data-bdiff="${df.id}">
+              <b>${df.badge}</b>
+              <span>${df.desc}</span>
+            </button>
+          `).join("")}
+        </div>
+        ${BOUNTY_TARGETS.map(bt => {
+          const unl = isBountyUnlocked(bt);
+          const isSel = bt.id === curB.id;
+          const dropNames = bt.drops.map(eid => (EQUIPMENTS[eid] ? EQUIPMENTS[eid].name : eid)).join(" / ");
+          return `
+            <div class="stageCard ${isSel && unl ? "current" : ""} ${!unl ? "locked" : ""}">
+              <div class="stageCardTop">
+                <div class="stageCardTitle">${bt.name}</div>
+                <div style="font-size:12px;font-weight:900;color:${unl ? "#1c7c54" : "#888"}">${isSel ? "✅ 討伐目標" : (unl ? "已解鎖" : "🔒 未解鎖")}</div>
+              </div>
+              <div class="stageFeat">${bt.desc}<br><b>🎯 掉落池</b>：${dropNames}</div>
+              ${unl
+                ? `<button class="primaryBtn" style="min-height:38px" data-pick-bounty="${bt.id}">⚔️ 鎖定討伐（${curD.name}）</button>`
+                : `<div class="stageLockNote">🔒 先於模式 A 達成條件解鎖</div>`}
+            </div>
+          `;
+        }).join("")}
+      `;
+      modalBody.querySelectorAll("[data-bdiff]").forEach(btn => {
+        btn.onclick = () => {
+          if (activeLordName && lordsMap[activeLordName]) {
+            lordsMap[activeLordName].modeBDiff = btn.dataset.bdiff;
+            persistLordsLocal();
+          }
+          playSfx("coin");
+          updateTitleScreenUI();
+          openStageModal();
+        };
+      });
+      modalBody.querySelectorAll("[data-pick-bounty]").forEach(btn => {
+        btn.onclick = () => {
+          const bid = btn.dataset.pickBounty;
+          if (activeLordName && lordsMap[activeLordName]) {
+            lordsMap[activeLordName].bountyTargetId = bid;
+            persistLordsLocal();
+          }
+          updateTitleScreenUI();
+          startStage(state.stageId || "bamboo_zig", false, "B", state.faction);
+          dismissTitleScreen();
+        };
+      });
+      modalOverlay.classList.remove("hidden");
+      return;
+    }
+
     const unlockedCnt = STAGES.filter(st => isStageUnlocked(st)).length;
-    const lord = getActiveLord();
     const totalStars = STAGES.reduce((s, st) => s + ((lord.stars && lord.stars[st.id]) || 0), 0);
     modalTitle.textContent = `🗺️ 關卡（${unlockedCnt}/${STAGES.length} · ⭐${totalStars}/${STAGES.length * 3}）`;
     modalBody.innerHTML = `

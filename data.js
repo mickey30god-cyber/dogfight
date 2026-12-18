@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.5 — 犬國無雙：12波三線輪替 × 雙軌軍階帶兵 × A解鎖B刷寶 × 開發者後台
+   犬關羽：墨影塔防 v7.6 — 犬國無雙：B模式指定討伐獵場 × 三階難度 × 客卿鬼神呂布參戰
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -90,6 +90,11 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v7.6", items: [
+      "模式 B 升級「指定刷王討伐獵場」：自選已解鎖魔王／宿敵，精準農對應專武",
+      "新增模式 B 三階難度（🟢普通 / 🟣菁英 / 🔴修羅），難度越高持寶率與材料倍率越高",
+      "👹 開放客卿武將「鬼神・呂布」參戰：擊敗宿敵呂布即解鎖，魏蜀吳三國皆可招募並揮舞方天鬼神戟"
+    ]},
     { ver: "v7.5.2", items: ["完整補回 v7.5 誤刪之 hasTrophy / applyBurn / triggerFireDetonate / applyCurse 四支核心函式"] },
     { ver: "v7.5.1", items: [
       "修正其他玩家 localWipeTs=0 無法觸發全體重置的問題（並防止新訪客誤重整）",
@@ -443,7 +448,8 @@ window.TD_DATA = (function () {
     lumeng:        { cls: "melee",   str: 74, int: 76, ldr: 76 },
     ganning:       { cls: "melee",   str: 78, int: 58, ldr: 68 },
     taishici:      { cls: "ranged",  str: 78, int: 62, ldr: 70 },
-    sunshangxiang: { cls: "ranged",  str: 72, int: 66, ldr: 68 }
+    sunshangxiang: { cls: "ranged",  str: 72, int: 66, ldr: 68 },
+    lubu:          { cls: "melee",   str: 90, int: 48, ldr: 72 }
   };
 
   const CLASS_LABELS = { melee: "近戰猛將", ranged: "遠程神射", mage: "軍師法系", monarch: "純輔君主", any: "全職業" };
@@ -975,6 +981,27 @@ window.TD_DATA = (function () {
         6: { A: { name: "雙輪齊飛", stat: "每3擊同時擲出2枚烈焰日月輪" },         B: { name: "火舞旋風", stat: "彈中著火敵觸發小火爆真傷" } },
         9: { A: { name: "弓腰姬無雙", stat: "暴率+25%・每次彈射皆可暴擊引爆" },   B: { name: "巾幗財運", stat: "攻速+35%・擊殺燃燒敵+💰2" } }
       }
+    },
+    // 👹 v7.6 客卿武將：鬼神・呂布（討伐呂布解鎖後，三國皆可招募參戰！）
+    lubu: {
+      id: "lubu", faction: "neutral", isGuest: true,
+      name: "呂布", fullName: "柯基鬼神・呂布",
+      row: "front", rowLabel: "👹 鬼神・方天戟", sprite: "lubu",
+      maxHp: 1180, dmgRed: 0.30, moveSpeed: 186, idealDist: 52, retreatDist: 0,
+      tag: "👹 客卿鬼神・方天畫戟橫掃＋殘血斬殺", tdTag: "👹 客卿鬼神・大範圍戟浪橫掃兼斬殺殘血",
+      commanderBuff: "鬼神威壓：全營暴擊+12%・斬殺殘血敵軍",
+      ult: { name: "天下無雙・修羅降臨", stat: "[修羅清場] 喚六臂修羅魔影橫掃全場並斬殺殘血！" },
+      ults: {
+        A: { name: "天下無雙・修羅降臨", stat: "[🌊清兵技] 喚六臂修羅魔影橫掃 36 敵＋斬殺！" },
+        B: { name: "鬼神方天一戟",       stat: "[👑打王技] 鎖定最強頭目轟出 1200% 真傷重戟！" }
+      },
+      cost: 145, color: "#ff3355", block: 4,
+      dmg: 76, range: 218, rate: 0.88, crit: 0.24, splash: 115, maxTargets: 7, executePct: 0.14, dmgType: "phys",
+      skills: {
+        3: { A: { name: "無雙戟勢", stat: "橫掃範圍+30%" }, B: { name: "鬼神嗜血", stat: "暴擊回血" } },
+        6: { A: { name: "赤兔奔雷", stat: "攻速+25%" },     B: { name: "破軍斬殺", stat: "斬殺線提升" } },
+        9: { A: { name: "人中呂布", stat: "全傷+30%" },     B: { name: "修羅降世", stat: "無雙範圍+40%" } }
+      }
     }
   };
 
@@ -1268,7 +1295,8 @@ window.TD_DATA = (function () {
     lumeng:        { type: "single",  badge: "🎯單體斬王", cls: "role-sgl",  desc: "純單體碎盾斬殺＋每3擊破隱（專切奶媽與王）" },
     ganning:       { type: "aoe",     badge: "🌊範圍清兵", cls: "role-aoe",  desc: "高速鋸刀群掃劫銅錢（割草發財）" },
     taishici:      { type: "single",  badge: "🎯單體連射", cls: "role-sgl",  desc: "超遠雙箭專打頭目與空中飛怪" },
-    sunshangxiang: { type: "multi",   badge: "⚡多體彈射", cls: "role-mul",  desc: "日月火輪 4 連彈射兼傳火" }
+    sunshangxiang: { type: "multi",   badge: "⚡多體彈射", cls: "role-mul",  desc: "日月火輪 4 連彈射兼傳火" },
+    lubu:          { type: "aoe",     badge: "👹客卿鬼神", cls: "role-sgl",  desc: "方天畫戟大範圍橫掃＋殘血斬殺（三國通用）" }
   };
 
   // 🚩 模式 A 全軍陣法（消耗中後期溢出銅錢升級 Lv.1→Lv.5！）
@@ -1297,6 +1325,30 @@ window.TD_DATA = (function () {
     { id: "wedge",         name: "楔形強突",   desc: "重甲居中猛撞・疾狼兩側散開突破" },
     { id: "three_way",     name: "三路齊攻",   desc: "左中右三路並進分散我軍防線" },
     { id: "dive_backline", name: "影襲切後",   desc: "刺客貼邊高速繞後直撲遠程弓手" }
+  ];
+
+
+  // =========================================================
+  // 🎯 v7.6 模式 B「指定討伐獵場」＆ 三階難度（普通／菁英／修羅）
+  // =========================================================
+  const MODE_B_DIFFS = {
+    normal: { id: "normal", name: "普通", badge: "🟢 普通", hpMul: 1.00, treasChance: 0.12, matMul: 1.0, scoreMul: 1.0, desc: "標準刷王・持寶率 12%" },
+    elite:  { id: "elite",  name: "菁英", badge: "🟣 菁英", hpMul: 1.55, treasChance: 0.20, matMul: 1.5, scoreMul: 1.5, desc: "敵血 1.55x・持寶率 20%・材料 1.5x" },
+    asura:  { id: "asura",  name: "修羅", badge: "🔴 修羅", hpMul: 2.35, treasChance: 0.32, matMul: 2.2, scoreMul: 2.2, desc: "敵血 2.35x・持寶率 32%・材料 2.2x" }
+  };
+
+  const BOUNTY_TARGETS = [
+    { id: "boss_bear",      name: "🐻 黑熊魔將",   unlockBy: "default",        drops: ["eq_w_shred", "eq_w_blood", "eq_m_warhorse", "eq_b_iron"],   desc: "預設開放・農基礎武器與戰馬" },
+    { id: "boss_tiger",     name: "🐯 金虎魔將",   unlockBy: "stage:2",        drops: ["eq_w_serpent", "eq_w_pierce", "eq_m_ironhorse", "eq_b_mengde"], desc: "通關 A 第2關解鎖・農史詩矛弓" },
+    { id: "boss_dragon",    name: "🐉 墨焰魔龍王", unlockBy: "stage:3",        drops: ["eq_w_dragonwave", "eq_w_firefan", "eq_b_sunzi", "eq_b_bagua"], desc: "通關 A 第3關解鎖・農傳說兵法神兵" },
+    { id: "rival_lubu",     name: "👹 鬼神・呂布", unlockBy: "rival:rival_lubu", drops: ["eq_w_halberd", "eq_m_chitu"],                               desc: "擊退宿敵呂布解鎖・必農方天戟＆赤兔＋解鎖客卿呂布！" },
+    { id: "rival_lumeng",   name: "🦊 白衣・呂蒙", unlockBy: "rival:rival_lumeng", drops: ["eq_w_shred", "eq_b_jinfan"],                              desc: "擊退宿敵呂蒙解鎖・農碎甲槍＆劫營策" },
+    { id: "rival_simayi",   name: "🌑 冢虎・司馬懿", unlockBy: "rival:rival_simayi", drops: ["eq_b_shadow", "eq_w_frost"],                            desc: "擊退宿敵司馬懿解鎖・農狼顧密卷＆寒冰簡" },
+    { id: "rival_zhangliao",name: "🐺 威震・張遼", unlockBy: "rival:rival_zhangliao", drops: ["eq_m_jueying", "eq_w_shred"],                          desc: "擊退宿敵張遼解鎖・農絕影快馬" },
+    { id: "rival_guanyu",   name: "🐉 武聖・關羽", unlockBy: "rival:rival_guanyu", drops: ["eq_w_dragonwave", "eq_m_chitu"],                          desc: "擊退宿敵關羽解鎖・農青龍真焰刀" },
+    { id: "rival_zhouyu",   name: "🔥 都督・周瑜", unlockBy: "rival:rival_zhouyu", drops: ["eq_w_firefan", "eq_b_firebook"],                          desc: "擊退宿敵周瑜解鎖・農赤壁烈焰扇＆火攻策" },
+    { id: "rival_dianwei",  name: "⚔️ 惡來・典韋", unlockBy: "rival:rival_dianwei", drops: ["eq_w_blood", "eq_b_iron"],                               desc: "擊退宿敵典韋解鎖・農嗜血大砍刀" },
+    { id: "rival_zhaoyun",  name: "⚡ 常山・趙雲", unlockBy: "rival:rival_zhaoyun", drops: ["eq_w_shred", "eq_m_zhuafeng"],                           desc: "擊退宿敵趙雲解鎖・農爪黃飛電" }
   ];
 
   const STAGES = [
@@ -1457,7 +1509,7 @@ window.TD_DATA = (function () {
 
   return {
     MAP_W, MAP_H, ECON, EXP_TABLE, MERIT_RANKS, STAGE_UNLOCK_EQUIPS, GLOSSARY_TERMS, CHANGELOG, getMeritRank, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getEquipImgUrl,
-    SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES, MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B,
+    SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES, MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS,
     makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes,
     getStage: (id) => STAGES.find(s => s.id === id) || STAGES[0]
   };
