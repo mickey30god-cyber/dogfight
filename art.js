@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.1 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v7.2 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -124,7 +124,7 @@ window.TD_ART = (function () {
     return out;
   }
 
-  const IMG_CACHE_VER = "710";
+  const IMG_CACHE_VER = "720";
   const IDB_NAME = "dogGuanyu_artCache_v1";
   const IDB_STORE = "blobs";
   const MAX_CONCURRENT = 6;
@@ -1365,16 +1365,17 @@ window.TD_ART = (function () {
       drawGlow(ctx, 0, -baseSize * 0.4 + jumpY, 64, def.color || "#ffe066", 0.72);
     }
 
-    // 犒賞三軍（酒肉狂熱）烈焰圈 / 擂鼓加速圈
-    if (state.feastTimer > 0) {
-      drawGlow(ctx, 0, -16, 48, "#ff922b", 0.35 + 0.15 * Math.sin(time * 12));
-      ctx.strokeStyle = "rgba(255, 198, 72, 0.9)";
+    // ⚔️ 衝鋒令（前/中排紅金戰焰）＆ 🏹 齊射令（遠程青金箭環）
+    if (state.chargeOrderTimer > 0 && (def.row === "front" || def.row === "mid")) {
+      drawGlow(ctx, 0, -16, 46, "#ff5c38", 0.38 + 0.14 * Math.sin(time * 14));
+      ctx.strokeStyle = "rgba(255, 168, 72, 0.92)";
       ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.ellipse(0, 0, 42 + Math.sin(time * 12) * 3, 23, 0, 0, Math.PI * 2); ctx.stroke();
-    } else if (state.drumTimer > 0) {
-      ctx.strokeStyle = "rgba(110, 224, 255, 0.8)";
-      ctx.lineWidth = 2.4;
-      ctx.beginPath(); ctx.ellipse(0, 0, 40, 21, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.ellipse(0, 0, 40 + Math.sin(time * 14) * 3, 21, 0, 0, Math.PI * 2); ctx.stroke();
+    } else if (state.volleyOrderTimer > 0 && def.row === "back" && !t.isSidelineMonarch) {
+      drawGlow(ctx, 0, -16, 44, "#66e0ff", 0.38 + 0.14 * Math.sin(time * 14));
+      ctx.strokeStyle = "rgba(110, 234, 255, 0.92)";
+      ctx.lineWidth = 2.8;
+      ctx.beginPath(); ctx.ellipse(0, 0, 38, 20, 0, 0, Math.PI * 2); ctx.stroke();
     }
 
     // 角色等級／兵階流光地面法陣（v4.4 武將滿級 Lv.10 霸氣無雙發光！）
@@ -1635,17 +1636,6 @@ window.TD_ART = (function () {
       ctx.fillStyle = "#ffe899"; ctx.font = "900 9.5px sans-serif";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText("🤫(小聲砍)", 0, badgeY - 29);
-    } else if (t.isSidelineMonarch && t.speechBubble && t.speechTimer > 0) {
-      const txt = t.speechBubble;
-      const bw2 = Math.min(200, Math.max(96, txt.length * 11 + 18));
-      const bx2 = -bw2 + 22;
-      const by2 = badgeY - 46;
-      ctx.fillStyle = t.speechIsBad ? "rgba(168, 32, 48, 0.95)" : "rgba(24, 58, 42, 0.95)";
-      roundRect(ctx, bx2, by2, bw2, 24, 10); ctx.fill();
-      ctx.strokeStyle = t.speechIsBad ? "#ff99aa" : "#ffe066"; ctx.lineWidth = 1.8; ctx.stroke();
-      ctx.fillStyle = "#fffdf2"; ctx.font = "900 10.5px sans-serif";
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(txt, bx2 + bw2 / 2, by2 + 12);
     }
 
     if (!isSoldier) {
@@ -2048,14 +2038,14 @@ window.TD_ART = (function () {
         const tSp = spriteCache[fx.sprite];
         const pop = Math.min(1, p / 0.22);
         const fadeOut = p > 0.62 ? Math.max(0, 1 - (p - 0.62) / 0.38) : 1;
-        const sc = (0.65 + 0.55 * Math.sin(pop * Math.PI * 0.5)) * (fx.scale || 1.0);
-        const sz = (fx.size || 235) * sc;
-        drawGlow(ctx, fx.x, fx.y, sz * 0.52, fx.color || "#ffe066", fadeOut * 0.52);
+        const sc = (0.58 + 0.42 * Math.sin(pop * Math.PI * 0.5)) * (fx.scale || 1.0);
+        const sz = (fx.size || 175) * sc;
+        drawGlow(ctx, fx.x, fx.y, sz * 0.45, fx.color || "#ffe066", fadeOut * 0.32);
         if (tSp && tSp.ready && tSp.img) {
           ctx.save();
-          ctx.translate(fx.x, fx.y - p * (fx.rise || 36));
-          if (fx.spin) ctx.rotate(p * 2.2);
-          ctx.globalAlpha = fadeOut * 0.94;
+          ctx.translate(fx.x, fx.y - p * (fx.rise || 30));
+          if (fx.spin) ctx.rotate(p * 2.0);
+          ctx.globalAlpha = fadeOut * 0.46;
           const iw = tSp.img.width || 1, ih = tSp.img.height || 1;
           const k = sz / Math.max(iw, ih);
           ctx.drawImage(tSp.img, -(iw * k) / 2, -(ih * k) / 2, iw * k, ih * k);
