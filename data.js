@@ -90,6 +90,11 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v7.6.1", items: [
+      "修復 updateTitleScreenUI 漏定義 unlockedCnt 導致啟動報錯與畫面全暗問題",
+      "修復首頁切模式 B 時「討伐獵場」與難度副標被模式 A 蓋掉的問題",
+      "將客卿呂布的無雙大招移回 executeUltBurstAt 並修復普攻音效鍵名（slash→hit）"
+    ]},
     { ver: "v7.6", items: [
       "模式 B 升級「指定刷王討伐獵場」：自選已解鎖魔王／宿敵，精準農對應專武",
       "新增模式 B 三階難度（🟢普通 / 🟣菁英 / 🔴修羅），難度越高持寶率與材料倍率越高",

@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v7.6";
+  const APP_VERSION = window.TD_APP_VERSION || "v7.6.1";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -985,23 +985,25 @@
 
     const hasProgress = (state.towers.length > 0 || state.waveIdx > 0) && state.phase !== "over"
       && (lord.run && lord.run.gameMode === state.gameMode && (lord.run.faction || "shu") === state.faction);
+    const unlockedCnt = STAGES.filter(st => isStageUnlocked(st)).length;
     const playMain = document.getElementById("titlePlayMain");
     const playSub = document.getElementById("titlePlaySub");
-    const stBtnT = document.getElementById("btnTitleStages");
-    if (stBtnT) stBtnT.textContent = state.gameMode === "B" ? "🎯 討伐獵場" : "🗺️ 關卡進度";
-    if (state.gameMode === "B" && document.getElementById("titlePlaySub")) {
-      document.getElementById("titlePlaySub").textContent = `${getActiveModeBDiff().badge} · ${getActiveBountyTarget().name}`;
-    }
     const stagesBtn = document.getElementById("btnTitleStages");
     const modeLabel = `${fac.badge}・${state.gameMode === "B" ? "三國野戰" : "武將塔防"}`;
-    if (hasProgress) {
-      if (playMain) playMain.textContent = "⚔️ 繼續征戰";
-      if (playSub) playSub.textContent = `[${modeLabel}] ${state.stage.shortName}・第 ${state.waveIdx + 1} 波`;
+    if (state.gameMode === "B") {
+      if (playMain) playMain.textContent = hasProgress ? "⚔️ 繼續討伐" : `⚔️ 率領${fac.name}討伐`;
+      if (playSub) playSub.textContent = `${getActiveModeBDiff().badge} · ${getActiveBountyTarget().name}`;
+      if (stagesBtn) stagesBtn.textContent = "🎯 討伐獵場";
     } else {
-      if (playMain) playMain.textContent = `⚔️ 率領${fac.name}出征`;
-      if (playSub) playSub.textContent = `[${modeLabel}] ${state.stage.name}`;
+      if (hasProgress) {
+        if (playMain) playMain.textContent = "⚔️ 繼續征戰";
+        if (playSub) playSub.textContent = `[${modeLabel}] ${state.stage.shortName}・第 ${state.waveIdx + 1} 波`;
+      } else {
+        if (playMain) playMain.textContent = `⚔️ 率領${fac.name}出征`;
+        if (playSub) playSub.textContent = `[${modeLabel}] ${state.stage.name}`;
+      }
+      if (stagesBtn) stagesBtn.textContent = `🗺️ 關卡 (${unlockedCnt}/${STAGES.length})`;
     }
-    if (stagesBtn) stagesBtn.textContent = `🗺️ 關卡 (${unlockedCnt}/${STAGES.length})`;
   }
 
   function dismissTitleScreen() {
@@ -2702,6 +2704,27 @@
           applyBurn(e, t.effDmg * 0.5, 4.0, t, 0);
           damageEnemy(e, t.effDmg * 1.65, "phys", t, i % 3 === 0, { silent: i > 1, shredShield: true });
         }
+      }
+    } else if (t.heroId === "lubu") {
+      if (ch === "B") {
+        const boss = pickNearBoss();
+        if (boss) {
+          state.skillFx.push({ kind: "halberdCross", x: boss.x, y: boss.y - 26, radius: 135, life: 0.48, maxLife: 0.48 });
+          boss.armorBrokenTimer = Math.max(boss.armorBrokenTimer, 8.0); boss.armorBreakVal = Math.max(boss.armorBreakVal, 0.85);
+          damageEnemy(boss, t.effDmg * 12.0, "true", t, true, { shredShield: true });
+          addFloatText(boss.x, boss.y - 84, "👹 鬼神方天一戟!", "#ff3355", 17, true);
+        }
+      } else {
+        state.skillFx.push({ kind: "halberdCross", x: bx, y: by - 22, radius: 225, life: 0.52, maxLife: 0.52 });
+        let hits = 0;
+        for (const e of alive) {
+          if (hits >= (state.gameMode === "B" ? 36 : 18)) break;
+          if (Math.hypot(e.x - bx, e.y - by) <= 235) {
+            damageEnemy(e, t.effDmg * 4.8, "true", t, true, { silent: hits > 0, shredShield: true });
+            hits++;
+          }
+        }
+        addFloatText(bx, by - 78, "👹 天下無雙・修羅降臨!", "#ff4d6d", 17, true);
       }
     } else if (t.heroId === "sunshangxiang") {
       if (ch === "B") {
@@ -4711,30 +4734,7 @@
           hits++;
         }
       }
-      playSfx(isCrit ? "crit" : "slash");
-      return;
-    }
-    if (t.heroId === "lubu") {
-      if (ch === "B") {
-        const boss = pickNearBoss();
-        if (boss) {
-          state.skillFx.push({ kind: "halberdCross", x: boss.x, y: boss.y - 26, radius: 135, life: 0.48, maxLife: 0.48 });
-          boss.armorBrokenTimer = Math.max(boss.armorBrokenTimer, 8.0); boss.armorBreakVal = Math.max(boss.armorBreakVal, 0.85);
-          damageEnemy(boss, t.effDmg * 12.0, "true", t, true, { shredShield: true });
-          addFloatText(boss.x, boss.y - 84, "👹 鬼神方天一戟!", "#ff3355", 17, true);
-        }
-      } else {
-        state.skillFx.push({ kind: "halberdCross", x: bx, y: by - 22, radius: 225, life: 0.52, maxLife: 0.52 });
-        let hits = 0;
-        for (const e of alive) {
-          if (hits >= (state.gameMode === "B" ? 36 : 18)) break;
-          if (Math.hypot(e.x - bx, e.y - by) <= 235) {
-            damageEnemy(e, t.effDmg * 4.8, "true", t, true, { silent: hits > 0, shredShield: true });
-            hits++;
-          }
-        }
-        addFloatText(bx, by - 78, "👹 天下無雙・修羅降臨!", "#ff4d6d", 17, true);
-      }
+      playSfx(isCrit ? "crit" : "hit");
       return;
     }
     if (t.heroId === "sunshangxiang") {
