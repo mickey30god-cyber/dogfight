@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.0 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v7.1 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -124,10 +124,10 @@ window.TD_ART = (function () {
     return out;
   }
 
-  const IMG_CACHE_VER = "700";
+  const IMG_CACHE_VER = "710";
   const IDB_NAME = "dogGuanyu_artCache_v1";
   const IDB_STORE = "blobs";
-  const MAX_CONCURRENT = 3;
+  const MAX_CONCURRENT = 6;
   let onSpriteErrorCb = null;
   let idbPromise = null;
   const downloadQueue = [];
@@ -229,10 +229,20 @@ window.TD_ART = (function () {
         urls.push(`${mapped}.png`);
         urls.push(`${mapped}.webp`);
       }
-      urls.push(`${key}.png`);
       if (!mapped) {
-        urls.push(`assets/enemies/${key}.png`);
-        urls.push(`assets/heroes/neutral/${key}.png`);
+        if (key.startsWith("enemy_") || key.startsWith("boss_")) {
+          urls.push(`assets/enemies/${key}.png`);
+          urls.push(`${key}.png`);
+        } else if (key.startsWith("soldier_")) {
+          urls.push(`assets/heroes/neutral/${key}.png`);
+          urls.push(`${key}.png`);
+        } else {
+          urls.push(`${key}.png`);
+          urls.push(`assets/enemies/${key}.png`);
+          urls.push(`assets/heroes/neutral/${key}.png`);
+        }
+      } else {
+        urls.push(`${key}.png`);
       }
       urls.push(`${key}.jpg`);
       urls.push(`${key}.webp`);
@@ -370,14 +380,19 @@ window.TD_ART = (function () {
     const facHeroes = getFactionHeroes(fid);
     facHeroes.forEach(h => loadSprite(h.sprite || h.id, false, 1));
     loadSprite("lubu", false, 2);
-    Object.keys(SOLDIERS).forEach(k => loadSprite(k, false, 2));
+    // v7.1 小兵與全部 13 種妖獸優先載入，徹底杜絕模式 A/B 出現無圖圓圈！
+    Object.keys(SOLDIERS).forEach(k => {
+      loadSprite(k, false, 1);
+      loadSprite(k + "_t3", false, 2);
+      loadSprite(k + "_t5", false, 2);
+    });
+    Object.values(ENEMIES).forEach(ed => {
+      if (ed && ed.sprite) loadSprite(ed.sprite, false, ed.boss ? 2 : 1);
+    });
     ensureWaveEnemies(st, waveIdx || 0);
-    // v7.0 低優先背景預載：帥椅・祭壇・戰鼓・搞笑道具・無雙圖騰・進階兵・覺醒王・封頂皮
     if (fac.chairSprite) loadSprite(fac.chairSprite, false, 2);
     ["prop_altar", "prop_drum", "vfx_dragon", "vfx_bagua", "vfx_phoenix", "vfx_asura",
      "event_delivery", "event_bone", "event_dryer", "event_camera",
-     "soldier_shield_t3", "soldier_shield_t5", "soldier_spear_t3", "soldier_spear_t5",
-     "soldier_archer_t3", "soldier_archer_t5",
      "boss_bear_max", "boss_tiger_max", "boss_dragon_max", "lubu_max"
     ].forEach(k => loadSprite(k, false, 3));
     facHeroes.forEach(h => loadSprite((h.sprite || h.id) + "_max", false, 3));
@@ -401,7 +416,22 @@ window.TD_ART = (function () {
     const cacheKey = `${key}_${lv || 1}`;
     if (thumbCache[cacheKey]) return thumbCache[cacheKey];
 
-    const sp = spriteCache[key];
+    if (key && !spriteCache[key]) loadSprite(key, false, 1);
+    let sp = spriteCache[key];
+    let usedExact = !!(sp && sp.ready && sp.img);
+    if (!usedExact && key) {
+      // 進階皮／封頂皮尚未載入完成時，自動先退回基礎立繪顯示，絕不冒出純色圓圈！
+      const baseKey = key.replace(/_(t5|t3|max)$/, "");
+      if (key.endsWith("_t5")) {
+        const spT3 = spriteCache[baseKey + "_t3"];
+        if (spT3 && spT3.ready && spT3.img) sp = spT3;
+      }
+      if (!(sp && sp.ready && sp.img) && baseKey !== key) {
+        if (!spriteCache[baseKey]) loadSprite(baseKey, false, 1);
+        const spBase = spriteCache[baseKey];
+        if (spBase && spBase.ready && spBase.img) sp = spBase;
+      }
+    }
     const hasImg = !!(sp && sp.ready && sp.img);
 
     const c = document.createElement("canvas");
@@ -431,7 +461,7 @@ window.TD_ART = (function () {
     let url = "";
     try { url = c.toDataURL("image/png"); } catch (e) { url = (sp && sp.rawSrc) || ""; }
     // 只有真正載入完手繪圖資才寫入快取，絕不把預設圓圈鎖死在快取裡！
-    if (hasImg && url) thumbCache[cacheKey] = url;
+    if (usedExact && url) thumbCache[cacheKey] = url;
     return url;
   }
 
@@ -593,6 +623,9 @@ window.TD_ART = (function () {
     }
     if (state.funnyEvent && state.funnyEvent.life > 0) {
       drawFunnyEventScreen(ctx, state.funnyEvent, viewW, viewH, time);
+    }
+    if (state.gameMode === "B" && (state.comboCount || 0) >= 5 && (state.comboTimer || 0) > 0) {
+      drawComboHud(ctx, state, viewW, time);
     }
   }
 
@@ -1171,16 +1204,23 @@ window.TD_ART = (function () {
     const def = getUnitDef(t.heroId) || HEROES.guanyu;
     const isSoldier = !!t.isSoldier;
     const baseKey = def.sprite || t.heroId;
+    if (!spriteCache[baseKey]) loadSprite(baseKey, false, 1);
     let spKey = baseKey;
     if (isSoldier) {
-      if ((t.tier || 1) >= 5 && spriteCache[baseKey + "_t5"] && spriteCache[baseKey + "_t5"].ready) spKey = baseKey + "_t5";
-      else if ((t.tier || 1) >= 3 && spriteCache[baseKey + "_t3"] && spriteCache[baseKey + "_t3"].ready) spKey = baseKey + "_t3";
+      if ((t.tier || 1) >= 5) {
+        if (!spriteCache[baseKey + "_t5"]) loadSprite(baseKey + "_t5", false, 1);
+        if (spriteCache[baseKey + "_t5"] && spriteCache[baseKey + "_t5"].ready) spKey = baseKey + "_t5";
+        else if (spriteCache[baseKey + "_t3"] && spriteCache[baseKey + "_t3"].ready) spKey = baseKey + "_t3";
+      } else if ((t.tier || 1) >= 3) {
+        if (!spriteCache[baseKey + "_t3"]) loadSprite(baseKey + "_t3", false, 1);
+        if (spriteCache[baseKey + "_t3"] && spriteCache[baseKey + "_t3"].ready) spKey = baseKey + "_t3";
+      }
     } else if (t.useMaxSkin) {
       const mKey = baseKey + "_max";
       if (!spriteCache[mKey]) loadSprite(mKey, false, 1);
       if (spriteCache[mKey] && spriteCache[mKey].ready) spKey = mKey;
     }
-    const sp = spriteCache[spKey] || spriteCache[baseKey];
+    const sp = (spriteCache[spKey] && spriteCache[spKey].ready) ? spriteCache[spKey] : spriteCache[baseKey];
     const baseSize = isSoldier
       ? (68 + ((t.tier || 1) - 1) * 7.5)
       : (86 + Math.min(9, t.level - 1) * 5.2);
@@ -1629,13 +1669,14 @@ window.TD_ART = (function () {
     if (!def) return;
     const isRival = !!e.isRival;
     const hasTreasure = !!(e.heldEquipId && getEquipDef(e.heldEquipId));
+    if (def.sprite && !spriteCache[def.sprite]) loadSprite(def.sprite, false, 1);
     let eSpKey = def.sprite;
     if ((def.boss || e.type === "rival_lubu") && (e.enraged || hasTreasure)) {
       const emKey = def.sprite + "_max";
       if (!spriteCache[emKey]) loadSprite(emKey, false, 1);
       if (spriteCache[emKey] && spriteCache[emKey].ready) eSpKey = emKey;
     }
-    const sp = spriteCache[eSpKey] || spriteCache[def.sprite];
+    const sp = (spriteCache[eSpKey] && spriteCache[eSpKey].ready) ? spriteCache[eSpKey] : spriteCache[def.sprite];
     const baseSize = (isRival ? 104 : (def.boss ? 138 : 72)) * (def.scale || 1) * (hasTreasure ? 1.16 : 1.0);
     const hitSquash = e.hitFlash > 0 ? 0.13 : 0;
 
@@ -2307,6 +2348,44 @@ window.TD_ART = (function () {
       ctx.fillText("REC 主公偷看中", viewW - 131, 65);
       ctx.restore();
     }
+  }
+
+  // 🔥 v7.1 模式 B 無雙連斬 COMBO 視覺計數器（連斬越高火焰越狂！）
+  function drawComboHud(ctx, state, viewW, time) {
+    const cnt = state.comboCount || 0;
+    const pct = Math.max(0, Math.min(1, (state.comboTimer || 0) / 3.8));
+    const pop = Math.max(0, (state.comboPop || 0)) * 0.28;
+    const tierCol = cnt >= 150 ? "#ff3b5c" : (cnt >= 80 ? "#ff8822" : (cnt >= 30 ? "#ffe066" : "#8ceeff"));
+    const tierTxt = cnt >= 150 ? "🔥萬夫莫敵 攻+35% 怒+40%" : (cnt >= 80 ? "⚡無雙狂潮 攻+25% 怒+25%" : (cnt >= 30 ? "⚔️割草連斬 攻+15%" : "⚔️連斬加速中"));
+
+    ctx.save();
+    const x = viewW - 14, y = 66;
+    ctx.translate(x, y);
+    ctx.scale(1 + pop, 1 + pop);
+    ctx.textAlign = "right";
+    ctx.textBaseline = "middle";
+
+    ctx.font = "900 28px sans-serif";
+    ctx.lineWidth = 5;
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = "rgba(18, 12, 8, 0.92)";
+    ctx.strokeText(`${cnt} 連斬`, 0, 0);
+    ctx.fillStyle = tierCol;
+    ctx.fillText(`${cnt} 連斬`, 0, 0);
+
+    ctx.font = "900 10.5px sans-serif";
+    ctx.lineWidth = 3;
+    ctx.strokeText(tierTxt, 0, 20);
+    ctx.fillStyle = "#fff8dc";
+    ctx.fillText(tierTxt, 0, 20);
+
+    // 連斬倒數細條
+    const bw = 96;
+    ctx.fillStyle = "rgba(18, 22, 18, 0.72)";
+    ctx.fillRect(-bw, 29, bw, 4);
+    ctx.fillStyle = tierCol;
+    ctx.fillRect(-bw * pct, 29, bw * pct, 4);
+    ctx.restore();
   }
 
   return { preloadAll, preloadStageCore, ensureStageMap, ensureWaveEnemies, ensureSprites, getPortrait, render };

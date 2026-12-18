@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.0 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v7.1 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -1980,3 +1980,29 @@ button, .bTroopRecruit, .bTroopUpBtn, .bHeroBtn, .bMonarchBtn, .actBtn, .hudCtrl
   background: linear-gradient(135deg, #d98c1e, #9c4a08);
   border-color: #fff2a8; color: #fff;
 }
+
+/* ---------- v7.1 陣營解鎖・負重警示・神兵庫三材列 ---------- */
+.factionCard.lockedFac {
+  opacity: 0.50;
+  filter: grayscale(0.55);
+  border-style: dashed;
+}
+.equipSlotBtn.overweight {
+  border-color: #e03a3a !important;
+  background: #fff0f0 !important;
+}
+.eqFx.warn { color: #c92a2a !important; }
+.eqWarnTag {
+  display: block; font-size: 10px; font-weight: 900; color: #c92a2a; margin-top: 1.5px;
+}
+.equipListCard.disabledCard { opacity: 0.56; filter: grayscale(0.45); }
+.resBar3 {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px;
+}
+.resCard3 {
+  display: flex; flex-direction: column; align-items: center; padding: 6px 4px;
+  border-radius: 10px; background: var(--parch-card); border: 1.5px solid #c9983a;
+}
+.resCard3 img { width: 28px; height: 28px; object-fit: contain; }
+.resCard3 b { font-size: 13.5px; color: #7a4604; margin-top: 2px; line-height: 1.1; }
+.resCard3 span { font-size: 9.5px; font-weight: 800; color: #525d4e; }

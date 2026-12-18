@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.0 — 全套水墨2.5D模型實裝 × 封頂神化換皮 × 無雙圖騰 × 專屬角鬥場
+   犬關羽：墨影塔防 v7.1 — 小兵圖檔修復 × 68怪無雙狂潮 × 三維負重專武 × 武魂殘片保底
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -32,7 +32,7 @@ window.TD_DATA = (function () {
     moveCostBattle: 15,
     autoWaveDelay: 1.8,
     maxCombatHeroesB: 4,
-    baseSoldierPairsB: 3,
+    baseSoldierPairsB: 4,
     heroUnlockMight: [16, 44, 82, 130]
   };
 
@@ -189,61 +189,61 @@ window.TD_DATA = (function () {
   const EQUIPMENTS = {
     // -------------------- 🗡️ 武器類（10件） --------------------
     eq_w_dragonwave: {
-      id: "eq_w_dragonwave", img: "wpn_guandao", slot: "weapon", rarity: "legend", icon: "🐉",
+      id: "eq_w_dragonwave", reqClass: "melee", reqStat: { key: "str", val: 80 }, sigHero: ["guanyu"], img: "wpn_guandao", slot: "weapon", rarity: "legend", icon: "🐉",
       name: "青龍真焰刀", stats: { dmgPct: 0.26 },
       fx: "dragon_wave", fxName: "青龍刀浪",
       desc: "每3擊斬出220px貫穿翡翠真傷刀浪＋雙破甲"
     },
     eq_w_halberd: {
-      id: "eq_w_halberd", img: "wpn_halberd", slot: "weapon", rarity: "legend", icon: "👹",
-      name: "方天鬼神戟", stats: { dmgPct: 0.30, crit: 0.12 },
+      id: "eq_w_halberd", reqClass: "melee", reqStat: { key: "str", val: 86 }, sigHero: ["lubu"], img: "wpn_halberd", slot: "weapon", rarity: "legend", icon: "👹",
+      name: "方天鬼神戟", stats: { dmgPct: 0.36, crit: 0.15 },
       fx: "execute_22", fxName: "鬼神斬殺",
       desc: "小怪血<22%直接斬殺（王/宿敵<10%直斬！）"
     },
     eq_w_feather: {
-      id: "eq_w_feather", img: "wpn_zhugefan", slot: "weapon", rarity: "legend", icon: "⚡",
+      id: "eq_w_feather", reqClass: "mage", reqStat: { key: "int", val: 82 }, sigHero: ["zhuge"], img: "wpn_zhugefan", slot: "weapon", rarity: "legend", icon: "⚡",
       name: "諸葛天雷扇", stats: { dmgPct: 0.24, rangePct: 0.15 },
       fx: "starfall", fxName: "星落天劫",
       desc: "永久👁️反隱・每3擊喚2道星隕真雷轟最高血敵"
     },
     eq_w_firefan: {
-      id: "eq_w_firefan", img: "wpn_zhouyufan", slot: "weapon", rarity: "legend", icon: "🔥",
+      id: "eq_w_firefan", reqClass: "mage", reqStat: { key: "int", val: 80 }, sigHero: ["zhouyu", "luxun"], img: "wpn_zhouyufan", slot: "weapon", rarity: "legend", icon: "🔥",
       name: "赤壁烈焰扇", stats: { dmgPct: 0.24 },
       fx: "fire_spread", fxName: "赤壁傳火",
       desc: "命中點燃敵軍並傳火・燃燒敵死後原地烈焰爆炸"
     },
     eq_w_serpent: {
-      id: "eq_w_serpent", img: "wpn_serpentspear", slot: "weapon", rarity: "epic", icon: "🌋",
+      id: "eq_w_serpent", reqClass: "melee", reqStat: { key: "str", val: 82 }, sigHero: ["zhangfei", "xuchu"], img: "wpn_serpentspear", slot: "weapon", rarity: "epic", icon: "🌋",
       name: "丈八赤焰矛", stats: { dmgPct: 0.22 },
       fx: "lava_zone", fxName: "裂地岩漿",
       desc: "命中留3.5s灼熱岩漿真傷區＋100%封療反噬"
     },
     eq_w_frost: {
-      id: "eq_w_frost", img: "wpn_frostslips", slot: "weapon", rarity: "epic", icon: "❄️",
+      id: "eq_w_frost", reqClass: "mage", reqStat: { key: "int", val: 78 }, sigHero: ["guojia", "simayi"], img: "wpn_frostslips", slot: "weapon", rarity: "epic", icon: "❄️",
       name: "寒冰鬼才簡", stats: { dmgPct: 0.18, ratePct: 0.10 },
       fx: "frost_zone", fxName: "極寒領域",
       desc: "命中留4s寒冰領域（緩48%＋易傷30%・每3擊凍結）"
     },
     eq_w_pierce: {
-      id: "eq_w_pierce", img: "wpn_dragonbow", slot: "weapon", rarity: "epic", icon: "🏹",
+      id: "eq_w_pierce", reqClass: "ranged", reqStat: { key: "str", val: 74 }, sigHero: ["huangzhong", "taishici", "sunshangxiang"], img: "wpn_dragonbow", slot: "weapon", rarity: "epic", icon: "🏹",
       name: "養由基神弓", stats: { dmgPct: 0.20, rangePct: 0.22 },
       fx: "armor_pen_air", fxName: "穿楊破甲",
       desc: "無視48%物防・對空中與頭目必暴擊"
     },
     eq_w_jade: {
-      id: "eq_w_jade", img: "wpn_jadeseal", slot: "weapon", rarity: "epic", icon: "💚",
+      id: "eq_w_jade", reqClass: "monarch", reqStat: { key: "ldr", val: 80 }, sigHero: ["liubei", "caocao", "sunquan"], img: "wpn_jadeseal", slot: "weapon", rarity: "epic", icon: "💚",
       name: "仁德翡翠玉璽", stats: { healPct: 0.50, hpPct: 0.20 },
       fx: "monarch_double", fxName: "仁心妙手",
       desc: "君主神裝：單次多奶1名友軍・急救復活加速2倍"
     },
     eq_w_shred: {
-      id: "eq_w_shred", img: "wpn_silverspear", slot: "weapon", rarity: "rare", icon: "💎",
+      id: "eq_w_shred", reqClass: "melee", reqStat: { key: "str", val: 74 }, sigHero: ["zhaoyun", "machao", "zhangliao", "lumeng"], img: "wpn_silverspear", slot: "weapon", rarity: "rare", icon: "💎",
       name: "亮銀碎甲槍", stats: { dmgPct: 0.16, ratePct: 0.10 },
       fx: "shield_shred", fxName: "碎盾回怒",
       desc: "碎盾傷害+110%・擊碎護盾立即回復25%怒氣"
     },
     eq_w_blood: {
-      id: "eq_w_blood", img: "wpn_cleaver", slot: "weapon", rarity: "rare", icon: "🩸",
+      id: "eq_w_blood", reqClass: "melee", reqStat: { key: "str", val: 74 }, sigHero: ["ganning", "dianwei", "xiahoudun"], img: "wpn_cleaver", slot: "weapon", rarity: "rare", icon: "🩸",
       name: "嗜血大砍刀", stats: { dmgPct: 0.18 },
       fx: "bleed_frenzy", fxName: "流血狂怒",
       desc: "命中附4.5s流血真傷・暴擊攻速飆升+35%"
@@ -275,7 +275,7 @@ window.TD_DATA = (function () {
       desc: "每3擊激流漩渦擊退敵軍38px並緩速42%"
     },
     eq_m_ironhorse: {
-      id: "eq_m_ironhorse", img: "mount_xiliang", slot: "mount", rarity: "rare", icon: "🛡️",
+      id: "eq_m_ironhorse", reqClass: "any", reqStat: { key: "str", val: 72 }, img: "mount_xiliang", slot: "mount", rarity: "rare", icon: "🛡️",
       name: "西涼鐵騎", stats: { hpPct: 0.22, dmgPct: 0.12 },
       fx: "stun_break", fxName: "鐵騎震暈",
       desc: "26%機率震暈敵軍0.8s並附65%破甲"
@@ -339,6 +339,77 @@ window.TD_DATA = (function () {
   };
 
   function getEquipDef(id) { return EQUIPMENTS[id] || null; }
+
+  // =========================================================
+  // 💪🧠👑 v7.1 武將基礎三維屬性（武力/智力/統帥・隨練武堂等級提升，決定能否扛動重神兵！）
+  // =========================================================
+  const HERO_ATTRS = {
+    // 蜀漢
+    liubei:        { cls: "monarch", str: 58, int: 74, ldr: 82 },
+    guanyu:        { cls: "melee",   str: 84, int: 68, ldr: 78 },
+    zhangfei:      { cls: "melee",   str: 86, int: 46, ldr: 68 },
+    zhaoyun:       { cls: "melee",   str: 76, int: 70, ldr: 76 },
+    machao:        { cls: "melee",   str: 80, int: 54, ldr: 70 },
+    huangzhong:    { cls: "ranged",  str: 78, int: 60, ldr: 68 },
+    zhuge:         { cls: "mage",    str: 44, int: 86, ldr: 80 },
+    // 曹魏
+    caocao:        { cls: "monarch", str: 66, int: 80, ldr: 84 },
+    dianwei:       { cls: "melee",   str: 86, int: 44, ldr: 62 },
+    xuchu:         { cls: "melee",   str: 85, int: 45, ldr: 64 },
+    xiahoudun:     { cls: "melee",   str: 80, int: 60, ldr: 74 },
+    zhangliao:     { cls: "melee",   str: 77, int: 70, ldr: 78 },
+    simayi:        { cls: "mage",    str: 52, int: 85, ldr: 80 },
+    guojia:        { cls: "mage",    str: 42, int: 84, ldr: 70 },
+    // 東吳
+    sunquan:       { cls: "monarch", str: 62, int: 76, ldr: 82 },
+    zhouyu:        { cls: "mage",    str: 62, int: 84, ldr: 80 },
+    luxun:         { cls: "mage",    str: 64, int: 82, ldr: 78 },
+    lumeng:        { cls: "melee",   str: 74, int: 76, ldr: 76 },
+    ganning:       { cls: "melee",   str: 78, int: 58, ldr: 68 },
+    taishici:      { cls: "ranged",  str: 78, int: 62, ldr: 70 },
+    sunshangxiang: { cls: "ranged",  str: 72, int: 66, ldr: 68 }
+  };
+
+  const CLASS_LABELS = { melee: "近戰猛將", ranged: "遠程神射", mage: "軍師法系", monarch: "純輔君主", any: "全職業" };
+  const STAT_LABELS = { str: "💪武力", int: "🧠智力", ldr: "👑統帥" };
+
+  function getHeroAttrsAt(heroId, metaLv) {
+    const b = HERO_ATTRS[heroId] || { cls: "melee", str: 70, int: 70, ldr: 70 };
+    const lvAdd = Math.max(0, (metaLv || 1) - 1);
+    const prim = b.cls === "mage" ? "int" : (b.cls === "monarch" ? "ldr" : "str");
+    return {
+      cls: b.cls,
+      str: b.str + lvAdd * (prim === "str" ? 2 : 1),
+      int: b.int + lvAdd * (prim === "int" ? 2 : 1),
+      ldr: b.ldr + lvAdd * (prim === "ldr" ? 2 : 1)
+    };
+  }
+
+  function evalEquipForHero(eqDef, heroId, metaLv) {
+    if (!eqDef) return { allowed: false, reason: "無效裝備", isOverweight: false, statMul: 0, spdPenalty: 0, isSig: false, fxActive: false, reqText: "" };
+    const attrs = getHeroAttrsAt(heroId, metaLv);
+    const reqCls = eqDef.reqClass || "any";
+    const allowed = (reqCls === "any" || reqCls === attrs.cls);
+    const reason = allowed ? "" : `限${CLASS_LABELS[reqCls] || reqCls}`;
+
+    let isOverweight = false, reqText = "";
+    if (eqDef.reqStat && eqDef.reqStat.key) {
+      const k = eqDef.reqStat.key, need = eqDef.reqStat.val;
+      const cur = attrs[k] || 0;
+      reqText = `需${STAT_LABELS[k]}${need}`;
+      if (cur < need) isOverweight = true;
+    }
+
+    const hasSigList = Array.isArray(eqDef.sigHero) && eqDef.sigHero.length > 0;
+    const isSig = hasSigList ? eqDef.sigHero.includes(heroId) : true;
+    // 武器設有本命武將時：僅本命武將（且未過重）才觸發專屬神技，其他人只加白字屬性！坐騎與兵法全將通用
+    const fxActive = allowed && !isOverweight && (eqDef.slot !== "weapon" || !hasSigList || isSig);
+    const statMul = !allowed ? 0 : (isOverweight ? 0.50 : 1.0);
+    const spdPenalty = (allowed && isOverweight) ? 0.15 : 0;
+
+    return { allowed, reason, isOverweight, statMul, spdPenalty, isSig, hasSigList, fxActive, reqText, attrs };
+  }
+
   function getEquipStarMul(star) { return 1 + (Math.max(1, star || 1) - 1) * 0.25; }
   function getEquipImgUrl(eqOrId) { const e = typeof eqOrId === "string" ? EQUIPMENTS[eqOrId] : eqOrId; return (e && e.img && SPRITE_PATHS[e.img]) ? (SPRITE_PATHS[e.img] + ".png?img=700") : ""; }
 
@@ -1216,7 +1287,7 @@ window.TD_DATA = (function () {
   }
 
   return {
-    MAP_W, MAP_H, ECON, EXP_TABLE, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, getEquipDef, getEquipStarMul, getEquipImgUrl,
+    MAP_W, MAP_H, ECON, EXP_TABLE, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getEquipImgUrl,
     SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES, MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS,
     makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes,
     getStage: (id) => STAGES.find(s => s.id === id) || STAGES[0]
