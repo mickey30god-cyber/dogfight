@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v6.1 — 無雙大軍割草 × iOS觸控修復 × 玩法教學 × 持寶魔王 × 君主搞笑督戰 × 滿場風箏 × 雙模式割草 × 主公養角
+   犬關羽：墨影塔防 v6.2 — 無雙大軍割草 × iOS觸控修復 × 玩法教學 × 持寶魔王 × 君主搞笑督戰 × 滿場風箏 × 雙模式割草 × 主公養角
    ========================================================= */
 (function () {
   window.onerror = function (msg, url, line) {
@@ -17,12 +17,12 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, getEquipDef, getEquipStarMul
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v6.1";
+  const APP_VERSION = window.TD_APP_VERSION || "v6.2";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
-  const LB_KEY = "dogGuanyu_lb_v61";
-  const LB_SEASON_TAG = "v6.1";
+  const LB_KEY = "dogGuanyu_lb_v62";
+  const LB_SEASON_TAG = "v6.2";
   const CLOUD_LB_URL = "https://script.google.com/macros/s/AKfycbykMWWNVxH34YAAXMQRb_uc3TcvCT-2ufSDWRxqJ2MEsYakLtleC8Yi9YGVfIrQPxTi/exec";
 
   // =========================================================
@@ -3920,7 +3920,7 @@
       }
     }
 
-    // ⚔️ v6.1 模式 B：5 階段長效無雙大軍戰（約 2.5～3 分鐘，場上最多 36 怪割草到爽！）
+    // ⚔️ v6.2 模式 B：5 階段長效無雙大軍戰（約 2.5～3 分鐘，場上最多 36 怪割草到爽！）
     if (state.gameMode === "B" && state.phase === "battle" && !state.arenaBossKilled) {
       state.arenaTime += step;
       state.arenaMightTick += step;
@@ -4957,7 +4957,7 @@
     }
   }
 
-  // v6.1 模式 B 底部操作列（iOS 蘋果觸控徹底修復：只建一次 DOM、後續原地更新，絕不重繪吃掉點擊！）
+  // v6.2 模式 B 底部操作列（iOS 蘋果觸控徹底修復：只建一次 DOM、後續原地更新，絕不重繪吃掉點擊！）
   function buildModeBBarDom() {
     const monStrip = document.getElementById("bMonarchStrip");
     const colsWrap = document.getElementById("bCols3");
@@ -5071,9 +5071,7 @@
       const upBtn = document.getElementById("bUp_" + s.id);
       if (upBtn) {
         upBtn.disabled = !canUp;
-        const upTxt = nextT ? `⬆️${nextT.tier}階
-💰${nextT.cost}` : "👑
-滿階";
+        const upTxt = nextT ? `${nextT.tier}|${nextT.cost}` : "MAX";
         if (upBtn.dataset.lbl !== upTxt) {
           upBtn.dataset.lbl = upTxt;
           upBtn.innerHTML = nextT ? `<span>⬆️${nextT.tier}階</span><span>💰${nextT.cost}</span>` : `<span>👑</span><span>滿階</span>`;
@@ -5881,7 +5879,7 @@
 
 
   // =========================================================
-  // 📘 v6.1 各模式專屬速成教學彈窗（首次進模式自動教學 ＋ 頂欄 ❓ 隨時重看！）
+  // 📘 v6.2 各模式專屬速成教學彈窗（首次進模式自動教學 ＋ 頂欄 ❓ 隨時重看！）
   // =========================================================
   function openModeTutorialModal(modeOverride, autoTriggered) {
     const m = modeOverride || state.gameMode;
