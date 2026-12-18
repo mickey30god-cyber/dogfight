@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.9 — 犬國無雙：模式 B 兵種戰法(盾牆/突陣/齊射) × 整齊兵陣推進 × 武將單挑＆條件圍毆
+   犬關羽：墨影塔防 v8.0 — 犬國無雙：武將專屬技能樹復活 × 宿敵降頻 × 經濟精算瘦身 × 護眼比例與零溢出排版
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -18,14 +18,14 @@ window.TD_DATA = (function () {
     rallyOrderCd: 14,
     maxMetaLv: 30,
     dupHeroCostStep: 0.65,
-    baseInterestRate: 0.07,
-    baseInterestCap: 32,
+    baseInterestRate: 0.05,
+    baseInterestCap: 22,
     streakCapStep: 4,
-    maxInterestCap: 60,
+    maxInterestCap: 38,
     leakInterestRate: 0.03,
     leakInterestCap: 15,
-    perfectBonusBase: 14,
-    earlyMaxBonus: 55,
+    perfectBonusBase: 10,
+    earlyMaxBonus: 32,
     drumCooldown: 22,
     drumDuration: 6.0,
     feastMeatCost: 20,
@@ -91,6 +91,12 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v8.0", items: [
+      "🌳 全面復活 22 位武將「專屬 3 階技能樹（Lv.2 / Lv.4 / Lv.5 二選一覺醒）」＋專屬職責成長，廢除全員通用灌水升級卡！",
+      "⚔️ 宿敵（宿命武將）出場率大降：改從第 5 波起算、每場 12 波上限最多 2 次、強制間隔 4 波冷卻，並移除佈陣偷重骰暗雷",
+      "💰 模式 A 金幣經濟精算瘦身約 42%（收斂擊殺金、利息與懸賞），終結後期上千金幣花不完；模式 B 獨立維持 1.45x 流暢招兵經濟",
+      "👁️ 護眼比例與零溢出修復：修復頂欄波數「11/12」被截斷、鮮肉萬位縮寫(13.9k)、敵門下移避開頂欄、柔暗石板背景護眼濾鏡、砍掉滿級刺眼白光柱、放大武將與怪物、縮小親衛並移除遮臉名牌、開啟快捷小卡自動隱藏底標"
+    ]},
     { ver: "v7.9", items: [
       "模式 B 重製三顆有代價互剋兵種戰法：⚔️槍兵突陣(4.5s穿盾破甲60%・強擊退・傷1.45x｜減傷歸零)、🏹弓兵齊射(0.75s站樁蓄力降3波對空破盾箭雨)、🛡️盾兵固守(可切換鐵壁盾牆：正面82%減傷＋格擋敵遠程彈｜移速歸0・攻速40%)",
       "模式 B 三排整齊兵陣防擠團＋武將自動推進，並正式將解鎖後的客卿「鬼神・呂布」加入三國模式 B 出戰列",
@@ -1067,7 +1073,7 @@ window.TD_DATA = (function () {
   const RIVALS = {
     rival_lubu: {
       id: "rival_lubu", name: "👹 鬼神・呂布", sprite: "lubu", faction: "neutral",
-      hp: 3300, shield: 1050, speed: 52, gold: 150, meatVal: 26, exp: 260, pts: 720, dmg: 6,
+      hp: 3300, shield: 1050, speed: 52, gold: 80, meatVal: 26, exp: 260, pts: 720, dmg: 6,
       heroAtkDmg: 132, dropEquip: ["eq_w_halberd", "eq_m_chitu"], heroAtkRange: 225, heroAtkCd: 1.75, heroAtkAoe: 110, campDmg: 55, blockWeight: 3,
       armor: 0.38, magRes: 0.28, scale: 1.42, color: "#ff2a4b",
       title: "三英戰呂布",
@@ -1076,7 +1082,7 @@ window.TD_DATA = (function () {
     },
     rival_lumeng: {
       id: "rival_lumeng", name: "🦊 白衣・呂蒙", sprite: "lumeng", faction: "wu",
-      hp: 2450, shield: 750, speed: 66, gold: 120, meatVal: 20, exp: 210, pts: 560, dmg: 5,
+      hp: 2450, shield: 750, speed: 66, gold: 65, meatVal: 20, exp: 210, pts: 560, dmg: 5,
       heroAtkDmg: 132, dropEquip: ["eq_w_shred", "eq_m_ironhorse"], heroAtkRange: 210, heroAtkCd: 1.55, heroAtkAoe: 0, campDmg: 42, blockWeight: 2,
       armor: 0.30, stealth: true, scale: 1.32, color: "#e0485a",
       title: "白衣渡江",
@@ -1085,7 +1091,7 @@ window.TD_DATA = (function () {
     },
     rival_simayi: {
       id: "rival_simayi", name: "🌑 冢虎・司馬懿", sprite: "simayi", faction: "wei",
-      hp: 2600, shield: 880, speed: 56, gold: 125, meatVal: 22, exp: 220, pts: 580, dmg: 5,
+      hp: 2600, shield: 880, speed: 56, gold: 68, meatVal: 22, exp: 220, pts: 580, dmg: 5,
       heroAtkDmg: 125, dropEquip: ["eq_b_shadow", "eq_b_bagua"], heroAtkRange: 270, heroAtkCd: 1.85, heroAtkAoe: 125, campDmg: 44, blockWeight: 2,
       magRes: 0.45, scale: 1.34, color: "#8c52e0",
       title: "臥龍與冢虎",
@@ -1094,7 +1100,7 @@ window.TD_DATA = (function () {
     },
     rival_zhangliao: {
       id: "rival_zhangliao", name: "🐺 威震・張遼", sprite: "zhangliao", faction: "wei",
-      hp: 2650, shield: 750, speed: 68, gold: 125, meatVal: 22, exp: 220, pts: 580, dmg: 5,
+      hp: 2650, shield: 750, speed: 68, gold: 68, meatVal: 22, exp: 220, pts: 580, dmg: 5,
       heroAtkDmg: 135, dropEquip: ["eq_m_jueying", "eq_m_zhuafeng"], heroAtkRange: 215, heroAtkCd: 1.45, heroAtkAoe: 95, campDmg: 46, blockWeight: 2,
       armor: 0.36, scale: 1.34, color: "#3888db",
       title: "威震逍遙津",
@@ -1103,7 +1109,7 @@ window.TD_DATA = (function () {
     },
     rival_guanyu: {
       id: "rival_guanyu", name: "🐉 武聖・關羽", sprite: "guanyu", faction: "shu",
-      hp: 2950, shield: 820, speed: 56, gold: 135, meatVal: 24, exp: 240, pts: 620, dmg: 5,
+      hp: 2950, shield: 820, speed: 56, gold: 72, meatVal: 24, exp: 240, pts: 620, dmg: 5,
       heroAtkDmg: 148, dropEquip: ["eq_w_dragonwave", "eq_m_chitu"], heroAtkRange: 220, heroAtkCd: 1.75, heroAtkAoe: 115, campDmg: 48, blockWeight: 3,
       armor: 0.40, scale: 1.38, color: "#22a86e",
       title: "單刀赴會",
@@ -1112,7 +1118,7 @@ window.TD_DATA = (function () {
     },
     rival_zhouyu: {
       id: "rival_zhouyu", name: "🔥 都督・周瑜", sprite: "zhouyu", faction: "wu",
-      hp: 2550, shield: 850, speed: 58, gold: 125, meatVal: 22, exp: 220, pts: 580, dmg: 5,
+      hp: 2550, shield: 850, speed: 58, gold: 68, meatVal: 22, exp: 220, pts: 580, dmg: 5,
       heroAtkDmg: 125, dropEquip: ["eq_w_firefan", "eq_b_firebook"], heroAtkRange: 265, heroAtkCd: 1.75, heroAtkAoe: 130, campDmg: 44, blockWeight: 2,
       magRes: 0.40, scale: 1.34, color: "#ff5c2b",
       title: "赤壁炎浪",
@@ -1121,7 +1127,7 @@ window.TD_DATA = (function () {
     },
     rival_dianwei: {
       id: "rival_dianwei", name: "⚔️ 惡來・典韋", sprite: "dianwei", faction: "wei",
-      hp: 3100, shield: 700, speed: 52, gold: 130, meatVal: 22, exp: 230, pts: 600, dmg: 5,
+      hp: 3100, shield: 700, speed: 52, gold: 70, meatVal: 22, exp: 230, pts: 600, dmg: 5,
       heroAtkDmg: 142, dropEquip: ["eq_m_dilu", "eq_w_blood"], heroAtkRange: 205, heroAtkCd: 1.60, heroAtkAoe: 105, campDmg: 50, blockWeight: 3,
       armor: 0.44, scale: 1.38, color: "#5c749e",
       title: "惡來狂襲",
@@ -1130,7 +1136,7 @@ window.TD_DATA = (function () {
     },
     rival_zhaoyun: {
       id: "rival_zhaoyun", name: "⚡ 常山・趙雲", sprite: "zhaoyun", faction: "shu",
-      hp: 2650, shield: 800, speed: 68, gold: 130, meatVal: 22, exp: 230, pts: 600, dmg: 5,
+      hp: 2650, shield: 800, speed: 68, gold: 70, meatVal: 22, exp: 230, pts: 600, dmg: 5,
       heroAtkDmg: 132, dropEquip: ["eq_w_shred", "eq_m_ironhorse"], heroAtkRange: 235, heroAtkCd: 1.40, heroAtkAoe: 85, campDmg: 45, blockWeight: 2,
       armor: 0.34, scale: 1.34, color: "#4cc3ff",
       title: "七進七出",
@@ -1145,67 +1151,67 @@ window.TD_DATA = (function () {
   const ENEMIES = {
     rat: {
       id: "rat", name: "🐭 黃巾鼠兵", sprite: "enemy_rat",
-      hp: 84, speed: 96, gold: 3, meatRate: 0.06, meatVal: 1, exp: 8, pts: 15, dmg: 1, atkDmg: 14, campDmg: 6, blockWeight: 1, scale: 0.86,
+      hp: 84, speed: 96, gold: 2, meatRate: 0.06, meatVal: 1, exp: 8, pts: 15, dmg: 1, atkDmg: 14, campDmg: 6, blockWeight: 1, scale: 0.86,
       tag: "割草鼠海", counter: "成群脆皮｜範圍橫掃／火燒連營爽快清屏"
     },
     wolf: {
       id: "wolf", name: "🐺 疾風灰狼賊", sprite: "enemy_wolf",
-      hp: 155, speed: 112, gold: 5, meatRate: 0.10, meatVal: 1, exp: 13, pts: 24, dmg: 1, atkDmg: 24, campDmg: 10, blockWeight: 1, scale: 0.98,
+      hp: 155, speed: 112, gold: 3, meatRate: 0.10, meatVal: 1, exp: 13, pts: 24, dmg: 1, atkDmg: 24, campDmg: 10, blockWeight: 1, scale: 0.98,
       tag: "高速雙匕突擊", counter: "衝線極快｜冰緩／八卦減速＋擊退攔截"
     },
     snake: {
       id: "snake", name: "🐍 碧鱗毒蛇兵", sprite: "enemy_snake",
-      hp: 255, speed: 86, gold: 6, meatRate: 0.12, meatVal: 1, exp: 16, pts: 32, dmg: 1, atkDmg: 28, campDmg: 12, blockWeight: 1, armor: 0.30, magRes: 0.30, scale: 1.02,
+      hp: 255, speed: 86, gold: 3, meatRate: 0.12, meatVal: 1, exp: 16, pts: 32, dmg: 1, atkDmg: 28, campDmg: 12, blockWeight: 1, armor: 0.30, magRes: 0.30, scale: 1.02,
       tag: "雙抗毒刃精銳", counter: "雙抗均衡｜破甲＋元素引爆／真傷剋制"
     },
     cat: {
       id: "cat", name: "🐱 影爪黑貓刺客", sprite: "enemy_cat",
-      hp: 205, speed: 122, gold: 7, meatRate: 0.15, meatVal: 1, exp: 18, pts: 42, dmg: 2, atkDmg: 34, campDmg: 14, blockWeight: 1, stealth: true, scale: 0.96, special: "assassin",
+      hp: 205, speed: 122, gold: 4, meatRate: 0.15, meatVal: 1, exp: 18, pts: 42, dmg: 2, atkDmg: 34, campDmg: 14, blockWeight: 1, stealth: true, scale: 0.96, special: "assassin",
       tag: "高速潛行", counter: "近戰貼身/範圍技/火油/軍師脈衝皆可破隱；戴👁️真視裝額外+55%傷！"
     },
     bat: {
       id: "bat", name: "🦇 夜影蝙蝠刺客", sprite: "enemy_bat",
-      hp: 190, speed: 115, gold: 7, meatRate: 0.15, meatVal: 1, exp: 18, pts: 44, dmg: 2, atkDmg: 22, campDmg: 12, blockWeight: 0, stealth: true, flying: true, scale: 0.98, special: "assassin",
+      hp: 190, speed: 115, gold: 4, meatRate: 0.15, meatVal: 1, exp: 18, pts: 44, dmg: 2, atkDmg: 22, campDmg: 12, blockWeight: 0, stealth: true, flying: true, scale: 0.98, special: "assassin",
       tag: "空中潛行・飛越盾陣", counter: "不受近戰阻擋！須靠反隱與神射／法師擊落"
     },
     boar: {
       id: "boar", name: "🐗 重甲山豬衛", sprite: "enemy_boar",
-      hp: 470, speed: 60, gold: 8, meatRate: 0.16, meatVal: 2, exp: 22, pts: 42, dmg: 2, atkDmg: 42, campDmg: 22, blockWeight: 2, armor: 0.65, scale: 1.12,
+      hp: 470, speed: 60, gold: 4, meatRate: 0.16, meatVal: 2, exp: 22, pts: 42, dmg: 2, atkDmg: 42, campDmg: 22, blockWeight: 2, armor: 0.65, scale: 1.12,
       tag: "重甲猛撞・佔2阻擋", counter: "高物防！破甲猛將／天雷／暗影真傷／火燒連營"
     },
     turtle: {
       id: "turtle", name: "🐢 鐵甲巨龜衛", sprite: "enemy_turtle",
-      hp: 430, shield: 410, speed: 52, gold: 9, meatRate: 0.18, meatVal: 2, exp: 24, pts: 48, dmg: 2, atkDmg: 32, campDmg: 20, blockWeight: 2, armor: 0.62, scale: 1.14, special: "shield",
+      hp: 430, shield: 410, speed: 52, gold: 5, meatRate: 0.18, meatVal: 2, exp: 24, pts: 48, dmg: 2, atkDmg: 32, campDmg: 20, blockWeight: 2, armor: 0.62, scale: 1.14, special: "shield",
       tag: "重甲厚盾・佔2阻擋", counter: "剋星：趙雲／張遼／呂蒙／太史慈專碎厚盾"
     },
     raccoon: {
       id: "raccoon", name: "🦝 爆裂浣熊兵", sprite: "enemy_raccoon",
-      hp: 290, shield: 360, speed: 70, gold: 8, meatRate: 0.15, meatVal: 2, exp: 22, pts: 46, dmg: 2, atkDmg: 28, campDmg: 18, blockWeight: 1, scale: 1.04, special: "shield", bombHaste: true,
+      hp: 290, shield: 360, speed: 70, gold: 4, meatRate: 0.15, meatVal: 2, exp: 22, pts: 46, dmg: 2, atkDmg: 28, campDmg: 18, blockWeight: 1, scale: 1.04, special: "shield", bombHaste: true,
       tag: "厚盾・亡語加速", counter: "死後炸藥讓周圍加速｜暈殺或速碎盾"
     },
     fox: {
       id: "fox", name: "🦊 白狐道醫", sprite: "enemy_fox",
-      hp: 320, speed: 72, gold: 9, meatRate: 0.16, meatVal: 2, exp: 24, pts: 48, dmg: 2, atkDmg: 18, campDmg: 10, blockWeight: 1, magRes: 0.62, healer: true, scale: 1.04, special: "medic",
+      hp: 320, speed: 72, gold: 5, meatRate: 0.16, meatVal: 2, exp: 24, pts: 48, dmg: 2, atkDmg: 18, campDmg: 10, blockWeight: 1, magRes: 0.62, healer: true, scale: 1.04, special: "medic",
       tag: "魔抗・群體強奶", counter: "剋星：張飛／許褚／司馬懿／呂蒙封療斬殺"
     },
     crow: {
       id: "crow", name: "🐦‍⬛ 鬼火烏鴉妖道", sprite: "enemy_crow",
-      hp: 345, shield: 220, speed: 70, gold: 9, meatRate: 0.16, meatVal: 2, exp: 24, pts: 50, dmg: 2, atkDmg: 24, campDmg: 14, blockWeight: 1, magRes: 0.65, healer: true, scale: 1.06, special: "medic",
+      hp: 345, shield: 220, speed: 70, gold: 5, meatRate: 0.16, meatVal: 2, exp: 24, pts: 50, dmg: 2, atkDmg: 24, campDmg: 14, blockWeight: 1, magRes: 0.65, healer: true, scale: 1.06, special: "medic",
       tag: "58%魔抗・鬼火護符回血", counter: "物理穿透＋封療＋真傷剋制"
     },
     boss_bear: {
       id: "boss_bear", name: "🐻 黑熊魔將", sprite: "boss_bear",
-      hp: 3600, shield: 1300, speed: 44, gold: 105, meatRate: 1.0, meatVal: 15, exp: 210, pts: 480, dmg: 6, atkDmg: 95, campDmg: 48, blockWeight: 3, armor: 0.55, boss: true, scale: 1.72,
+      hp: 3600, shield: 1300, speed: 44, gold: 55, meatRate: 1.0, meatVal: 15, exp: 210, pts: 480, dmg: 6, atkDmg: 95, campDmg: 48, blockWeight: 3, armor: 0.55, boss: true, scale: 1.72,
       tag: "重裝大將・狼牙重擊", counter: "半血狂暴再盾｜開破甲與全軍無雙集火！"
     },
     boss_tiger: {
       id: "boss_tiger", name: "🐯 金虎魔將", sprite: "boss_tiger",
-      hp: 5800, shield: 1900, speed: 46, gold: 145, meatRate: 1.0, meatVal: 24, exp: 310, pts: 750, dmg: 8, atkDmg: 118, campDmg: 62, blockWeight: 3, armor: 0.48, magRes: 0.44, boss: true, scale: 1.85,
+      hp: 5800, shield: 1900, speed: 46, gold: 75, meatRate: 1.0, meatVal: 24, exp: 310, pts: 750, dmg: 8, atkDmg: 118, campDmg: 62, blockWeight: 3, armor: 0.48, magRes: 0.44, boss: true, scale: 1.85,
       tag: "獸軍大將・大量鮮肉", counter: "高攻狂暴｜吃肉犒賞三軍＋全軍齊放無雙！"
     },
     boss_dragon: {
       id: "boss_dragon", name: "🐉 墨焰魔龍王", sprite: "boss_dragon",
-      hp: 8400, shield: 2600, speed: 42, gold: 210, meatRate: 1.0, meatVal: 38, exp: 440, pts: 1100, dmg: 12, atkDmg: 135, campDmg: 78, blockWeight: 0, armor: 0.45, magRes: 0.45, healer: true, flying: true, boss: true, scale: 1.98,
+      hp: 8400, shield: 2600, speed: 42, gold: 110, meatRate: 1.0, meatVal: 38, exp: 440, pts: 1100, dmg: 12, atkDmg: 135, campDmg: 78, blockWeight: 0, armor: 0.45, magRes: 0.45, healer: true, flying: true, boss: true, scale: 1.98,
       tag: "終極魔龍・盤空霸主", counter: "高血厚盾自回血｜封療＋碎盾＋全軍衝陣無雙！"
     }
   };
@@ -1366,14 +1372,58 @@ window.TD_DATA = (function () {
     liubei: 245, caocao: 245, sunquan: 245
   };
 
-  // ⬆️ v7.8 武將點位升級「3 選 1 強化小卡」選項池
-  const HERO_UPGRADE_CHOICES = [
-    { id: "up_atk",  icon: "⚔️", name: "猛攻", stat: "攻擊/治療 +26%",      dmgAdd: 0.26 },
-    { id: "up_rng",  icon: "🎯", name: "擴距", stat: "攻擊距離 +18%",       rangeAdd: 0.18 },
-    { id: "up_crit", icon: "💥", name: "致命", stat: "暴率 +14%・暴傷 +35%", critAdd: 0.14, critMAdd: 0.35 },
-    { id: "up_spd",  icon: "⚡", name: "疾影", stat: "攻速 +22%",           rateAdd: 0.22 },
-    { id: "up_pen",  icon: "🛡️", name: "破軍", stat: "破甲 +22%・對王 +20%", penAdd: 0.22, bossDmgAdd: 0.20 }
-  ];
+  // 🌳 v8.0 武將「專屬特質成長」＋「技能樹（Lv.2/4/5 覺醒 A/B）」＋「Lv.3 職責專長深造（依各將定位訂製，絕不全員通用！）」
+  // 每升 1 級除解鎖專屬技能外，還會依武將職責自動強化其核心強項！
+  const HERO_SPECIALTY_GROWTH = {
+    // 蜀漢
+    liubei:        { label: "仁德光環", auraAdd: 0.08, healAdd: 0.16, dmgAdd: 0.06 },
+    guanyu:        { label: "武聖破陣", dmgAdd: 0.13, penAdd: 0.08, critAdd: 0.03 },
+    zhangfei:      { label: "震地重控", dmgAdd: 0.09, hpAdd: 0.16, redAdd: 0.03 },
+    zhaoyun:       { label: "銀槍極速", rateAdd: 0.08, critAdd: 0.04, dmgAdd: 0.09 },
+    machao:        { label: "錦馬重槍", dmgAdd: 0.14, penAdd: 0.09, bossDmgAdd: 0.08 },
+    huangzhong:    { label: "定軍狙王", rangeAdd: 0.07, critMAdd: 0.18, dmgAdd: 0.12 },
+    zhuge:         { label: "天雷運籌", dmgAdd: 0.12, rangeAdd: 0.05, rateAdd: 0.05 },
+    // 曹魏
+    caocao:        { label: "奸雄號令", auraAdd: 0.08, healAdd: 0.15, dmgAdd: 0.07 },
+    dianwei:       { label: "惡來橫掃", dmgAdd: 0.12, hpAdd: 0.15, penAdd: 0.06 },
+    xuchu:         { label: "虎癡重錘", dmgAdd: 0.10, hpAdd: 0.18, redAdd: 0.03 },
+    xiahoudun:     { label: "剛烈破軍", dmgAdd: 0.15, penAdd: 0.09, critMAdd: 0.14 },
+    zhangliao:     { label: "逍遙突襲", rateAdd: 0.09, critAdd: 0.04, dmgAdd: 0.10 },
+    simayi:        { label: "冢虎真傷", dmgAdd: 0.14, rangeAdd: 0.05, bossDmgAdd: 0.07 },
+    guojia:        { label: "遺計寒霜", dmgAdd: 0.10, rangeAdd: 0.06, rateAdd: 0.06 },
+    // 東吳
+    sunquan:       { label: "江東疾火", auraAdd: 0.08, healAdd: 0.14, rateAdd: 0.06 },
+    zhouyu:        { label: "赤壁炎海", dmgAdd: 0.13, rangeAdd: 0.06, rateAdd: 0.04 },
+    luxun:         { label: "連營爆炎", dmgAdd: 0.14, critAdd: 0.04, rateAdd: 0.05 },
+    lumeng:        { label: "白衣斬將", critAdd: 0.05, critMAdd: 0.16, bossDmgAdd: 0.09 },
+    ganning:       { label: "錦帆劫掠", rateAdd: 0.09, penAdd: 0.07, dmgAdd: 0.10 },
+    taishici:      { label: "神射連矢", rangeAdd: 0.07, rateAdd: 0.08, bossDmgAdd: 0.08 },
+    sunshangxiang: { label: "梟姬火輪", rateAdd: 0.08, rangeAdd: 0.05, dmgAdd: 0.10 },
+    // 客卿
+    lubu:          { label: "鬼神無雙", dmgAdd: 0.15, critAdd: 0.04, critMAdd: 0.16 }
+  };
+
+  // Lv.2 → Lv.3 專屬深化（按武將定位分流，絕不全員塞同一套通用卡！）
+  const HERO_LV3_SPECIALS = {
+    aoe: [
+      { id: "sp_aoe_cleave", icon: "🌊", name: "橫掃千軍", stat: "物/法攻 +22% · 攻速 +10%", dmgAdd: 0.22, rateAdd: 0.10 },
+      { id: "sp_aoe_shred",  icon: "🛡️", name: "重刃破堅", stat: "破甲 +26% · 血量 +22%",    penAdd: 0.26, hpAdd: 0.22 }
+    ],
+    single: [
+      { id: "sp_sgl_flurry", icon: "⚡", name: "極速連斬", stat: "攻速 +22% · 暴率 +10%",    rateAdd: 0.22, critAdd: 0.10 },
+      { id: "sp_sgl_slayer", icon: "👑", name: "斬將屠王", stat: "對王傷 +32% · 暴傷 +40%",  bossDmgAdd: 0.32, critMAdd: 0.40 }
+    ],
+    multi: [
+      { id: "sp_mul_surge",  icon: "🌩️", name: "秘術連發", stat: "攻速 +20% · 射程 +14%",    rateAdd: 0.20, rangeAdd: 0.14 },
+      { id: "sp_mul_pierce", icon: "🔥", name: "靈脈增威", stat: "技能傷害 +24% · 對王 +18%", dmgAdd: 0.24, bossDmgAdd: 0.18 }
+    ],
+    support: [
+      { id: "sp_sup_aura",   icon: "✨", name: "廣域仁政", stat: "光環覆蓋 +24% · 療盾 +26%", auraAdd: 0.24, healAdd: 0.26 },
+      { id: "sp_sup_drum",   icon: "🥁", name: "號令催鋒", stat: "施法頻率 +22% · 療盾 +18%", rateAdd: 0.22, healAdd: 0.18 }
+    ]
+  };
+
+  const HERO_UPGRADE_CHOICES = HERO_LV3_SPECIALS.aoe;
 
   // 🚩 模式 A 全軍陣法（消耗中後期溢出銅錢升級 Lv.1→Lv.5！）
   const FORMATIONS = {
@@ -1430,23 +1480,23 @@ window.TD_DATA = (function () {
   const STAGES = [
     {
       id: "bamboo_zig", index: 1, name: "第一關・竹林大彎", shortName: "竹林大彎",
-      mapSprite: "map_bamboo_arena", unlocked: true, startGold: 240,
+      mapSprite: "map_bamboo_arena", unlocked: true, startGold: 220,
       layoutType: "s_curve", mechanicLabel: "🌀 經典大S三折", mechanicType: "bamboo", hpScale: 1.00,
       initPads: [1, 4, 7],
       paths: [[
-        { x: 400, y: 145 }, { x: 400, y: 195 }, { x: 96, y: 195 }, { x: 96, y: 475 },
-        { x: 704, y: 475 }, { x: 704, y: 770 }, { x: 96, y: 770 }, { x: 96, y: 1065 },
-        { x: 704, y: 1065 }, { x: 704, y: 1225 }, { x: 400, y: 1265 }
+        { x: 400, y: 188 }, { x: 400, y: 235 }, { x: 102, y: 235 }, { x: 102, y: 495 },
+        { x: 698, y: 495 }, { x: 698, y: 765 }, { x: 102, y: 765 }, { x: 102, y: 1035 },
+        { x: 698, y: 1035 }, { x: 698, y: 1195 }, { x: 400, y: 1238 }
       ]],
       path: [
-        { x: 400, y: 145 }, { x: 400, y: 195 }, { x: 96, y: 195 }, { x: 96, y: 475 },
-        { x: 704, y: 475 }, { x: 704, y: 770 }, { x: 96, y: 770 }, { x: 96, y: 1065 },
-        { x: 704, y: 1065 }, { x: 704, y: 1225 }, { x: 400, y: 1265 }
+        { x: 400, y: 188 }, { x: 400, y: 235 }, { x: 102, y: 235 }, { x: 102, y: 495 },
+        { x: 698, y: 495 }, { x: 698, y: 765 }, { x: 102, y: 765 }, { x: 102, y: 1035 },
+        { x: 698, y: 1035 }, { x: 698, y: 1195 }, { x: 400, y: 1238 }
       ],
       pads: [
-        { id: 0, x: 225, y: 335, row: "front" }, { id: 1, x: 390, y: 335, row: "front" }, { id: 2, x: 565, y: 380, row: "front" },
-        { id: 3, x: 225, y: 622, row: "mid" },   { id: 4, x: 400, y: 622, row: "mid" },   { id: 5, x: 575, y: 622, row: "mid" },
-        { id: 6, x: 225, y: 918, row: "back" },  { id: 7, x: 400, y: 918, row: "back" },  { id: 8, x: 575, y: 918, row: "back" }
+        { id: 0, x: 230, y: 365, row: "front" }, { id: 1, x: 400, y: 365, row: "front" }, { id: 2, x: 570, y: 365, row: "front" },
+        { id: 3, x: 230, y: 630, row: "mid" },   { id: 4, x: 400, y: 630, row: "mid" },   { id: 5, x: 570, y: 630, row: "mid" },
+        { id: 6, x: 230, y: 900, row: "back" },  { id: 7, x: 400, y: 900, row: "back" },  { id: 8, x: 570, y: 900, row: "back" }
       ],
       slipZones: [],
       waves: makeWaves("classic")
@@ -1457,17 +1507,17 @@ window.TD_DATA = (function () {
       layoutType: "y_merge", mechanicLabel: "🔱 Y字雙路", initPads: [1, 2, 4], mechanicType: "bamboo", hpScale: 1.28,
       paths: [
         [
-          { x: 145, y: 145 }, { x: 145, y: 505 }, { x: 400, y: 695 },
-          { x: 145, y: 875 }, { x: 655, y: 1065 }, { x: 400, y: 1265 }
+          { x: 145, y: 188 }, { x: 145, y: 505 }, { x: 400, y: 695 },
+          { x: 145, y: 875 }, { x: 655, y: 1065 }, { x: 400, y: 1238 }
         ],
         [
-          { x: 655, y: 145 }, { x: 655, y: 505 }, { x: 400, y: 695 },
-          { x: 145, y: 875 }, { x: 655, y: 1065 }, { x: 400, y: 1265 }
+          { x: 655, y: 188 }, { x: 655, y: 505 }, { x: 400, y: 695 },
+          { x: 145, y: 875 }, { x: 655, y: 1065 }, { x: 400, y: 1238 }
         ]
       ],
       path: [
-        { x: 145, y: 145 }, { x: 145, y: 505 }, { x: 400, y: 695 },
-        { x: 145, y: 875 }, { x: 655, y: 1065 }, { x: 400, y: 1265 }
+        { x: 145, y: 188 }, { x: 145, y: 505 }, { x: 400, y: 695 },
+        { x: 145, y: 875 }, { x: 655, y: 1065 }, { x: 400, y: 1238 }
       ],
       pads: [
         { id: 0, x: 265, y: 345, row: "front" }, { id: 1, x: 400, y: 335, row: "front" },
@@ -1485,17 +1535,17 @@ window.TD_DATA = (function () {
       layoutType: "x_cross", mechanicLabel: "⚔️ X字交叉", initPads: [2, 3, 4], mechanicType: "maple", hpScale: 1.56,
       paths: [
         [
-          { x: 135, y: 145 }, { x: 135, y: 390 }, { x: 400, y: 690 },
-          { x: 665, y: 980 }, { x: 665, y: 1175 }, { x: 400, y: 1265 }
+          { x: 135, y: 188 }, { x: 135, y: 390 }, { x: 400, y: 690 },
+          { x: 665, y: 980 }, { x: 665, y: 1175 }, { x: 400, y: 1238 }
         ],
         [
-          { x: 665, y: 145 }, { x: 665, y: 390 }, { x: 400, y: 690 },
-          { x: 135, y: 980 }, { x: 135, y: 1175 }, { x: 400, y: 1265 }
+          { x: 665, y: 188 }, { x: 665, y: 390 }, { x: 400, y: 690 },
+          { x: 135, y: 980 }, { x: 135, y: 1175 }, { x: 400, y: 1238 }
         ]
       ],
       path: [
-        { x: 135, y: 145 }, { x: 135, y: 390 }, { x: 400, y: 690 },
-        { x: 665, y: 980 }, { x: 665, y: 1175 }, { x: 400, y: 1265 }
+        { x: 135, y: 188 }, { x: 135, y: 390 }, { x: 400, y: 690 },
+        { x: 665, y: 980 }, { x: 665, y: 1175 }, { x: 400, y: 1238 }
       ],
       pads: [
         { id: 0, x: 255, y: 320, row: "front" }, { id: 1, x: 545, y: 320, row: "front" },
@@ -1513,17 +1563,17 @@ window.TD_DATA = (function () {
       layoutType: "y_merge", mechanicLabel: "❄️ 冰道Y字", initPads: [1, 2, 4], mechanicType: "snow", hpScale: 1.85,
       paths: [
         [
-          { x: 145, y: 145 }, { x: 145, y: 505 }, { x: 400, y: 695 },
-          { x: 145, y: 875 }, { x: 655, y: 1065 }, { x: 400, y: 1265 }
+          { x: 145, y: 188 }, { x: 145, y: 505 }, { x: 400, y: 695 },
+          { x: 145, y: 875 }, { x: 655, y: 1065 }, { x: 400, y: 1238 }
         ],
         [
-          { x: 655, y: 145 }, { x: 655, y: 505 }, { x: 400, y: 695 },
-          { x: 145, y: 875 }, { x: 655, y: 1065 }, { x: 400, y: 1265 }
+          { x: 655, y: 188 }, { x: 655, y: 505 }, { x: 400, y: 695 },
+          { x: 145, y: 875 }, { x: 655, y: 1065 }, { x: 400, y: 1238 }
         ]
       ],
       path: [
-        { x: 145, y: 145 }, { x: 145, y: 505 }, { x: 400, y: 695 },
-        { x: 145, y: 875 }, { x: 655, y: 1065 }, { x: 400, y: 1265 }
+        { x: 145, y: 188 }, { x: 145, y: 505 }, { x: 400, y: 695 },
+        { x: 145, y: 875 }, { x: 655, y: 1065 }, { x: 400, y: 1238 }
       ],
       pads: [
         { id: 0, x: 265, y: 345, row: "front" }, { id: 1, x: 400, y: 335, row: "front" },
@@ -1545,17 +1595,17 @@ window.TD_DATA = (function () {
       layoutType: "x_cross", mechanicLabel: "🔥 烈焰X字", initPads: [2, 3, 4], mechanicType: "maple", hpScale: 2.15,
       paths: [
         [
-          { x: 135, y: 145 }, { x: 135, y: 390 }, { x: 400, y: 690 },
-          { x: 665, y: 980 }, { x: 665, y: 1175 }, { x: 400, y: 1265 }
+          { x: 135, y: 188 }, { x: 135, y: 390 }, { x: 400, y: 690 },
+          { x: 665, y: 980 }, { x: 665, y: 1175 }, { x: 400, y: 1238 }
         ],
         [
-          { x: 665, y: 145 }, { x: 665, y: 390 }, { x: 400, y: 690 },
-          { x: 135, y: 980 }, { x: 135, y: 1175 }, { x: 400, y: 1265 }
+          { x: 665, y: 188 }, { x: 665, y: 390 }, { x: 400, y: 690 },
+          { x: 135, y: 980 }, { x: 135, y: 1175 }, { x: 400, y: 1238 }
         ]
       ],
       path: [
-        { x: 135, y: 145 }, { x: 135, y: 390 }, { x: 400, y: 690 },
-        { x: 665, y: 980 }, { x: 665, y: 1175 }, { x: 400, y: 1265 }
+        { x: 135, y: 188 }, { x: 135, y: 390 }, { x: 400, y: 690 },
+        { x: 665, y: 980 }, { x: 665, y: 1175 }, { x: 400, y: 1238 }
       ],
       pads: [
         { id: 0, x: 255, y: 320, row: "front" }, { id: 1, x: 545, y: 320, row: "front" },
@@ -1584,7 +1634,7 @@ window.TD_DATA = (function () {
 
   return {
     MAP_W, MAP_H, ECON, EXP_TABLE, MERIT_RANKS, STAGE_UNLOCK_EQUIPS, GLOSSARY_TERMS, CHANGELOG, getMeritRank, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl,
-    SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES, MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_UPGRADE_CHOICES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS,
+    SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES, MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS,
     makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes,
     getStage: (id) => STAGES.find(s => s.id === id) || STAGES[0]
   };

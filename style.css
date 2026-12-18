@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.9 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v8.0 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -2623,4 +2623,90 @@ body:not(.modeB) .padQuickCard {
   background: rgba(255, 255, 255, 0.12);
   border-color: rgba(255, 255, 255, 0.32);
   color: #e2e8e4;
+}
+
+/* ---------- v8.0 修復頂欄文字截斷溢出 ＋ 快捷強化技能樹雙欄卡 ＋ 防底標重疊 ---------- */
+#topBar {
+  gap: 4px;
+  padding: calc(var(--sat) + 4px) calc(var(--sar) + 5px) 4px calc(var(--sal) + 5px);
+}
+.hudBar {
+  height: 30px;
+  padding: 0 8px;
+  gap: 5px;
+  min-width: 0;
+  flex: 0 1 auto;
+  overflow: visible;
+}
+.hudStat {
+  font-size: clamp(10.5px, 2.85vw, 12.5px);
+  gap: 2px;
+  letter-spacing: 0;
+}
+.hudStat .ico { font-size: 11px; }
+.hudIcoImg { width: 14px; height: 14px; }
+.hudSep { height: 11px; }
+.hudCtrlGroup {
+  height: 30px;
+  padding: 2px;
+  gap: 2px;
+  flex-shrink: 0;
+}
+.hudCtrl {
+  min-width: 26px;
+  height: 26px;
+  padding: 0 5px;
+  font-size: 11.5px;
+}
+
+/* 開啟底部武將快捷小卡時自動暫隱 cornerBadges，杜絕重疊雜亂 */
+body.pqOpen #cornerBadges {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.pqSkillTags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.pqSkillTag {
+  font-size: 10px;
+  font-weight: 900;
+  padding: 1.5px 6px;
+  border-radius: 999px;
+  background: rgba(246, 201, 91, 0.18);
+  border: 1px solid rgba(246, 201, 91, 0.58);
+  color: #ffe88c;
+  white-space: nowrap;
+}
+.pqUpGrid2 {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+  margin-top: 4px;
+}
+.pqUpPick.skillBranch {
+  padding: 9px 7px;
+  text-align: left;
+  border-radius: 11px;
+  border: 1.8px solid #f6c95b;
+  background: linear-gradient(155deg, rgba(46, 70, 56, 0.96), rgba(24, 38, 30, 0.96));
+}
+.pqUpPick.skillBranch b {
+  font-size: 13px;
+  color: #ffe885;
+  margin-bottom: 3px;
+}
+.pqUpPick.skillBranch span {
+  font-size: 11px;
+  color: #e6f5ea;
+  line-height: 1.32;
+}
+.pqSpecHint {
+  font-size: 11px;
+  color: #9bf2c6;
+  font-weight: 800;
+  margin-bottom: 5px;
 }

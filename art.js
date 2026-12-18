@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v7.9 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v8.0 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -676,6 +676,9 @@ window.TD_ART = (function () {
     // 1. 滿版手繪底圖（模式 B 優先使用三國專屬角鬥場底圖！）
     if (mapSp && mapSp.ready && mapSp.img) {
       ctx.drawImage(mapSp.img, 0, 0, MAP_W, MAP_H);
+      // 👁️ v8.0 護眼柔暗濾鏡：壓低過亮灰白石板對比，讓角色與路線清晰跳出、久看絕不傷眼
+      ctx.fillStyle = "rgba(12, 18, 14, 0.24)";
+      ctx.fillRect(0, 0, MAP_W, MAP_H);
     } else {
       drawFallbackMap(ctx, stage);
     }
@@ -1306,17 +1309,17 @@ window.TD_ART = (function () {
         gradL.addColorStop(0, canBuy ? "#5e5038" : "#3a3e3a");
         gradL.addColorStop(1, canBuy ? "#2e2517" : "#1f2320");
         ctx.fillStyle = gradL;
-        ctx.beginPath(); ctx.ellipse(0, 0, 29, 16, 0, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = canBuy ? "#f6c95b" : "rgba(180, 185, 175, 0.55)";
-        ctx.lineWidth = canBuy ? 2.4 : 1.6;
+        ctx.beginPath(); ctx.ellipse(0, 0, 35, 19, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = canBuy ? "#ffe066" : "rgba(195, 200, 190, 0.65)";
+        ctx.lineWidth = canBuy ? 2.6 : 1.8;
         ctx.setLineDash([5, 4]);
         ctx.stroke();
         ctx.setLineDash([]);
 
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.fillStyle = canBuy ? "#ffe680" : "#c4cac0";
-        ctx.font = "900 11px sans-serif";
-        ctx.fillText(nextUnlockCost > 0 ? `🔒$${nextUnlockCost}` : "🔒滿7位", 0, 0);
+        ctx.fillStyle = canBuy ? "#fff099" : "#d0d6cc";
+        ctx.font = "900 12.5px sans-serif";
+        ctx.fillText(nextUnlockCost > 0 ? `🔒$${nextUnlockCost}` : "🔒滿7位", 0, 0.5);
         ctx.restore();
         continue;
       }
@@ -1388,8 +1391,8 @@ window.TD_ART = (function () {
     }
     const sp = (spriteCache[spKey] && spriteCache[spKey].ready) ? spriteCache[spKey] : spriteCache[baseKey];
     const baseSize = isSoldier
-      ? (t.isEscort ? (68 + ((t.tier || 1) - 1) * 4.5) : (74 + ((t.tier || 1) - 1) * 6.5))
-      : (106 + Math.min(4, t.level - 1) * 5.5 + Math.min(4, (t.meritRank || 1) - 1) * 3.0);
+      ? (t.isEscort ? (48 + ((t.tier || 1) - 1) * 2.5) : (78 + ((t.tier || 1) - 1) * 5.5))
+      : (118 + Math.min(4, t.level - 1) * 4.5 + Math.min(4, (t.meritRank || 1) - 1) * 2.0);
 
     // 1. 計算實際渲染位置（支援「奔跑移防」與「武將衝入怪群放無雙」！）
     let renderX = t.x, renderY = t.y;
@@ -1580,47 +1583,11 @@ window.TD_ART = (function () {
 
     if (hasHalo && !isDashingUlt) {
       const pulse = 0.5 + 0.5 * Math.sin(time * (isMaxHero ? 4.8 : 3.4) + (t.padId || t.id));
-      drawGlow(ctx, 0, -4, haloR * (isMaxHero ? 1.45 : 1.1), haloCol, (isMaxHero ? 0.42 : 0.18) + pulse * (isMaxHero ? 0.22 : 0.10));
+      drawGlow(ctx, 0, -4, haloR * (isMaxHero ? 1.15 : 0.95), haloCol, (isMaxHero ? 0.22 : 0.12) + pulse * (isMaxHero ? 0.08 : 0.05));
 
-      // 🌟 Lv.10 滿級武將專屬：背後金焰聖光＋旋轉無雙神輪＋升騰光柱！
+      // 🌟 v8.0 護眼滿級微光：保留尊貴金輪但去除刺眼白爆光柱，絕不遮擋角色五官！
       if (isMaxHero) {
-        const bodyCy = -baseSize * 0.42;
-        drawGlow(ctx, 0, bodyCy, baseSize * (0.76 + pulse * 0.12), "#ffe66d", 0.56 + pulse * 0.22);
-        drawGlow(ctx, 0, bodyCy, baseSize * 0.56, def.color || "#ff9e3d", 0.42 + pulse * 0.16);
-
-        // 背後旋轉黃金光芒神輪
-        ctx.save();
-        ctx.translate(0, bodyCy);
-        ctx.globalCompositeOperation = "lighter";
-        ctx.rotate(time * 1.15);
-        ctx.strokeStyle = "#fff0a6";
-        ctx.globalAlpha = 0.52 + pulse * 0.26;
-        ctx.lineWidth = 2.4;
-        ctx.beginPath(); ctx.arc(0, 0, baseSize * 0.44, 0, Math.PI * 2); ctx.stroke();
-        for (let r = 0; r < 8; r++) {
-          const ra = (r * Math.PI) / 4;
-          const inner = baseSize * 0.34;
-          const outer = baseSize * ((r % 2 === 0 ? 0.58 : 0.48) + pulse * 0.06);
-          ctx.lineWidth = r % 2 === 0 ? 2.6 : 1.5;
-          ctx.beginPath();
-          ctx.moveTo(Math.cos(ra) * inner, Math.sin(ra) * inner);
-          ctx.lineTo(Math.cos(ra) * outer, Math.sin(ra) * outer);
-          ctx.stroke();
-        }
-        ctx.restore();
-
-        // 腳下向上湧出的神聖金光柱
-        ctx.save();
-        ctx.globalCompositeOperation = "lighter";
-        const pg = ctx.createLinearGradient(0, 6, 0, -baseSize * 1.05);
-        pg.addColorStop(0, `rgba(255, 224, 96, ${0.34 + pulse * 0.16})`);
-        pg.addColorStop(0.55, `rgba(255, 240, 166, ${0.14 + pulse * 0.08})`);
-        pg.addColorStop(1, "rgba(255, 240, 166, 0)");
-        ctx.fillStyle = pg;
-        ctx.beginPath();
-        ctx.ellipse(0, -baseSize * 0.44, 34 + pulse * 4, baseSize * 0.54, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
+        drawGlow(ctx, 0, -6, haloR * 1.18, "#ffd859", 0.24 + pulse * 0.10);
       }
 
       ctx.save();
@@ -1742,39 +1709,41 @@ window.TD_ART = (function () {
       ctx.restore();
     }
 
-    // 頭頂銘牌（v7.8 滿級武將只顯示乾淨文字、不掛小圖示！）
-    const badgeY = -baseSize + 12 + jumpY;
+    // 頭頂銘牌（v8.0 親衛小兵不掛頭頂黑框，徹底杜絕遮擋主將；滿級武將只留乾淨文字）
+    const badgeY = -baseSize + 10 + jumpY;
     const isMaxLv = !isSoldier && (isMaxHero || t.level >= 5);
-    const bw = isSoldier ? 48 : (isMaxLv ? 58 : 54);
-    if (isMaxLv) {
-      const mg = ctx.createLinearGradient(-bw / 2, badgeY - 10, bw / 2, badgeY + 8);
-      mg.addColorStop(0, "#b86b08"); mg.addColorStop(0.5, "#ffe066"); mg.addColorStop(1, "#b86b08");
-      ctx.fillStyle = mg;
-    } else {
-      ctx.fillStyle = isSoldier ? "rgba(26, 36, 30, 0.86)" : "rgba(44, 16, 22, 0.90)";
-    }
-    roundRect(ctx, -bw / 2, badgeY - 10, bw, 18, 9); ctx.fill();
-    ctx.strokeStyle = isMaxLv ? "#ffffff" : (isSoldier
-      ? ((t.tier || 1) >= 3 ? "#ffe066" : ((t.tier || 1) === 2 ? "#7ce8ff" : "#b5965a"))
-      : "#ffd859");
-    ctx.lineWidth = isMaxLv ? 2.2 : (isSoldier ? 1.4 : 2.0); ctx.stroke();
-    ctx.fillStyle = isMaxLv ? "#3a1600" : (isSoldier ? "#fff6dc" : "#ffe680");
-    ctx.font = "900 10.5px sans-serif";
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    if (isSoldier) {
-      ctx.fillText(t.isEscort ? `衛${t.tier || 1}階` : `Lv.${t.tier || 1}`, 0, badgeY - 0.5);
-    } else if (isMaxHero) {
-      ctx.fillText("武聖滿", 0, badgeY - 0.5);
-    } else if (t.level >= 5) {
-      ctx.fillText(`${["","什","校","偏","鎮","聖"][t.meritRank || 1]}·滿級`, 0, badgeY - 0.5);
-    } else {
-      ctx.fillText(`${["","什","校","偏","鎮","聖"][t.meritRank || 1]}·Lv.${t.level}`, 0, badgeY - 0.5);
-    }
+    if (!t.isEscort) {
+      const bw = isSoldier ? 44 : (isMaxLv ? 58 : 54);
+      if (isMaxLv) {
+        const mg = ctx.createLinearGradient(-bw / 2, badgeY - 10, bw / 2, badgeY + 8);
+        mg.addColorStop(0, "#b86b08"); mg.addColorStop(0.5, "#ffe066"); mg.addColorStop(1, "#b86b08");
+        ctx.fillStyle = mg;
+      } else {
+        ctx.fillStyle = isSoldier ? "rgba(24, 34, 28, 0.86)" : "rgba(38, 16, 20, 0.92)";
+      }
+      roundRect(ctx, -bw / 2, badgeY - 10, bw, 18, 9); ctx.fill();
+      ctx.strokeStyle = isMaxLv ? "#fff5cc" : (isSoldier
+        ? ((t.tier || 1) >= 3 ? "#ffe066" : ((t.tier || 1) === 2 ? "#7ce8ff" : "#b5965a"))
+        : "#ffd859");
+      ctx.lineWidth = isMaxLv ? 2.0 : (isSoldier ? 1.4 : 1.8); ctx.stroke();
+      ctx.fillStyle = isMaxLv ? "#3a1600" : (isSoldier ? "#fff6dc" : "#ffe680");
+      ctx.font = "900 10.5px sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      if (isSoldier) {
+        ctx.fillText(`Lv.${t.tier || 1}`, 0, badgeY - 0.5);
+      } else if (isMaxHero) {
+        ctx.fillText("武聖滿", 0, badgeY - 0.5);
+      } else if (t.level >= 5) {
+        ctx.fillText(`${["","什","校","偏","鎮","聖"][t.meritRank || 1]}·滿級`, 0, badgeY - 0.5);
+      } else {
+        ctx.fillText(`${["","什","校","偏","鎮","聖"][t.meritRank || 1]}·Lv.${t.level}`, 0, badgeY - 0.5);
+      }
 
-    if (!isMaxLv && t.canSeeStealth) { ctx.font = "12px sans-serif"; ctx.fillText("👁️", bw / 2 + 10, badgeY); }
-    if (!isMaxLv && t.buffs && t.buffs.length > 0) {
-      ctx.fillStyle = "#ffd954"; ctx.font = "900 10px sans-serif";
-      ctx.fillText(`▲${t.buffs.length}`, -bw / 2 - 11, badgeY);
+      if (!isMaxLv && t.canSeeStealth) { ctx.font = "11px sans-serif"; ctx.fillText("👁️", bw / 2 + 9, badgeY); }
+      if (!isMaxLv && t.buffs && t.buffs.length > 0) {
+        ctx.fillStyle = "#ffd954"; ctx.font = "900 9.5px sans-serif";
+        ctx.fillText(`▲${t.buffs.length}`, -bw / 2 - 11, badgeY);
+      }
     }
 
     // 🔥 v7.8 無雙喊招：直接在施放武將頭頂浮出「招式圖＋毛筆招式名」，完全不擋戰場畫面！
@@ -1900,7 +1869,7 @@ window.TD_ART = (function () {
       if (spriteCache[emKey] && spriteCache[emKey].ready) eSpKey = emKey;
     }
     const sp = (spriteCache[eSpKey] && spriteCache[eSpKey].ready) ? spriteCache[eSpKey] : spriteCache[def.sprite];
-    const baseSize = (isRival ? 104 : (def.boss ? 138 : 72)) * (def.scale || 1) * (hasTreasure ? 1.16 : 1.0);
+    const baseSize = (isRival ? 116 : (def.boss ? 152 : 84)) * (def.scale || 1) * (hasTreasure ? 1.14 : 1.0);
     const hitSquash = e.hitFlash > 0 ? 0.13 : 0;
 
     // 13 種生物專屬 2.5D 動態姿勢（飛翔、疾奔、扭行、重踏、撞盾搏鬥！）
