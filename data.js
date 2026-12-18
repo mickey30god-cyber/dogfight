@@ -90,6 +90,7 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v7.5.2", items: ["完整補回 v7.5 誤刪之 hasTrophy / applyBurn / triggerFireDetonate / applyCurse 四支核心函式"] },
     { ver: "v7.5.1", items: [
       "修正其他玩家 localWipeTs=0 無法觸發全體重置的問題（並防止新訪客誤重整）",
       "補上開機與切回前景（30s 冷卻）自動檢查雲端 wipeTs",

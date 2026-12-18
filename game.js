@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v7.5.1";
+  const APP_VERSION = window.TD_APP_VERSION || "v7.5.2";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -2087,6 +2087,79 @@
       if (sc > bestScore) { bestScore = sc; bestPt = { x: e.x, y: e.y }; }
     }
     return bestPt;
+  }
+
+  function hasTrophy(tid) { return Array.isArray(state.trophies) && state.trophies.includes(tid); }
+
+  function applyBurn(e, dps, dur, source, spreadRad) {
+    if (!e || e.dead || e.spawnInvuln > 0) return;
+    let mult = 1.0;
+    if (state.wuThreeViceroys) mult += 0.50;
+    if (hasRelic("r_thunder")) mult += 0.60;
+    if (hasTrophy("tr_zhouyu")) mult += 0.20;
+    if (source && source.burnBoost) mult += source.burnBoost;
+    if (!(e.burnTimer > 0)) state.burnsAppliedB++;
+    e.burnTimer = Math.max(e.burnTimer || 0, dur || 4.5);
+    e.burnDps = Math.max(e.burnDps || 0, dps * mult);
+    e.burnSource = source || e.burnSource;
+    if (source && source.heroId === "zhouyu" && hasSkill(source, 3, "B")) {
+      e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 4.5); e.armorBreakVal = Math.max(e.armorBreakVal, 0.35);
+      e.magBrokenTimer = Math.max(e.magBrokenTimer, 4.5); e.magBreakVal = Math.max(e.magBreakVal, 0.35);
+      e.vulnTimer = Math.max(e.vulnTimer, 4.5); e.vulnMult = Math.max(e.vulnMult, 1.25);
+    }
+    if (spreadRad && spreadRad > 0) {
+      const effRad = spreadRad * (state.wuThreeViceroys ? 1.40 : 1.0);
+      for (const oe of state.enemies) {
+        if (!oe.dead && oe.id !== e.id && Math.hypot(oe.x - e.x, oe.y - e.y) <= effRad) {
+          oe.burnTimer = Math.max(oe.burnTimer || 0, (dur || 4.5) * 0.85);
+          oe.burnDps = Math.max(oe.burnDps || 0, dps * mult * 0.85);
+          oe.burnSource = source || oe.burnSource;
+        }
+      }
+    }
+  }
+
+  function triggerFireDetonate(e, owner, mul, keepBurn) {
+    if (!e || e.dead || !(e.burnTimer > 0)) return;
+    const stay = keepBurn || state.wuThreeViceroys || (owner && owner.heroId === "luxun" && hasSkill(owner, 9, "A"));
+    if (!stay) e.burnTimer = 0;
+    const rad = (owner && owner.heroId === "luxun" && hasSkill(owner, 3, "A")) ? 140 : 98;
+    const dmgMul = (mul || 1.65) * (owner && owner.heroId === "luxun" && hasSkill(owner, 3, "A") ? 1.65 : 1.0) * (hasRelic("r_thunder") ? 1.60 : 1.0);
+    const burst = Math.max(owner ? owner.effDmg : 45, e.burnDps || 30) * dmgMul;
+    state.skillFx.push({ kind: "fireNova", x: e.x, y: e.y - 20, radius: rad, life: 0.34, maxLife: 0.34 });
+    addFloatText(e.x, e.y - 76, "🔥火燒連營!", "#ff8c42", 15, true);
+    playSfx("combo");
+    for (const oe of state.enemies) {
+      if (!oe.dead && Math.hypot(oe.x - e.x, oe.y - e.y) <= rad) {
+        if (owner && owner.heroId === "luxun" && hasSkill(owner, 6, "A")) {
+          applyStun(oe, 0.70);
+          applyBurn(oe, owner.effDmg * 0.55, 4.0, owner, 0);
+        }
+        damageEnemy(oe, burst, "true", owner, false, { silent: oe.id !== e.id, noCombo: true });
+      }
+    }
+    if (owner && owner.heroId === "luxun") {
+      if (hasSkill(owner, 6, "B")) owner.luxunStacks = Math.min(5, (owner.luxunStacks || 0) + 1);
+      if (hasSkill(owner, 9, "B")) {
+        for (const ally of state.towers) if (!ally.isSoldier) ally.rage = Math.min(100, (ally.rage || 0) + 2);
+      }
+    }
+  }
+
+  function applyCurse(e, dps, dur, source) {
+    if (!e || e.dead || e.spawnInvuln > 0) return;
+    let mult = 1.0;
+    if (hasRelic("r_thunder")) mult += 0.60;
+    if (source && source.twinStratBonus && e.slowTimer > 0) mult += 0.60;
+    if (source && hasSkill(source, 6, "A") && (e.slowTimer > 0 || e.armorBrokenTimer > 0)) mult += 0.85;
+    e.curseTimer = Math.max(e.curseTimer || 0, dur || 5.0);
+    e.curseDps = Math.max(e.curseDps || 0, dps * mult);
+    e.curseSource = source || e.curseSource;
+    if (source && hasSkill(source, 3, "B")) {
+      e.antiHealTimer = Math.max(e.antiHealTimer, 5.0); e.antiHealPct = 1.0;
+      e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 5.0); e.armorBreakVal = Math.max(e.armorBreakVal, 0.35);
+      e.magBrokenTimer = Math.max(e.magBrokenTimer, 5.0); e.magBreakVal = Math.max(e.magBreakVal, 0.35);
+    }
   }
 
   function castUltimate(t, manualPt) {
