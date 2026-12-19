@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.3.2 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
+   犬關羽：墨影塔防 v9.3.3 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -94,6 +94,10 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v9.3.3", items: [
+      "🎨 第一批 8 把本命專武全新水墨高清圖實裝：劉備「雌雄雙股劍」、曹操「倚天鎮嶽劍」、孫權「古錠碧水劍」、許褚「虎癡碎山錘」、孫尚香「日月乾坤火輪」、陸遜「燕尾連營雙劍」、司馬懿「冢虎玄陰扇」、典韋「古之惡來雙戟」",
+      "📦 全數輕量壓縮至 256×256 去背透明 PNG（單張僅 13～22 KB，8 張合計僅 132 KB），程式碼與圖資一次包好免手動改語法！"
+    ]},
     { ver: "v9.3.2", items: [
       "🔧 徹底修復 v9.3.1 導致整頁按鈕失靈的致命語法錯誤（game.js 宿敵掉寶段重複 else 導致整支腳本未解析）",
       "🔧 修正 data.js 討伐目標表位置（22 把專武討伐池正式生效）",
@@ -333,6 +337,14 @@ window.TD_DATA = (function () {
     wpn_jadeseal: "assets/items/wpn_jadeseal",
     wpn_silverspear: "assets/items/wpn_silverspear",
     wpn_cleaver: "assets/items/wpn_cleaver",
+    wpn_liubeiswords: "assets/items/wpn_liubeiswords",
+    wpn_caocaosword: "assets/items/wpn_caocaosword",
+    wpn_sunquansword: "assets/items/wpn_sunquansword",
+    wpn_xuchuhammer: "assets/items/wpn_xuchuhammer",
+    wpn_ssxwheels: "assets/items/wpn_ssxwheels",
+    wpn_luxunswords: "assets/items/wpn_luxunswords",
+    wpn_simayifan: "assets/items/wpn_simayifan",
+    wpn_dianweihalberds: "assets/items/wpn_dianweihalberds",
     mount_chitu: "assets/items/mount_chitu",
     mount_jueying: "assets/items/mount_jueying",
     mount_dilu: "assets/items/mount_dilu",
@@ -443,7 +455,7 @@ window.TD_DATA = (function () {
 
     // -------------------- 🟢 蜀漢 7 位武將本命專武（一人一把，絕不共用！） --------------------
     eq_w_liubei: {
-      id: "eq_w_liubei", reqClass: "monarch", reqStat: { key: "ldr", val: 84 }, sigHero: ["liubei"], img: "wpn_jadeseal", slot: "weapon", rarity: "legend", icon: "👑",
+      id: "eq_w_liubei", reqClass: "monarch", reqStat: { key: "ldr", val: 84 }, sigHero: ["liubei"], img: "wpn_liubeiswords", slot: "weapon", rarity: "legend", icon: "👑",
       name: "雌雄雙股劍", stats: { healPct: 0.28, hpPct: 0.14, ragePct: 0.16 },
       fx: "monarch_double", fxName: "仁德雙劍",
       desc: "劉備本命：多奶1將且全軍光環集怒加速・急救翻倍"
@@ -487,19 +499,19 @@ window.TD_DATA = (function () {
 
     // -------------------- 🔵 曹魏 7 位武將本命專武（一人一把！） --------------------
     eq_w_caocao: {
-      id: "eq_w_caocao", reqClass: "monarch", reqStat: { key: "ldr", val: 84 }, sigHero: ["caocao"], img: "wpn_jadeseal", slot: "weapon", rarity: "legend", icon: "🗡️",
+      id: "eq_w_caocao", reqClass: "monarch", reqStat: { key: "ldr", val: 84 }, sigHero: ["caocao"], img: "wpn_caocaosword", slot: "weapon", rarity: "legend", icon: "🗡️",
       name: "倚天鎮嶽劍", stats: { healPct: 0.26, hpPct: 0.14, dmgRed: 0.06 },
       fx: "monarch_double", fxName: "魏武霸劍",
       desc: "曹操本命：多護1將厚盾並強化全軍暴擊光環・急救翻倍"
     },
     eq_w_dianwei: {
-      id: "eq_w_dianwei", reqClass: "melee", reqStat: { key: "str", val: 86 }, sigHero: ["dianwei"], img: "wpn_halberd", slot: "weapon", rarity: "legend", icon: "🪓",
+      id: "eq_w_dianwei", reqClass: "melee", reqStat: { key: "str", val: 86 }, sigHero: ["dianwei"], img: "wpn_dianweihalberds", slot: "weapon", rarity: "legend", icon: "🪓",
       name: "古之惡來雙戟", stats: { dmgPct: 0.14, hpPct: 0.12, ratePct: 0.06 },
       fx: "bleed_frenzy", fxName: "惡來血舞",
       desc: "典韋本命：命中附流血真傷・暴擊觸發極速雙戟狂怒"
     },
     eq_w_xuchu: {
-      id: "eq_w_xuchu", reqClass: "melee", reqStat: { key: "str", val: 86 }, sigHero: ["xuchu"], img: "wpn_cleaver", slot: "weapon", rarity: "legend", icon: "🔨",
+      id: "eq_w_xuchu", reqClass: "melee", reqStat: { key: "str", val: 86 }, sigHero: ["xuchu"], img: "wpn_xuchuhammer", slot: "weapon", rarity: "legend", icon: "🔨",
       name: "虎癡碎山錘", stats: { dmgPct: 0.15, hpPct: 0.14 },
       fx: "lava_zone", fxName: "震嶽焦土",
       desc: "許褚本命：重錘震出3.5s灼熱焦土真傷區＋100%封療"
@@ -517,7 +529,7 @@ window.TD_DATA = (function () {
       desc: "張遼本命：碎盾傷+110%・破盾回怒25%連斬不斷"
     },
     eq_w_simayi: {
-      id: "eq_w_simayi", reqClass: "mage", reqStat: { key: "int", val: 84 }, sigHero: ["simayi"], img: "wpn_frostslips", slot: "weapon", rarity: "legend", icon: "🌑",
+      id: "eq_w_simayi", reqClass: "mage", reqStat: { key: "int", val: 84 }, sigHero: ["simayi"], img: "wpn_simayifan", slot: "weapon", rarity: "legend", icon: "🌑",
       name: "冢虎玄陰扇", stats: { dmgPct: 0.13, rangePct: 0.10 },
       fx: "shadow_curse", fxName: "狼顧玄陰",
       desc: "司馬懿本命：命中掛暗影詛咒持續真傷・敵亡傳染2名"
@@ -531,7 +543,7 @@ window.TD_DATA = (function () {
 
     // -------------------- 🔴 東吳 7 位武將本命專武（一人一把！） --------------------
     eq_w_sunquan: {
-      id: "eq_w_sunquan", reqClass: "monarch", reqStat: { key: "ldr", val: 84 }, sigHero: ["sunquan"], img: "wpn_jadeseal", slot: "weapon", rarity: "legend", icon: "⚔️",
+      id: "eq_w_sunquan", reqClass: "monarch", reqStat: { key: "ldr", val: 84 }, sigHero: ["sunquan"], img: "wpn_sunquansword", slot: "weapon", rarity: "legend", icon: "⚔️",
       name: "古錠碧水劍", stats: { healPct: 0.26, hpPct: 0.14, ratePct: 0.08 },
       fx: "monarch_double", fxName: "江東碧劍",
       desc: "孫權本命：多護1將並大幅加速急救復活・光環增益更強"
@@ -543,7 +555,7 @@ window.TD_DATA = (function () {
       desc: "周瑜本命：命中點燃並傳火・燃燒敵死後原地烈焰爆炸"
     },
     eq_w_luxun: {
-      id: "eq_w_luxun", reqClass: "mage", reqStat: { key: "int", val: 82 }, sigHero: ["luxun"], img: "wpn_zhouyufan", slot: "weapon", rarity: "legend", icon: "💥",
+      id: "eq_w_luxun", reqClass: "mage", reqStat: { key: "int", val: 82 }, sigHero: ["luxun"], img: "wpn_luxunswords", slot: "weapon", rarity: "legend", icon: "💥",
       name: "燕尾連營雙劍", stats: { dmgPct: 0.14, ratePct: 0.08 },
       fx: "fire_detonate", fxName: "火燒連營",
       desc: "陸遜本命：攻擊著火敵人直接觸發範圍真傷連環大爆！"
@@ -567,7 +579,7 @@ window.TD_DATA = (function () {
       desc: "太史慈本命：無視28%物防・對空中與頭目必暴連射"
     },
     eq_w_ssx: {
-      id: "eq_w_ssx", reqClass: "ranged", reqStat: { key: "str", val: 76 }, sigHero: ["sunshangxiang"], img: "wpn_zhouyufan", slot: "weapon", rarity: "legend", icon: "🔥",
+      id: "eq_w_ssx", reqClass: "ranged", reqStat: { key: "str", val: 76 }, sigHero: ["sunshangxiang"], img: "wpn_ssxwheels", slot: "weapon", rarity: "legend", icon: "🔥",
       name: "日月乾坤火輪", stats: { dmgPct: 0.13, ratePct: 0.09, crit: 0.05 },
       fx: "fire_spread", fxName: "梟姬火輪",
       desc: "孫尚香本命：火輪彈射附帶傳火・敵亡原地引爆烈焰"
@@ -827,7 +839,7 @@ window.TD_DATA = (function () {
     };
   }
 
-  function getEquipImgUrl(eqOrId) { const e = typeof eqOrId === "string" ? EQUIPMENTS[eqOrId] : eqOrId; return (e && e.img && SPRITE_PATHS[e.img]) ? (SPRITE_PATHS[e.img] + ".png?img=700") : ""; }
+  function getEquipImgUrl(eqOrId) { const e = typeof eqOrId === "string" ? EQUIPMENTS[eqOrId] : eqOrId; return (e && e.img && SPRITE_PATHS[e.img]) ? (SPRITE_PATHS[e.img] + ".png?img=933") : ""; }
 
   // 三大三國犬兵營（模式 B 專用）
   const SOLDIERS = {
