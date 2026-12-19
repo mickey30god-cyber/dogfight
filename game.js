@@ -13,11 +13,11 @@
   const DATA = window.TD_DATA;
   const ART = window.TD_ART;
   const {
-    MAP_W, MAP_H, ECON, EXP_TABLE, MERIT_RANKS, STAGE_UNLOCK_EQUIPS, GLOSSARY_TERMS, CHANGELOG, getMeritRank, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES,
+    MAP_W, MAP_H, ECON, EXP_TABLE, MERIT_RANKS, STAGE_UNLOCK_EQUIPS, GLOSSARY_TERMS, CHANGELOG, getMeritRank, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, AFFIX_TIERS, EQUIP_AFFIX_POOL, rollEquipAffixes, calcAffixScore, formatAffixSingle, SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES,
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v9.3";
+  const APP_VERSION = window.TD_APP_VERSION || "v9.3.1";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -2312,8 +2312,7 @@
     state.gold = (state.gameMode === "B" ? 180 : (st.startGold || ECON.startGold)) + (_tbStart.startGoldAdd || 0);
     state.hp = ECON.startHp; state.maxHp = ECON.startHp;
     state.campHp = ECON.campMaxHp; state.campMaxHp = ECON.campMaxHp; state.campHitFlash = 0;
-    state.arenaTime = Number(obj.arenaTime) || 0; state.arenaStep = Number(obj.arenaStep) || 0; state.arenaReinforceCd = 1.5;
-    state.soldiersLostB = Number(obj.soldiersLostB) || 0; state.goldEarnedB = Number(obj.goldEarnedB) || 0; state.burnsAppliedB = Number(obj.burnsAppliedB) || 0;
+    state.arenaTime = 0; state.arenaStep = 0; state.arenaReinforceCd = 0;
     state.arenaBossSpawned = false; state.arenaBossKilled = false; state.arenaMightTick = 0; state.comboCount = 0; state.comboTimer = 0; state.comboPop = 0;
     state.soldiersLostB = 0; state.soldiersRecruitedB = 0; state.burnsAppliedB = 0; state.goldEarnedB = 0; state.deadHeroesB = [];
     state.monarchCmdTimer = 9.0; state.monarchModAtk = 0; state.monarchModSpd = 0; state.monarchModCrit = 0; state.monarchModTimer = 0;
@@ -2547,6 +2546,10 @@
     state.formationId = (obj.formationId && FORMATIONS[obj.formationId]) ? obj.formationId : "f_arrow";
     state.formationLv = Math.max(1, Math.min(5, Number(obj.formationLv) || 1));
     state.arenaTime = Number(obj.arenaTime) || 0;
+    state.arenaStep = Number(obj.arenaStep) || 0;
+    state.arenaReinforceCd = 1.5;
+    state.arenaBossSpawned = false; state.arenaBossKilled = false;
+    state.deadHeroesB = []; state.runLootLog = []; state.dupCompareQueue = [];
     state.soldiersLostB = Number(obj.soldiersLostB) || 0;
     state.burnsAppliedB = Number(obj.burnsAppliedB) || 0;
     state.goldEarnedB = Number(obj.goldEarnedB) || 0;

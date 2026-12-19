@@ -108,6 +108,10 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v9.3.1", items: [
+      "🔧 緊急修復卡在主畫面進不了關卡的兩個致命錯誤：補齊 data.js/game.js 副詞條函式匯出與導入，並修正 startStage 開局初始化誤用存檔物件(obj)導致閃斷的問題",
+      "🔧 同步補齊模式 B 續關時還原階段進度(arenaStep)與清場狀態，確保「繼續上一局 / 重新開始」雙模式皆順暢切換"
+    ]},
     { ver: "v9.3", items: [
       "🗡️ 22 位武將「一人一把本命專武」全數補齊（雌雄雙股劍、龍膽亮銀槍、虎頭湛金槍、倚天鎮嶽劍、惡來雙戟、虎癡碎山錘、剛烈麒麟刀、黃龍鉤鐮刀、冢虎玄陰扇、古錠碧水劍、燕尾雙劍、白衣陌刀、錦帆鋸刀、神亭雙戟弓、日月火輪等）＋ 5 件四職業過渡武器，開局絕不空手！",
       "🎲 路線 B 打寶大翻修：每件神兵隨機附帶 1~2 條四階副詞條（白/藍/紫/金）並開放「🔄 洗鍊詞條（舊vs新二選一）」；取消過重懲罰，改為三圍達標享「✨ 名將共鳴（副詞條+25%）」；滿★5重複自動拆解為殘片+玄鐵！",
@@ -2213,7 +2217,7 @@ window.TD_DATA = (function () {
   }
 
   return {
-    MAP_W, MAP_H, ECON, EXP_TABLE, MERIT_RANKS, STAGE_UNLOCK_EQUIPS, GLOSSARY_TERMS, CHANGELOG, getMeritRank, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl,
+    MAP_W, MAP_H, ECON, EXP_TABLE, MERIT_RANKS, STAGE_UNLOCK_EQUIPS, GLOSSARY_TERMS, CHANGELOG, getMeritRank, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, AFFIX_TIERS, EQUIP_AFFIX_POOL, rollEquipAffixes, calcAffixScore, formatAffixSingle, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl,
     SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES, MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS,
     makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes,
     getStage: (id) => STAGES.find(s => s.id === id) || STAGES[0]
