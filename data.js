@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v8.3 — 犬國無雙：三選一去廢卡＆防誤關保護 × 全介面護眼大字大鈕 × 折疊屏展開單一柔暗背景
+   犬關羽：墨影塔防 v8.4 — 犬國無雙：無雙實錄音效包 × 關卡機關＆魔王紅圈大招 × 軍政科技＆一鍵神裝 × 羈絆合體無雙
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -91,6 +91,12 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v8.4", items: [
+      "🔊 內建 8 顆無雙實錄級物理建模短音效（assets/audio/sfx_*.wav：鋼刃劈砍、金屬暴擊、大太鼓銅鑼無雙、戰鼓號角、落石、古銅錢、古箏獎賞、警報），並加入柔和微震感回饋",
+      "🌋 第 2～5 關專屬戰場機關（秋楓迷霧風陣、寒松凍潮、赤壁定時火船爆破）＋ 三大魔王「地上紅圈預警大招」（模式 A 移防完美閃避獎 +15% 怒｜模式 B 立鐵壁盾牆 80% 減傷反震！）",
+      "🏛️ 練武堂新增「🏛️ 軍政科技樹」（6 大永久科技消耗過剩鮮肉至 Lv.10）＋ 神兵庫「⚡ 一鍵最佳配裝」",
+      "⚡ 新增招牌「羈絆合體無雙」（桃園三英・龍虎破天／魏武虎豹奔雷／赤壁火鳳連營／鬼神聯手），2 位以上名將同滿怒時左下角直接亮起合體無雙大鈕！"
+    ]},
     { ver: "v8.3", items: [
       "清理關卡三選一無用／過時選項：移除補血、赤壁火油、擂鼓與舊經驗卡，全面換成戰功策勳、疾風號令、穿甲神鍛、絕殺收割流、神臂壓制流等高實用強化",
       "三選一防誤關雙重保護：點旁邊灰幕或按返回不再吃掉獎勵；點右上「👀看戰場」會暫存獎勵並在左下角亮起「🎁待選獎勵」按鈕，隨時可重開原 3 張卡",
@@ -1443,6 +1449,48 @@ window.TD_DATA = (function () {
 
   const HERO_UPGRADE_CHOICES = HERO_LV3_SPECIALS.aoe;
 
+
+  // 🏛️ v8.4 三國軍政科技樹（永久消耗過剩鮮肉！Lv.0 → Lv.10）
+  const MILITARY_TECHS = [
+    { id: "tech_atk",   icon: "⚔️", name: "精鋼鍛造", stat: "全軍基礎攻擊 +4% / 級",       maxLv: 10, baseCost: 140, stepCost: 130, perLv: 0.04 },
+    { id: "tech_hp",    icon: "🛡️", name: "玄鐵軍鎧", stat: "全軍血量 +5%・減傷 +1% / 級", maxLv: 10, baseCost: 130, stepCost: 120, perLv: 0.05 },
+    { id: "tech_gold",  icon: "💰", name: "屯田軍餉", stat: "每局開局銅錢 +15 / 級",       maxLv: 10, baseCost: 160, stepCost: 150, perLv: 15 },
+    { id: "tech_rage",  icon: "🔥", name: "戰魂聚靈", stat: "全軍無雙集怒速度 +5% / 級",   maxLv: 10, baseCost: 150, stepCost: 140, perLv: 0.05 },
+    { id: "tech_crit",  icon: "💥", name: "破陣會心", stat: "暴率 +1.5%・暴傷 +5% / 級",   maxLv: 10, baseCost: 150, stepCost: 145, perLv: 0.015 },
+    { id: "tech_meat",  icon: "🍖", name: "豐收征討", stat: "戰功與鮮肉獲取 +6% / 級",     maxLv: 10, baseCost: 140, stepCost: 135, perLv: 0.06 }
+  ];
+
+  // ⚡🔥 v8.4 招牌「羈絆合體無雙」（陣上 2 位以上對應名將同時滿怒時可一鍵施放！）
+  const BOND_COMBO_ULTS = [
+    {
+      id: "combo_lubu", name: "天下無雙・鬼神聯手", icon: "👹", color: "#ff3355",
+      requireAny: ["lubu"], minReady: 2,
+      desc: "呂布率友將同步斬出修羅十字戟浪！1650%真傷＋18%殘血斬殺！"
+    },
+    {
+      id: "combo_shu", name: "桃園三英・龍虎破天", icon: "🐉", color: "#28c980",
+      faction: "shu", minReady: 2,
+      desc: "蜀漢名將齊出青龍白虎合擊！1550%真傷＋雙破甲＋2.5s暈＋全軍回血！"
+    },
+    {
+      id: "combo_wei", name: "魏武霸圖・虎豹奔雷", icon: "⚡", color: "#4aa8ff",
+      faction: "wei", minReady: 2,
+      desc: "曹魏猛將引動冰雷天罰齊轟全場！1500%真傷＋4s深寒凍結＋全軍厚盾！"
+    },
+    {
+      id: "combo_wu", name: "赤壁火鳳・焚天連營", icon: "🔥", color: "#ff6b3d",
+      faction: "wu", minReady: 2,
+      desc: "東吳群英喚巨型赤焰火鳳橫掃！1550%真傷＋全場點燃並立即引爆！"
+    }
+  ];
+
+  // 👹 v8.4 魔王二階段「紅圈預警大招」（模式 A 移防閃避獎+15%怒｜模式 B 開鐵壁盾牆減傷80%反震！）
+  const BOSS_TELEGRAPH_SKILLS = {
+    boss_bear:   { name: "裂地巨錘", icon: "🐻", radius: 132, windup: 2.4, dmgMul: 2.1, stunDur: 1.6, color: "#ff5c38" },
+    boss_tiger:  { name: "白虎撲殺", icon: "🐯", radius: 124, windup: 2.2, dmgMul: 2.3, stunDur: 1.1, color: "#ffaa22" },
+    boss_dragon: { name: "墨焰吐息", icon: "🐉", radius: 152, windup: 2.5, dmgMul: 2.5, stunDur: 1.4, color: "#c84bff", leaveFire: true }
+  };
+
   // 🚩 模式 A 全軍陣法（消耗中後期溢出銅錢升級 Lv.1→Lv.5！）
   const FORMATIONS = {
     f_arrow: { id: "f_arrow", icon: "⚔️", name: "鋒矢陣", desc: "全軍攻擊＋破甲", atkPerLv: 0.09, penPerLv: 0.07 },
@@ -1652,7 +1700,7 @@ window.TD_DATA = (function () {
 
   return {
     MAP_W, MAP_H, ECON, EXP_TABLE, MERIT_RANKS, STAGE_UNLOCK_EQUIPS, GLOSSARY_TERMS, CHANGELOG, getMeritRank, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl,
-    SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES, MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS,
+    SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES, MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS,
     makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes,
     getStage: (id) => STAGES.find(s => s.id === id) || STAGES[0]
   };

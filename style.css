@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v8.3 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v8.4 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -3095,4 +3095,89 @@ body.modeB #bottomActions {
     font-size: 13.5px;
     padding: 8px 16px;
   }
+}
+
+/* ---------- v8.4 軍政科技樹卡片 ＋ 一鍵神裝鈕 ＋ 合體無雙閃耀鈕 ---------- */
+.techGrid {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.techCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #fffdf4, #f4e6c4);
+  border: 1.8px solid #d4a13e;
+}
+.techLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.techIco {
+  width: 44px;
+  height: 44px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #275e49, #183d2e);
+  border: 1.6px solid #f6c95b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  flex-shrink: 0;
+}
+.techMeta b {
+  display: block;
+  font-size: 15px;
+  color: #1d261e;
+}
+.techMeta span {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: #24684d;
+  margin-top: 2px;
+}
+.techUpBtn {
+  min-width: 92px;
+  min-height: 40px;
+  padding: 5px 10px;
+  border-radius: 10px;
+  border: 1.8px solid #ffe066;
+  background: linear-gradient(135deg, #d97a16, #964408);
+  color: #fffdf4;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.techUpBtn:disabled {
+  opacity: 0.45;
+  background: #6c736d;
+  border-color: #9ba39c;
+  cursor: not-allowed;
+}
+.autoEquipBtn {
+  width: 100%;
+  min-height: 40px;
+  margin-bottom: 8px;
+  border-radius: 11px;
+  border: 1.8px solid #ffe066;
+  background: linear-gradient(135deg, #276e52, #184735);
+  color: #fffdf4;
+  font-size: 14px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.miniChip.ultAll.comboReady {
+  background: linear-gradient(135deg, #d63031, #e17055) !important;
+  border: 2px solid #fff299 !important;
+  color: #fffef4 !important;
+  box-shadow: 0 0 16px rgba(255, 196, 60, 0.85) !important;
+  animation: pulseGold 0.95s infinite;
 }

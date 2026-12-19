@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v8.3 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v8.4 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -642,6 +642,113 @@ window.TD_ART = (function () {
     }
   }
 
+
+  // 🌋🔴⚡ v8.4 關卡專屬戰場機關（迷霧／寒潮／赤壁火船）＋ 魔王紅圈預警大招 ＋ 合體無雙大特效
+  function drawStageMechanicsAndTelegraphs(ctx, state, time) {
+    // 1. 關卡專屬環境機關（模式 A）
+    const sm = state.stageMech;
+    if (state.gameMode === "A" && sm && sm.kind) {
+      if (sm.kind === "mist" && sm.activeTimer > 0) {
+        ctx.save();
+        const aM = Math.min(1, sm.activeTimer / 0.8) * 0.28;
+        const mg = ctx.createRadialGradient(400, 620, 40, 400, 620, 320);
+        mg.addColorStop(0, `rgba(215, 175, 130, ${aM})`);
+        mg.addColorStop(0.65, `rgba(170, 125, 95, ${aM * 0.65})`);
+        mg.addColorStop(1, "rgba(120, 80, 60, 0)");
+        ctx.fillStyle = mg;
+        ctx.fillRect(40, 340, 720, 560);
+        ctx.restore();
+      } else if (sm.kind === "frost" && sm.activeTimer > 0) {
+        ctx.save();
+        const aF = Math.min(1, sm.activeTimer / 0.8) * 0.24;
+        ctx.fillStyle = `rgba(130, 215, 255, ${aF})`;
+        ctx.fillRect(0, 150, MAP_W, 950);
+        ctx.restore();
+      } else if (sm.kind === "fireship" && sm.chargeTimer > 0) {
+        const prog = Math.max(0, Math.min(1, 1 - sm.chargeTimer / 2.2));
+        const fx = 400, fy = 690, fr = 155;
+        ctx.save();
+        drawGlow(ctx, fx, fy, fr * (0.7 + prog * 0.45), "#ff5c28", 0.35 + prog * 0.25);
+        ctx.strokeStyle = "#ffe066";
+        ctx.lineWidth = 3.2;
+        ctx.setLineDash([10, 7]);
+        ctx.beginPath(); ctx.arc(fx, fy, fr, 0, Math.PI * 2); ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.fillStyle = `rgba(255, 108, 36, ${0.14 + prog * 0.26})`;
+        ctx.beginPath(); ctx.arc(fx, fy, fr * prog, 0, Math.PI * 2); ctx.fill();
+        ctx.font = "900 15px sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(24, 10, 6, 0.92)";
+        const fTxt = `🔥 赤壁火船引爆 ${sm.chargeTimer.toFixed(1)}s`;
+        ctx.strokeText(fTxt, fx, fy - fr - 14);
+        ctx.fillStyle = "#ffe885";
+        ctx.fillText(fTxt, fx, fy - fr - 14);
+        ctx.restore();
+      }
+    }
+
+    // 2. 🔴 魔王二階段「地上紅圈預警大招」（填滿即引爆：模式 A 移防躲開／模式 B 開盾牆硬扛！）
+    if (Array.isArray(state.bossTelegraphs) && state.bossTelegraphs.length > 0) {
+      for (const tg of state.bossTelegraphs) {
+        const prog = Math.max(0, Math.min(1, 1 - tg.timer / Math.max(0.1, tg.total)));
+        const pulse = 0.5 + 0.5 * Math.sin(time * 18);
+        ctx.save();
+        ctx.translate(tg.x, tg.y);
+
+        // 外警戒紅框
+        ctx.fillStyle = `rgba(215, 28, 38, ${0.14 + prog * 0.16})`;
+        ctx.beginPath(); ctx.ellipse(0, 0, tg.radius, tg.radius * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+
+        // 內擴散倒數填滿圈
+        ctx.fillStyle = `rgba(255, 62, 48, ${0.22 + prog * 0.34})`;
+        ctx.beginPath(); ctx.ellipse(0, 0, tg.radius * prog, tg.radius * 0.72 * prog, 0, 0, Math.PI * 2); ctx.fill();
+
+        ctx.strokeStyle = pulse > 0.5 ? "#ff4d5a" : "#ffe066";
+        ctx.lineWidth = 3.6;
+        ctx.beginPath(); ctx.ellipse(0, 0, tg.radius, tg.radius * 0.72, 0, 0, Math.PI * 2); ctx.stroke();
+
+        // 清晰大字提示（移防 / 立盾）
+        const tip = state.gameMode === "B" ? "🛡️快開盾牆!" : "🏃移防閃避!";
+        const lbl = `${tg.icon}${tg.name} ${tg.timer.toFixed(1)}s · ${tip}`;
+        ctx.font = "900 14px sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.lineWidth = 4; ctx.strokeStyle = "rgba(18, 6, 8, 0.94)";
+        ctx.strokeText(lbl, 0, -tg.radius * 0.72 - 14);
+        ctx.fillStyle = "#fff2b2";
+        ctx.fillText(lbl, 0, -tg.radius * 0.72 - 14);
+        ctx.restore();
+      }
+    }
+
+    // 3. ⚡🔥 羈絆合體無雙全場大特效
+    if (state.comboUltFx && state.comboUltFx.life > 0) {
+      const fx = state.comboUltFx;
+      const aC = Math.max(0, Math.min(1, fx.life / fx.maxLife));
+      const p = 1 - aC;
+      ctx.save();
+      drawGlow(ctx, 400, 620, 320 + p * 220, fx.color || "#ffe066", aC * 0.58);
+      ctx.strokeStyle = fx.color || "#ffe066";
+      ctx.globalAlpha = aC * 0.92;
+      ctx.lineWidth = 10 * aC + 2;
+      ctx.beginPath();
+      ctx.moveTo(90, 260 + p * 80); ctx.lineTo(710, 960 - p * 80);
+      ctx.moveTo(710, 260 + p * 80); ctx.lineTo(90, 960 - p * 80);
+      ctx.stroke();
+
+      ctx.globalAlpha = Math.min(1, aC * 1.4);
+      ctx.font = "900 32px sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.lineWidth = 7; ctx.strokeStyle = "rgba(18, 8, 6, 0.95)";
+      const title = `${fx.icon} ${fx.name}！`;
+      ctx.strokeText(title, 400, 560 - p * 35);
+      const gr = ctx.createLinearGradient(0, 530, 0, 590);
+      gr.addColorStop(0, "#ffffff"); gr.addColorStop(0.5, "#ffe87a"); gr.addColorStop(1, fx.color || "#ff7a32");
+      ctx.fillStyle = gr;
+      ctx.fillText(title, 400, 560 - p * 35);
+      ctx.restore();
+    }
+  }
+
   function render(ctx, state, cam, viewW, viewH) {
     const time = state.time;
     const stage = state.stage;
@@ -674,7 +781,9 @@ window.TD_ART = (function () {
       ctx.fillRect(0, 0, viewW, viewH);
     }
 
-    const sx = 0, sy = 0;
+    const shAmt = Math.min(6.5, (state.screenShake || 0));
+    const sx = shAmt > 0.2 ? (Math.sin(time * 68) * shAmt) : 0;
+    const sy = shAmt > 0.2 ? (Math.cos(time * 54) * shAmt * 0.75) : 0;
 
     try {
     ctx.translate(cam.x + sx, cam.y + sy);
@@ -722,6 +831,7 @@ window.TD_ART = (function () {
     // 4.5 英雄獨門場地法陣（張飛赤墨裂地火・諸葛八卦困龍陣）
     drawGroundZones(ctx, state, time);
     drawDuelArenaAndTactics(ctx, state, time);
+    drawStageMechanicsAndTelegraphs(ctx, state, time);
 
     // 4.8 三國龍架大戰鼓（擂鼓發動時於場邊震動敲響金波！）
     const drumSp = spriteCache["prop_drum"];
