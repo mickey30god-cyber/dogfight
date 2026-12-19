@@ -14,10 +14,10 @@
   const ART = window.TD_ART;
   const {
     MAP_W, MAP_H, ECON, EXP_TABLE, MERIT_RANKS, STAGE_UNLOCK_EQUIPS, GLOSSARY_TERMS, CHANGELOG, getMeritRank, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES,
-    MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
+    MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v9.0";
+  const APP_VERSION = window.TD_APP_VERSION || "v9.1";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -204,6 +204,68 @@
       critMAdd: getLordTechLv("tech_crit") * 0.05,
       meatMeritAdd: getLordTechLv("tech_meat") * 0.06
     };
+  }
+
+
+  // 📊 v9.1 五項軍團戰力總評分（裸裝基準 = 100 分｜透明計算練武堂・神兵・科技・陣營・星數！）
+  function calcArmyPowerScore(factionOverride) {
+    const l = getActiveLord();
+    if (!l) return { total: 100, meta: 0, equip: 0, tech: 0, roster: 0, stars: 0 };
+    ensureLordEquipData(l);
+    const fac = factionOverride || state.faction || "shu";
+    const facHeroes = getPlayableFactionHeroes(fac);
+
+    // 1. 練武堂平均等級分
+    let sumLv = 0;
+    for (const h of facHeroes) sumLv += Math.max(0, getHeroMetaLv(h.id) - 1);
+    const meta = Math.round((sumLv / Math.max(1, facHeroes.length)) * 5);
+
+    // 2. 神兵裝備品質與星等分（計算本國已穿戴裝備）
+    const rPts = { common: 5, rare: 9, epic: 14, legend: 20 };
+    let equip = 0;
+    for (const h of facHeroes) {
+      const eqMap = l.equip && l.equip[h.id];
+      if (!eqMap) continue;
+      for (const slot of ["weapon", "mount", "book"]) {
+        const eid = eqMap[slot];
+        if (!eid) continue;
+        const def = getEquipDef(eid);
+        const bagIt = l.bag.find(b => b.id === eid);
+        if (def && bagIt) equip += (rPts[def.rarity] || 5) + Math.max(0, (bagIt.star || 1) - 1) * 3;
+      }
+    }
+
+    // 3. 軍政科技分
+    let techLvs = 0;
+    for (const tc of (MILITARY_TECHS || [])) techLvs += getLordTechLv(tc.id);
+    const tech = techLvs * 3;
+
+    // 4. 陣營與客卿解鎖分
+    const extraFacs = Math.max(0, (l.clearedFactions ? l.clearedFactions.length : 0));
+    const roster = Math.min(2, extraFacs) * 10 + (isGuestLubuUnlocked() ? 20 : 0);
+
+    // 5. 征戰星數分
+    const starSum = STAGES.reduce((s, st) => s + ((l.stars && l.stars[st.id]) || 0), 0);
+    const stars = starSum * 2;
+
+    return { total: 100 + meta + equip + tech + roster + stars, meta, equip, tech, roster, stars };
+  }
+
+  // ⛰️ 超出該關建議戰力時啟動「40% 軟性動態加壓」（純挑戰維持趣味，模式 A 絕對不給掉寶加成！）
+  function getModeADynamicScale(stageObj) {
+    const st = stageObj || state.stage;
+    if (!st) return { mul: 1.0, curP: 100, recP: 100, overPct: 0 };
+    const p = calcArmyPowerScore();
+    const recP = st.recPower || 100;
+    if (p.total <= recP) return { mul: 1.0, curP: p.total, recP, overPct: 0 };
+    const overRatio = (p.total - recP) / recP;
+    const mul = Math.min(2.60, 1 + overRatio * 0.40);
+    return { mul, curP: p.total, recP, overPct: Math.round((mul - 1) * 100) };
+  }
+
+  function stageHasEnemyTrait(traitId) {
+    if (state.gameMode !== "A" || !state.stage || !Array.isArray(state.stage.enemyTraits)) return false;
+    return state.stage.enemyTraits.includes(traitId);
   }
 
   // ⚡ v8.4 神兵庫「一鍵最佳配裝」：依當前陣營全武將職責自動分發最高評分武器／坐騎／兵書！
@@ -2061,7 +2123,14 @@
     if (ART.ensureStageMap) ART.ensureStageMap(state.stage);
     if (ART.preloadStageCore) ART.preloadStageCore(state.stage, onArtLoaded, null, 0, state.faction);
     if (ART.ensureWaveEnemies) ART.ensureWaveEnemies(state.stage, 0);
-    if (!silent) showToast(`🚩 [${(FACTIONS[state.faction] || FACTIONS.shu).badge}・${state.gameMode === "B" ? "野戰" : "塔防"}] ${st.name}`);
+    if (!silent) {
+      const trNames = (state.gameMode === "A" && Array.isArray(st.enemyTraits) && st.enemyTraits.length)
+        ? "｜敵特質：" + st.enemyTraits.map(tid => (STAGE_ENEMY_TRAITS[tid] ? STAGE_ENEMY_TRAITS[tid].icon + STAGE_ENEMY_TRAITS[tid].name : "")).join(" ")
+        : "";
+      const dynInfo = (state.gameMode === "A") ? getModeADynamicScale(st) : { overPct: 0 };
+      const dynStr = dynInfo.overPct > 0 ? `｜動態+${dynInfo.overPct}%` : "";
+      showToast(`🚩 ${st.name}${dynStr}${trNames}`, "", true);
+    }
   }
 
   function makeSerializableRun() {
@@ -3087,7 +3156,9 @@
   function applyStun(e, dur) {
     if (!e || e.dead || e.stunImmune > 0) return;
     const isBoss = !!(getEnemyDef(e.type) || {}).boss;
-    const effDur = dur * (isBoss ? 0.45 : 1.0);
+    if ((e.ccImmuneTimer || 0) > 0) return;
+    const wardCut = (stageHasEnemyTrait("ward_shield") && !isBoss) ? 0.65 : 1.0;
+    const effDur = dur * (isBoss ? 0.45 : 1.0) * wardCut;
     if (effDur > e.stunTimer) {
       e.stunTimer = effDur;
       e.pendingImmune = isBoss ? 4.0 : 2.2;
@@ -4194,8 +4265,10 @@
     let liubeiBonus = 0;
     for (const t of state.towers) { if (t.isSoldier) continue; if (hasEquipFx(t, "kill_gold")) liubeiBonus += 18; }
     const total = gain + perfect + liubeiBonus;
-    const waveMeat = Math.round((1 + Math.floor(state.waveIdx / 4)) * (hasRelic("r_meat") ? 1.5 : 1.0));
-    addLordMeat(waveMeat);
+    const waveMeat = state.gameMode === "A"
+      ? (((state.waveIdx + 1) % 4 === 0) ? 1 : 0)
+      : Math.round((1 + Math.floor(state.waveIdx / 4)) * (hasRelic("r_meat") ? 1.5 : 1.0));
+    if (waveMeat > 0) addLordMeat(waveMeat);
     const waveMult = state.endlessMode ? 2 : 1;
     state.score += (state.waveIdx + 1) * 180 * waveMult + (perfect > 0 ? state.streak * 140 : 0);
     if (total > 0) state.gold += total;
@@ -4212,7 +4285,7 @@
         repairTxt = ` · 🚩整營+${rep}`;
       }
     }
-    showToast(`${wasEarly ? "⚡提早" : "💰過波"} +💰${total} · +🍖${waveMeat}鮮肉${repairTxt}`);
+    showToast(`${wasEarly ? "⚡提早" : "💰過波"} +💰${total}${waveMeat > 0 ? ` · +🍖${waveMeat}鮮肉` : ""}${repairTxt}`);
     playSfx("coin");
     state.leakedThisWave = false;
   }
@@ -4302,13 +4375,14 @@
     const isRival = !!RIVALS[type];
     const isTrashMob = (type === "rat" || type === "wolf" || type === "snake" || type === "cat" || type === "bat");
     const stepHpMul = 1 + (state.arenaStep || 0) * 0.19;
-    const modeScale = state.gameMode === "B" ? (isTrashMob ? (1.35 * stepHpMul) : (isRival || def.boss ? 2.35 : (1.45 * (1 + (state.arenaStep || 0) * 0.22)))) : (isTrashMob ? (state.waveIdx < 3 ? 0.88 : 1.06) : (isRival || def.boss ? (state.waveIdx < 5 ? 1.00 : 1.24) : (state.waveIdx < 3 ? 0.90 : 1.12)));
-    // v8.8 20波平滑漸進曲線：前 4 波穩健建立核心防線，第 5~20 波逐波升壓考驗兵種分工與專精路線！
-    const baseWavePow = state.waveIdx < 4
-      ? Math.pow(1.10, state.waveIdx)
+    const _dynA = state.gameMode === "A" ? getModeADynamicScale(state.stage).mul : 1.0;
+    const modeScale = state.gameMode === "B" ? (isTrashMob ? (1.35 * stepHpMul) : (isRival || def.boss ? 2.35 : (1.45 * (1 + (state.arenaStep || 0) * 0.22)))) : ((isTrashMob ? (state.waveIdx < 2 ? 0.94 : 1.18) : (isRival || def.boss ? (state.waveIdx < 5 ? 1.15 : 1.42) : (state.waveIdx < 2 ? 0.98 : 1.28))) * _dynA);
+    // v9.1 20波實戰校準曲線：前 3 波照顧起手，第 4 波起確實拉開壓力（全 Lv.1 不升級第 5~6 波就會開始漏怪！）
+    const baseWavePow = state.waveIdx < 3
+      ? Math.pow(1.12, state.waveIdx)
       : (state.waveIdx < 20
-        ? Math.pow(1.10, 3) * Math.pow(1.135, state.waveIdx - 3)
-        : Math.pow(1.10, 3) * Math.pow(1.135, 16) * Math.pow(1.22, state.waveIdx - 19));
+        ? Math.pow(1.12, 2) * Math.pow(1.175, state.waveIdx - 2)
+        : Math.pow(1.12, 2) * Math.pow(1.175, 17) * Math.pow(1.25, state.waveIdx - 19));
     const waveScale = (isRival ? Math.pow(1.18, Math.max(0, state.waveIdx - 2)) : baseWavePow) * (state.stage.hpScale || 1.0) * modeScale;
     const endlessSpdMul = state.waveIdx >= 10 ? Math.min(1.45, 1 + (state.waveIdx - 9) * 0.03) : 1.0;
     const hpMul = opts.hpMul || 1.0;
@@ -5261,6 +5335,13 @@
       }
     }
 
+    // 💨 v9.1 第 2 章起敵軍特質「殘血狂奔」：小怪／菁英低於 40% 血爆發加速 2.5s！
+    if (stageHasEnemyTrait("sprint_low") && !e._sprintedLow && !((getEnemyDef(e.type) || {}).boss) && !e.isRival && e.hp > 0 && e.hp <= e.maxHp * 0.40) {
+      e._sprintedLow = true;
+      e.hasteTimer = Math.max(e.hasteTimer || 0, 2.5);
+      if (Math.random() < 0.35) addFloatText(e.x, e.y - 44, "💨狂奔!", "#ffd166", 11.5, false);
+    }
+
     // 頭目半血狂暴
     if ((getEnemyDef(e.type) || {}).boss && !e.enraged && e.hp > 0 && e.hp <= e.maxHp * 0.5) {
       e.enraged = true; e.speed *= 1.25;
@@ -5762,6 +5843,24 @@
       }
     }
 
+    // 🧬 v9.1 章節敵軍亡語特質：寒霜反噬(第4章+消耗親衛耐力) & 不屈餘焰(第5章+菁英自爆傷親衛)
+    if (state.gameMode === "A") {
+      if (stageHasEnemyTrait("frost_bite")) {
+        for (const u of state.towers) {
+          if (u.isEscort && u.heroId === "soldier_shield" && !(u.respawnTimer > 0) && Math.hypot(u.x - e.x, u.y - e.y) <= 115) {
+            if (typeof u.stamina === "number") u.stamina = Math.max(0, u.stamina - 1.2);
+          }
+        }
+      }
+      if (stageHasEnemyTrait("war_cleanse") && (def.special || (def.armor || 0) >= 0.45)) {
+        addRing(e.x, e.y - 20, 95, "#ff6838", 3.0);
+        for (const u of state.towers) {
+          if (u.isEscort && !(u.respawnTimer > 0) && Math.hypot(u.x - e.x, u.y - e.y) <= 105) {
+            damageFriendlyUnit(u, Math.round(u.maxHp * 0.25), e);
+          }
+        }
+      }
+    }
     // 🌳 v8.9 範圍B線「擊殺爆裂」＋ 法師B線「瘟疫傳染／災厄連環」
     if (killer && !killer.isSoldier && killer.treeFx) {
       const ktf = killer.treeFx;
@@ -5838,11 +5937,16 @@
     addSparks(e.x, e.y - 26, def.boss ? "#ff8844" : "#f6c95b", def.boss ? 22 : 6);
 
     // 🍖 鮮肉掉落（永久存進主公倉庫！）
-    const meatChance = Math.min(1.0, (def.meatRate || 0.08) * (hasRelic("r_meat") ? 1.45 : 1.0));
+    const isA = state.gameMode === "A";
+    const meatChance = isA
+      ? Math.min(0.28, (def.meatRate || 0.08) * (def.boss ? 0.55 : 0.16))
+      : Math.min(1.0, (def.meatRate || 0.08) * (hasRelic("r_meat") ? 1.45 : 1.0));
     if (Math.random() < meatChance) {
-      const mAmt = Math.max(1, Math.round((def.meatVal || 1) * (hasRelic("r_meat") ? 1.5 : 1.0)));
+      const mAmt = isA
+        ? (def.boss ? Math.max(1, Math.round((def.meatVal || 10) * 0.20)) : 1)
+        : Math.max(1, Math.round((def.meatVal || 1) * (hasRelic("r_meat") ? 1.5 : 1.0)));
       addLordMeat(mAmt);
-      addFloatText(e.x, e.y - 54, `+🍖${mAmt}鮮肉`, "#ff9e5e", def.boss ? 17 : 13.5, !!def.boss);
+      addFloatText(e.x, e.y - 54, `+🍖${mAmt}`, "#ff9e5e", def.boss ? 16 : 12.5, !!def.boss);
       if (def.boss) playSfx("meat");
     }
 
@@ -5851,7 +5955,7 @@
       killer.rage = Math.min(100, (killer.rage || 0) + rGain);
     }
     if (e.isRival) {
-      const mRival = Math.round((def.meatVal || 22) * (hasRelic("r_meat") ? 1.5 : 1.0));
+      const mRival = state.gameMode === "A" ? Math.max(2, Math.round((def.meatVal || 22) * 0.16)) : Math.round((def.meatVal || 22) * (hasRelic("r_meat") ? 1.5 : 1.0));
       addLordMeat(mRival);
       if (def.trophy && !state.trophies.includes(def.trophy.id)) {
         state.trophies.push(def.trophy.id);
@@ -5883,8 +5987,9 @@
         }
         persistLordsLocal();
       }
-      if (Math.random() < 0.60) { addLordShards(1); addLordIron(2); }
-      if (Math.random() < 0.025 * (devCfg.dropMul || 1.0)) {
+      if (state.gameMode === "B") { if (Math.random() < 0.65) { addLordShards(1); addLordIron(2); } } else if (Math.random() < 0.10) { addLordIron(1); }
+      const _rDropP = state.gameMode === "A" ? 0.002 : (0.03 * (devCfg.dropMul || 1.0));
+      if (Math.random() < _rDropP) {
         const dropId = rollRandomEquip("boss", def.dropEquip);
         const dropRes = grantEquipItem(dropId);
         if (dropRes) {
@@ -5895,8 +6000,9 @@
         showToast(`🏆 擊退 ${def.name}！已解鎖 B 模式刷寶池`);
       }
     } else if (def.boss) {
-      if (Math.random() < 0.60) { addLordShards(1); addLordIron(1); }
-      if (Math.random() < 0.015 * (devCfg.dropMul || 1.0)) {
+      if (state.gameMode === "B") { if (Math.random() < 0.65) { addLordShards(1); addLordIron(1); } } else if (Math.random() < 0.10) { addLordIron(1); }
+      const _bDropP = state.gameMode === "A" ? 0.001 : (0.02 * (devCfg.dropMul || 1.0));
+      if (Math.random() < _bDropP) {
         const dropId = rollRandomEquip("boss");
         const dropRes = grantEquipItem(dropId);
         if (dropRes) {
@@ -7408,10 +7514,38 @@
       if (e.stunImmune > 0) e.stunImmune = Math.max(0, e.stunImmune - step);
       if (e.hasteTimer > 0) e.hasteTimer = Math.max(0, e.hasteTimer - step);
       if (e.fearedTimer > 0) e.fearedTimer = Math.max(0, e.fearedTimer - step);
+      if ((e.ccImmuneTimer || 0) > 0) e.ccImmuneTimer = Math.max(0, e.ccImmuneTimer - step);
+      // 🧬 v9.1 章節敵軍週期特質：結界再生盾(第3章+) & 不屈淨化(第5章+)
+      if (state.gameMode === "A" && e.spawnInvuln <= 0) {
+        const _edT = getEnemyDef(e.type) || {};
+        const _isHeavyOrElite = !!(_edT.special || (_edT.armor || 0) >= 0.45 || _edT.boss || e.isRival);
+        if (_isHeavyOrElite && stageHasEnemyTrait("ward_shield")) {
+          e._wardCd = (typeof e._wardCd === "number" ? e._wardCd : 6.0) - step;
+          if (e._wardCd <= 0) {
+            e._wardCd = 10.0;
+            const addSh = Math.round(e.maxHp * 0.14);
+            e.shield = Math.min(Math.max(e.maxShield || 0, Math.round(e.maxHp * 0.35)), (e.shield || 0) + addSh);
+            if (e.maxShield < e.shield) e.maxShield = e.shield;
+            addRing(e.x, e.y - 24, 38, "#8ceeff", 2.5);
+          }
+        }
+        if (_isHeavyOrElite && stageHasEnemyTrait("war_cleanse")) {
+          e._cleanseCd = (typeof e._cleanseCd === "number" ? e._cleanseCd : 5.0) - step;
+          if (e._cleanseCd <= 0) {
+            e._cleanseCd = 8.0;
+            e.slowTimer = 0; e.slowFactor = 0; e.vulnTimer = 0; e.vulnMult = 1;
+            e.armorBrokenTimer = 0; e.armorBreakVal = 0; e.magBrokenTimer = 0; e.magBreakVal = 0;
+            e.stunTimer = 0; e.ccImmuneTimer = 1.5;
+            addRing(e.x, e.y - 24, 46, "#ff7a40", 3.0);
+            addFloatText(e.x, e.y - 54, "🔥淨化霸體!", "#ff9e5e", 12, false);
+          }
+        }
+      }
 
       const baguaSlow = 1.0;
       const stormMud = (state.gameMode === "A" && state.weatherId === "storm" && !(getEnemyDef(e.type) || {}).flying) ? 0.82 : 1.0;
-      const spd = e.speed * (1 - e.slowFactor) * stormMud * (state.weiWhipActive ? 0.85 : 1.0) * (e.onSlip ? 1.40 : 1.0) * (e.hasteTimer > 0 ? 1.35 : 1.0);
+      const effSlow = stageHasEnemyTrait("frost_bite") ? (e.slowFactor * 0.75) : e.slowFactor;
+      const spd = e.speed * (1 - effSlow) * stormMud * (state.weiWhipActive ? 0.85 : 1.0) * (e.onSlip ? 1.40 : 1.0) * (e.hasteTimer > 0 ? 1.35 : 1.0);
       const def = (getEnemyDef(e.type) || {});
 
       if (state.gameMode === "B") {
@@ -7848,10 +7982,10 @@
     state.score = finalScore;
     if (win) {
       const bMatM = state.gameMode === "B" ? (getActiveModeBDiff().matMul || 1.0) : 1.0;
-      const mWin = state.gameMode === "B" ? Math.round((20 + state.stage.index * 5) * bMatM) : (12 + state.stage.index * 4);
-      const shWin = state.gameMode === "B" ? Math.max(1, Math.round(2 * bMatM)) : 1;
-      const irWin = state.gameMode === "B" ? Math.max(2, Math.round(4 * bMatM)) : 2;
-      addLordMeat(mWin); addLordShards(shWin); addLordIron(irWin);
+      const mWin = state.gameMode === "B" ? Math.round((26 + state.stage.index * 6) * bMatM) : (4 + state.stage.index * 2);
+      const shWin = state.gameMode === "B" ? Math.max(1, Math.round(2 * bMatM)) : 0;
+      const irWin = state.gameMode === "B" ? Math.max(2, Math.round(4 * bMatM)) : 1;
+      addLordMeat(mWin); if (shWin > 0) addLordShards(shWin); if (irWin > 0) addLordIron(irWin);
       if (activeLordName && lordsMap[activeLordName]) {
         const lObj = lordsMap[activeLordName];
         ensureLordEquipData(lObj);
@@ -7868,7 +8002,7 @@
         persistLordsLocal();
         if (newUnl > 0) showToast(`🔓 已解鎖 ${newUnl} 件神兵進 B 模式刷寶池！`, "cardDrop", true);
       }
-      showToast(`🏆 通關獎勵：+🍖${mWin} · +🧩${shWin}殘片 · +🔩${irWin}玄鐵`, "cardDrop", true);
+      showToast(state.gameMode === "A" ? `🏆 破關成功！+🍖${mWin} · +🔩${irWin}玄鐵（刷寶請進模式 B！）` : `🏆 討伐大豐收：+🍖${mWin} · +🧩${shWin}殘片 · +🔩${irWin}玄鐵`, "cardDrop", true);
     }
     updateHud();
 
@@ -9686,20 +9820,52 @@
 
     const unlockedCnt = STAGES.filter(st => isStageUnlocked(st)).length;
     const totalStars = STAGES.reduce((s, st) => s + ((lord.stars && lord.stars[st.id]) || 0), 0);
+    const pwr = calcArmyPowerScore();
     modalTitle.textContent = `🗺️ 關卡（${unlockedCnt}/${STAGES.length} · ⭐${totalStars}/${STAGES.length * 3}）`;
     modalBody.innerHTML = `
+      <div class="powerScoreCard">
+        <div class="powerTopRow">
+          <span>⚔️ 當前軍團戰力</span>
+          <b>${pwr.total} 分</b>
+        </div>
+        <div class="powerBreak5">
+          <span>練武 +${pwr.meta}</span>
+          <span>神兵 +${pwr.equip}</span>
+          <span>科技 +${pwr.tech}</span>
+          <span>陣營 +${pwr.roster}</span>
+          <span>星數 +${pwr.stars}</span>
+        </div>
+        <div class="powerNote">模式 A 專注推關解鎖（掉寶極低・刷寶請進模式 B）；超過建議戰力將啟動 40% 動態強度加壓維持挑戰感</div>
+      </div>
       ${STAGES.map(st => {
         const unlocked = isStageUnlocked(st);
         const stars = (lord.stars && lord.stars[st.id]) || 0;
         const isCur = st.id === state.stageId;
         const starStr = unlocked ? ("⭐".repeat(stars) + "☆".repeat(3 - stars)) : "🔒";
+        const dyn = getModeADynamicScale(st);
+        const recP = st.recPower || 100;
+        const pCls = pwr.total < recP * 0.9 ? "pHard" : (pwr.total >= recP * 1.25 ? "pDyn" : "pFit");
+        const pTxt = pwr.total < recP * 0.9
+          ? `建議戰力 ${recP}（硬仗）`
+          : (dyn.overPct > 0 ? `建議 ${recP} · 動態強度 +${dyn.overPct}%` : `建議戰力 ${recP}（適中）`);
+        const traitTags = (st.enemyTraits || []).map(tid => {
+          const tr = STAGE_ENEMY_TRAITS && STAGE_ENEMY_TRAITS[tid];
+          return tr ? `<span class="stageTraitTag" title="${tr.desc}">${tr.icon}${tr.name}</span>` : "";
+        }).join("");
         return `
           <div class="stageCard ${isCur && unlocked ? "current" : ""} ${!unlocked ? "locked" : ""}">
             <div class="stageCardTop">
               <div class="stageCardTitle">${st.name}</div>
               <div style="font-size:13px;font-weight:900">${starStr}</div>
             </div>
-            <div class="stageFeat ${st.mechanicType === "snow" ? "ice" : ""}">${st.mechanicLabel}</div>
+            <div class="stagePowerRow ${pCls}">
+              <span>基礎強度 ${st.hpScale.toFixed(2)}x</span>
+              <b>${pTxt}</b>
+            </div>
+            <div class="stageFeat ${st.mechanicType === "snow" ? "ice" : ""}">
+              ${st.mechanicLabel}
+              ${traitTags ? `<div class="stageTraitList">敵軍特質：${traitTags}</div>` : `<div class="stageTraitList">敵軍特質：無（基礎兵種教學）</div>`}
+            </div>
             ${unlocked
               ? `<button class="primaryBtn" style="min-height:38px" data-sid="${st.id}">⚔️ 出征</button>`
               : `<div class="stageLockNote">🔒 先過前一關解鎖</div>`}

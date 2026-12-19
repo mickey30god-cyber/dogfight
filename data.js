@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.0 — 犬國無雙：模式 B 純盾開局漸進兵種 × 延後名將與 7 階段長會戰 × 前期收摺武將列與極簡無吃字排版
+   犬關羽：墨影塔防 v9.1 — 犬國無雙：五項軍團戰力評分 × 五章漸進敵軍特質與陡峭階梯 × A模式純推關極低掉寶 × 戰功瘦身與難度校準
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -19,9 +19,9 @@ window.TD_DATA = (function () {
     maxMetaLv: 30,
     dupHeroCostStep: 0.65,
     baseInterestRate: 0.05,
-    baseInterestCap: 22,
-    streakCapStep: 4,
-    maxInterestCap: 38,
+    baseInterestCap: 14,
+    streakCapStep: 2,
+    maxInterestCap: 24,
     leakInterestRate: 0.03,
     leakInterestCap: 15,
     perfectBonusBase: 10,
@@ -41,7 +41,7 @@ window.TD_DATA = (function () {
     maxModeASlots: 7,
     modeASlotCosts: [0, 0, 0, 90, 135, 185, 240],
     padUnlockCosts: [90, 135, 185, 240],
-    waveStartGold: [0, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 115, 130],
+    waveStartGold: [0, 18, 22, 26, 30, 34, 38, 42, 46, 50, 54, 58, 62, 66, 70, 74, 78, 84, 92, 105],
     fireOilCost: 65,
     fireOilCd: 14,
     orderChargeCd: 14,
@@ -55,11 +55,11 @@ window.TD_DATA = (function () {
   // 12 波總戰功池 ~1,577，數學模擬精校門檻：[0, 60, 165, 310, 490]
   // =========================================================
   const MERIT_RANKS = [
-    { rank: 1, name: "什長",       short: "什", merit: 0,   guards: 0, guardTier: 1, dmgMul: 1.00, critAdd: 0.00, rangeAdd: 0.00, spdAdd: 0.00, penAdd: 0.00, ultMul: 1.00, desc: "單槍匹馬" },
-    { rank: 2, name: "校尉",       short: "校", merit: 60,  guards: 1, guardTier: 1, dmgMul: 1.05, critAdd: 0.08, rangeAdd: 0.06, spdAdd: 0.00, penAdd: 0.00, ultMul: 1.00, desc: "1名1階兵・暴率+8% 射程+6%" },
-    { rank: 3, name: "偏將軍",     short: "偏", merit: 165, guards: 2, guardTier: 1, dmgMul: 1.12, critAdd: 0.10, rangeAdd: 0.08, spdAdd: 0.05, penAdd: 0.10, ultMul: 1.20, desc: "2名1階兵・無雙+20% 破甲+10%" },
-    { rank: 4, name: "鎮國大將軍", short: "鎮", merit: 310, guards: 2, guardTier: 3, dmgMul: 1.22, critAdd: 0.14, rangeAdd: 0.10, spdAdd: 0.12, penAdd: 0.15, ultMul: 1.30, desc: "2名3階鐵甲・攻速+12% 破甲+15%" },
-    { rank: 5, name: "武聖封頂",   short: "聖", merit: 490, guards: 2, guardTier: 5, dmgMul: 1.38, critAdd: 0.18, rangeAdd: 0.14, spdAdd: 0.18, penAdd: 0.22, ultMul: 1.45, desc: "2名5階金甲親衛＋金輪・免驚慌" }
+    { rank: 1, name: "什長",       short: "什", merit: 0,   guards: 0, guardTier: 1, dmgMul: 1.00, critAdd: 0.00, rangeAdd: 0.00, spdAdd: 0.00, penAdd: 0.00, ultMul: 1.00, desc: "單槍匹馬（請花銅錢升級技能樹變強）" },
+    { rank: 2, name: "校尉",       short: "校", merit: 75,  guards: 1, guardTier: 1, dmgMul: 1.02, critAdd: 0.02, rangeAdd: 0.03, spdAdd: 0.00, penAdd: 0.00, ultMul: 1.05, desc: "解鎖 1 名親衛兵・微幅增距" },
+    { rank: 3, name: "偏將軍",     short: "偏", merit: 195, guards: 2, guardTier: 1, dmgMul: 1.05, critAdd: 0.04, rangeAdd: 0.05, spdAdd: 0.02, penAdd: 0.00, ultMul: 1.12, desc: "解鎖 2 名親衛兵・無雙+12%" },
+    { rank: 4, name: "鎮國大將軍", short: "鎮", merit: 360, guards: 2, guardTier: 3, dmgMul: 1.08, critAdd: 0.06, rangeAdd: 0.06, spdAdd: 0.04, penAdd: 0.05, ultMul: 1.20, desc: "親衛晉升 3 階鐵甲・無雙+20%" },
+    { rank: 5, name: "武聖封頂",   short: "聖", merit: 560, guards: 2, guardTier: 5, dmgMul: 1.12, critAdd: 0.08, rangeAdd: 0.08, spdAdd: 0.06, penAdd: 0.08, ultMul: 1.30, desc: "親衛晉升 5 階金甲＋金輪・免驚慌" }
   ];
 
   // 🔓 模式 A 通關後解鎖進「模式 B 刷寶池」的對應裝備
@@ -93,6 +93,13 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v9.1", items: [
+      "📊 新增「五項軍團戰力總評分」（練武堂、神兵配裝、軍政科技、陣營客卿、通關星數），選關介面直接對比「目前戰力 vs 建議戰力」",
+      "⛰️ 第 1～5 章固定難度階梯大幅拉開（1.00x → 1.65x → 2.45x → 3.50x → 4.80x），超出建議戰力時啟動 40% 軟性動態加壓（純挑戰・模式 A 絕無掉寶加成）",
+      "🧬 新增章節遞進「敵軍特殊能力」：第 2 章起逐步疊加 💨殘血狂奔 → 🛡️結界韌性 → ❄️寒霜反噬 → 🔥不屈淨化，越後面章節考驗越立體！",
+      "⚖️ 修正模式 A 全 Lv.1 掛機撐到 11 波問題：戰功軍階改走功能型瘦身、拉陡第 4～20 波成長曲線並收斂利息溢出",
+      "💎 徹底區分雙模式定位：模式 A 掉寶與材料率壓至極低（專注推關與解鎖），模式 B 獨享高掉寶、裝備與養成材料農寶定位！"
+    ]},
     { ver: "v9.0", items: [
       "🛡️ 模式 B 改為「純盾開局肉搏 → 兵種漸進解鎖」：開局配 4 隻重盾先鋒迎戰敵方純肉盾小兵；38 秒解鎖長槍營與槍兵突陣、78 秒解鎖弓兵營與弓兵齊射，三兵種循序加入戰場！",
       "⏳ 雙方武將全面延後登場 ＋ 拉長為 7 階段長會戰（總長約 4.5～5 分鐘）：敵方先鋒名將延至 120s、中軍名將 168s、雙將圍攻 218s、討伐魔王 268s；我方首將蓄魂門檻調至 52 魂、主公自動進場延後至中期，不再一下就打完！",
@@ -1739,6 +1746,15 @@ window.TD_DATA = (function () {
     { id: "kit_fire",   icon: "🔥", name: "赤壁火攻", short: "火攻救場", stat: "鎖定最靠近武聖壇的敵群砸下毀滅火浪真傷＋強灼燒（專救門前漏怪！）" }
   ];
 
+
+  // 🧬 v9.1 章節遞進「敵軍特殊能力」（越後面章節疊加越多特質，逼出武將技能樹與兵種搭配！）
+  const STAGE_ENEMY_TRAITS = {
+    sprint_low:  { id: "sprint_low",  icon: "💨", name: "殘血狂奔", desc: "小怪／菁英低於 40% 血時爆發加速 +35%（持續 2.5s）" },
+    ward_shield: { id: "ward_shield", icon: "🛡️", name: "結界韌性", desc: "菁英與重甲每 10s 再生 14% 護盾，受暈眩／定身時間縮短 35%" },
+    frost_bite:  { id: "frost_bite",  icon: "❄️", name: "寒霜反噬", desc: "敵軍抗緩速 +25%，陣亡時炸出寒氣削弱周圍重盾 1.2s 耐力" },
+    war_cleanse: { id: "war_cleanse", icon: "🔥", name: "不屈淨化", desc: "菁英與重甲每 8s 淨化一次負面並獲 1.5s 霸體，陣亡引爆餘焰" }
+  };
+
   // 🌦️ v8.9 系統隨機天氣事件（每 4 波隨機變天，逼出臨場應變！）
   const WEATHERS = {
     clear: { id: "clear", icon: "🌤️", name: "晴朗無風", short: "晴朗", stat: "天候平穩，無額外戰場加成（第 5 波起系統隨機變天！）" },
@@ -1846,7 +1862,7 @@ window.TD_DATA = (function () {
     {
       id: "bamboo_zig", index: 1, name: "第一關・竹林寬道", shortName: "竹林寬道",
       mapSprite: "map_bamboo_arena", unlocked: true, startGold: 225,
-      layoutType: "s_curve", mechanicLabel: "🌀 庭園寬道三折", mechanicType: "bamboo", hpScale: 1.00,
+      layoutType: "s_curve", mechanicLabel: "🌀 庭園寬道三折", mechanicType: "bamboo", hpScale: 1.00, recPower: 100, enemyTraits: [],
       initPads: [1, 4, 7],
       paths: [[
         { x: 400, y: 222 }, { x: 400, y: 280 }, { x: 136, y: 280 }, { x: 136, y: 535 },
@@ -1869,7 +1885,7 @@ window.TD_DATA = (function () {
     {
       id: "bamboo_coil", index: 2, name: "第二關・盤龍雙匯", shortName: "盤龍雙匯",
       mapSprite: "map_bamboo_arena", unlocked: true, startGold: 230,
-      layoutType: "y_merge", mechanicLabel: "🔱 雙路庭園寬道", initPads: [1, 4, 7], mechanicType: "bamboo", hpScale: 1.24,
+      layoutType: "y_merge", mechanicLabel: "🔱 雙路庭園寬道", initPads: [1, 4, 7], mechanicType: "bamboo", hpScale: 1.65, recPower: 150, enemyTraits: ["sprint_low"],
       paths: [
         [
           { x: 156, y: 222 }, { x: 156, y: 525 }, { x: 400, y: 685 },
@@ -1895,7 +1911,7 @@ window.TD_DATA = (function () {
     {
       id: "maple_fort", index: 3, name: "第三關・秋楓十字", shortName: "秋楓十字",
       mapSprite: "map_maple_fort", unlocked: true, startGold: 240,
-      layoutType: "x_cross", mechanicLabel: "⚔️ X字寬道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 1.50,
+      layoutType: "x_cross", mechanicLabel: "⚔️ X字寬道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 2.45, recPower: 210, enemyTraits: ["sprint_low", "ward_shield"],
       paths: [
         [
           { x: 148, y: 222 }, { x: 148, y: 420 }, { x: 400, y: 665 },
@@ -1921,7 +1937,7 @@ window.TD_DATA = (function () {
     {
       id: "snow_pass", index: 4, name: "第四關・寒松冰匯", shortName: "寒松冰匯",
       mapSprite: "map_snow_pass", unlocked: true, startGold: 250,
-      layoutType: "y_merge", mechanicLabel: "❄️ 冰道雙匯", initPads: [1, 4, 7], mechanicType: "snow", hpScale: 1.76,
+      layoutType: "y_merge", mechanicLabel: "❄️ 冰道雙匯", initPads: [1, 4, 7], mechanicType: "snow", hpScale: 3.50, recPower: 280, enemyTraits: ["sprint_low", "ward_shield", "frost_bite"],
       paths: [
         [
           { x: 156, y: 222 }, { x: 156, y: 525 }, { x: 400, y: 685 },
@@ -1951,7 +1967,7 @@ window.TD_DATA = (function () {
     {
       id: "red_cliff", index: 5, name: "第五關・赤壁十字", shortName: "赤壁十字",
       mapSprite: "map_maple_fort", unlocked: true, startGold: 260,
-      layoutType: "x_cross", mechanicLabel: "🔥 赤壁火船X道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 2.04,
+      layoutType: "x_cross", mechanicLabel: "🔥 赤壁火船X道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 4.80, recPower: 360, enemyTraits: ["sprint_low", "ward_shield", "frost_bite", "war_cleanse"],
       paths: [
         [
           { x: 148, y: 222 }, { x: 148, y: 420 }, { x: 400, y: 665 },
@@ -1991,7 +2007,7 @@ window.TD_DATA = (function () {
 
   return {
     MAP_W, MAP_H, ECON, EXP_TABLE, MERIT_RANKS, STAGE_UNLOCK_EQUIPS, GLOSSARY_TERMS, CHANGELOG, getMeritRank, SPRITE_PATHS, FACTIONS, RELICS, EQUIP_SLOTS, EQUIPMENTS, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl,
-    SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES, MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS,
+    SOLDIERS, HEROES, RIVALS, ENEMIES, STAGES, MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS,
     makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes,
     getStage: (id) => STAGES.find(s => s.id === id) || STAGES[0]
   };
