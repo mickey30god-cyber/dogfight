@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v8.8 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v8.9 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -3365,3 +3365,54 @@ body:not(.modeB) #bottomActions {
   gap: 4px !important;
   padding: 2px 4px !important;
 }
+
+/* ---------- v8.9 主動救場錦囊列 ＋ 系統隨機天氣標章 ---------- */
+.rescueKitBar {
+  position: absolute;
+  right: calc(var(--sar) + 8px);
+  bottom: calc(var(--sab) + 102px);
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: auto;
+}
+.rescueKitBar.hidden { display: none !important; }
+body.modeB .rescueKitBar,
+body.pqOpen .rescueKitBar { display: none !important; }
+
+.rescueKitBtn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 5px 11px;
+  border-radius: 12px;
+  border: 2px solid #ffe066;
+  background: linear-gradient(135deg, rgba(164, 44, 24, 0.94), rgba(92, 20, 14, 0.96));
+  color: #fffdf4;
+  font-size: 13px;
+  font-weight: 900;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.48), 0 0 10px rgba(255, 214, 72, 0.35);
+  cursor: pointer;
+}
+.rescueKitBtn.kitFreeze {
+  background: linear-gradient(135deg, rgba(24, 96, 138, 0.95), rgba(12, 48, 76, 0.96));
+  border-color: #9eeeff;
+}
+.rescueKitBtn.kitArrows {
+  background: linear-gradient(135deg, rgba(34, 112, 76, 0.95), rgba(18, 62, 42, 0.96));
+  border-color: #9effcc;
+}
+.rescueKitBtn:active { transform: scale(0.95); }
+.rescueKitBtn span { font-size: 17px; line-height: 1; }
+
+.miniChip.weatherChip {
+  background: linear-gradient(135deg, rgba(28, 56, 78, 0.92), rgba(16, 32, 48, 0.94));
+  border: 1.5px solid #8ceeff;
+  color: #e8faff;
+}
+.miniChip.weatherChip.wind  { border-color: #9effcc; color: #e2fff0; }
+.miniChip.weatherChip.sun   { border-color: #ffe066; color: #fff6cc; background: linear-gradient(135deg, rgba(112, 62, 16, 0.92), rgba(62, 32, 8, 0.94)); }
+.miniChip.weatherChip.storm { border-color: #7cc4ff; color: #e2f2ff; }
+.miniChip.weatherChip.frost { border-color: #b8eeff; color: #eefaff; }

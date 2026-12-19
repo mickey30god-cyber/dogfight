@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v8.8 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v8.9 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -645,6 +645,53 @@ window.TD_ART = (function () {
 
   // 🌋🔴⚡ v8.4 關卡專屬戰場機關（迷霧／寒潮／赤壁火船）＋ 魔王紅圈預警大招 ＋ 合體無雙大特效
   function drawStageMechanicsAndTelegraphs(ctx, state, time) {
+    // 0. 🌦️ v8.9 系統隨機天氣環境效果（低干擾、護眼辨識！）
+    if (state.gameMode === "A" && state.weatherId && state.weatherId !== "clear") {
+      ctx.save();
+      if (state.weatherId === "wind") {
+        ctx.strokeStyle = "rgba(220, 250, 232, 0.34)";
+        ctx.lineWidth = 2.2;
+        ctx.lineCap = "round";
+        for (let i = 0; i < 14; i++) {
+          const prog = ((time * 0.85 + i * 0.17) % 1);
+          const wy = 190 + ((i * 83) % 980);
+          const wx = 80 + prog * 640;
+          ctx.beginPath();
+          ctx.moveTo(wx - 48, wy + Math.sin(time * 3 + i) * 6);
+          ctx.lineTo(wx, wy + Math.sin(time * 3 + i + 0.8) * 6);
+          ctx.stroke();
+        }
+      } else if (state.weatherId === "storm") {
+        ctx.fillStyle = "rgba(18, 30, 48, 0.14)";
+        ctx.fillRect(0, 140, MAP_W, 1120);
+        ctx.strokeStyle = "rgba(150, 210, 255, 0.38)";
+        ctx.lineWidth = 1.6;
+        for (let i = 0; i < 24; i++) {
+          const prog = ((time * 1.9 + i * 0.13) % 1);
+          const rx = ((i * 97) % 720) + 40;
+          const ry = 160 + prog * 1060;
+          ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx - 9, ry + 26); ctx.stroke();
+        }
+      } else if (state.weatherId === "sun") {
+        const sg = ctx.createRadialGradient(400, 210, 20, 400, 210, 520);
+        sg.addColorStop(0, "rgba(255, 224, 128, 0.18)");
+        sg.addColorStop(1, "rgba(255, 190, 80, 0)");
+        ctx.fillStyle = sg;
+        ctx.fillRect(0, 140, MAP_W, 1120);
+      } else if (state.weatherId === "frost") {
+        ctx.fillStyle = "rgba(170, 225, 255, 0.11)";
+        ctx.fillRect(0, 140, MAP_W, 1120);
+        ctx.fillStyle = "rgba(230, 248, 255, 0.45)";
+        for (let i = 0; i < 18; i++) {
+          const prog = ((time * 0.32 + i * 0.19) % 1);
+          const fx = ((i * 113 + Math.sin(time + i) * 35) % 720) + 40;
+          const fy = 160 + prog * 1060;
+          ctx.beginPath(); ctx.arc(fx, fy, 3.2, 0, Math.PI * 2); ctx.fill();
+        }
+      }
+      ctx.restore();
+    }
+
     // 1. 關卡專屬環境機關（模式 A）
     const sm = state.stageMech;
     if (state.gameMode === "A" && sm && sm.kind) {
@@ -2001,6 +2048,15 @@ window.TD_ART = (function () {
     }
 
     // 我軍血條與君主護盾條（模式 B 全顯；模式 A 受傷、有護盾或宿敵在場時顯示，平時保持零雜訊！）
+    // 🛡️ v8.9 重盾親衛有限扛線耐力條（黃條耗盡即退回休整 12s！）
+    if (t.isEscort && t.heroId === "soldier_shield" && typeof t.stamina === "number" && (t.maxStamina || 0) > 0 && t.stamina < t.maxStamina - 0.05) {
+      const stPct = Math.max(0, Math.min(1, t.stamina / t.maxStamina));
+      const sw = 44, sh = 4.5, sy = badgeY - 10;
+      ctx.fillStyle = "rgba(12, 16, 12, 0.88)";
+      roundRect(ctx, -sw / 2 - 1, sy - 1, sw + 2, sh + 2, 2.5); ctx.fill();
+      ctx.fillStyle = stPct > 0.35 ? "#ffd859" : "#ff6b52";
+      roundRect(ctx, -sw / 2, sy, sw * stPct, sh, 2); ctx.fill();
+    }
     const showHpBar = (t.maxHp || 0) > 0 && (state.gameMode === "B" || (t.hp < t.maxHp) || (t.shieldHp || 0) > 0 || (t.downTimer || 0) > 0);
     if (showHpBar) {
       const uhpPct = Math.max(0, Math.min(1, (t.hp || 0) / t.maxHp));
@@ -2519,6 +2575,19 @@ window.TD_ART = (function () {
           ctx.lineTo(ax, ay - drop);
           ctx.stroke();
         }
+        ctx.restore();
+      } else if (fx.kind === "lubuFear") {
+        const p = 1 - alpha;
+        const rad = (fx.radius || 240) * (0.35 + p * 0.65);
+        drawGlow(ctx, fx.x, fx.y, rad * 0.85, "#d62848", alpha * 0.35);
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 72, 108, ${alpha * 0.9})`;
+        ctx.lineWidth = 4.5 * alpha + 1.2;
+        ctx.beginPath(); ctx.arc(fx.x, fx.y, rad, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = `rgba(255, 224, 120, ${alpha * 0.65})`;
+        ctx.lineWidth = 2.0;
+        ctx.setLineDash([12, 8]);
+        ctx.beginPath(); ctx.arc(fx.x, fx.y, rad * 0.82, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
       } else if (fx.kind === "fireNova") {
         drawGlow(ctx, fx.x, fx.y, fx.radius * 1.15, "#ff5518", alpha * 0.72);
