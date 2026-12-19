@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v9.2";
+  const APP_VERSION = window.TD_APP_VERSION || "v9.3";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -171,12 +171,26 @@
     if (!l.bountyTargetId) l.bountyTargetId = "boss_bear";
     if (!l.modeBDiff || !MODE_B_DIFFS[l.modeBDiff]) l.modeBDiff = "normal";
     if (!l.techs || typeof l.techs !== "object") l.techs = {};
+    if (typeof l.pityB !== "number" || isNaN(l.pityB)) l.pityB = 0;
+    const mustStarters = ["eq_w_shred", "eq_w_bow_std", "eq_w_fan_std", "eq_m_warhorse", "eq_b_jinfan"];
     if (l.bag.length === 0) {
-      l.bag = [
-        { id: "eq_w_shred", star: 1 },
-        { id: "eq_m_warhorse", star: 1 },
-        { id: "eq_b_jinfan", star: 1 }
-      ];
+      for (const sid of mustStarters) {
+        const sDef = getEquipDef(sid);
+        l.bag.push({ id: sid, star: 1, affixes: sDef ? rollEquipAffixes(sDef, "normal") : [] });
+      }
+    } else {
+      for (const sid of ["eq_w_bow_std", "eq_w_fan_std"]) {
+        if (!l.bag.some(x => x.id === sid)) {
+          const sDef = getEquipDef(sid);
+          if (sDef) l.bag.push({ id: sid, star: 1, affixes: rollEquipAffixes(sDef, "normal") });
+        }
+      }
+      for (const item of l.bag) {
+        if (!Array.isArray(item.affixes) || item.affixes.length === 0) {
+          const bDef = getEquipDef(item.id);
+          if (bDef) item.affixes = rollEquipAffixes(bDef, "normal");
+        }
+      }
     }
   }
 
@@ -292,7 +306,8 @@
           if (!ev.allowed) continue;
           let sc = (rarityScore[def.rarity] || 80) + (bagItem.star || 1) * 45;
           if (ev.isOverweight) sc -= 220;
-          if (def.exclusive && def.exclusive.includes(h.id)) sc += 320;
+          if (def.sigHero && def.sigHero.includes(h.id)) sc += 450;
+          sc += calcAffixScore(bagItem.affixes);
           if (h.isSupport && (def.healAdd || def.shieldAdd || def.auraAdd)) sc += 180;
           if (!h.isSupport && (def.dmgAdd || def.critAdd || def.rateAdd)) sc += 90;
           if (sc > bestSc) { bestSc = sc; bestId = bagItem.id; }
@@ -654,7 +669,7 @@
     const def = getEquipDef(eqId);
     const bagIt = l.bag.find(x => x.id === eqId);
     if (!def || !bagIt) return null;
-    return { def, star: bagIt.star || 1 };
+    return { def, star: bagIt.star || 1, affixes: Array.isArray(bagIt.affixes) ? bagIt.affixes : [], bagIt };
   }
 
   function getHeroEquipList(heroId) {
@@ -683,7 +698,119 @@
     return null;
   }
 
-  function equipItemToHero(heroId, eqId) {
+  function renderAffixChipsHtml(affixes, resMul) {
+    if (!Array.isArray(affixes) || !affixes.length) return "";
+    return `<div class="affixRow">${affixes.map(a => `<span class="afxChip t-${a.tier || "common"}">${formatAffixSingle(a, resMul || 1)}</span>`).join("")}</div>`;
+  }
+
+  // ⚖️ v9.3 換裝即時數值強弱計算機（精準比較換裝前後每一項變強▲／變弱▼！）
+  function computeHeroPreviewSnapshot(heroId, slotIdOverride, candItemOrNull) {
+    const u = HEROES[heroId];
+    if (!u) return null;
+    const metaLv = getHeroMetaLv(heroId);
+    const mb = getMetaStatBonus(metaLv);
+    const _tb = getTechBonuses();
+    let dmgAdd = 0.10 + mb.dmgAdd + (_tb.atkAdd || 0);
+    let rateAdd = mb.rateAdd;
+    let rangeAdd = 0;
+    let crit = (u.crit || 0) + mb.critAdd + (_tb.critAdd || 0);
+    let critMult = 1.85 + (_tb.critMAdd || 0);
+    let hpAdd = 0.10 + mb.hpAdd + (_tb.hpAdd || 0);
+    let healAdd = 0, rageAdd = 0, bossAdd = 0, shieldAdd = 0, burnAdd = 0, debuffAdd = 0;
+    const fxNames = [];
+
+    for (const sl of EQUIP_SLOTS) {
+      const it = (sl.id === slotIdOverride) ? candItemOrNull : getHeroEquipSlot(heroId, sl.id);
+      if (!it || !it.def) continue;
+      const ev = evalEquipForHero(it.def, heroId, metaLv);
+      if (!ev.allowed) continue;
+      const sm = getEquipStarMul(it.star) * ev.statMul;
+      const st = it.def.stats || {};
+      if (st.dmgPct) dmgAdd += st.dmgPct * sm;
+      if (st.ratePct) rateAdd += st.ratePct * sm;
+      if (st.rangePct) rangeAdd += st.rangePct * sm;
+      if (st.crit) crit += st.crit * sm;
+      if (st.critMult) critMult += st.critMult * sm;
+      if (st.hpPct) hpAdd += st.hpPct * sm;
+      if (st.healPct) healAdd += st.healPct * sm;
+      if (st.ragePct) rageAdd += st.ragePct * sm;
+      if (ev.fxActive && it.def.fxName) {
+        fxNames.push(it.def.fxName + (ev.fxPower < 1 ? "(70%)" : ""));
+      }
+      const am = ev.affixMul || 1.0;
+      for (const af of (it.affixes || [])) {
+        const v = (af.val || 0) * am;
+        if (af.key === "dmgPct") dmgAdd += v;
+        else if (af.key === "ratePct") rateAdd += v;
+        else if (af.key === "rangePct") rangeAdd += v;
+        else if (af.key === "crit") crit += v;
+        else if (af.key === "critMult") critMult += v;
+        else if (af.key === "hpPct") hpAdd += v;
+        else if (af.key === "healPct") healAdd += v;
+        else if (af.key === "ragePct") rageAdd += v;
+        else if (af.key === "bossDmg") bossAdd += v;
+        else if (af.key === "shieldDmg") shieldAdd += v;
+        else if (af.key === "burnAmp") burnAdd += v;
+        else if (af.key === "debuffAmp") debuffAdd += v;
+      }
+    }
+
+    const baseRng = (MODE_A_RANGE && MODE_A_RANGE[heroId]) || u.range || 220;
+    return {
+      dmg: Math.round((u.dmg || 50) * (1 + dmgAdd)),
+      rate: Number(((u.rate || 0.8) * (1 + rateAdd)).toFixed(2)),
+      range: Math.round(baseRng * (1 + rangeAdd)),
+      crit: Math.round(Math.min(0.95, crit) * 100),
+      critMult: Math.round(critMult * 100),
+      hp: Math.round((u.maxHp || 480) * (1 + hpAdd)),
+      heal: Math.round(healAdd * 100),
+      rage: Math.round(rageAdd * 100),
+      boss: Math.round(bossAdd * 100),
+      shield: Math.round(shieldAdd * 100),
+      burn: Math.round(burnAdd * 100),
+      debuff: Math.round(debuffAdd * 100),
+      fxNames
+    };
+  }
+
+  function renderEquipDeltaHtml(heroId, slotId, candItem) {
+    const curSlot = getHeroEquipSlot(heroId, slotId);
+    const before = computeHeroPreviewSnapshot(heroId, slotId, curSlot);
+    const after = computeHeroPreviewSnapshot(heroId, slotId, candItem);
+    if (!before || !after) return "";
+    const pills = [];
+    const addNum = (ico, lbl, dVal, suffix, isFloat) => {
+      if (Math.abs(dVal) < (isFloat ? 0.009 : 0.5)) return;
+      const up = dVal > 0;
+      const valStr = isFloat ? Math.abs(dVal).toFixed(2) : Math.round(Math.abs(dVal));
+      pills.push(`<span class="diffPill ${up ? "up" : "down"}">${ico}${lbl}${up ? "+" : "-"}${valStr}${suffix || ""}${up ? "▲" : "▼"}</span>`);
+    };
+    const isSup = !!(HEROES[heroId] && HEROES[heroId].isSupport);
+    if (!isSup) addNum("⚔️", "攻", after.dmg - before.dmg, "", false);
+    addNum("⚡", "速", after.rate - before.rate, "", true);
+    addNum("🎯", "程", after.range - before.range, "", false);
+    if (!isSup) addNum("💥", "暴", after.crit - before.crit, "%", false);
+    if (!isSup) addNum("🔥", "暴傷", after.critMult - before.critMult, "%", false);
+    addNum("❤️", "血", after.hp - before.hp, "", false);
+    if (isSup) addNum("💚", "療盾", after.heal - before.heal, "%", false);
+    addNum("🌀", "集怒", after.rage - before.rage, "%", false);
+    addNum("👑", "王傷", after.boss - before.boss, "%", false);
+    addNum("💎", "碎盾", after.shield - before.shield, "%", false);
+    addNum("🔥", "火傷", after.burn - before.burn, "%", false);
+    addNum("☠️", "減益", after.debuff - before.debuff, "%", false);
+
+    const metaLv = getHeroMetaLv(heroId);
+    const curFx = (curSlot && curSlot.def) ? (curSlot.def.fxName + (evalEquipForHero(curSlot.def, heroId, metaLv).fxPower < 1 ? "(70%)" : "")) : "";
+    const newFx = (candItem && candItem.def) ? (candItem.def.fxName + (evalEquipForHero(candItem.def, heroId, metaLv).fxPower < 1 ? "(70%)" : "")) : "";
+    if (newFx !== curFx) {
+      if (newFx) pills.push(`<span class="diffPill up">✨+${newFx}</span>`);
+      if (curFx) pills.push(`<span class="diffPill down">-${curFx}</span>`);
+    }
+    if (!pills.length) pills.push(`<span class="diffPill same">數值持平</span>`);
+    return `<div class="eqDiffRow">${pills.join("")}</div>`;
+  }
+
+  function equipItemToHero(heroId, eqId, doSwap) {
     if (!activeLordName || !lordsMap[activeLordName]) return false;
     const l = lordsMap[activeLordName];
     ensureLordEquipData(l);
@@ -694,19 +821,37 @@
       showToast(`🚫 ${HEROES[heroId].name} 無法裝備【${def.name}】（${ev.reason}）`, "", true);
       return false;
     }
-    const prevOwner = findEquipOwner(eqId);
-    if (prevOwner && prevOwner !== heroId && l.equip[prevOwner]) l.equip[prevOwner][def.slot] = null;
     if (!l.equip[heroId]) l.equip[heroId] = { weapon: null, mount: null, book: null };
+    const oldSelfEqId = l.equip[heroId][def.slot] || null;
+    const prevOwner = findEquipOwner(eqId);
+
+    let swappedTxt = "";
+    if (prevOwner && prevOwner !== heroId && l.equip[prevOwner]) {
+      if (doSwap && oldSelfEqId) {
+        const oldDef = getEquipDef(oldSelfEqId);
+        const evPrev = oldDef ? evalEquipForHero(oldDef, prevOwner, getHeroMetaLv(prevOwner)) : null;
+        if (evPrev && evPrev.allowed) {
+          l.equip[prevOwner][def.slot] = oldSelfEqId;
+          swappedTxt = `（已與 ${HEROES[prevOwner].name} 互換【${oldDef.name}】）`;
+        } else {
+          l.equip[prevOwner][def.slot] = null;
+          swappedTxt = `（從 ${HEROES[prevOwner].name} 調撥）`;
+        }
+      } else {
+        l.equip[prevOwner][def.slot] = null;
+      }
+    }
+
     l.equip[heroId][def.slot] = eqId;
     persistLordsLocal();
     recalcBondsAndStats();
     playSfx("build");
-    if (ev.isOverweight) {
-      showToast(`⚠️ ${HEROES[heroId].name} 拿【${def.name}】過重（${ev.reqText}）！效果減半・攻速-15%`, "", true);
-    } else if (def.slot === "weapon" && ev.hasSigList && !ev.isSig) {
-      showToast(`📘 ${HEROES[heroId].name} 裝備【${def.name}】（非本命僅加屬性）`, "", true);
-    } else if (def.slot === "weapon" && ev.isSig) {
-      showToast(`🌟 ${HEROES[heroId].name} 觸發本命專武【${def.name}】特技全開！`, "cardDrop", true);
+    if (def.slot === "weapon" && ev.isSig) {
+      showToast(`🌟 ${HEROES[heroId].name} 喚醒本命專武【${def.name}】！${swappedTxt}`, "cardDrop", true);
+    } else if (ev.resonanceReady) {
+      showToast(`✨ ${HEROES[heroId].name} 裝備【${def.name}】觸發名將共鳴(+25%詞條)！${swappedTxt}`, "", true);
+    } else {
+      showToast(`✅ ${HEROES[heroId].name} 已裝備【${def.name}】${swappedTxt}`, "", true);
     }
     return true;
   }
@@ -721,28 +866,135 @@
     playSfx("coin");
   }
 
-  function grantEquipItem(eqId) {
+  function grantEquipItem(eqId, opts) {
+    opts = opts || {};
     const def = getEquipDef(eqId);
     if (!def || !activeLordName || !lordsMap[activeLordName]) return null;
     const l = lordsMap[activeLordName];
     ensureLordEquipData(l);
+    const diffBias = opts.diffBias || (state.gameMode === "B" ? (getActiveModeBDiff().id || "normal") : "normal");
+    const newAffixes = rollEquipAffixes(def, diffBias);
     const ex = l.bag.find(x => x.id === eqId);
     if (ex) {
+      let dismantled = false;
       if ((ex.star || 1) < 5) {
         ex.star = (ex.star || 1) + 1;
-        persistLordsLocal();
-        recalcBondsAndStats();
-        return { def, star: ex.star, isNew: false, maxedMeat: 0 };
       } else {
-        l.meat = Math.floor((l.meat || 0) + 25);
-        persistLordsLocal();
-        return { def, star: 5, isNew: false, maxedMeat: 25 };
+        l.shards = Math.floor((l.shards || 0) + 2);
+        l.iron = Math.floor((l.iron || 0) + 8);
+        dismantled = true;
       }
-    } else {
-      l.bag.push({ id: eqId, star: 1 });
+      const oldScore = calcAffixScore(ex.affixes);
+      const newScore = calcAffixScore(newAffixes);
+      if (newScore > oldScore || opts.alwaysCompare) {
+        state.dupCompareQueue.push({ eqId, oldAffixes: [...(ex.affixes || [])], newAffixes });
+      }
       persistLordsLocal();
-      return { def, star: 1, isNew: true, maxedMeat: 0 };
+      recalcBondsAndStats();
+      state.runLootLog.push({ eqId, def, star: ex.star, isNew: false, dismantled, affixes: newAffixes });
+      return { def, star: ex.star, isNew: false, dismantled, maxedMeat: 0, affixes: newAffixes };
+    } else {
+      l.bag.push({ id: eqId, star: 1, affixes: newAffixes });
+      persistLordsLocal();
+      state.runLootLog.push({ eqId, def, star: 1, isNew: true, dismantled: false, affixes: newAffixes });
+      return { def, star: 1, isNew: true, dismantled: false, maxedMeat: 0, affixes: newAffixes };
     }
+  }
+
+  // 🔄 v9.3 副詞條洗鍊視窗（消耗 🍖40 鮮肉 + 🔩6 百煉玄鐵，舊 vs 新詞條二選一！）
+  function openReforgeAffixModal(eqId, onDone) {
+    const l = getActiveLord();
+    if (!l) return;
+    ensureLordEquipData(l);
+    const bagIt = l.bag.find(x => x.id === eqId);
+    const def = getEquipDef(eqId);
+    if (!bagIt || !def) return;
+    const costMeat = 40, costIron = 6;
+    if ((l.meat || 0) < costMeat || (l.iron || 0) < costIron) {
+      showToast(`材料不足！洗鍊需 🍖${costMeat}鮮肉 ＋ 🔩${costIron}玄鐵`, "", true);
+      return;
+    }
+    l.meat = Math.floor(l.meat - costMeat);
+    l.iron = Math.floor(l.iron - costIron);
+    const oldAfx = Array.isArray(bagIt.affixes) ? [...bagIt.affixes] : [];
+    const newAfx = rollEquipAffixes(def, "elite");
+    persistLordsLocal();
+    playSfx("meat");
+
+    setModalChoiceLock(true);
+    modalTitle.textContent = `🔄 洗鍊詞條・${def.name}`;
+    modalBody.innerHTML = `
+      <div class="stageFeat" style="margin-top:0;text-align:center">已消耗 🍖${costMeat} ＋ 🔩${costIron}！請決定要保留原詞條或套用新詞條：</div>
+      <div class="affixCmpGrid">
+        <div class="affixCmpCard">
+          <b>📌 原本詞條</b>
+          ${renderAffixChipsHtml(oldAfx, 1)}
+          <button type="button" id="btnKeepOldAfx" class="primaryBtn" style="margin-top:auto;min-height:38px">保留原詞條</button>
+        </div>
+        <div class="affixCmpCard newCard">
+          <b>✨ 新骰詞條</b>
+          ${renderAffixChipsHtml(newAfx, 1)}
+          <button type="button" id="btnApplyNewAfx" class="primaryBtn" style="margin-top:auto;min-height:38px">套用新詞條</button>
+        </div>
+      </div>
+    `;
+    document.getElementById("btnKeepOldAfx").onclick = () => {
+      setModalChoiceLock(false);
+      modalOverlay.classList.add("hidden");
+      showToast(`📌 保留【${def.name}】原本詞條`, "", true);
+      if (onDone) onDone();
+    };
+    document.getElementById("btnApplyNewAfx").onclick = () => {
+      bagIt.affixes = newAfx;
+      persistLordsLocal();
+      recalcBondsAndStats();
+      setModalChoiceLock(false);
+      modalOverlay.classList.add("hidden");
+      showToast(`✨ 已套用【${def.name}】全新副詞條！`, "cardDrop", true);
+      if (onDone) onDone();
+    };
+    modalOverlay.classList.remove("hidden");
+  }
+
+  function openNextDupAffixCompareModal() {
+    if (!state.dupCompareQueue || !state.dupCompareQueue.length) return;
+    const entry = state.dupCompareQueue.shift();
+    const l = getActiveLord();
+    const bagIt = l && l.bag.find(x => x.id === entry.eqId);
+    const def = getEquipDef(entry.eqId);
+    if (!bagIt || !def) { openNextDupAffixCompareModal(); return; }
+
+    setModalChoiceLock(false);
+    modalTitle.textContent = `🌟 重複神兵高階詞條・${def.name}`;
+    modalBody.innerHTML = `
+      <div class="stageFeat" style="margin-top:0;text-align:center">剛打到的重複【${def.name}】骰出更好的副詞條！要替換嗎？</div>
+      <div class="affixCmpGrid">
+        <div class="affixCmpCard">
+          <b>📌 目前持有</b>
+          ${renderAffixChipsHtml(entry.oldAffixes, 1)}
+          <button type="button" id="btnDupKeep" class="primaryBtn" style="margin-top:auto;min-height:38px">保留原本</button>
+        </div>
+        <div class="affixCmpCard newCard">
+          <b>🌟 新掉落詞條</b>
+          ${renderAffixChipsHtml(entry.newAffixes, 1)}
+          <button type="button" id="btnDupTake" class="primaryBtn" style="margin-top:auto;min-height:38px">替換成新詞條</button>
+        </div>
+      </div>
+    `;
+    document.getElementById("btnDupKeep").onclick = () => {
+      modalOverlay.classList.add("hidden");
+      if (state.dupCompareQueue.length) openNextDupAffixCompareModal();
+    };
+    document.getElementById("btnDupTake").onclick = () => {
+      bagIt.affixes = entry.newAffixes;
+      persistLordsLocal();
+      recalcBondsAndStats();
+      playSfx("meat");
+      showToast(`🌟 【${def.name}】已繼承更強副詞條！`, "cardDrop", true);
+      modalOverlay.classList.add("hidden");
+      if (state.dupCompareQueue.length) openNextDupAffixCompareModal();
+    };
+    modalOverlay.classList.remove("hidden");
   }
 
   function rollRandomEquip(tier, preferredIds) {
@@ -2101,6 +2353,7 @@
     state.formationId = "f_arrow"; state.formationLv = 1;
     state.tactics = []; state.tacticKillMod = 0; state.pendingChoiceQueue = []; state.modalLockedChoice = false;
     state.rescueKits = []; state.weatherId = "clear"; state.nextWeatherId = null;
+    state.runLootLog = []; state.dupCompareQueue = [];
     state.screenShake = 0; state.hitstopTimer = 0; state.bossTelegraphs = []; state.comboUltFx = null;
     state.stageMech = initStageMechanic(st);
     const msEl = document.getElementById("monarchSpeechBar"); if (msEl) msEl.classList.add("hidden");
@@ -4132,6 +4385,7 @@
 
       const eqItems = getHeroEquipList(t.heroId);
       t.equipFxSet = new Set();
+      t.affixMods = { bossDmg: 0, shieldDmg: 0, burnAmp: 0, debuffAmp: 0 };
       let eqHealAdd = 0, eqShieldAdd = 0;
       const _dmgBeforeEq = dmgAdd;
       for (const item of eqItems) {
@@ -4148,17 +4402,29 @@
         if (st.dmgRed) dmgRed = Math.min(0.78, dmgRed + st.dmgRed * sm);
         if (st.healPct) { eqHealAdd += st.healPct * sm; eqShieldAdd += st.healPct * sm; }
         if (st.ragePct) rageGainMult += st.ragePct * sm;
-        if (ev.spdPenalty > 0) rateAdd -= ev.spdPenalty;
-        if (ev.isOverweight) {
-          buffs.push({ cls: "red", text: `⚠️${item.def.name.slice(0,3)}過重減半` });
-        } else if (ev.fxActive && item.def.fx) {
+        const am = ev.affixMul || 1.0;
+        for (const af of (item.affixes || [])) {
+          const v = (af.val || 0) * am;
+          if (af.key === "dmgPct") dmgAdd += v;
+          else if (af.key === "ratePct") rateAdd += v;
+          else if (af.key === "rangePct") rangeAdd += v;
+          else if (af.key === "crit") crit += v;
+          else if (af.key === "critMult") critMult += v;
+          else if (af.key === "hpPct") hpAdd += v;
+          else if (af.key === "healPct") { eqHealAdd += v; eqShieldAdd += v; }
+          else if (af.key === "ragePct") rageGainMult += v;
+          else if (af.key === "bossDmg") t.affixMods.bossDmg += v;
+          else if (af.key === "shieldDmg") t.affixMods.shieldDmg += v;
+          else if (af.key === "burnAmp") t.affixMods.burnAmp += v;
+          else if (af.key === "debuffAmp") t.affixMods.debuffAmp += v;
+        }
+        if (ev.fxActive && item.def.fx) {
           t.equipFxSet.add(item.def.fx);
-          const sigTag = (item.def.slot === "weapon" && ev.hasSigList && ev.isSig) ? "🌟" : item.def.icon;
+          const sigTag = (item.def.slot === "weapon" && ev.isSig) ? "🌟" : item.def.icon;
           buffs.push({ cls: item.def.rarity === "legend" ? "" : "blue", text: `${sigTag}${item.def.fxName}` });
-        } else if (item.def.slot === "weapon") {
-          buffs.push({ cls: "blue", text: `📘${item.def.name.slice(0,4)}(屬性)` });
         }
       }
+      // 保留原有傷害增幅上限安全線
       if (t.equipFxSet.has("starfall") || t.equipFxSet.has("bagua_zone")) canSee = true;
       if (t.equipFxSet.has("execute_22")) execPct = Math.max(execPct, 0.14);
       if (t.equipFxSet.has("shield_shred")) shieldBonusMult += 1.10;
@@ -5229,6 +5495,14 @@
       e.armorBreakVal = Math.max(e.armorBreakVal || 0, 0.22);
     }
     if (hasTactic("tc_reach") && tower && Math.hypot(e.x - tower.x, e.y - tower.y) >= 150) dmg *= 1.18;
+    // 🎲 v9.3 裝備隨機副詞條實戰增傷（對王／碎盾／火傷共鳴／減益共鳴）
+    if (tower && !tower.isSoldier && tower.affixMods) {
+      const afm = tower.affixMods;
+      if (afm.bossDmg > 0 && ((getEnemyDef(e.type) || {}).boss || e.isRival || e.isArenaBoss)) dmg *= (1 + afm.bossDmg);
+      if (afm.shieldDmg > 0 && e.shield > 0) dmg *= (1 + afm.shieldDmg);
+      if (afm.burnAmp > 0 && e.burnTimer > 0) dmg *= (1 + afm.burnAmp);
+      if (afm.debuffAmp > 0 && (e.slowTimer > 0 || e.armorBrokenTimer > 0 || e.magBrokenTimer > 0 || e.vulnTimer > 0 || e.curseTimer > 0)) dmg *= (1 + afm.debuffAmp);
+    }
     // 🌳 v8.9 純化技能樹核心實效
     if (tower && !tower.isSoldier && tower.treeFx) {
       const tf = tower.treeFx;
@@ -6059,14 +6333,29 @@
         }
         persistLordsLocal();
       }
-      if (state.gameMode === "B") { if (Math.random() < 0.65) { addLordShards(1); addLordIron(2); } } else if (Math.random() < 0.10) { addLordIron(1); }
-      const _rDropP = state.gameMode === "A" ? 0.002 : (0.03 * (devCfg.dropMul || 1.0));
-      if (Math.random() < _rDropP) {
-        const dropId = rollRandomEquip("boss", def.dropEquip);
-        const dropRes = grantEquipItem(dropId);
-        if (dropRes) {
-          const tag = dropRes.maxedMeat ? `換🍖+${dropRes.maxedMeat}` : (dropRes.isNew ? "新!" : `★${dropRes.star}`);
-          showLootToast(dropRes.def, tag, "🌟 彩蛋！宿敵掉寶！");
+      if (state.gameMode === "B") {
+        addLordShards(1); addLordIron(3);
+        const _bDiffR = getActiveModeBDiff();
+        const _bntyR = getActiveBountyTarget();
+        const _rDropP = (_bDiffR.rivalDrop || 0.22) * (devCfg.dropMul || 1.0);
+        if (Math.random() < _rDropP) {
+          const poolR = (_bntyR && _bntyR.drops && _bntyR.drops.length) ? _bntyR.drops : def.dropEquip;
+          const dropId = rollRandomEquip("boss", poolR);
+          const dropRes = grantEquipItem(dropId, { diffBias: _bDiffR.id });
+          if (dropRes) {
+            const tag = dropRes.dismantled ? "滿★拆🧩2🔩8" : (dropRes.isNew ? "NEW!" : `★${dropRes.star}`);
+            showLootToast(dropRes.def, tag, "🎁 敵將戰利品袋掉寶！");
+          }
+        }
+      } else {
+        if (Math.random() < 0.10) addLordIron(1);
+        if (Math.random() < 0.002) {
+          const dropId = rollRandomEquip("boss", def.dropEquip);
+          const dropRes = grantEquipItem(dropId, { diffBias: "normal" });
+          if (dropRes) {
+            const tag = dropRes.dismantled ? "拆🧩2🔩8" : (dropRes.isNew ? "NEW!" : `★${dropRes.star}`);
+            showLootToast(dropRes.def, tag, "🌟 彩蛋掉寶！");
+          }
         }
       } else {
         showToast(`🏆 擊退 ${def.name}！已解鎖 B 模式刷寶池`);
@@ -6972,9 +7261,18 @@
         const bounty = getActiveBountyTarget();
         const bDiff = getActiveModeBDiff();
         const mainType = bounty ? bounty.id : "boss_bear";
-        const isTreasure = Math.random() < ((bDiff.treasChance || 0.12) * (devCfg.dropMul || 1.0));
+        const _lPity = getActiveLord();
+        if (_lPity) ensureLordEquipData(_lPity);
+        const pityCap = bDiff.pityMax || 4;
+        const hitPity = !!(_lPity && (_lPity.pityB || 0) >= pityCap - 1);
+        const isTreasure = hitPity || (Math.random() < ((bDiff.treasChance || 0.25) * (devCfg.dropMul || 1.0)));
+        if (_lPity) {
+          _lPity.pityB = isTreasure ? 0 : ((_lPity.pityB || 0) + 1);
+          persistLordsLocal();
+        }
         const bossEquipPool = (bounty && bounty.drops && bounty.drops.length) ? bounty.drops : ["eq_w_shred", "eq_w_blood"];
         const heldEq = isTreasure ? bossEquipPool[Math.floor(Math.random() * bossEquipPool.length)] : null;
+        if (hitPity && heldEq) showToast("🍀 保底氣運爆發！本場魔王必定持寶登場！", "cardDrop", true);
         const bDef = getEnemyDef(mainType);
         if (ART.ensureSprites && bDef) ART.ensureSprites([bDef.sprite], false, 1);
         spawnEnemy(mainType, { isArenaBoss: true, heldEquipId: heldEq, hpMul: 2.10 });
@@ -8098,11 +8396,24 @@
       <span class="bigNum">🏆 ${finalScore.toLocaleString()}</span>
       <span style="font-size:10.5px;color:#d6e3d0">氣血獎 +${hpBonus.toLocaleString()}${winBonus ? " · 通關獎 +3,000" : ""}</span>
     `;
+    const lootLog = state.runLootLog || [];
+    const lootHtml = lootLog.length > 0 ? `
+      <div class="endLootBox">
+        <div class="endLootTitle">🎁 本局獲得戰利品（已全部永久入庫！）</div>
+        <div class="endLootList">
+          ${lootLog.map(lk => `<span class="endLootChip r-${lk.def.rarity}">${lk.def.icon}${lk.def.name} ${lk.dismantled ? "🧩+2🔩+8" : (lk.isNew ? "NEW!" : `★${lk.star}`)}</span>`).join("")}
+        </div>
+      </div>
+    ` : "";
     document.getElementById("endStats").innerHTML = `
       <div class="statPill"><span>本局鮮肉</span>🍖 +${state.meatEarnedRun}</div>
       <div class="statPill"><span>擊殺</span>⚔️ ${state.totalKills}</div>
       <div class="statPill"><span>出陣</span>🐕 ${state.towers.length}</div>
+      ${lootHtml}
     `;
+    if (state.dupCompareQueue && state.dupCompareQueue.length > 0) {
+      setTimeout(() => openNextDupAffixCompareModal(), 380);
+    }
 
     const rankBox = document.getElementById("endRankSubmit");
     if (win && !state.scoreSubmitted) {
@@ -9414,6 +9725,7 @@
   }
 
   function openHeroEquipPickerModal(heroId, slotId, returnToDrawer) {
+    setModalChoiceLock(false);
     const h = HEROES[heroId];
     const mLv = getHeroMetaLv(heroId);
     const attrs = getHeroAttrsAt(heroId, mLv);
@@ -9422,46 +9734,91 @@
     ensureLordEquipData(lord);
     const curEq = getHeroEquipSlot(heroId, slotId);
     const rarityOrder = { legend: 4, epic: 3, rare: 2, common: 1 };
-    const items = lord.bag
-      .map(b => ({ def: getEquipDef(b.id), star: b.star || 1 }))
-      .filter(x => x.def && x.def.slot === slotId)
-      .sort((a, b) => (rarityOrder[b.def.rarity] - rarityOrder[a.def.rarity]) || (b.star - a.star));
 
-    modalTitle.textContent = `${slotObj.icon} ${h.name}・選擇${slotObj.name}`;
+    const allCompatible = lord.bag
+      .map(b => ({ def: getEquipDef(b.id), star: b.star || 1, affixes: Array.isArray(b.affixes) ? b.affixes : [], bagIt: b }))
+      .filter(x => x.def && x.def.slot === slotId && evalEquipForHero(x.def, heroId, mLv).allowed)
+      .sort((a, b) => {
+        const aSig = (a.def.sigHero && a.def.sigHero.includes(heroId)) ? 1 : 0;
+        const bSig = (b.def.sigHero && b.def.sigHero.includes(heroId)) ? 1 : 0;
+        if (bSig !== aSig) return bSig - aSig;
+        return (rarityOrder[b.def.rarity] - rarityOrder[a.def.rarity]) || (b.star - a.star) || (calcAffixScore(b.affixes) - calcAffixScore(a.affixes));
+      });
+
+    const directItems = allCompatible.filter(it => !findEquipOwner(it.def.id));
+    const swapItems = allCompatible.filter(it => {
+      const own = findEquipOwner(it.def.id);
+      return own && own !== heroId;
+    });
+
+    const activeTab = (state.eqPickerTab === "swap" && swapItems.length > 0) ? "swap" : "direct";
+    const listToShow = activeTab === "swap" ? swapItems : directItems;
+
+    const curEv = curEq ? evalEquipForHero(curEq.def, heroId, mLv) : null;
+    const canReforgeCur = !!(curEq && (lord.meat || 0) >= 40 && (lord.iron || 0) >= 6);
+
+    modalTitle.textContent = `${slotObj.icon} ${h.name}・${slotObj.name}配裝`;
     modalBody.innerHTML = `
-      <div class="stageFeat" style="margin-top:0;margin-bottom:8px">
-        <b>${h.name}</b>（${CLASS_LABELS[attrs.cls]}｜💪武${attrs.str} 🧠智${attrs.int} 👑統${attrs.ldr}）<br>
-        ${curEq ? `目前配戴：<b>${curEq.def.name} ★${curEq.star}</b>` : `此欄位空白，請挑選背包中的${slotObj.name}！（練武堂升等可提高三維扛重神兵）`}
+      <div class="eqCurrentBox">
+        ${curEq ? `
+          <div class="eqCurTop">
+            <div class="eqListIco">${renderItemImgHtml(curEq.def, "eqListImg")}</div>
+            <div style="flex:1;min-width:0">
+              <div style="font-size:14.5px;font-weight:900;color:#ffe680">
+                ${curEq.def.name} ★${curEq.star}
+                ${curEv.isSig ? `<span class="eqSigBadge">⭐ 本命</span>` : ""}
+                ${curEv.resonanceReady ? `<span class="eqSigBadge" style="background:#1c7c54">✨共鳴+25%</span>` : ""}
+              </div>
+              <div style="font-size:11.5px;color:#d6eadc;margin-top:2px">${formatEquipStats(curEq.def, curEq.star)} · ${curEq.def.fxName}</div>
+              ${renderAffixChipsHtml(curEq.affixes, curEv.affixMul)}
+            </div>
+          </div>
+          <div class="eqCurBtns">
+            <button type="button" id="btnReforgeCur" class="eqReforgeBtn" ${canReforgeCur ? "" : "disabled"}>🔄 洗鍊詞條（🍖40+🔩6）</button>
+            <button type="button" id="btnUnequipCur" class="eqUnequipBtn">♻️ 卸下</button>
+          </div>
+        ` : `
+          <div style="font-size:13px;font-weight:800;color:#ffe8a3">
+            <b>${h.name}</b>（${CLASS_LABELS[attrs.cls]}｜💪${attrs.str} 🧠${attrs.int} 👑${attrs.ldr}）<br>
+            <span style="color:#c8ded0">目前此欄位空白，請從下方挑選${slotObj.name}！</span>
+          </div>
+        `}
       </div>
-      ${curEq ? `<button id="btnUnequipCur" class="primaryBtn danger" style="margin-top:0;margin-bottom:8px;min-height:34px">♻️ 卸下【${curEq.def.name}】</button>` : ""}
-      ${items.length === 0
-        ? `<div style="text-align:center;padding:18px;font-size:12px;color:#686f62">背包裡尚無${slotObj.name}，打模式 B 魔王／宿敵或在「🗡️ 神兵庫」用武魂殘片自選鍛造即可獲得！</div>`
-        : items.map(it => {
+
+      <div class="eqPickerTabs">
+        <button type="button" class="eqPickerTab ${activeTab === "direct" ? "active" : ""}" data-eqtab="direct">✅ 直接裝備 (${directItems.length})</button>
+        <button type="button" class="eqPickerTab ${activeTab === "swap" ? "active" : ""}" data-eqtab="swap">🔄 調換裝備 (${swapItems.length})</button>
+      </div>
+
+      ${listToShow.length === 0
+        ? `<div style="text-align:center;padding:20px;font-size:13px;color:#666f60">${activeTab === "direct"
+            ? `目前沒有閒置的${CLASS_LABELS[attrs.cls]}${slotObj.name}${swapItems.length ? "，可點右側「🔄 調換裝備」從隊友調撥！" : "，快進模式 B 刷寶或去神兵庫打造！"}`
+            : "沒有其他武將正在配戴同職業裝備"}</div>`
+        : listToShow.map(it => {
             const ownerId = findEquipOwner(it.def.id);
-            const isSelf = ownerId === heroId;
             const ownerName = ownerId && HEROES[ownerId] ? HEROES[ownerId].name : "";
             const ev = evalEquipForHero(it.def, heroId, mLv);
             const sigNames = (it.def.sigHero || []).map(id => id === "lubu" ? "呂布" : (HEROES[id] ? HEROES[id].name : id)).join("/");
-            let statusLine = "";
-            if (!ev.allowed) statusLine = `<span class="eqWarnTag">🚫 ${ev.reason}（不可裝備）</span>`;
-            else if (ev.isOverweight) statusLine = `<span class="eqWarnTag">⚠️ 過重！${ev.reqText}（屬性減半・攻速-15%・無特技）</span>`;
-            else if (it.def.slot === "weapon" && ev.hasSigList) {
-              statusLine = ev.isSig
-                ? `<span class="eqSub">🌟 本命專武【${it.def.fxName}】${it.def.desc}</span>`
-                : `<span class="eqStat">📘 僅加屬性（專屬技限本命：${sigNames}）</span>`;
-            } else {
-              statusLine = `<span class="eqSub">✨【${it.def.fxName}】${it.def.desc}</span>`;
-            }
+            const fxNote = (it.def.slot === "weapon" && ev.hasSigList)
+              ? (ev.isSig ? `🌟 本命滿效【${it.def.fxName}】${it.def.desc}` : `✨【${it.def.fxName}(70%)】本命:${sigNames}`)
+              : `✨【${it.def.fxName}】${it.def.desc}`;
             return `
-              <div class="equipListCard r-${it.def.rarity} ${!ev.allowed ? "disabledCard" : ""}">
+              <div class="equipListCard r-${it.def.rarity} ${ev.isSig ? "sigHighlight" : ""}">
                 <div class="eqListIco">${renderItemImgHtml(it.def, "eqListImg")}</div>
                 <div class="eqListMeta">
-                  <b>${it.def.name} <span style="color:#9c6208">★${it.star}</span> <span style="font-size:10px">${getRarityLabel(it.def.rarity)}${ev.reqText ? ` · ${ev.reqText}` : ""}</span></b>
-                  ${statusLine}
-                  <span class="eqStat">${formatEquipStats(it.def, it.star)}${ownerName && !isSelf ? ` · 目前由 ${ownerName} 配戴` : ""}</span>
+                  <b>
+                    ${it.def.name} <span style="color:#9c6208">★${it.star}</span>
+                    ${ev.isSig ? `<span class="eqSigBadge">⭐本命</span>` : ""}
+                    ${ev.resonanceReady ? `<span class="eqSigBadge" style="background:#1c7c54">✨共鳴</span>` : ""}
+                    ${ownerName ? `<span class="eqOwnerTag">👤${ownerName}</span>` : ""}
+                  </b>
+                  <span class="eqSub">${fxNote}</span>
+                  <span class="eqStat">${formatEquipStats(it.def, it.star)}</span>
+                  ${renderAffixChipsHtml(it.affixes, ev.affixMul)}
+                  ${renderEquipDeltaHtml(heroId, slotId, it)}
                 </div>
-                <button class="eqActionBtn ${isSelf ? "unequip" : ""}" data-pick-eq="${it.def.id}" ${!ev.allowed && !isSelf ? "disabled" : ""}>
-                  ${isSelf ? "卸下" : (!ev.allowed ? "限職" : (ownerName ? "轉移" : (ev.isOverweight ? "硬扛" : "裝備")))}
+                <button class="eqActionBtn" data-pick-eq="${it.def.id}" data-is-swap="${ownerId ? "1" : "0"}">
+                  ${ownerId ? "🔄\n互換" : "✅\n裝備"}
                 </button>
               </div>
             `;
@@ -9471,16 +9828,27 @@
     const bUn = document.getElementById("btnUnequipCur");
     if (bUn) bUn.onclick = () => {
       unequipHeroSlot(heroId, slotId);
-      modalOverlay.classList.add("hidden");
-      if (returnToDrawer) renderDrawer(); else openBarracksModal();
+      openHeroEquipPickerModal(heroId, slotId, returnToDrawer);
+      if (returnToDrawer) renderDrawer();
     };
+    const bRef = document.getElementById("btnReforgeCur");
+    if (bRef && curEq) bRef.onclick = () => {
+      openReforgeAffixModal(curEq.def.id, () => {
+        openHeroEquipPickerModal(heroId, slotId, returnToDrawer);
+        if (returnToDrawer) renderDrawer();
+      });
+    };
+    modalBody.querySelectorAll("[data-eqtab]").forEach(btn => {
+      btn.onclick = () => {
+        state.eqPickerTab = btn.dataset.eqtab;
+        openHeroEquipPickerModal(heroId, slotId, returnToDrawer);
+      };
+    });
     modalBody.querySelectorAll("[data-pick-eq]").forEach(btn => {
       btn.onclick = () => {
         const eqId = btn.dataset.pickEq;
-        if (findEquipOwner(eqId) === heroId) unequipHeroSlot(heroId, slotId);
-        else {
-          if (!equipItemToHero(heroId, eqId)) return;
-        }
+        const isSwap = btn.dataset.isSwap === "1";
+        if (!equipItemToHero(heroId, eqId, isSwap)) return;
         modalOverlay.classList.add("hidden");
         if (returnToDrawer) renderDrawer(); else openBarracksModal();
       };
@@ -9555,7 +9923,7 @@
     } else if (bTab === "armory") {
       const rarityOrder = { legend: 4, epic: 3, rare: 2, common: 1 };
       const allBag = lord.bag
-        .map(b => ({ def: getEquipDef(b.id), star: b.star || 1 }))
+        .map(b => ({ def: getEquipDef(b.id), star: b.star || 1, affixes: Array.isArray(b.affixes) ? b.affixes : [] }))
         .filter(x => x.def)
         .sort((a, b) => (rarityOrder[b.def.rarity] - rarityOrder[a.def.rarity]) || (b.star - a.star));
       const ownedIds = new Set(lord.bag.map(x => x.id));
@@ -9590,10 +9958,14 @@
                 <b>${it.def.name} <span style="color:#9c6208">★${it.star}</span> <span style="font-size:10px">${getRarityLabel(it.def.rarity)}</span></b>
                 <span class="eqSub">✨【${it.def.fxName}】${it.def.desc}</span>
                 <span class="eqStat">${formatEquipStats(it.def, it.star)} · ${ownerTxt}</span>
+                ${renderAffixChipsHtml(it.affixes, 1)}
               </div>
-              ${it.star < 5
-                ? `<button class="eqActionBtn" data-refine-eq="${it.def.id}" ${canRefine ? "" : "disabled"}>🔩${ironCost}<br>升★${it.star + 1}</button>`
-                : `<span class="mPill jade">滿★5</span>`}
+              <div style="display:flex;flex-direction:column;gap:4px;flex-shrink:0">
+                ${it.star < 5
+                  ? `<button class="eqActionBtn" data-refine-eq="${it.def.id}" ${canRefine ? "" : "disabled"}>🔩${ironCost}<br>升★${it.star + 1}</button>`
+                  : `<span class="mPill jade" style="text-align:center">滿★5</span>`}
+                <button class="eqActionBtn" style="background:linear-gradient(135deg,#9a520c,#6e3606);font-size:11px;min-height:30px" data-arm-reforge="${it.def.id}" ${(lord.meat || 0) >= 40 && (lord.iron || 0) >= 6 ? "" : "disabled"}>🔄洗鍊</button>
+              </div>
             </div>
           `;
         }).join("")}
@@ -9633,6 +10005,9 @@
         }
         openBarracksModal();
       };
+      modalBody.querySelectorAll("[data-arm-reforge]").forEach(btn => {
+        btn.onclick = () => openReforgeAffixModal(btn.dataset.armReforge, () => openBarracksModal());
+      });
       modalBody.querySelectorAll("[data-refine-eq]").forEach(btn => {
         btn.onclick = () => {
           const eqId = btn.dataset.refineEq;
@@ -9815,6 +10190,10 @@
       const curD = getActiveModeBDiff();
       modalTitle.textContent = "🎯 模式 B・指定討伐獵場";
       modalBody.innerHTML = `
+        <div class="pityBarCard">
+          <span>🍀 持寶魔王保底氣運（${curD.name} ${curD.pityMax || 4} 場必出！）</span>
+          <b>${Math.min(curD.pityMax || 4, (lord.pityB || 0) + 1)} / ${curD.pityMax || 4}${(lord.pityB || 0) >= (curD.pityMax || 4) - 1 ? " 🔥本場必出!" : ""}</b>
+        </div>
         <div class="bountyDiffRow">
           ${Object.values(MODE_B_DIFFS).map(df => `
             <button class="bountyDiffBtn ${df.id === curD.id ? "active" : ""}" data-bdiff="${df.id}">

@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.2 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v9.3 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -3575,3 +3575,220 @@ body.modeB.bCompactBar .lootToastBox {
   font-size: 15px;
   justify-content: center;
 }
+
+/* ---------- v9.3 換裝雙分頁 ＋ 強弱綠升紅降對比 ＋ 隨機副詞條 ＋ 洗鍊＆結算展板 ---------- */
+.eqCurrentBox {
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #21362a, #14221a);
+  border: 1.8px solid #f6c95b;
+  color: #fff6dc;
+  margin-bottom: 10px;
+}
+.eqCurTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.eqCurBtns {
+  display: flex;
+  gap: 6px;
+  margin-top: 8px;
+}
+.eqCurBtns button {
+  flex: 1;
+  min-height: 36px;
+  border-radius: 10px;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.eqReforgeBtn {
+  background: linear-gradient(135deg, #b86812, #7a3c06);
+  border: 1.6px solid #ffe066;
+  color: #fffef4;
+}
+.eqReforgeBtn:disabled { opacity: 0.45; cursor: not-allowed; }
+.eqUnequipBtn {
+  background: linear-gradient(135deg, #752828, #4d1818);
+  border: 1.6px solid #ff9e9e;
+  color: #ffecec;
+}
+
+.eqPickerTabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  margin-bottom: 9px;
+}
+.eqPickerTab {
+  min-height: 38px;
+  border-radius: 10px;
+  border: 1.6px solid #c7b07b;
+  background: #f5ebd0;
+  color: #3a3222;
+  font-size: 13.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.eqPickerTab.active {
+  background: linear-gradient(135deg, #25684d, #164030);
+  border-color: #ffe066;
+  color: #fffef4;
+  box-shadow: 0 3px 10px rgba(22, 64, 48, 0.35);
+}
+
+.equipListCard.sigHighlight {
+  border-width: 2.4px !important;
+  border-color: #e69d18 !important;
+  background: linear-gradient(135deg, #fffbe6, #fae5a8) !important;
+  box-shadow: 0 0 12px rgba(246, 188, 52, 0.35);
+}
+.eqSigBadge {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #d97706, #b45309);
+  color: #fffef4;
+  font-size: 10.5px;
+  font-weight: 900;
+  margin-left: 4px;
+}
+.eqOwnerTag {
+  display: inline-block;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: rgba(36, 98, 168, 0.14);
+  border: 1px solid rgba(36, 98, 168, 0.40);
+  color: #1c4e8a;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+
+/* 🎲 隨機副詞條四階色票 */
+.affixRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.afxChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 1.5px 7px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 900;
+  background: rgba(20, 26, 22, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+}
+.afxChip.t-common { color: #e2e8df; border-color: #9ba898; }
+.afxChip.t-rare   { color: #7ce0ff; border-color: #4db8e8; }
+.afxChip.t-epic   { color: #e2b0ff; border-color: #b570e8; }
+.afxChip.t-legend { color: #ffe46e; border-color: #f5bc38; background: rgba(68, 38, 8, 0.92); }
+
+/* ⚖️ 換裝「變強▲ vs 變弱▼」即時對比列 */
+.eqDiffRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 5px;
+  padding-top: 5px;
+  border-top: 1px dashed rgba(60, 48, 28, 0.22);
+}
+.diffPill {
+  display: inline-flex;
+  align-items: center;
+  padding: 1.5px 7px;
+  border-radius: 6px;
+  font-size: 11.5px;
+  font-weight: 900;
+}
+.diffPill.up {
+  background: rgba(24, 148, 86, 0.15);
+  border: 1px solid rgba(24, 148, 86, 0.55);
+  color: #0e6e3e;
+}
+.diffPill.down {
+  background: rgba(206, 44, 44, 0.14);
+  border: 1px solid rgba(206, 44, 44, 0.50);
+  color: #a81c1c;
+}
+.diffPill.same {
+  background: rgba(90, 96, 88, 0.12);
+  color: #555e54;
+}
+
+/* 洗鍊／重複詞條二選一對比卡 */
+.affixCmpGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 8px;
+}
+.affixCmpCard {
+  padding: 10px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fffdf4, #f5e6c4);
+  border: 2px solid #c9a24b;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.affixCmpCard.newCard {
+  border-color: #248a5c;
+  background: linear-gradient(135deg, #f2fff8, #d6f5e6);
+}
+.affixCmpCard b { font-size: 13.5px; color: #1d261e; }
+
+/* B 模式保底氣運條 ＋ 結算戰利品展板 */
+.pityBarCard {
+  padding: 8px 11px;
+  margin-bottom: 9px;
+  border-radius: 11px;
+  background: linear-gradient(135deg, #2d2138, #1a1224);
+  border: 1.6px solid #d296ff;
+  color: #f6e8ff;
+  font-size: 12.5px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.pityBarCard b { color: #ffe46e; font-size: 14px; }
+
+.endLootBox {
+  width: 100%;
+  margin-top: 8px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  background: rgba(24, 34, 28, 0.88);
+  border: 1.6px solid #f6c95b;
+  text-align: left;
+}
+.endLootTitle {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #ffe46e;
+  margin-bottom: 6px;
+}
+.endLootList {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.endLootChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 900;
+  background: rgba(255, 248, 224, 0.12);
+  border: 1px solid rgba(246, 201, 91, 0.45);
+  color: #fff6dc;
+}
+.endLootChip.r-legend { border-color: #ffe066; color: #ffe885; background: rgba(140, 80, 12, 0.45); }
+.endLootChip.r-epic   { border-color: #d296ff; color: #edd1ff; background: rgba(92, 36, 138, 0.42); }

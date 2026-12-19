@@ -1,5 +1,19 @@
+  const BOUNTY_TARGETS = [
+    { id: "boss_bear",      name: "🐻 黑熊魔將",   unlockBy: "default",             drops: ["eq_w_shred", "eq_w_blood", "eq_w_bow_std", "eq_w_fan_std", "eq_m_warhorse"],  desc: "預設開放・農四職過渡裝與戰馬" },
+    { id: "boss_tiger",     name: "🐯 金虎魔將",   unlockBy: "stage:2",             drops: ["eq_w_serpent", "eq_w_machao", "eq_w_pierce", "eq_w_xuchu"],                   desc: "通關 A 第2關・農張飛/馬超/黃忠/許褚專武" },
+    { id: "boss_dragon",    name: "🐉 墨焰魔龍王", unlockBy: "stage:3",             drops: ["eq_w_liubei", "eq_w_caocao", "eq_w_sunquan", "eq_w_feather"],                 desc: "通關 A 第3關・農三國主公劍＆諸葛天雷扇" },
+    { id: "rival_lubu",     name: "👹 鬼神・呂布", unlockBy: "rival:rival_lubu",    drops: ["eq_w_halberd", "eq_m_chitu", "eq_b_sunzi"],                                   desc: "擊退宿敵呂布・農方天鬼神戟＆赤兔神駒" },
+    { id: "rival_lumeng",   name: "🦊 白衣・呂蒙", unlockBy: "rival:rival_lumeng",  drops: ["eq_w_lumeng", "eq_w_ganning", "eq_w_taishici", "eq_b_jinfan"],                desc: "擊退宿敵呂蒙・農呂蒙/甘寧/太史慈專武" },
+    { id: "rival_simayi",   name: "🌑 冢虎・司馬懿",unlockBy: "rival:rival_simayi", drops: ["eq_w_simayi", "eq_w_frost", "eq_b_shadow", "eq_b_bagua"],                     desc: "擊退宿敵司馬懿・農司馬/郭嘉專武＆狼顧" },
+    { id: "rival_zhangliao",name: "🐺 威震・張遼", unlockBy: "rival:rival_zhangliao",drops: ["eq_w_zhangliao", "eq_w_xiahoudun", "eq_m_jueying", "eq_b_mengde"],           desc: "擊退宿敵張遼・農張遼/夏侯惇專武＆絕影" },
+    { id: "rival_guanyu",   name: "🐉 武聖・關羽", unlockBy: "rival:rival_guanyu",  drops: ["eq_w_dragonwave", "eq_m_dilu", "eq_m_chitu"],                                 desc: "擊退宿敵關羽・農青龍真焰刀＆名馬" },
+    { id: "rival_zhouyu",   name: "🔥 都督・周瑜", unlockBy: "rival:rival_zhouyu",  drops: ["eq_w_firefan", "eq_w_luxun", "eq_w_ssx", "eq_b_firebook"],                    desc: "擊退宿敵周瑜・農周瑜/陸遜/孫尚香專武" },
+    { id: "rival_dianwei",  name: "⚔️ 惡來・典韋", unlockBy: "rival:rival_dianwei", drops: ["eq_w_dianwei", "eq_w_xuchu", "eq_m_ironhorse", "eq_b_iron"],                  desc: "擊退宿敵典韋・農惡來雙戟＆虎癡碎山錘" },
+    { id: "rival_zhaoyun",  name: "⚡ 常山・趙雲", unlockBy: "rival:rival_zhaoyun", drops: ["eq_w_zhaoyun", "eq_w_machao", "eq_m_zhuafeng", "eq_b_taiping"],               desc: "擊退宿敵趙雲・農龍膽亮銀槍＆虎頭湛金槍" }
+  ];
+
 /* =========================================================
-   犬關羽：墨影塔防 v9.2 — 犬國無雙：主畫面進關必問重來或繼續(過版重來) × B模式自由招兵＋銅錢/戰魂雙軌脫鉤重平衡 × 全介面精簡圖示化
+   犬關羽：墨影塔防 v9.3 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -65,11 +79,11 @@ window.TD_DATA = (function () {
 
   // 🔓 模式 A 通關後解鎖進「模式 B 刷寶池」的對應裝備
   const STAGE_UNLOCK_EQUIPS = {
-    1: ["eq_w_shred", "eq_w_blood", "eq_m_warhorse", "eq_b_jinfan", "eq_b_iron"],
-    2: ["eq_w_serpent", "eq_w_pierce", "eq_m_ironhorse", "eq_m_zhuafeng", "eq_b_mengde"],
-    3: ["eq_w_frost", "eq_w_jade", "eq_m_dilu", "eq_b_firebook", "eq_b_taiping"],
-    4: ["eq_w_dragonwave", "eq_w_feather", "eq_m_jueying", "eq_b_bagua"],
-    5: ["eq_w_firefan", "eq_w_halberd", "eq_m_chitu", "eq_b_sunzi", "eq_b_shadow"]
+    1: ["eq_w_shred", "eq_w_blood", "eq_w_bow_std", "eq_w_fan_std", "eq_m_warhorse", "eq_b_jinfan", "eq_b_iron"],
+    2: ["eq_w_zhaoyun", "eq_w_zhangliao", "eq_w_ganning", "eq_w_ssx", "eq_m_ironhorse", "eq_m_zhuafeng", "eq_b_mengde"],
+    3: ["eq_w_serpent", "eq_w_pierce", "eq_w_xuchu", "eq_w_xiahoudun", "eq_w_frost", "eq_w_lumeng", "eq_w_taishici", "eq_w_jade", "eq_m_dilu", "eq_b_firebook", "eq_b_taiping"],
+    4: ["eq_w_dragonwave", "eq_w_machao", "eq_w_feather", "eq_w_dianwei", "eq_w_simayi", "eq_w_luxun", "eq_m_jueying", "eq_b_bagua"],
+    5: ["eq_w_liubei", "eq_w_caocao", "eq_w_sunquan", "eq_w_firefan", "eq_w_halberd", "eq_m_chitu", "eq_b_sunzi", "eq_b_shadow"]
   };
 
   function getMeritRank(meritVal) {
@@ -94,6 +108,12 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v9.3", items: [
+      "🗡️ 22 位武將「一人一把本命專武」全數補齊（雌雄雙股劍、龍膽亮銀槍、虎頭湛金槍、倚天鎮嶽劍、惡來雙戟、虎癡碎山錘、剛烈麒麟刀、黃龍鉤鐮刀、冢虎玄陰扇、古錠碧水劍、燕尾雙劍、白衣陌刀、錦帆鋸刀、神亭雙戟弓、日月火輪等）＋ 5 件四職業過渡武器，開局絕不空手！",
+      "🎲 路線 B 打寶大翻修：每件神兵隨機附帶 1~2 條四階副詞條（白/藍/紫/金）並開放「🔄 洗鍊詞條（舊vs新二選一）」；取消過重懲罰，改為三圍達標享「✨ 名將共鳴（副詞條+25%）」；滿★5重複自動拆解為殘片+玄鐵！",
+      "🍀 B 模式可見保底氣運（普通4場/菁英3場/修羅2場必出持寶王）＋ 中途敵將必掉戰利品袋（戰敗也保留已入手裝備）＋ 結算戰利品開箱展板",
+      "⚖️ 換裝介面全面升級：切開「✅ 直接裝備（閒置）」與「🔄 調換裝備（與他人無痛互換）」雙分頁、隱藏不符職業雜裝、本命專武發金光置頂，且每張裝直接標示「綠升▲／紅降▼」強弱數值即時對比！"
+    ]},
     { ver: "v9.2", items: [
       "🔄 每次離開後從主畫面進入關卡，若有未完成進度都會彈出「▶️ 繼續上一局／🔄 重新開始」讓你選；只要偵測到版本更新（過版），舊戰局一律自動重來（永久鮮肉與裝備完整保留）",
       "🆓 B 模式解除全部時間限制：開局 0 秒即自由招募重盾／長槍／弓兵與施放三戰法，兵力上限擴至 12~24 兵",
@@ -394,66 +414,176 @@ window.TD_DATA = (function () {
   ];
 
   const EQUIPMENTS = {
-    // -------------------- 🗡️ 武器類（10件） --------------------
-    eq_w_dragonwave: {
-      id: "eq_w_dragonwave", reqClass: "melee", reqStat: { key: "str", val: 80 }, sigHero: ["guanyu"], img: "wpn_guandao", slot: "weapon", rarity: "legend", icon: "🐉",
-      name: "青龍真焰刀", stats: { dmgPct: 0.14 },
-      fx: "dragon_wave", fxName: "青龍刀浪",
-      desc: "每3擊斬出220px貫穿翡翠真傷刀浪＋雙破甲"
-    },
-    eq_w_halberd: {
-      id: "eq_w_halberd", reqClass: "melee", reqStat: { key: "str", val: 86 }, sigHero: ["lubu"], img: "wpn_halberd", slot: "weapon", rarity: "legend", icon: "👹",
-      name: "方天鬼神戟", stats: { dmgPct: 0.16, crit: 0.06 },
-      fx: "execute_22", fxName: "鬼神斬殺",
-      desc: "小怪血<14%直接斬殺（王/宿敵<6%直斬！）"
-    },
-    eq_w_feather: {
-      id: "eq_w_feather", reqClass: "mage", reqStat: { key: "int", val: 82 }, sigHero: ["zhuge"], img: "wpn_zhugefan", slot: "weapon", rarity: "legend", icon: "⚡",
-      name: "諸葛天雷扇", stats: { dmgPct: 0.12, rangePct: 0.08 },
-      fx: "starfall", fxName: "星落天劫",
-      desc: "永久全距👁️真視＋破隱傷+55%・每3擊喚星隕真雷"
-    },
-    eq_w_firefan: {
-      id: "eq_w_firefan", reqClass: "mage", reqStat: { key: "int", val: 80 }, sigHero: ["zhouyu", "luxun"], img: "wpn_zhouyufan", slot: "weapon", rarity: "legend", icon: "🔥",
-      name: "赤壁烈焰扇", stats: { dmgPct: 0.12 },
-      fx: "fire_spread", fxName: "赤壁傳火",
-      desc: "命中點燃敵軍並傳火・燃燒敵死後原地烈焰爆炸"
-    },
-    eq_w_serpent: {
-      id: "eq_w_serpent", reqClass: "melee", reqStat: { key: "str", val: 82 }, sigHero: ["zhangfei", "xuchu"], img: "wpn_serpentspear", slot: "weapon", rarity: "epic", icon: "🌋",
-      name: "丈八赤焰矛", stats: { dmgPct: 0.11 },
-      fx: "lava_zone", fxName: "裂地岩漿",
-      desc: "命中留3.5s灼熱岩漿真傷區＋100%封療反噬"
-    },
-    eq_w_frost: {
-      id: "eq_w_frost", reqClass: "mage", reqStat: { key: "int", val: 78 }, sigHero: ["guojia", "simayi"], img: "wpn_frostslips", slot: "weapon", rarity: "epic", icon: "❄️",
-      name: "寒冰鬼才簡", stats: { dmgPct: 0.09, ratePct: 0.06 },
-      fx: "frost_zone", fxName: "極寒領域",
-      desc: "命中留4s寒冰領域（緩48%＋易傷30%・每3擊凍結）"
-    },
-    eq_w_pierce: {
-      id: "eq_w_pierce", reqClass: "ranged", reqStat: { key: "str", val: 74 }, sigHero: ["huangzhong", "taishici", "sunshangxiang"], img: "wpn_dragonbow", slot: "weapon", rarity: "epic", icon: "🏹",
-      name: "養由基神弓", stats: { dmgPct: 0.10, rangePct: 0.11 },
-      fx: "armor_pen_air", fxName: "穿楊破甲",
-      desc: "無視28%物防・對空中與頭目必暴擊"
-    },
-    eq_w_jade: {
-      id: "eq_w_jade", reqClass: "monarch", reqStat: { key: "ldr", val: 80 }, sigHero: ["liubei", "caocao", "sunquan"], img: "wpn_jadeseal", slot: "weapon", rarity: "epic", icon: "💚",
-      name: "仁德翡翠玉璽", stats: { healPct: 0.24, hpPct: 0.12 },
-      fx: "monarch_double", fxName: "仁心妙手",
-      desc: "君主神裝：單次多奶1名友軍・急救復活加速2倍"
-    },
+    // -------------------- ⚔️ 職業通用過渡武器（5件，打到本命前絕不空手！） --------------------
     eq_w_shred: {
-      id: "eq_w_shred", reqClass: "melee", reqStat: { key: "str", val: 74 }, sigHero: ["zhaoyun", "machao", "zhangliao", "lumeng"], img: "wpn_silverspear", slot: "weapon", rarity: "rare", icon: "💎",
-      name: "亮銀碎甲槍", stats: { dmgPct: 0.08, ratePct: 0.05 },
+      id: "eq_w_shred", reqClass: "melee", img: "wpn_silverspear", slot: "weapon", rarity: "rare", icon: "💎",
+      name: "精鋼碎甲槍", stats: { dmgPct: 0.08, ratePct: 0.05 },
       fx: "shield_shred", fxName: "碎盾回怒",
-      desc: "碎盾傷害+110%・擊碎護盾立即回復25%怒氣"
+      desc: "近戰通用：碎盾傷害+85%・擊碎護盾回復20%怒氣"
     },
     eq_w_blood: {
-      id: "eq_w_blood", reqClass: "melee", reqStat: { key: "str", val: 74 }, sigHero: ["ganning", "dianwei", "xiahoudun"], img: "wpn_cleaver", slot: "weapon", rarity: "rare", icon: "🩸",
-      name: "嗜血大砍刀", stats: { dmgPct: 0.09 },
+      id: "eq_w_blood", reqClass: "melee", img: "wpn_cleaver", slot: "weapon", rarity: "rare", icon: "🩸",
+      name: "百煉戰刀", stats: { dmgPct: 0.09 },
       fx: "bleed_frenzy", fxName: "流血狂怒",
-      desc: "命中附4.5s流血真傷・暴擊攻速飆升+35%"
+      desc: "近戰通用：命中附流血真傷・暴擊攻速短暫飆升"
+    },
+    eq_w_bow_std: {
+      id: "eq_w_bow_std", reqClass: "ranged", img: "wpn_dragonbow", slot: "weapon", rarity: "rare", icon: "🏹",
+      name: "精鋼硬弓", stats: { dmgPct: 0.08, rangePct: 0.08 },
+      fx: "armor_pen_air", fxName: "穿空勁矢",
+      desc: "遠程通用：無視22%物防・對空中飛怪傷害穩定"
+    },
+    eq_w_fan_std: {
+      id: "eq_w_fan_std", reqClass: "mage", img: "wpn_zhugefan", slot: "weapon", rarity: "rare", icon: "🪶",
+      name: "青竹軍師扇", stats: { dmgPct: 0.07, rangePct: 0.06, ratePct: 0.05 },
+      fx: "frost_zone", fxName: "清風控場",
+      desc: "法師通用：命中展開微寒緩速區並削弱雙抗"
+    },
+    eq_w_jade: {
+      id: "eq_w_jade", reqClass: "monarch", img: "wpn_jadeseal", slot: "weapon", rarity: "epic", icon: "💚",
+      name: "傳國翡翠璽", stats: { healPct: 0.22, hpPct: 0.12 },
+      fx: "monarch_double", fxName: "仁心妙手",
+      desc: "主公通用：單次多奶1名友軍・急救復活加速2倍"
+    },
+
+    // -------------------- 🟢 蜀漢 7 位武將本命專武（一人一把，絕不共用！） --------------------
+    eq_w_liubei: {
+      id: "eq_w_liubei", reqClass: "monarch", reqStat: { key: "ldr", val: 84 }, sigHero: ["liubei"], img: "wpn_jadeseal", slot: "weapon", rarity: "legend", icon: "👑",
+      name: "雌雄雙股劍", stats: { healPct: 0.28, hpPct: 0.14, ragePct: 0.16 },
+      fx: "monarch_double", fxName: "仁德雙劍",
+      desc: "劉備本命：多奶1將且全軍光環集怒加速・急救翻倍"
+    },
+    eq_w_dragonwave: {
+      id: "eq_w_dragonwave", reqClass: "melee", reqStat: { key: "str", val: 84 }, sigHero: ["guanyu"], img: "wpn_guandao", slot: "weapon", rarity: "legend", icon: "🐉",
+      name: "青龍真焰刀", stats: { dmgPct: 0.15, crit: 0.04 },
+      fx: "dragon_wave", fxName: "青龍刀浪",
+      desc: "關羽本命：每3擊斬出220px翡翠真傷刀浪＋雙破甲"
+    },
+    eq_w_serpent: {
+      id: "eq_w_serpent", reqClass: "melee", reqStat: { key: "str", val: 84 }, sigHero: ["zhangfei"], img: "wpn_serpentspear", slot: "weapon", rarity: "legend", icon: "🌋",
+      name: "丈八赤焰矛", stats: { dmgPct: 0.14, hpPct: 0.10 },
+      fx: "lava_zone", fxName: "裂地岩漿",
+      desc: "張飛本命：命中留3.5s灼熱岩漿真傷區＋100%封療反噬"
+    },
+    eq_w_zhaoyun: {
+      id: "eq_w_zhaoyun", reqClass: "melee", reqStat: { key: "str", val: 80 }, sigHero: ["zhaoyun"], img: "wpn_silverspear", slot: "weapon", rarity: "legend", icon: "⚡",
+      name: "龍膽亮銀槍", stats: { dmgPct: 0.12, ratePct: 0.10, crit: 0.05 },
+      fx: "shield_shred", fxName: "七進碎盾",
+      desc: "趙雲本命：碎盾傷害+110%・破盾立回25%無雙怒氣"
+    },
+    eq_w_machao: {
+      id: "eq_w_machao", reqClass: "melee", reqStat: { key: "str", val: 82 }, sigHero: ["machao"], img: "wpn_silverspear", slot: "weapon", rarity: "legend", icon: "🐎",
+      name: "虎頭湛金槍", stats: { dmgPct: 0.16, critMult: 0.22 },
+      fx: "armor_pen_air", fxName: "神威破甲",
+      desc: "馬超本命：無視28%物防・對頭目與重甲必暴重刺"
+    },
+    eq_w_pierce: {
+      id: "eq_w_pierce", reqClass: "ranged", reqStat: { key: "str", val: 78 }, sigHero: ["huangzhong"], img: "wpn_dragonbow", slot: "weapon", rarity: "legend", icon: "🏹",
+      name: "養由基神弓", stats: { dmgPct: 0.14, rangePct: 0.12, crit: 0.05 },
+      fx: "armor_pen_air", fxName: "穿楊破甲",
+      desc: "黃忠本命：無視28%物防・對空中與頭目必暴擊"
+    },
+    eq_w_feather: {
+      id: "eq_w_feather", reqClass: "mage", reqStat: { key: "int", val: 84 }, sigHero: ["zhuge"], img: "wpn_zhugefan", slot: "weapon", rarity: "legend", icon: "⚡",
+      name: "諸葛天雷扇", stats: { dmgPct: 0.13, rangePct: 0.10 },
+      fx: "starfall", fxName: "星落天劫",
+      desc: "諸葛亮本命：永久全距👁️真視＋破隱增傷・每3擊喚星隕天雷"
+    },
+
+    // -------------------- 🔵 曹魏 7 位武將本命專武（一人一把！） --------------------
+    eq_w_caocao: {
+      id: "eq_w_caocao", reqClass: "monarch", reqStat: { key: "ldr", val: 84 }, sigHero: ["caocao"], img: "wpn_jadeseal", slot: "weapon", rarity: "legend", icon: "🗡️",
+      name: "倚天鎮嶽劍", stats: { healPct: 0.26, hpPct: 0.14, dmgRed: 0.06 },
+      fx: "monarch_double", fxName: "魏武霸劍",
+      desc: "曹操本命：多護1將厚盾並強化全軍暴擊光環・急救翻倍"
+    },
+    eq_w_dianwei: {
+      id: "eq_w_dianwei", reqClass: "melee", reqStat: { key: "str", val: 86 }, sigHero: ["dianwei"], img: "wpn_halberd", slot: "weapon", rarity: "legend", icon: "🪓",
+      name: "古之惡來雙戟", stats: { dmgPct: 0.14, hpPct: 0.12, ratePct: 0.06 },
+      fx: "bleed_frenzy", fxName: "惡來血舞",
+      desc: "典韋本命：命中附流血真傷・暴擊觸發極速雙戟狂怒"
+    },
+    eq_w_xuchu: {
+      id: "eq_w_xuchu", reqClass: "melee", reqStat: { key: "str", val: 86 }, sigHero: ["xuchu"], img: "wpn_cleaver", slot: "weapon", rarity: "legend", icon: "🔨",
+      name: "虎癡碎山錘", stats: { dmgPct: 0.15, hpPct: 0.14 },
+      fx: "lava_zone", fxName: "震嶽焦土",
+      desc: "許褚本命：重錘震出3.5s灼熱焦土真傷區＋100%封療"
+    },
+    eq_w_xiahoudun: {
+      id: "eq_w_xiahoudun", reqClass: "melee", reqStat: { key: "str", val: 82 }, sigHero: ["xiahoudun"], img: "wpn_cleaver", slot: "weapon", rarity: "legend", icon: "🩸",
+      name: "剛烈麒麟刀", stats: { dmgPct: 0.16, crit: 0.06 },
+      fx: "bleed_frenzy", fxName: "拔矢剛烈",
+      desc: "夏侯惇本命：剛烈斬附重度流血真傷・暴擊攻速激增"
+    },
+    eq_w_zhangliao: {
+      id: "eq_w_zhangliao", reqClass: "melee", reqStat: { key: "str", val: 80 }, sigHero: ["zhangliao"], img: "wpn_guandao", slot: "weapon", rarity: "legend", icon: "⚡",
+      name: "黃龍鉤鐮刀", stats: { dmgPct: 0.12, ratePct: 0.10, crit: 0.05 },
+      fx: "shield_shred", fxName: "逍遙碎陣",
+      desc: "張遼本命：碎盾傷+110%・破盾回怒25%連斬不斷"
+    },
+    eq_w_simayi: {
+      id: "eq_w_simayi", reqClass: "mage", reqStat: { key: "int", val: 84 }, sigHero: ["simayi"], img: "wpn_frostslips", slot: "weapon", rarity: "legend", icon: "🌑",
+      name: "冢虎玄陰扇", stats: { dmgPct: 0.13, rangePct: 0.10 },
+      fx: "shadow_curse", fxName: "狼顧玄陰",
+      desc: "司馬懿本命：命中掛暗影詛咒持續真傷・敵亡傳染2名"
+    },
+    eq_w_frost: {
+      id: "eq_w_frost", reqClass: "mage", reqStat: { key: "int", val: 82 }, sigHero: ["guojia"], img: "wpn_frostslips", slot: "weapon", rarity: "legend", icon: "❄️",
+      name: "寒冰鬼才簡", stats: { dmgPct: 0.11, ratePct: 0.08, rangePct: 0.08 },
+      fx: "frost_zone", fxName: "極寒領域",
+      desc: "郭嘉本命：命中留4s寒冰領域（緩48%＋易傷・每3擊凍結）"
+    },
+
+    // -------------------- 🔴 東吳 7 位武將本命專武（一人一把！） --------------------
+    eq_w_sunquan: {
+      id: "eq_w_sunquan", reqClass: "monarch", reqStat: { key: "ldr", val: 84 }, sigHero: ["sunquan"], img: "wpn_jadeseal", slot: "weapon", rarity: "legend", icon: "⚔️",
+      name: "古錠碧水劍", stats: { healPct: 0.26, hpPct: 0.14, ratePct: 0.08 },
+      fx: "monarch_double", fxName: "江東碧劍",
+      desc: "孫權本命：多護1將並大幅加速急救復活・光環增益更強"
+    },
+    eq_w_firefan: {
+      id: "eq_w_firefan", reqClass: "mage", reqStat: { key: "int", val: 84 }, sigHero: ["zhouyu"], img: "wpn_zhouyufan", slot: "weapon", rarity: "legend", icon: "🔥",
+      name: "赤壁烈焰扇", stats: { dmgPct: 0.14, rangePct: 0.08 },
+      fx: "fire_spread", fxName: "赤壁傳火",
+      desc: "周瑜本命：命中點燃並傳火・燃燒敵死後原地烈焰爆炸"
+    },
+    eq_w_luxun: {
+      id: "eq_w_luxun", reqClass: "mage", reqStat: { key: "int", val: 82 }, sigHero: ["luxun"], img: "wpn_zhouyufan", slot: "weapon", rarity: "legend", icon: "💥",
+      name: "燕尾連營雙劍", stats: { dmgPct: 0.14, ratePct: 0.08 },
+      fx: "fire_detonate", fxName: "火燒連營",
+      desc: "陸遜本命：攻擊著火敵人直接觸發範圍真傷連環大爆！"
+    },
+    eq_w_lumeng: {
+      id: "eq_w_lumeng", reqClass: "melee", reqStat: { key: "str", val: 78 }, sigHero: ["lumeng"], img: "wpn_guandao", slot: "weapon", rarity: "legend", icon: "💎",
+      name: "白衣渡江陌刀", stats: { dmgPct: 0.15, crit: 0.06 },
+      fx: "shield_shred", fxName: "白衣碎盾",
+      desc: "呂蒙本命：碎盾傷+110%・破盾立回25%無雙怒氣"
+    },
+    eq_w_ganning: {
+      id: "eq_w_ganning", reqClass: "melee", reqStat: { key: "str", val: 80 }, sigHero: ["ganning"], img: "wpn_cleaver", slot: "weapon", rarity: "legend", icon: "🏴‍☠️",
+      name: "錦帆百翎鋸刀", stats: { dmgPct: 0.13, ratePct: 0.09, crit: 0.05 },
+      fx: "bleed_frenzy", fxName: "百騎嗜血",
+      desc: "甘寧本命：高速鋸刃掛深層流血・暴擊狂暴連斬"
+    },
+    eq_w_taishici: {
+      id: "eq_w_taishici", reqClass: "ranged", reqStat: { key: "str", val: 80 }, sigHero: ["taishici"], img: "wpn_dragonbow", slot: "weapon", rarity: "legend", icon: "🏹",
+      name: "神亭穿雲雙戟弓", stats: { dmgPct: 0.13, ratePct: 0.09, rangePct: 0.10 },
+      fx: "armor_pen_air", fxName: "神亭破空",
+      desc: "太史慈本命：無視28%物防・對空中與頭目必暴連射"
+    },
+    eq_w_ssx: {
+      id: "eq_w_ssx", reqClass: "ranged", reqStat: { key: "str", val: 76 }, sigHero: ["sunshangxiang"], img: "wpn_zhouyufan", slot: "weapon", rarity: "legend", icon: "🔥",
+      name: "日月乾坤火輪", stats: { dmgPct: 0.13, ratePct: 0.09, crit: 0.05 },
+      fx: "fire_spread", fxName: "梟姬火輪",
+      desc: "孫尚香本命：火輪彈射附帶傳火・敵亡原地引爆烈焰"
+    },
+
+    // -------------------- 👹 群雄傳奇本命專武（1件） --------------------
+    eq_w_halberd: {
+      id: "eq_w_halberd", reqClass: "melee", reqStat: { key: "str", val: 88 }, sigHero: ["lubu"], img: "wpn_halberd", slot: "weapon", rarity: "legend", icon: "👹",
+      name: "方天鬼神戟", stats: { dmgPct: 0.17, crit: 0.07 },
+      fx: "execute_22", fxName: "鬼神斬殺",
+      desc: "呂布本命：小怪血<14%直接斬殺（王/宿敵<6%直斬！）"
     },
 
     // -------------------- 🐎 坐騎類（6件） --------------------
@@ -482,7 +612,7 @@ window.TD_DATA = (function () {
       desc: "每3擊激流漩渦擊退敵軍38px並緩速42%"
     },
     eq_m_ironhorse: {
-      id: "eq_m_ironhorse", reqClass: "any", reqStat: { key: "str", val: 72 }, img: "mount_xiliang", slot: "mount", rarity: "rare", icon: "🛡️",
+      id: "eq_m_ironhorse", reqClass: "any", reqStat: { key: "str", val: 74 }, img: "mount_xiliang", slot: "mount", rarity: "rare", icon: "🛡️",
       name: "西涼鐵騎", stats: { hpPct: 0.12, dmgPct: 0.06 },
       fx: "stun_break", fxName: "鐵騎震暈",
       desc: "26%機率震暈敵軍0.8s並附65%破甲"
@@ -547,11 +677,81 @@ window.TD_DATA = (function () {
 
   function getEquipDef(id) { return EQUIPMENTS[id] || null; }
 
+  // 🎲 v9.3 路線 B 隨機副詞條池（溫和 4%~14%・四階白/藍/紫/金・依職業部位分池不破壞平衡！）
+  const AFFIX_TIERS = {
+    common: { id: "common", label: "白", color: "#d8dfd4", weight: 46, score: 1 },
+    rare:   { id: "rare",   label: "藍", color: "#6ecbff", weight: 32, score: 2 },
+    epic:   { id: "epic",   label: "紫", color: "#d296ff", weight: 16, score: 3 },
+    legend: { id: "legend", label: "金", color: "#ffe066", weight: 6,  score: 5 }
+  };
+
+  const EQUIP_AFFIX_POOL = {
+    dmgPct:    { key: "dmgPct",    name: "攻擊",   ico: "⚔️", vals: { common: 0.04, rare: 0.06, epic: 0.08, legend: 0.11 }, pct: true },
+    ratePct:   { key: "ratePct",   name: "攻速",   ico: "⚡", vals: { common: 0.04, rare: 0.06, epic: 0.08, legend: 0.10 }, pct: true },
+    crit:      { key: "crit",      name: "暴率",   ico: "💥", vals: { common: 0.02, rare: 0.03, epic: 0.05, legend: 0.07 }, pct: true },
+    critMult:  { key: "critMult",  name: "暴傷",   ico: "🔥", vals: { common: 0.08, rare: 0.12, epic: 0.16, legend: 0.22 }, pct: true },
+    rangePct:  { key: "rangePct",  name: "射程",   ico: "🎯", vals: { common: 0.04, rare: 0.06, epic: 0.08, legend: 0.11 }, pct: true },
+    hpPct:     { key: "hpPct",     name: "血量",   ico: "❤️", vals: { common: 0.06, rare: 0.09, epic: 0.12, legend: 0.16 }, pct: true },
+    ragePct:   { key: "ragePct",   name: "集怒",   ico: "🌀", vals: { common: 0.06, rare: 0.09, epic: 0.13, legend: 0.18 }, pct: true },
+    bossDmg:   { key: "bossDmg",   name: "對王傷", ico: "👑", vals: { common: 0.05, rare: 0.08, epic: 0.11, legend: 0.15 }, pct: true },
+    shieldDmg: { key: "shieldDmg", name: "碎盾傷", ico: "💎", vals: { common: 0.08, rare: 0.12, epic: 0.17, legend: 0.24 }, pct: true },
+    burnAmp:   { key: "burnAmp",   name: "對火傷", ico: "🔥", vals: { common: 0.06, rare: 0.09, epic: 0.13, legend: 0.18 }, pct: true },
+    debuffAmp: { key: "debuffAmp", name: "對減益", ico: "☠️", vals: { common: 0.05, rare: 0.08, epic: 0.11, legend: 0.15 }, pct: true },
+    healPct:   { key: "healPct",   name: "療盾",   ico: "💚", vals: { common: 0.06, rare: 0.10, epic: 0.14, legend: 0.20 }, pct: true }
+  };
+
+  function getAffixPoolKeysForEquip(eqDef) {
+    if (!eqDef) return ["dmgPct", "ratePct", "hpPct"];
+    if (eqDef.slot === "weapon") {
+      if (eqDef.reqClass === "monarch") return ["healPct", "hpPct", "ragePct", "rangePct"];
+      if (eqDef.reqClass === "mage")    return ["rangePct", "ratePct", "ragePct", "debuffAmp", "burnAmp"];
+      if (eqDef.reqClass === "ranged")  return ["dmgPct", "rangePct", "crit", "critMult", "bossDmg", "ratePct"];
+      return ["dmgPct", "ratePct", "crit", "critMult", "bossDmg", "shieldDmg", "hpPct"];
+    }
+    if (eqDef.slot === "mount") return ["ratePct", "hpPct", "ragePct", "crit", "bossDmg", "shieldDmg"];
+    return ["dmgPct", "ragePct", "burnAmp", "debuffAmp", "bossDmg", "critMult", "healPct"];
+  }
+
+  function rollEquipAffixes(eqDef, diffBias) {
+    if (!eqDef) return [];
+    const cnt = (eqDef.rarity === "legend" || eqDef.rarity === "epic") ? 2 : 1;
+    const keys = [...getAffixPoolKeysForEquip(eqDef)].sort(() => Math.random() - 0.5);
+    const chosen = keys.slice(0, cnt);
+    const b = diffBias || "normal"; // normal | elite | asura
+    const wMap = b === "asura"
+      ? { common: 16, rare: 36, epic: 30, legend: 18 }
+      : (b === "elite"
+        ? { common: 30, rare: 38, epic: 22, legend: 10 }
+        : { common: 46, rare: 32, epic: 16, legend: 6 });
+    const totW = wMap.common + wMap.rare + wMap.epic + wMap.legend;
+    return chosen.map(k => {
+      let r = Math.random() * totW;
+      let tier = "common";
+      for (const tk of ["common", "rare", "epic", "legend"]) {
+        r -= wMap[tk];
+        if (r <= 0) { tier = tk; break; }
+      }
+      const meta = EQUIP_AFFIX_POOL[k] || EQUIP_AFFIX_POOL.dmgPct;
+      return { key: k, tier, val: meta.vals[tier] };
+    });
+  }
+
+  function calcAffixScore(affixes) {
+    if (!Array.isArray(affixes)) return 0;
+    return affixes.reduce((s, a) => s + ((AFFIX_TIERS[a.tier] && AFFIX_TIERS[a.tier].score) || 1) * 10 + Math.round((a.val || 0) * 100), 0);
+  }
+
+  function formatAffixSingle(a, resMul) {
+    const meta = EQUIP_AFFIX_POOL[a.key];
+    if (!meta) return "";
+    const v = Math.round((a.val || 0) * (resMul || 1) * 100);
+    return `${meta.ico}${meta.name}+${v}%`;
+  }
+
   // =========================================================
-  // 💪🧠👑 v7.1 武將基礎三維屬性（武力/智力/統帥・隨練武堂等級提升，決定能否扛動重神兵！）
+  // 💪🧠👑 v7.1 武將基礎三維屬性（達標享「名將共鳴」副詞條 +25%，絕不再做過重懲罰！）
   // =========================================================
   const HERO_ATTRS = {
-    // 蜀漢
     liubei:        { cls: "monarch", str: 58, int: 74, ldr: 82 },
     guanyu:        { cls: "melee",   str: 84, int: 68, ldr: 78 },
     zhangfei:      { cls: "melee",   str: 86, int: 46, ldr: 68 },
@@ -559,7 +759,6 @@ window.TD_DATA = (function () {
     machao:        { cls: "melee",   str: 80, int: 54, ldr: 70 },
     huangzhong:    { cls: "ranged",  str: 78, int: 60, ldr: 68 },
     zhuge:         { cls: "mage",    str: 44, int: 86, ldr: 80 },
-    // 曹魏
     caocao:        { cls: "monarch", str: 66, int: 80, ldr: 84 },
     dianwei:       { cls: "melee",   str: 86, int: 44, ldr: 62 },
     xuchu:         { cls: "melee",   str: 85, int: 45, ldr: 64 },
@@ -567,7 +766,6 @@ window.TD_DATA = (function () {
     zhangliao:     { cls: "melee",   str: 77, int: 70, ldr: 78 },
     simayi:        { cls: "mage",    str: 52, int: 85, ldr: 80 },
     guojia:        { cls: "mage",    str: 42, int: 84, ldr: 70 },
-    // 東吳
     sunquan:       { cls: "monarch", str: 62, int: 76, ldr: 82 },
     zhouyu:        { cls: "mage",    str: 62, int: 84, ldr: 80 },
     luxun:         { cls: "mage",    str: 64, int: 82, ldr: 78 },
@@ -593,45 +791,47 @@ window.TD_DATA = (function () {
     };
   }
 
+  // 🌟 v9.3 取消過重懲罰！改為「同職暢裝 100% 基礎屬性、本命專武開 100% 神技＋10%加成、三圍達標副詞條 +25% 共鳴」！
   function evalEquipForHero(eqDef, heroId, metaLv) {
-    if (!eqDef) return { allowed: false, reason: "無效裝備", isOverweight: false, statMul: 0, spdPenalty: 0, isSig: false, fxActive: false, reqText: "" };
+    if (!eqDef) return { allowed: false, reason: "無效裝備", isOverweight: false, resonanceReady: false, affixMul: 1.0, statMul: 0, spdPenalty: 0, isSig: false, hasSigList: false, fxActive: false, fxPower: 0, reqText: "" };
     const attrs = getHeroAttrsAt(heroId, metaLv);
     const reqCls = eqDef.reqClass || "any";
     const allowed = (reqCls === "any" || reqCls === attrs.cls);
     const reason = allowed ? "" : `限${CLASS_LABELS[reqCls] || reqCls}`;
 
-    let isOverweight = false, reqText = "";
+    let resonanceReady = false, reqText = "";
     if (eqDef.reqStat && eqDef.reqStat.key) {
       const k = eqDef.reqStat.key, need = eqDef.reqStat.val;
       const cur = attrs[k] || 0;
-      reqText = `需${STAT_LABELS[k]}${need}`;
-      if (cur < need) isOverweight = true;
+      reqText = `共鳴需${STAT_LABELS[k]}${need}`;
+      if (cur >= need) resonanceReady = true;
     }
 
     const hasSigList = Array.isArray(eqDef.sigHero) && eqDef.sigHero.length > 0;
-    const isSig = hasSigList ? eqDef.sigHero.includes(heroId) : true;
-    // 武器設有本命武將時：僅本命武將（且未過重）才觸發專屬神技，其他人只加白字屬性！坐騎與兵法全將通用
-    const fxActive = allowed && !isOverweight && (eqDef.slot !== "weapon" || !hasSigList || isSig);
-    const statMul = !allowed ? 0 : (isOverweight ? 0.50 : 1.0);
-    const spdPenalty = (allowed && isOverweight) ? 0.15 : 0;
+    const isSig = hasSigList ? eqDef.sigHero.includes(heroId) : false;
+    // 同職業拿非本命專武一樣能正常用（特技 70%），本命武將拿享 100% 滿效＋白字 +10%！
+    const fxActive = allowed;
+    const fxPower = !allowed ? 0 : ((eqDef.slot === "weapon" && hasSigList && !isSig) ? 0.70 : 1.0);
+    const statMul = !allowed ? 0 : ((eqDef.slot === "weapon" && isSig) ? 1.10 : 1.0);
+    const affixMul = resonanceReady ? 1.25 : 1.0;
 
-    return { allowed, reason, isOverweight, statMul, spdPenalty, isSig, hasSigList, fxActive, reqText, attrs };
+    return { allowed, reason, isOverweight: false, resonanceReady, affixMul, statMul, spdPenalty: 0, isSig, hasSigList, fxActive, fxPower, reqText, attrs };
   }
 
   function getEquipStarMul(star) { return 1 + (Math.max(1, star || 1) - 1) * 0.08; }
-  // ⚖️ v7.7 練武堂平滑遞減成長（壓縮新手與滿級老手 12 倍落差至 ~2.8 倍，維持養成爽感又不破壞關卡！）
   function getMetaStatBonus(metaLv) {
     const lv = Math.max(1, Math.min(30, Number(metaLv) || 1));
     const t1 = Math.min(9, lv - 1);
     const t2 = Math.min(10, Math.max(0, lv - 10));
     const t3 = Math.max(0, lv - 20);
     return {
-      dmgAdd:  t1 * 0.035 + t2 * 0.020 + t3 * 0.012, // Lv.10:+31.5%, Lv.20:+51.5%, Lv.30:+63.5%
-      hpAdd:   t1 * 0.028 + t2 * 0.018 + t3 * 0.012, // Lv.30:+55.2%
-      rateAdd: t1 * 0.008 + t2 * 0.005 + t3 * 0.004, // Lv.30:+16.2%
-      critAdd: t1 * 0.004 + t2 * 0.002 + t3 * 0.001  // Lv.30:+6.6%
+      dmgAdd:  t1 * 0.035 + t2 * 0.020 + t3 * 0.012,
+      hpAdd:   t1 * 0.028 + t2 * 0.018 + t3 * 0.012,
+      rateAdd: t1 * 0.008 + t2 * 0.005 + t3 * 0.004,
+      critAdd: t1 * 0.004 + t2 * 0.002 + t3 * 0.001
     };
   }
+
   function getEquipImgUrl(eqOrId) { const e = typeof eqOrId === "string" ? EQUIPMENTS[eqOrId] : eqOrId; return (e && e.img && SPRITE_PATHS[e.img]) ? (SPRITE_PATHS[e.img] + ".png?img=700") : ""; }
 
   // 三大三國犬兵營（模式 B 專用）
@@ -1846,9 +2046,9 @@ window.TD_DATA = (function () {
   // 🎯 v7.6 模式 B「指定討伐獵場」＆ 三階難度（普通／菁英／修羅）
   // =========================================================
   const MODE_B_DIFFS = {
-    normal: { id: "normal", name: "普通", badge: "🟢 普通", hpMul: 1.00, treasChance: 0.12, matMul: 1.0, scoreMul: 1.0, desc: "標準刷王・持寶率 12%" },
-    elite:  { id: "elite",  name: "菁英", badge: "🟣 菁英", hpMul: 1.55, treasChance: 0.20, matMul: 1.5, scoreMul: 1.5, desc: "敵血 1.55x・持寶率 20%・材料 1.5x" },
-    asura:  { id: "asura",  name: "修羅", badge: "🔴 修羅", hpMul: 2.35, treasChance: 0.32, matMul: 2.2, scoreMul: 2.2, desc: "敵血 2.35x・持寶率 32%・材料 2.2x" }
+    normal: { id: "normal", name: "普通", badge: "🟢 普通", hpMul: 1.00, treasChance: 0.25, pityMax: 4, rivalDrop: 0.22, matMul: 1.0, scoreMul: 1.0, desc: "持寶25%・4場保底・中段名將掉裝22%" },
+    elite:  { id: "elite",  name: "菁英", badge: "🟣 菁英", hpMul: 1.48, treasChance: 0.38, pityMax: 3, rivalDrop: 0.34, matMul: 1.5, scoreMul: 1.5, desc: "持寶38%・3場保底・高階藍紫詞條" },
+    asura:  { id: "asura",  name: "修羅", badge: "🔴 修羅", hpMul: 2.15, treasChance: 0.55, pityMax: 2, rivalDrop: 0.48, matMul: 2.2, scoreMul: 2.2, desc: "持寶55%・2場必出・高金詞條＆雙倍材" }
   };
 
   const BOUNTY_TARGETS = [
