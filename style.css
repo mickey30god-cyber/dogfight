@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v8.5 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v8.6 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -2429,7 +2429,7 @@ button, .bTroopRecruit, .bTroopUpBtn, .bHeroBtn, .bMonarchBtn, .actBtn, .hudCtrl
 }
 
 /* ---------- v7.8 模式 A 極簡底欄（移除無用雙技）＋ 點位快捷操作＆3選1強化小卡 ---------- */
-body:not(.modeB) .botLeftBtns { display: none !important; }
+/* v8.6 模式 A 全面啟用滿版三鍵指令列！ */
 body:not(.modeB) #bottomActions { justify-content: center; }
 body:not(.modeB) #btnNextWave { min-width: 170px; }
 
@@ -3231,4 +3231,59 @@ body.modeB #bottomActions {
   accent-color: #f6c95b;
   height: 20px;
   cursor: pointer;
+}
+
+/* ---------- v8.6 模式 A 滿版零浪費三鍵指令列（陣法 ＋ 帥位擴編 ＋ 開波主鈕） ---------- */
+body:not(.modeB) #bottomActions {
+  left: calc(var(--sal) + 6px);
+  right: calc(var(--sar) + 6px);
+  bottom: calc(var(--sab) + 6px);
+  display: grid !important;
+  grid-template-columns: 1fr 1fr 1.28fr;
+  gap: 6px;
+  align-items: stretch;
+  max-width: 600px;
+  margin: 0 auto;
+}
+body:not(.modeB) .botLeftBtns {
+  display: contents !important;
+}
+body:not(.modeB) #bottomActions .actBtn,
+body:not(.modeB) #btnNextWave {
+  width: 100%;
+  min-width: 0 !important;
+  min-height: 52px;
+  padding: 5px 6px;
+  border-radius: 13px;
+  justify-content: center;
+}
+body:not(.modeB) #bottomActions .actMain {
+  font-size: 14px;
+  white-space: nowrap;
+}
+body:not(.modeB) #bottomActions .actSub {
+  font-size: 11px;
+  white-space: nowrap;
+}
+.actBtn.modeAFormBtn {
+  background: linear-gradient(135deg, #244a3c, #152e24);
+  border-color: #d9ab4e;
+  color: #fff8e2;
+}
+.actBtn.modeASlotBtn {
+  background: linear-gradient(135deg, #3c3424, #241e14);
+  border-color: #d9ab4e;
+  color: #fff8e2;
+}
+.actBtn.modeAFormBtn.canUp,
+.actBtn.modeASlotBtn.canUp {
+  border-color: #fff08a;
+  box-shadow: 0 0 12px rgba(255, 224, 96, 0.45);
+  background: linear-gradient(135deg, #8c5612, #523008);
+}
+body:not(.modeB) #cornerBadges {
+  bottom: calc(var(--sab) + 64px);
+}
+body:not(.modeB) .padQuickCard {
+  bottom: calc(var(--sab) + 66px);
 }

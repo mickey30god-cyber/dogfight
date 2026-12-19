@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v8.5";
+  const APP_VERSION = window.TD_APP_VERSION || "v8.6";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -342,7 +342,7 @@
           sm.chargeTimer -= step;
           if (sm.chargeTimer <= 0) {
             sm.chargeTimer = 0;
-            const fx = 400, fy = 690, fr = 165;
+            const fx = 400, fy = 635, fr = 165;
             state.skillFx.push({ kind: "fireNova", x: fx, y: fy, radius: fr, life: 0.55, maxLife: 0.55 });
             addRing(fx, fy, fr, "#ff7832", 5.5);
             triggerScreenFeedback(5.2, 0.03);
@@ -1688,12 +1688,12 @@
     canvas.height = Math.round(cam.viewH * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const topSafe = 58, botSafe = isB ? 248 : 84;
+    const topSafe = 46, botSafe = isB ? 248 : 68;
     const availH = Math.max(240, cam.viewH - topSafe - botSafe);
     // 🖥️📱 v7.8.3 精準裁邊全景框：直接鎖定有效核心戰區，裁掉多餘屋頂、左右竹牆與底部空石板地！
-    const playW = isB ? 735 : 665;
-    const playH = isB ? 730 : 1140;
-    const centerY = isB ? 665 : 712;
+    const playW = isB ? 735 : 728;
+    const playH = isB ? 730 : 1315;
+    const centerY = isB ? 665 : 724;
     cam.baseScale = Math.min(cam.viewW / playW, availH / playH);
     cam.scale = cam.baseScale * cam.zoom;
     if (resetView) {
@@ -1716,9 +1716,9 @@
     cam.scale = cam.baseScale * cam.zoom;
     const mw = MAP_W * cam.scale, mh = MAP_H * cam.scale;
     const isB = state.gameMode === "B";
-    const topSafe = 58, botSafe = isB ? 248 : 84;
+    const topSafe = 46, botSafe = isB ? 248 : 68;
     const availH = Math.max(240, cam.viewH - topSafe - botSafe);
-    const centerY = isB ? 665 : 712;
+    const centerY = isB ? 665 : 724;
     if (cam.zoom <= 1.02) {
       cam.x = (cam.viewW - mw) / 2;
       const targetY = topSafe + availH / 2 - centerY * cam.scale;
@@ -4228,6 +4228,15 @@
       state.spawnQueue.splice(midIdx, 0, { type: state.upcomingRival.id, delay: 0.9, isRival: true });
       state.upcomingRival = null;
     }
+    // 💰 v8.6 每波開戰固定軍餉（第 2 波起每波開戰即發放，不再乾等小怪掉錢！）
+    const stipArr = (ECON && ECON.waveStartGold) || [];
+    const waveStipend = state.waveIdx < stipArr.length
+      ? (stipArr[state.waveIdx] || 0)
+      : (240 + (state.waveIdx - stipArr.length + 1) * 18);
+    if (waveStipend > 0) {
+      state.gold += waveStipend;
+      showToast(`💰 第 ${state.waveIdx + 1} 波軍餉發放 +💰${waveStipend}！`, "", false);
+    }
     state.phase = "battle";
     state.spawnTimer = 0.22;
     if (ART.ensureWaveEnemies) ART.ensureWaveEnemies(state.stage, state.waveIdx);
@@ -4346,34 +4355,8 @@
       updateHud();
       return;
     }
-    if (state.fireOilCd > 0) return;
-    const cost = ECON.fireOilCost || 65;
-    if (state.gold < cost) { showToast(`銅錢不足（赤壁火油需 💰${cost}）`, "", true); return; }
-    const alive = state.enemies.filter(e => !e.dead && e.spawnInvuln <= 0);
-    if (!alive.length) { showToast("場上尚無敵軍，開戰後再丟火油！", "", true); return; }
-    state.gold -= cost;
-    const cdBase = ECON.fireOilCd || 14;
-    state.fireOilCd = Math.round(hasTactic("tc_fireoil") ? cdBase * 0.6 : cdBase);
-    let bx = alive[0].x, by = alive[0].y, bestSc = -1;
-    for (const e of alive) {
-      let sc = 0;
-      for (const o of alive) if (Math.hypot(o.x - e.x, o.y - e.y) <= 170) sc++;
-      if (sc > bestSc) { bestSc = sc; bx = e.x; by = e.y; }
-    }
-    const baseDmg = (140 + state.waveIdx * 65) * (hasTactic("tc_fireoil") ? 2.0 : 1.0);
-    state.skillFx.push({ kind: "fireNova", x: bx, y: by - 16, radius: 195, life: 0.50, maxLife: 0.50 });
-    state.groundZones.push({ id: state.nextEntityId++, kind: "fire", ownerId: 0, owner: state.towers[0] || null, x: bx, y: by, r: 120, life: 4.0, tick: 0.2 });
-    for (const e of alive) {
-      if (e.stealth) { e.revealed = true; e.revealTimer = Math.max(e.revealTimer, 6.5); }
-      if (Math.hypot(e.x - bx, e.y - by) <= 200) {
-        e.slowTimer = Math.max(e.slowTimer, 3.5); e.slowFactor = Math.max(e.slowFactor, 0.35);
-        damageEnemy(e, baseDmg, "true", state.towers[0] || null, true, { silent: true, noCombo: true });
-      }
-    }
-    playSfx("combo");
-    addFloatText(bx, by - 82, "🔥 赤壁火油爆！全場破隱！", "#ff8c42", 18, true);
-    showToast(`🔥 轟炸赤壁火油(-💰${cost})！範圍真傷＋全場破隱 6.5 秒`, "", true);
-    updateHud();
+    // 🚩 v8.6 模式 A 左鈕：直接開啟「全軍陣法」介面（變陣＋升級）
+    openFormationModal();
   }
 
   function triggerRightTacticBtn() {
@@ -4396,7 +4379,22 @@
       updateHud();
       return;
     }
-    triggerRallyOrderA();
+    // ⚔️ v8.6 模式 A 中鈕：帥位狀態／一鍵擴編帥位
+    const depA = getModeADeployedCount();
+    const capA = Math.max(ECON.initModeASlots || 3, state.modeASlots || 3);
+    const maxCap = ECON.maxModeASlots || 7;
+    if (depA < capA) {
+      showToast(`✨ 尚有 ${capA - depA} 位空額！請點選地圖上任一綠色「+」玉石台派將`, "", true);
+      return;
+    }
+    if (capA >= maxCap) {
+      showToast(`👑 已達最高 ${maxCap} 位武將上限！點武將可移防或升級技能樹`, "", true);
+      return;
+    }
+    // 找出第一個空石座開啟防誤觸擴編小卡（省去四處找鎖點！）
+    const emptyPad = (state.activePads || []).find(p => !state.towers.some(t => !t.isSoldier && t.padId === p.id));
+    if (emptyPad) openExpandSlotQuickCard(emptyPad.id);
+    else tryUnlockPad(0);
   }
 
   function openFormationModal() {
@@ -4943,7 +4941,7 @@
   function addFloatText(x, y, text, color, size, big) {
     if (state.floatTexts.length >= (big ? 28 : 15)) return; // 精簡跳字不擋戰場視線
     state.floatTexts.push({
-      x: Math.max(58, Math.min(MAP_W - 58, x + (Math.random() - 0.5) * 22)), y: Math.max(138, y),
+      x: Math.max(58, Math.min(MAP_W - 58, x + (Math.random() - 0.5) * 22)), y: Math.max(88, y),
       vx: (Math.random() - 0.5) * 24, vy: big ? -58 : -40,
       text, color, size: size || 14, big: !!big,
       life: big ? 0.92 : 0.68, maxLife: big ? 0.92 : 0.68
@@ -7512,15 +7510,7 @@
     const mp = document.getElementById("mightPill");
     if (mp) {
       if (state.gameMode !== "B") {
-        mp.classList.remove("hidden");
-        const depA = getModeADeployedCount();
-        const capA = Math.max(ECON.initModeASlots || 3, state.modeASlots || 3);
-        const nxtCA = getNextPadUnlockCost();
-        const canExpNow = depA >= capA && nxtCA > 0 && state.gold >= nxtCA;
-        mp.classList.toggle("ready", canExpNow);
-        mp.textContent = depA < capA
-          ? `⚔️ ${depA}/${capA}將 · 全點開放`
-          : (nxtCA > 0 ? `🔒 ${depA}/${capA}將 · 擴位$${nxtCA}` : `👑 ${depA}/${capA}將滿編`);
+        mp.classList.add("hidden");
       } else {
         mp.classList.remove("hidden");
         const unlocked = getUnlockedHeroSlots();
@@ -7620,15 +7610,33 @@
       else if (state.volleyOrderCd > 0) { btnFeast.disabled = true; fMain.textContent = `🏹 ${Math.ceil(state.volleyOrderCd)}s`; fSub.textContent = "齊射冷卻"; }
       else { btnFeast.disabled = state.phase !== "battle"; fMain.textContent = "🏹 弓兵齊射"; fSub.textContent = "停腳蓄力3波雨"; }
     } else {
-      const oilCost = ECON.fireOilCost || 65;
-      if (state.fireOilCd > 0) { btnDrum.disabled = true; dMain.textContent = `🔥 ${Math.ceil(state.fireOilCd)}s`; dSub.textContent = "火油裝填"; }
-      else { btnDrum.disabled = state.gold < oilCost; dMain.textContent = "🔥 赤壁火油"; dSub.textContent = `💰${oilCost} 炸怪破隱`; }
+      // 🚩 v8.6 模式 A 滿版底欄左鈕：全軍陣法
+      const curF = FORMATIONS[state.formationId] || FORMATIONS.f_arrow;
+      const fLv = state.formationLv || 1;
+      const fCost = fLv < 5 ? (FORMATION_COSTS[fLv] || 0) : 0;
+      btnDrum.disabled = false;
+      btnDrum.className = "actBtn modeAFormBtn" + (fCost > 0 && state.gold >= fCost ? " canUp" : "");
+      dMain.textContent = `${curF.icon} ${curF.name}Lv.${fLv}`;
+      dSub.textContent = fLv < 5 ? `升級 💰${fCost}` : "宗師滿階";
 
-      btnFeast.className = "actBtn rallyBtn";
-      const hasPanic = state.towers.some(u => u.panicTimer > 0);
-      if (state.rallyOrderTimer > 0) { btnFeast.disabled = true; fMain.textContent = `📣 ${state.rallyOrderTimer.toFixed(1)}s`; fSub.textContent = "軍心穩固"; }
-      else if (state.rallyOrderCd > 0) { btnFeast.disabled = true; fMain.textContent = `📣 ${Math.ceil(state.rallyOrderCd)}s`; fSub.textContent = "重整冷卻"; }
-      else { btnFeast.disabled = false; fMain.textContent = hasPanic ? "📣 快穩軍心!" : "📣 穩定軍心"; fSub.textContent = hasPanic ? "親衛亂竄中" : "召回+護盾"; }
+      // ⚔️ v8.6 模式 A 滿版底欄中鈕：帥位狀態／擴編帥位
+      const depA = getModeADeployedCount();
+      const capA = Math.max(ECON.initModeASlots || 3, state.modeASlots || 3);
+      const maxCap = ECON.maxModeASlots || 7;
+      const nxtCA = getNextPadUnlockCost();
+      const canExp = depA >= capA && capA < maxCap && state.gold >= nxtCA;
+      btnFeast.disabled = false;
+      btnFeast.className = "actBtn modeASlotBtn" + (canExp ? " canUp" : "");
+      if (depA < capA) {
+        fMain.textContent = `⚔️ ${depA}/${capA} 將`;
+        fSub.textContent = "點+自由派將";
+      } else if (capA < maxCap) {
+        fMain.textContent = `🔓 擴至${capA + 1}將`;
+        fSub.textContent = `💰${nxtCA} 擴編帥位`;
+      } else {
+        fMain.textContent = `👑 ${depA}/${maxCap}滿編`;
+        fSub.textContent = "點武將升技移防";
+      }
     }
 
     // 下一波按鈕
@@ -9788,8 +9796,8 @@
     if (state.inTitle || !modalOverlay.classList.contains("hidden")) return;
     if (e.key === "q" || e.key === "Q") cyclePad(-1);
     else if (e.key === "e" || e.key === "E") cyclePad(1);
-    else if (e.key === "1" && state.gameMode === "B") triggerLeftTacticBtn();
-    else if (e.key === "2" && state.gameMode === "B") triggerRightTacticBtn();
+    else if (e.key === "1") triggerLeftTacticBtn();
+    else if (e.key === "2") triggerRightTacticBtn();
     else if (e.key === "3") { const bw = document.getElementById("btnNextWave"); if (bw && !bw.disabled) bw.click(); }
     else if (e.key === " ") {
       e.preventDefault();

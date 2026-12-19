@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v8.5 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v8.6 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -666,7 +666,7 @@ window.TD_ART = (function () {
         ctx.restore();
       } else if (sm.kind === "fireship" && sm.chargeTimer > 0) {
         const prog = Math.max(0, Math.min(1, 1 - sm.chargeTimer / 2.2));
-        const fx = 400, fy = 690, fr = 155;
+        const fx = 400, fy = 635, fr = 155;
         ctx.save();
         drawGlow(ctx, fx, fy, fr * (0.7 + prog * 0.45), "#ff5c28", 0.35 + prog * 0.25);
         ctx.strokeStyle = "#ffe066";
@@ -1154,13 +1154,45 @@ window.TD_ART = (function () {
       ctx.globalAlpha = 1.0;
 
       const p0 = pts[0];
+      const isPrimaryGate = (pts === allPaths[0]);
       ctx.save(); ctx.translate(p0.x, p0.y);
-      ctx.fillStyle = "rgba(176, 36, 30, 0.90)";
-      ctx.beginPath(); ctx.arc(0, 0, 20, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = "#ffe082"; ctx.lineWidth = 2.4; ctx.stroke();
-      ctx.fillStyle = "#fff"; ctx.font = "900 13px sans-serif";
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText("敵", 0, 1);
+      if (isPrimaryGate) {
+        // 🚩 v8.6 出怪門即時怪物計數器（備戰顯示下波總敵數，開戰即時倒數「剩餘／待出」！）
+        const aliveCnt = state.enemies.filter(e => !e.dead).length;
+        const queueCnt = (state.spawnQueue && state.spawnQueue.length) || 0;
+        const remCnt = aliveCnt + queueCnt;
+        let mainTxt = "";
+        let subTxt = "";
+        if (state.phase === "battle") {
+          mainTxt = `敵 剩 ${remCnt}`;
+          subTxt = queueCnt > 0 ? `待出 ${queueCnt}` : "已全出";
+        } else {
+          const nxtW = (state.waveIdx < stage.waves.length) ? stage.waves[state.waveIdx] : (DATA.makeEndlessWave ? DATA.makeEndlessWave(state.waveIdx) : null);
+          const nxtTotal = nxtW ? nxtW.groups.reduce((s, gr) => s + (gr.n || 0), 0) : 0;
+          mainTxt = `敵門 ${nxtTotal}隻`;
+          subTxt = `第${state.waveIdx + 1}波`;
+        }
+        const pw = 114, ph = 38;
+        ctx.fillStyle = "rgba(148, 22, 24, 0.94)";
+        roundRect(ctx, -pw / 2, -ph / 2, pw, ph, 14); ctx.fill();
+        ctx.strokeStyle = "#ffe27a"; ctx.lineWidth = 3.0; ctx.stroke();
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.font = "900 18px sans-serif";
+        ctx.lineWidth = 3.6; ctx.strokeStyle = "rgba(18, 6, 8, 0.92)";
+        ctx.strokeText(mainTxt, 0, -5);
+        ctx.fillStyle = "#fff8dc";
+        ctx.fillText(mainTxt, 0, -5);
+        ctx.font = "900 12.5px sans-serif";
+        ctx.fillStyle = "#ffe082";
+        ctx.fillText(subTxt, 0, 11);
+      } else {
+        ctx.fillStyle = "rgba(176, 36, 30, 0.92)";
+        ctx.beginPath(); ctx.arc(0, 0, 22, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#ffe082"; ctx.lineWidth = 2.6; ctx.stroke();
+        ctx.fillStyle = "#fff"; ctx.font = "900 15px sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("敵", 0, 1);
+      }
       ctx.restore();
     }
 
@@ -1466,7 +1498,7 @@ window.TD_ART = (function () {
 
         const lockTxt = nextExpandCost > 0 ? `🔒$${nextExpandCost}` : "🔒滿7將";
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.font = "900 15.5px sans-serif";
+        ctx.font = "900 18.5px sans-serif";
         ctx.lineWidth = 3.5;
         ctx.strokeStyle = "rgba(14, 12, 10, 0.90)";
         ctx.strokeText(lockTxt, 0, 0.5);
@@ -1522,7 +1554,7 @@ window.TD_ART = (function () {
         const pulse = 0.78 + 0.22 * Math.sin(time * 3.4 + pad.id);
         ctx.globalAlpha = pulse;
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.font = "900 30px sans-serif";
+        ctx.font = "900 34px sans-serif";
         ctx.lineWidth = 3.5; ctx.strokeStyle = "rgba(16, 48, 34, 0.72)";
         ctx.strokeText("+", 0, -0.5);
         ctx.fillStyle = "#fffef2";
@@ -1883,41 +1915,47 @@ window.TD_ART = (function () {
     }
 
     // 頭頂銘牌（v8.0 親衛小兵不掛頭頂黑框，徹底杜絕遮擋主將；滿級武將只留乾淨文字）
-    const badgeY = -baseSize + (isModeA && !isSoldier ? 14 : 10) + jumpY;
+    const badgeY = -baseSize + (isModeA && !isSoldier ? 6 : 8) + jumpY;
     const isMaxLv = !isSoldier && (isMaxHero || t.level >= 5);
     if (!t.isEscort) {
-      const bigBadge = isModeA && !isSoldier;
-      const bw = isSoldier ? 48 : (bigBadge ? (isMaxLv ? 78 : 74) : (isMaxLv ? 66 : 62));
-      const bh = bigBadge ? 25 : 21;
+      const bigBadge = !isSoldier;
+      const bw = isSoldier ? 56 : (isModeA ? (isMaxLv ? 114 : 110) : (isMaxLv ? 86 : 82));
+      const bh = isSoldier ? 23 : (isModeA ? 34 : 27);
       if (isMaxLv) {
         const mg = ctx.createLinearGradient(-bw / 2, badgeY - bh / 2, bw / 2, badgeY + bh / 2);
-        mg.addColorStop(0, "#b86b08"); mg.addColorStop(0.5, "#ffe066"); mg.addColorStop(1, "#b86b08");
+        mg.addColorStop(0, "#b86b08"); mg.addColorStop(0.5, "#ffe46e"); mg.addColorStop(1, "#b86b08");
         ctx.fillStyle = mg;
       } else {
-        ctx.fillStyle = isSoldier ? "rgba(24, 34, 28, 0.86)" : "rgba(38, 16, 20, 0.92)";
+        ctx.fillStyle = isSoldier ? "rgba(22, 32, 26, 0.90)" : "rgba(32, 12, 16, 0.95)";
       }
       roundRect(ctx, -bw / 2, badgeY - bh / 2, bw, bh, bh / 2); ctx.fill();
-      ctx.strokeStyle = isMaxLv ? "#fff5cc" : (isSoldier
+      ctx.strokeStyle = isMaxLv ? "#ffffff" : (isSoldier
         ? ((t.tier || 1) >= 3 ? "#ffe066" : ((t.tier || 1) === 2 ? "#7ce8ff" : "#b5965a"))
-        : "#ffd859");
-      ctx.lineWidth = isMaxLv ? 2.2 : (isSoldier ? 1.4 : 2.0); ctx.stroke();
-      ctx.fillStyle = isMaxLv ? "#3a1600" : (isSoldier ? "#fff6dc" : "#ffe680");
-      ctx.font = bigBadge ? "900 13.5px sans-serif" : "900 11.5px sans-serif";
-      ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      if (isSoldier) {
-        ctx.fillText(`Lv.${t.tier || 1}`, 0, badgeY - 0.5);
-      } else if (isMaxHero) {
-        ctx.fillText("武聖滿", 0, badgeY - 0.5);
-      } else if (t.level >= 5) {
-        ctx.fillText(`${["","什","校","偏","鎮","聖"][t.meritRank || 1]}·滿級`, 0, badgeY - 0.5);
-      } else {
-        ctx.fillText(`${["","什","校","偏","鎮","聖"][t.meritRank || 1]}·Lv.${t.level}`, 0, badgeY - 0.5);
-      }
+        : "#ffe066");
+      ctx.lineWidth = bigBadge ? 2.8 : 1.8; ctx.stroke();
 
-      if (!isMaxLv && t.canSeeStealth) { ctx.font = "11px sans-serif"; ctx.fillText("👁️", bw / 2 + 9, badgeY); }
+      const badgeTxt = isSoldier
+        ? `Lv.${t.tier || 1}`
+        : (isMaxHero
+          ? "武聖滿"
+          : (t.level >= 5
+            ? `${["","什","校","偏","鎮","聖"][t.meritRank || 1]}·滿級`
+            : `${["","什","校","偏","鎮","聖"][t.meritRank || 1]}·Lv.${t.level}`));
+
+      ctx.font = isSoldier ? "900 13.5px sans-serif" : (isModeA ? "900 22px sans-serif" : "900 17px sans-serif");
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      if (!isMaxLv) {
+        ctx.lineWidth = isModeA ? 4.2 : 3.2;
+        ctx.strokeStyle = "rgba(12, 4, 6, 0.94)";
+        ctx.strokeText(badgeTxt, 0, badgeY + 0.5);
+      }
+      ctx.fillStyle = isMaxLv ? "#2c0e00" : (isSoldier ? "#fff8e2" : "#ffef99");
+      ctx.fillText(badgeTxt, 0, badgeY + 0.5);
+
+      if (!isMaxLv && t.canSeeStealth) { ctx.font = isModeA ? "16px sans-serif" : "13px sans-serif"; ctx.fillText("👁️", bw / 2 + 13, badgeY); }
       if (!isMaxLv && t.buffs && t.buffs.length > 0) {
-        ctx.fillStyle = "#ffd954"; ctx.font = "900 9.5px sans-serif";
-        ctx.fillText(`▲${t.buffs.length}`, -bw / 2 - 11, badgeY);
+        ctx.fillStyle = "#ffe066"; ctx.font = isModeA ? "900 14px sans-serif" : "900 11px sans-serif";
+        ctx.fillText(`▲${t.buffs.length}`, -bw / 2 - 15, badgeY);
       }
     }
 
