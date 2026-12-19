@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.3.3 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
+   犬關羽：墨影塔防 v9.3.4 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -94,6 +94,11 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v9.3.4", items: [
+      "🎨 第二批 7 把本命專武全數補齊：趙雲「龍膽亮銀槍」、馬超「虎頭湛金槍」、張遼「黃龍鉤鐮刀」、呂蒙「白衣渡江陌刀」、夏侯惇「剛烈麒麟刀」、甘寧「錦帆百翎鋸刀」、太史慈「神亭穿雲雙戟弓」——全三國 22 位武將 100% 一人一圖不撞臉！",
+      "✨ 第三批 7 顆戰場介面水墨圖示實裝：紫金戰魂珠（取代 🔮）、模式 A 三大主動救場錦囊（萬箭／冰封／火攻）、模式 B 三大戰法徽章（突陣／齊射／固守）全換手繪水墨去背圖！",
+      "📦 全數壓縮為 256×256 輕量透明 PNG（14 張新圖合計僅 266 KB），零負擔秒載入！"
+    ]},
     { ver: "v9.3.3", items: [
       "🎨 第一批 8 把本命專武全新水墨高清圖實裝：劉備「雌雄雙股劍」、曹操「倚天鎮嶽劍」、孫權「古錠碧水劍」、許褚「虎癡碎山錘」、孫尚香「日月乾坤火輪」、陸遜「燕尾連營雙劍」、司馬懿「冢虎玄陰扇」、典韋「古之惡來雙戟」",
       "📦 全數輕量壓縮至 256×256 去背透明 PNG（單張僅 13～22 KB，8 張合計僅 132 KB），程式碼與圖資一次包好免手動改語法！"
@@ -345,6 +350,20 @@ window.TD_DATA = (function () {
     wpn_luxunswords: "assets/items/wpn_luxunswords",
     wpn_simayifan: "assets/items/wpn_simayifan",
     wpn_dianweihalberds: "assets/items/wpn_dianweihalberds",
+    wpn_zhaoyunspear: "assets/items/wpn_zhaoyunspear",
+    wpn_machaospear: "assets/items/wpn_machaospear",
+    wpn_zhangliaodao: "assets/items/wpn_zhangliaodao",
+    wpn_lumengmodao: "assets/items/wpn_lumengmodao",
+    wpn_xiahoudun: "assets/items/wpn_xiahoudun",
+    wpn_ganningblade: "assets/items/wpn_ganningblade",
+    wpn_taishicibow: "assets/items/wpn_taishicibow",
+    mat_soul: "assets/items/mat_soul",
+    ico_kit_arrows: "assets/items/ico_kit_arrows",
+    ico_kit_freeze: "assets/items/ico_kit_freeze",
+    ico_kit_fire: "assets/items/ico_kit_fire",
+    ico_tac_charge: "assets/items/ico_tac_charge",
+    ico_tac_volley: "assets/items/ico_tac_volley",
+    ico_tac_shield: "assets/items/ico_tac_shield",
     mount_chitu: "assets/items/mount_chitu",
     mount_jueying: "assets/items/mount_jueying",
     mount_dilu: "assets/items/mount_dilu",
@@ -473,13 +492,13 @@ window.TD_DATA = (function () {
       desc: "張飛本命：命中留3.5s灼熱岩漿真傷區＋100%封療反噬"
     },
     eq_w_zhaoyun: {
-      id: "eq_w_zhaoyun", reqClass: "melee", reqStat: { key: "str", val: 80 }, sigHero: ["zhaoyun"], img: "wpn_silverspear", slot: "weapon", rarity: "legend", icon: "⚡",
+      id: "eq_w_zhaoyun", reqClass: "melee", reqStat: { key: "str", val: 80 }, sigHero: ["zhaoyun"], img: "wpn_zhaoyunspear", slot: "weapon", rarity: "legend", icon: "⚡",
       name: "龍膽亮銀槍", stats: { dmgPct: 0.12, ratePct: 0.10, crit: 0.05 },
       fx: "shield_shred", fxName: "七進碎盾",
       desc: "趙雲本命：碎盾傷害+110%・破盾立回25%無雙怒氣"
     },
     eq_w_machao: {
-      id: "eq_w_machao", reqClass: "melee", reqStat: { key: "str", val: 82 }, sigHero: ["machao"], img: "wpn_silverspear", slot: "weapon", rarity: "legend", icon: "🐎",
+      id: "eq_w_machao", reqClass: "melee", reqStat: { key: "str", val: 82 }, sigHero: ["machao"], img: "wpn_machaospear", slot: "weapon", rarity: "legend", icon: "🐎",
       name: "虎頭湛金槍", stats: { dmgPct: 0.16, critMult: 0.22 },
       fx: "armor_pen_air", fxName: "神威破甲",
       desc: "馬超本命：無視28%物防・對頭目與重甲必暴重刺"
@@ -517,13 +536,13 @@ window.TD_DATA = (function () {
       desc: "許褚本命：重錘震出3.5s灼熱焦土真傷區＋100%封療"
     },
     eq_w_xiahoudun: {
-      id: "eq_w_xiahoudun", reqClass: "melee", reqStat: { key: "str", val: 82 }, sigHero: ["xiahoudun"], img: "wpn_cleaver", slot: "weapon", rarity: "legend", icon: "🩸",
+      id: "eq_w_xiahoudun", reqClass: "melee", reqStat: { key: "str", val: 82 }, sigHero: ["xiahoudun"], img: "wpn_xiahoudun", slot: "weapon", rarity: "legend", icon: "🩸",
       name: "剛烈麒麟刀", stats: { dmgPct: 0.16, crit: 0.06 },
       fx: "bleed_frenzy", fxName: "拔矢剛烈",
       desc: "夏侯惇本命：剛烈斬附重度流血真傷・暴擊攻速激增"
     },
     eq_w_zhangliao: {
-      id: "eq_w_zhangliao", reqClass: "melee", reqStat: { key: "str", val: 80 }, sigHero: ["zhangliao"], img: "wpn_guandao", slot: "weapon", rarity: "legend", icon: "⚡",
+      id: "eq_w_zhangliao", reqClass: "melee", reqStat: { key: "str", val: 80 }, sigHero: ["zhangliao"], img: "wpn_zhangliaodao", slot: "weapon", rarity: "legend", icon: "⚡",
       name: "黃龍鉤鐮刀", stats: { dmgPct: 0.12, ratePct: 0.10, crit: 0.05 },
       fx: "shield_shred", fxName: "逍遙碎陣",
       desc: "張遼本命：碎盾傷+110%・破盾回怒25%連斬不斷"
@@ -561,19 +580,19 @@ window.TD_DATA = (function () {
       desc: "陸遜本命：攻擊著火敵人直接觸發範圍真傷連環大爆！"
     },
     eq_w_lumeng: {
-      id: "eq_w_lumeng", reqClass: "melee", reqStat: { key: "str", val: 78 }, sigHero: ["lumeng"], img: "wpn_guandao", slot: "weapon", rarity: "legend", icon: "💎",
+      id: "eq_w_lumeng", reqClass: "melee", reqStat: { key: "str", val: 78 }, sigHero: ["lumeng"], img: "wpn_lumengmodao", slot: "weapon", rarity: "legend", icon: "💎",
       name: "白衣渡江陌刀", stats: { dmgPct: 0.15, crit: 0.06 },
       fx: "shield_shred", fxName: "白衣碎盾",
       desc: "呂蒙本命：碎盾傷+110%・破盾立回25%無雙怒氣"
     },
     eq_w_ganning: {
-      id: "eq_w_ganning", reqClass: "melee", reqStat: { key: "str", val: 80 }, sigHero: ["ganning"], img: "wpn_cleaver", slot: "weapon", rarity: "legend", icon: "🏴‍☠️",
+      id: "eq_w_ganning", reqClass: "melee", reqStat: { key: "str", val: 80 }, sigHero: ["ganning"], img: "wpn_ganningblade", slot: "weapon", rarity: "legend", icon: "🏴‍☠️",
       name: "錦帆百翎鋸刀", stats: { dmgPct: 0.13, ratePct: 0.09, crit: 0.05 },
       fx: "bleed_frenzy", fxName: "百騎嗜血",
       desc: "甘寧本命：高速鋸刃掛深層流血・暴擊狂暴連斬"
     },
     eq_w_taishici: {
-      id: "eq_w_taishici", reqClass: "ranged", reqStat: { key: "str", val: 80 }, sigHero: ["taishici"], img: "wpn_dragonbow", slot: "weapon", rarity: "legend", icon: "🏹",
+      id: "eq_w_taishici", reqClass: "ranged", reqStat: { key: "str", val: 80 }, sigHero: ["taishici"], img: "wpn_taishicibow", slot: "weapon", rarity: "legend", icon: "🏹",
       name: "神亭穿雲雙戟弓", stats: { dmgPct: 0.13, ratePct: 0.09, rangePct: 0.10 },
       fx: "armor_pen_air", fxName: "神亭破空",
       desc: "太史慈本命：無視28%物防・對空中與頭目必暴連射"
@@ -839,7 +858,7 @@ window.TD_DATA = (function () {
     };
   }
 
-  function getEquipImgUrl(eqOrId) { const e = typeof eqOrId === "string" ? EQUIPMENTS[eqOrId] : eqOrId; return (e && e.img && SPRITE_PATHS[e.img]) ? (SPRITE_PATHS[e.img] + ".png?img=933") : ""; }
+  function getEquipImgUrl(eqOrId) { const e = typeof eqOrId === "string" ? EQUIPMENTS[eqOrId] : eqOrId; return (e && e.img && SPRITE_PATHS[e.img]) ? (SPRITE_PATHS[e.img] + ".png?img=934") : ""; }
 
   // 三大三國犬兵營（模式 B 專用）
   const SOLDIERS = {
@@ -1955,9 +1974,9 @@ window.TD_DATA = (function () {
 
   // 🎒 v8.9 主動救場錦囊（模式 A 緊急時點一下立即釋放救回關卡！最多囤 2 顆）
   const RESCUE_KITS = [
-    { id: "kit_arrows", icon: "🏹", name: "萬箭齊發", short: "萬箭", stat: "全場降下破空箭雨：對空中飛怪轟出毀滅真傷並破盾（專救漏招防空！）" },
-    { id: "kit_freeze", icon: "❄️", name: "寒冰鎖江", short: "冰封", stat: "全場敵軍強制冰凍定身 3.5 秒（頭目 1.8 秒）並全圖破隱！" },
-    { id: "kit_fire",   icon: "🔥", name: "赤壁火攻", short: "火攻", stat: "鎖定最靠近武聖壇的敵群砸下毀滅火浪真傷＋強灼燒（專救門前漏怪！）" }
+    { id: "kit_arrows", icon: "🏹", img: "ico_kit_arrows", name: "萬箭齊發", short: "萬箭", stat: "全場降下破空箭雨：對空中飛怪轟出毀滅真傷並破盾（專救漏招防空！）" },
+    { id: "kit_freeze", icon: "❄️", img: "ico_kit_freeze", name: "寒冰鎖江", short: "冰封", stat: "全場敵軍強制冰凍定身 3.5 秒（頭目 1.8 秒）並全圖破隱！" },
+    { id: "kit_fire",   icon: "🔥", img: "ico_kit_fire",   name: "赤壁火攻", short: "火攻", stat: "鎖定最靠近武聖壇的敵群砸下毀滅火浪真傷＋強灼燒（專救門前漏怪！）" }
   ];
 
 

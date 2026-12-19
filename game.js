@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v9.3.3";
+  const APP_VERSION = window.TD_APP_VERSION || "v9.3.4";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -143,6 +143,12 @@
     if (lv >= 5) return soldierId + "_t5";
     if (lv >= 3) return soldierId + "_t3";
     return soldierId;
+  }
+
+  function renderUiIconImg(spriteKey, fallbackEmoji, cls) {
+    const base = spriteKey && SPRITE_PATHS && SPRITE_PATHS[spriteKey];
+    if (!base) return `<span>${fallbackEmoji || ""}</span>`;
+    return `<img class="${cls || "uiIcoImg"}" src="${base}.png?img=934" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline'"><span style="display:none">${fallbackEmoji || ""}</span>`;
   }
 
   function renderItemImgHtml(eqDef, cls) {
@@ -4848,7 +4854,8 @@
       return;
     }
     // ⚔️ v8.6 模式 A 中鈕：帥位狀態／一鍵擴編帥位
-    const depA = getModeADeployedCount();
+    if (dMain.dataset.tacSig) delete dMain.dataset.tacSig; if (fMain.dataset.tacSig) delete fMain.dataset.tacSig; if (wMain.dataset.tacSig) delete wMain.dataset.tacSig;
+      const depA = getModeADeployedCount();
     const capA = Math.max(ECON.initModeASlots || 3, state.modeASlots || 3);
     const maxCap = ECON.maxModeASlots || 7;
     if (depA < capA) {
@@ -4981,7 +4988,7 @@
         <div class="relicPickList">
           ${picks.map(k => `
             <button class="relicChoiceCard" data-pick-kit="${k.id}">
-              <div class="relicIco">${k.icon}</div>
+              <div class="relicIco">${renderUiIconImg(k.img, k.icon, "kitModalImg")}</div>
               <div class="relicMeta"><b>${k.name}</b><span>${k.stat}</span></div>
             </button>
           `).join("")}
@@ -5796,7 +5803,7 @@
       const k = (RESCUE_KITS || []).find(x => x.id === kid);
       if (!k) return "";
       const cls = kid === "kit_freeze" ? "kitFreeze" : (kid === "kit_arrows" ? "kitArrows" : "");
-      return `<button type="button" class="rescueKitBtn ${cls}" data-use-kit="${idx}"><span>${k.icon}</span><b>${k.short}</b></button>`;
+      return `<button type="button" class="rescueKitBtn ${cls}" data-use-kit="${idx}">${renderUiIconImg(k.img, k.icon, "kitIcoImg")}<b>${k.short}</b></button>`;
     }).join("");
     bar.querySelectorAll("[data-use-kit]").forEach(btn => {
       btn.onclick = () => { unlockAudio(); useRescueKit(Number(btn.dataset.useKit)); };
@@ -8648,17 +8655,23 @@
     const fMain = document.getElementById("feastMain");
     const fSub = document.getElementById("feastSub");
 
+    const setTacMain = (el, key, fb, txt) => {
+      const sig = key + "|" + txt;
+      if (el.dataset.tacSig === sig) return;
+      el.dataset.tacSig = sig;
+      el.innerHTML = `${renderUiIconImg(key, fb, "tacIcoImg")}<span>${txt}</span>`;
+    };
     if (state.gameMode === "B") {
       btnDrum.className = "actBtn drum" + (state.chargeOrderTimer > 0 ? " tacticActive" : "");
-      if (state.chargeOrderTimer > 0) { btnDrum.disabled = true; dMain.textContent = `⚔️ ${state.chargeOrderTimer.toFixed(1)}s`; dSub.textContent = "突刺中"; }
-      else if (state.chargeOrderCd > 0) { btnDrum.disabled = true; dMain.textContent = `⚔️ ${Math.ceil(state.chargeOrderCd)}s`; dSub.textContent = "⏳"; }
-      else { btnDrum.disabled = state.phase !== "battle"; dMain.textContent = "⚔️ 突陣"; dSub.textContent = "破甲突刺"; }
+      if (state.chargeOrderTimer > 0) { btnDrum.disabled = true; setTacMain(dMain, "ico_tac_charge", "⚔️", `${state.chargeOrderTimer.toFixed(1)}s`); dSub.textContent = "突刺中"; }
+      else if (state.chargeOrderCd > 0) { btnDrum.disabled = true; setTacMain(dMain, "ico_tac_charge", "⚔️", `${Math.ceil(state.chargeOrderCd)}s`); dSub.textContent = "⏳"; }
+      else { btnDrum.disabled = state.phase !== "battle"; setTacMain(dMain, "ico_tac_charge", "⚔️", "突陣"); dSub.textContent = "破甲突刺"; }
 
       btnFeast.className = "actBtn snack" + ((state.volleyChargeTimer > 0 || state.volleyWavesLeft > 0) ? " tacticActive" : "");
-      if (state.volleyChargeTimer > 0) { btnFeast.disabled = true; fMain.textContent = `🏹 ${state.volleyChargeTimer.toFixed(1)}s`; fSub.textContent = "蓄力"; }
-      else if (state.volleyWavesLeft > 0) { btnFeast.disabled = true; fMain.textContent = `🏹 ×${state.volleyWavesLeft}`; fSub.textContent = "箭雨"; }
-      else if (state.volleyOrderCd > 0) { btnFeast.disabled = true; fMain.textContent = `🏹 ${Math.ceil(state.volleyOrderCd)}s`; fSub.textContent = "⏳"; }
-      else { btnFeast.disabled = state.phase !== "battle"; fMain.textContent = "🏹 齊射"; fSub.textContent = "3波箭雨"; }
+      if (state.volleyChargeTimer > 0) { btnFeast.disabled = true; setTacMain(fMain, "ico_tac_volley", "🏹", `${state.volleyChargeTimer.toFixed(1)}s`); fSub.textContent = "蓄力"; }
+      else if (state.volleyWavesLeft > 0) { btnFeast.disabled = true; setTacMain(fMain, "ico_tac_volley", "🏹", `×${state.volleyWavesLeft}`); fSub.textContent = "箭雨"; }
+      else if (state.volleyOrderCd > 0) { btnFeast.disabled = true; setTacMain(fMain, "ico_tac_volley", "🏹", `${Math.ceil(state.volleyOrderCd)}s`); fSub.textContent = "⏳"; }
+      else { btnFeast.disabled = state.phase !== "battle"; setTacMain(fMain, "ico_tac_volley", "🏹", "齊射"); fSub.textContent = "3波箭雨"; }
     } else {
       /* v8.8 模式 A 隱藏左陣型鈕，底欄精簡為「帥位擴編 ＋ 開波主鈕」雙大鍵！ */
 
@@ -8697,15 +8710,15 @@
       wSub.classList.remove("hidden");
       if (state.guardOrderCd > 0) {
         btnWave.disabled = true;
-        wMain.textContent = state.shieldWallOn ? `🛡️ 盾牆中(${Math.ceil(state.guardOrderCd)}s)` : `🛡️ ${Math.ceil(state.guardOrderCd)}s`;
+        setTacMain(wMain, "ico_tac_shield", "🛡️", state.shieldWallOn ? `盾牆(${Math.ceil(state.guardOrderCd)}s)` : `${Math.ceil(state.guardOrderCd)}s`);
         wSub.textContent = state.shieldWallOn ? "減傷82%・格擋彈" : "變陣冷卻";
       } else if (state.shieldWallOn) {
         btnWave.disabled = false;
-        wMain.textContent = "🛡️ 盾牆開";
+        setTacMain(wMain, "ico_tac_shield", "🛡️", "盾牆開");
         wSub.textContent = "點收盾";
       } else {
         btnWave.disabled = false;
-        wMain.textContent = "🛡️ 固守";
+        setTacMain(wMain, "ico_tac_shield", "🛡️", "固守");
         wSub.textContent = "82%減傷";
       }
     } else if (earlyBonus > 0) {
@@ -8799,7 +8812,7 @@
 
     const infoEl = document.getElementById("bArmyInfoTxt");
     if (infoEl) {
-      infoEl.innerHTML = `<span class="bStatTag">🐕 ${totalSoldiers}/${maxS}</span><span class="bStatTag">⚔️ ${everHeroes}/${ECON.maxCombatHeroesB}</span><span class="bStatTag soulPill">🔮 ${Math.floor(state.might)}</span>`;
+      infoEl.innerHTML = `<span class="bStatTag">🐕 ${totalSoldiers}/${maxS}</span><span class="bStatTag">⚔️ ${everHeroes}/${ECON.maxCombatHeroesB}</span><span class="bStatTag soulPill">${renderUiIconImg("mat_soul", "🔮", "soulIcoImg")}${Math.floor(state.might)}</span>`;
     }
     const bMon = document.getElementById("btnCallMonarchB");
     if (bMon) {
@@ -8875,7 +8888,14 @@
 
       if (btn.className !== cls) btn.className = cls;
       const subEl = document.getElementById("bHeroSub_" + h.id);
-      if (subEl && subEl.textContent !== subTxt) subEl.textContent = subTxt;
+      if (subEl && subEl.dataset.lbl !== subTxt) {
+        subEl.dataset.lbl = subTxt;
+        if (subTxt.includes("🔮")) {
+          subEl.innerHTML = subTxt.replace("🔮", renderUiIconImg("mat_soul", "🔮", "soulMiniImg"));
+        } else {
+          subEl.textContent = subTxt;
+        }
+      }
       const rw = document.getElementById("bHeroRageWrap_" + h.id);
       const rb = document.getElementById("bHeroRageBar_" + h.id);
       if (rw && rb) {
