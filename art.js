@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v8.6 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v8.7 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -666,7 +666,7 @@ window.TD_ART = (function () {
         ctx.restore();
       } else if (sm.kind === "fireship" && sm.chargeTimer > 0) {
         const prog = Math.max(0, Math.min(1, 1 - sm.chargeTimer / 2.2));
-        const fx = 400, fy = 635, fr = 155;
+        const fx = 400, fy = 665, fr = 155;
         ctx.save();
         drawGlow(ctx, fx, fy, fr * (0.7 + prog * 0.45), "#ff5c28", 0.35 + prog * 0.25);
         ctx.strokeStyle = "#ffe066";
@@ -1107,12 +1107,12 @@ window.TD_ART = (function () {
       if (!pts || pts.length < 2) continue;
       ctx.beginPath();
       pts.forEach((p, i) => i ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y));
-      ctx.strokeStyle = isSnow ? "rgba(22, 38, 52, 0.56)" : (isMaple ? "rgba(24, 15, 10, 0.62)" : "rgba(22, 30, 20, 0.54)");
-      ctx.lineWidth = 32;
+      ctx.strokeStyle = isSnow ? "rgba(20, 36, 52, 0.62)" : (isMaple ? "rgba(24, 14, 10, 0.65)" : "rgba(20, 28, 18, 0.58)");
+      ctx.lineWidth = 52;
       ctx.stroke();
 
-      ctx.strokeStyle = isSnow ? "rgba(182, 206, 224, 0.50)" : (isMaple ? "rgba(140, 104, 72, 0.48)" : "rgba(228, 214, 178, 0.48)");
-      ctx.lineWidth = 26;
+      ctx.strokeStyle = isSnow ? "rgba(182, 210, 230, 0.42)" : (isMaple ? "rgba(148, 108, 72, 0.40)" : "rgba(226, 210, 170, 0.38)");
+      ctx.lineWidth = 44;
       ctx.stroke();
 
       ctx.globalAlpha = isPrep ? 0.94 : 0.56;
@@ -1172,12 +1172,12 @@ window.TD_ART = (function () {
           mainTxt = `敵門 ${nxtTotal}隻`;
           subTxt = `第${state.waveIdx + 1}波`;
         }
-        const pw = 114, ph = 38;
+        const pw = 104, ph = 34;
         ctx.fillStyle = "rgba(148, 22, 24, 0.94)";
         roundRect(ctx, -pw / 2, -ph / 2, pw, ph, 14); ctx.fill();
         ctx.strokeStyle = "#ffe27a"; ctx.lineWidth = 3.0; ctx.stroke();
         ctx.textAlign = "center"; ctx.textBaseline = "middle";
-        ctx.font = "900 18px sans-serif";
+        ctx.font = "900 16px sans-serif";
         ctx.lineWidth = 3.6; ctx.strokeStyle = "rgba(18, 6, 8, 0.92)";
         ctx.strokeText(mainTxt, 0, -5);
         ctx.fillStyle = "#fff8dc";
@@ -1467,7 +1467,7 @@ window.TD_ART = (function () {
       ctx.save();
       ctx.translate(pad.x, pad.y);
 
-      const rx = 48, ry = 27;
+      const rx = 44, ry = 25;
 
       // 落地柔影 + 2.5D 石座厚底邊（大尺寸更有立體戰台質感！）
       ctx.fillStyle = "rgba(8, 14, 10, 0.44)";
@@ -1596,7 +1596,7 @@ window.TD_ART = (function () {
     const baseSize = isSoldier
       ? (t.isEscort ? (62 + ((t.tier || 1) - 1) * 2.5) : (88 + ((t.tier || 1) - 1) * 5.5))
       : (isModeA
-          ? (174 + Math.min(4, t.level - 1) * 6.0 + Math.min(4, (t.meritRank || 1) - 1) * 2.5)
+          ? (160 + Math.min(4, t.level - 1) * 5.0 + Math.min(4, (t.meritRank || 1) - 1) * 2.0)
           : (136 + Math.min(4, t.level - 1) * 5.0 + Math.min(4, (t.meritRank || 1) - 1) * 2.0));
 
     // 1. 計算實際渲染位置（支援「奔跑移防」與「武將衝入怪群放無雙」！）
@@ -2082,7 +2082,7 @@ window.TD_ART = (function () {
       if (spriteCache[emKey] && spriteCache[emKey].ready) eSpKey = emKey;
     }
     const sp = (spriteCache[eSpKey] && spriteCache[eSpKey].ready) ? spriteCache[eSpKey] : spriteCache[def.sprite];
-    const modeAMulE = (state.gameMode === "A") ? 1.32 : 1.12;
+    const modeAMulE = (state.gameMode === "A") ? 1.22 : 1.12;
     const baseSize = (isRival ? 116 : (def.boss ? 152 : 85)) * modeAMulE * (def.scale || 1) * (hasTreasure ? 1.14 : 1.0);
     const hitSquash = e.hitFlash > 0 ? 0.13 : 0;
 

@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v8.6";
+  const APP_VERSION = window.TD_APP_VERSION || "v8.7";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -334,7 +334,7 @@
                 e.slowFactor = Math.max(e.slowFactor || 0, 0.38);
               }
             }
-            addFloatText(400, 520, "❄️ 寒松凍潮！冰道敵軍急緩 38%！", "#9eeeff", 16, true);
+            addFloatText(400, 520, "❄️ 寒松凍潮！冰道敵軍急緩 38%！", "#9eeeff", 16, true); playSfx("ice");
           }
         }
       } else if (sm.kind === "fireship") {
@@ -342,11 +342,11 @@
           sm.chargeTimer -= step;
           if (sm.chargeTimer <= 0) {
             sm.chargeTimer = 0;
-            const fx = 400, fy = 635, fr = 165;
+            const fx = 400, fy = 665, fr = 165;
             state.skillFx.push({ kind: "fireNova", x: fx, y: fy, radius: fr, life: 0.55, maxLife: 0.55 });
             addRing(fx, fy, fr, "#ff7832", 5.5);
             triggerScreenFeedback(5.2, 0.03);
-            playSfx("ult");
+            playSfx("fire");
             let hitN = 0;
             for (const e of state.enemies) {
               if (e.dead || e.spawnInvuln > 0) continue;
@@ -908,7 +908,7 @@
   let isAppBackgrounded = !!document.hidden;
   let customSfxBlocked = {};
   let customSfxPools = {};
-  let lastHitSfxTs = 0;
+  const lastSfxTs = {};
 
   const BGM_EXTS = [".mp3", ".wav"];
   const SFX_EXTS = [".wav", ".mp3"];
@@ -938,7 +938,7 @@
         bgm: !!state.bgmEnabled,
         sfx: !!state.soundEnabled,
         bgmVol: Number((state.bgmVol ?? 0.70).toFixed(2)),
-        sfxVol: Number((state.sfxVol ?? 0.80).toFixed(2))
+        sfxVol: Number((state.sfxVol ?? 0.45).toFixed(2))
       }));
     } catch (e) {}
   }
@@ -1069,7 +1069,7 @@
       sTitle.classList.toggle("muted", !state.soundEnabled);
     }
     const bvPct = Math.round((state.bgmVol ?? 0.70) * 100);
-    const svPct = Math.round((state.sfxVol ?? 0.80) * 100);
+    const svPct = Math.round((state.sfxVol ?? 0.45) * 100);
     for (const id of ["rngBgmVol", "rngTitleBgmVol"]) { const el = document.getElementById(id); if (el) el.value = String(bvPct); }
     for (const id of ["valBgmVol", "valTitleBgmVol"]) { const el = document.getElementById(id); if (el) el.textContent = bvPct + "%"; }
     for (const id of ["rngSfxVol", "rngTitleSfxVol"]) { const el = document.getElementById(id); if (el) el.value = String(svPct); }
@@ -1335,12 +1335,12 @@
       const probe = new Audio();
       probe.preload = "auto";
       const loadExt = () => {
-        probe.src = `assets/audio/sfx_${key}${SFX_EXTS[pool.extIdx]}?v=8.5`;
+        probe.src = `assets/audio/sfx_${key}${SFX_EXTS[pool.extIdx]}?v=8.7`;
       };
       probe.oncanplaythrough = () => {
         if (pool.ready) return;
         pool.ready = true;
-        const okPath = `assets/audio/sfx_${key}${SFX_EXTS[pool.extIdx]}?v=8.5`;
+        const okPath = `assets/audio/sfx_${key}${SFX_EXTS[pool.extIdx]}?v=8.7`;
         for (let i = 1; i < 4; i++) {
           const v = new Audio(okPath);
           v.preload = "auto";
@@ -1365,7 +1365,8 @@
       const a = pool.voices[pool.idx % pool.voices.length];
       pool.idx++;
       a.currentTime = 0;
-      a.volume = Math.min(1, 0.78 * volMul);
+      const SFX_MIX = { hit: 0.24, arrow: 0.26, crit: 0.30, thunder: 0.36, fire: 0.34, ice: 0.32, ult: 0.48, wave: 0.40, panic: 0.38, build: 0.32, coin: 0.28, meat: 0.34 };
+      a.volume = Math.min(0.62, (SFX_MIX[key] || 0.30) * volMul);
       a.play().catch(() => {});
       return true;
     } catch (e) {
@@ -1375,14 +1376,15 @@
 
   function playSfx(type) {
     if (!state.soundEnabled || isAppBackgrounded || document.hidden) return;
-    const sfxUserVol = Math.max(0, Math.min(1, state.sfxVol ?? 0.80));
+    const sfxUserVol = Math.max(0, Math.min(1, state.sfxVol ?? 0.45));
     if (sfxUserVol <= 0.005) return;
     const volMul = ((state.funnyMuteTimer > 0) ? 0.14 : 1.0) * sfxUserVol;
-    const nowMs = performance.now();
-    if (type === "hit" && nowMs - lastHitSfxTs < 55) return;
-    if (type === "hit") lastHitSfxTs = nowMs;
-
     const sfxKey = (type === "combo") ? "ult" : (type === "move" ? "build" : type);
+    const nowMs = performance.now();
+    const minGap = sfxKey === "hit" ? 95 : (sfxKey === "arrow" ? 105 : (sfxKey === "crit" ? 140 : (sfxKey === "thunder" || sfxKey === "fire" || sfxKey === "ice" ? 185 : (sfxKey === "ult" ? 280 : 60))));
+    if (nowMs - (lastSfxTs[sfxKey] || 0) < minGap) return;
+    lastSfxTs[sfxKey] = nowMs;
+
     if (tryPlayCustomSfx(sfxKey, volMul)) return;
 
     try {
@@ -1564,7 +1566,7 @@
     soundEnabled: true,
     bgmEnabled: true,
     bgmVol: 0.70,
-    sfxVol: 0.80,
+    sfxVol: 0.45,
     fps30: false,
     time: 0,
     drumCd: 0,
@@ -1691,9 +1693,9 @@
     const topSafe = 46, botSafe = isB ? 248 : 68;
     const availH = Math.max(240, cam.viewH - topSafe - botSafe);
     // 🖥️📱 v7.8.3 精準裁邊全景框：直接鎖定有效核心戰區，裁掉多餘屋頂、左右竹牆與底部空石板地！
-    const playW = isB ? 735 : 728;
-    const playH = isB ? 730 : 1315;
-    const centerY = isB ? 665 : 724;
+    const playW = isB ? 760 : 800;
+    const playH = isB ? 730 : 1230;
+    const centerY = isB ? 665 : 696;
     cam.baseScale = Math.min(cam.viewW / playW, availH / playH);
     cam.scale = cam.baseScale * cam.zoom;
     if (resetView) {
@@ -1718,7 +1720,7 @@
     const isB = state.gameMode === "B";
     const topSafe = 46, botSafe = isB ? 248 : 68;
     const availH = Math.max(240, cam.viewH - topSafe - botSafe);
-    const centerY = isB ? 665 : 724;
+    const centerY = isB ? 665 : 696;
     if (cam.zoom <= 1.02) {
       cam.x = (cam.viewW - mw) / 2;
       const targetY = topSafe + availH / 2 - centerY * cam.scale;
@@ -3170,6 +3172,7 @@
     const dx = tgtPt.x - t.x, dy = tgtPt.y - t.y, dLen = Math.hypot(dx, dy) || 1;
     const nx = -dy / dLen, ny = dx / dLen;
     const bend = Math.min(135, Math.max(65, dLen * 0.36)) * (Math.random() < 0.5 ? 1 : -1);
+    playSfx("ult");
     t.rage = 0;
     t.facing = tgtPt.x >= t.x ? 1 : -1;
     // 主將開無雙瞬間自動穩定自家親衛小兵！
@@ -4237,6 +4240,8 @@
       state.gold += waveStipend;
       showToast(`💰 第 ${state.waveIdx + 1} 波軍餉發放 +💰${waveStipend}！`, "", false);
     }
+    state.formationLv = getAutoFormationLv();
+    recalcBondsAndStats();
     state.phase = "battle";
     state.spawnTimer = 0.22;
     if (ART.ensureWaveEnemies) ART.ensureWaveEnemies(state.stage, state.waveIdx);
@@ -4253,10 +4258,13 @@
     const isRival = !!RIVALS[type];
     const isTrashMob = (type === "rat" || type === "wolf" || type === "snake" || type === "cat" || type === "bat");
     const stepHpMul = 1 + (state.arenaStep || 0) * 0.24;
-    const modeScale = state.gameMode === "B" ? (isTrashMob ? (1.35 * stepHpMul) : (isRival || def.boss ? 2.35 : (1.45 * (1 + (state.arenaStep || 0) * 0.22)))) : (isTrashMob ? 0.88 : (isRival || def.boss ? 0.95 : 0.90));
-    const baseWavePow = state.waveIdx < 10
-      ? Math.pow(1.145, state.waveIdx)
-      : Math.pow(1.145, 9) * Math.pow(1.22, state.waveIdx - 9);
+    const modeScale = state.gameMode === "B" ? (isTrashMob ? (1.35 * stepHpMul) : (isRival || def.boss ? 2.35 : (1.45 * (1 + (state.arenaStep || 0) * 0.22)))) : (isTrashMob ? (state.waveIdx < 3 ? 0.88 : 1.06) : (isRival || def.boss ? (state.waveIdx < 5 ? 1.00 : 1.24) : (state.waveIdx < 3 ? 0.90 : 1.12)));
+    // v8.7 兩段式平滑難度：前 3 波照顧裸裝起手，第 4 波起穩健升壓（單靠 1 隻滿級將絕不能堵門通關！）
+    const baseWavePow = state.waveIdx < 3
+      ? Math.pow(1.13, state.waveIdx)
+      : (state.waveIdx < 10
+        ? Math.pow(1.13, 2) * Math.pow(1.195, state.waveIdx - 2)
+        : Math.pow(1.13, 2) * Math.pow(1.195, 7) * Math.pow(1.25, state.waveIdx - 9));
     const waveScale = (isRival ? Math.pow(1.18, Math.max(0, state.waveIdx - 2)) : baseWavePow) * (state.stage.hpScale || 1.0) * modeScale;
     const endlessSpdMul = state.waveIdx >= 10 ? Math.min(1.45, 1 + (state.waveIdx - 9) * 0.03) : 1.0;
     const hpMul = opts.hpMul || 1.0;
@@ -4397,17 +4405,23 @@
     else tryUnlockPad(0);
   }
 
+  function getAutoFormationLv() {
+    if (state.gameMode === "B") return 1;
+    const w = (state.waveIdx || 0) + 1;
+    return Math.min(5, 1 + Math.floor((w - 1) / 3));
+  }
+
   function openFormationModal() {
     setModalChoiceLock(false);
     const curF = FORMATIONS[state.formationId] || FORMATIONS.f_arrow;
-    const lv = state.formationLv || 1;
-    const nextCost = lv < 5 ? FORMATION_COSTS[lv] : 0;
+    state.formationLv = getAutoFormationLv();
+    const lv = state.formationLv;
     modalTitle.textContent = `🚩 全軍陣法（目前：${curF.icon}${curF.name} Lv.${lv}/5）`;
     modalBody.innerHTML = `
       <div class="stageFeat" style="margin-top:0;margin-bottom:9px">
-        花費局內 <b>💰 銅錢</b> 強化整個軍陣（全體武將即時受益），切換陣型完全免費！
+        變換陣型完全免費！陣法等級隨波次自動提升（每 3 波自動 +1 階），<b>💰 銅錢請專注用來召將與升級武將技能樹！</b>
       </div>
-      <div class="relicPickList" style="margin-bottom:10px">
+      <div class="relicPickList">
         ${Object.values(FORMATIONS).map(f => {
           const active = f.id === state.formationId;
           const bonusTxt = f.id === "f_arrow"
@@ -4419,36 +4433,23 @@
             <button class="relicChoiceCard" style="${active ? "border-color:#26785b;background:linear-gradient(135deg,#e9fbf2,#d0f2e1)" : ""}" data-pick-form="${f.id}">
               <div class="relicIco">${f.icon}</div>
               <div class="relicMeta">
-                <b>${f.name} ${active ? "✅ 使用中" : "（點擊變陣）"}</b>
+                <b>${f.name} ${active ? "✅ 使用中" : "（免費變陣）"}</b>
                 <span>${bonusTxt}</span>
               </div>
             </button>
           `;
         }).join("")}
       </div>
-      ${lv < 5
-        ? `<button id="btnUpgradeFormation" class="primaryBtn" ${state.gold < nextCost ? "disabled" : ""}>⬆️ 升級全軍陣法至 Lv.${lv + 1}（💰${nextCost}）</button>`
-        : `<button class="primaryBtn" disabled>👑 全軍陣法已達 Lv.5 宗師滿階！</button>`}
     `;
     modalBody.querySelectorAll("[data-pick-form]").forEach(btn => {
       btn.onclick = () => {
         state.formationId = btn.dataset.pickForm;
+        state.formationLv = getAutoFormationLv();
         recalcBondsAndStats(); playSfx("move");
-        showToast(`🚩 全軍變陣為【${FORMATIONS[state.formationId].name} Lv.${state.formationLv}】！`, "", true);
+        showToast(`🚩 免費變陣為【${FORMATIONS[state.formationId].name} Lv.${state.formationLv}】！`, "", true);
         updateHud(); openFormationModal();
       };
     });
-    const bUpF = document.getElementById("btnUpgradeFormation");
-    if (bUpF && lv < 5) {
-      bUpF.onclick = () => {
-        if (state.gold < nextCost) return;
-        state.gold -= nextCost;
-        state.formationLv++;
-        recalcBondsAndStats(); playSfx("build");
-        showToast(`🚩 全軍陣法升至 Lv.${state.formationLv}！`, "cardDrop", true);
-        updateHud(); autoSave(); openFormationModal();
-      };
-    }
     modalOverlay.classList.remove("hidden");
   }
 
@@ -4633,7 +4634,7 @@
       }
     }
     playSfx("crit");
-    addFloatText(tx, ty - 72, `🏹 齊射第 ${waveNum}/3 波!`, "#8ceeff", 16, true);
+    addFloatText(tx, ty - 72, `🏹 齊射第 ${waveNum}/3 波!`, "#8ceeff", 16, true); playSfx("arrow");
   }
 
   // =========================================================
@@ -4941,7 +4942,7 @@
   function addFloatText(x, y, text, color, size, big) {
     if (state.floatTexts.length >= (big ? 28 : 15)) return; // 精簡跳字不擋戰場視線
     state.floatTexts.push({
-      x: Math.max(58, Math.min(MAP_W - 58, x + (Math.random() - 0.5) * 22)), y: Math.max(88, y),
+      x: Math.max(58, Math.min(MAP_W - 58, x + (Math.random() - 0.5) * 22)), y: Math.max(150, y),
       vx: (Math.random() - 0.5) * 24, vy: big ? -58 : -40,
       text, color, size: size || 14, big: !!big,
       life: big ? 0.92 : 0.68, maxLife: big ? 0.92 : 0.68
@@ -5128,8 +5129,17 @@
     if (isCrit || dmgType === "true" || state.gameMode === "A" || state.enemies.length <= 14) {
       addFloatText(e.x, e.y - 46, (isCrit ? "暴 " : "") + Math.round(dmg), col, isCrit ? 17 : 13, isCrit);
     }
-    if (isCrit) { playSfx("crit"); state.skillFx.push({ kind: "critStar", x: e.x, y: e.y - 30, radius: 32, life: 0.20, maxLife: 0.20 }); }
-    else if (!opts.silent) playSfx("hit");
+    const _hidSfx = tower ? tower.heroId : "";
+    const _elemSfx = (dmgType === "lightning" || _hidSfx === "zhuge") ? "thunder"
+      : ((_hidSfx === "guojia") ? "ice"
+      : ((_hidSfx === "zhouyu" || _hidSfx === "luxun" || _hidSfx === "sunshangxiang") ? "fire"
+      : ((_hidSfx === "huangzhong" || _hidSfx === "taishici" || _hidSfx === "soldier_archer") ? "arrow" : null)));
+    if (isCrit) {
+      playSfx(_elemSfx || "crit");
+      state.skillFx.push({ kind: "critStar", x: e.x, y: e.y - 30, radius: 32, life: 0.20, maxLife: 0.20 });
+    } else if (!opts.silent) {
+      playSfx(_elemSfx || "hit");
+    }
 
     if (e.hp <= 0) killEnemy(e, tower);
   }
@@ -7612,12 +7622,12 @@
     } else {
       // 🚩 v8.6 模式 A 滿版底欄左鈕：全軍陣法
       const curF = FORMATIONS[state.formationId] || FORMATIONS.f_arrow;
-      const fLv = state.formationLv || 1;
-      const fCost = fLv < 5 ? (FORMATION_COSTS[fLv] || 0) : 0;
+      const fLv = getAutoFormationLv();
+      state.formationLv = fLv;
       btnDrum.disabled = false;
-      btnDrum.className = "actBtn modeAFormBtn" + (fCost > 0 && state.gold >= fCost ? " canUp" : "");
+      btnDrum.className = "actBtn modeAFormBtn";
       dMain.textContent = `${curF.icon} ${curF.name}Lv.${fLv}`;
-      dSub.textContent = fLv < 5 ? `升級 💰${fCost}` : "宗師滿階";
+      dSub.textContent = "免費切換陣型";
 
       // ⚔️ v8.6 模式 A 滿版底欄中鈕：帥位狀態／擴編帥位
       const depA = getModeADeployedCount();

@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v8.6 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v8.7 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -3286,4 +3286,23 @@ body:not(.modeB) #cornerBadges {
 }
 body:not(.modeB) .padQuickCard {
   bottom: calc(var(--sab) + 66px);
+}
+
+/* ---------- v8.7 修復快捷小卡武將名字直向斷行（關/羽） ---------- */
+.pqTitle {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: nowrap;
+  gap: 6px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pqTitle span {
+  font-size: 13px;
+  color: #f3e6bd;
+  font-weight: 800;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }

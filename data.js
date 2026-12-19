@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v8.6 — 犬國無雙：12波合理經濟與每波軍餉 × 滿版延長戰線＋敵數升級 × 出怪門計數器 × 超清頭頂大字與滿版底欄
+   犬關羽：墨影塔防 v8.7 — 犬國無雙：貼合地圖寬大道重排 × 12顆真實元素/打擊低噪音效 × 平衡難度與專注武將升級經濟
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -7,14 +7,14 @@ window.TD_DATA = (function () {
   const MAP_H = 1440;
 
   const ECON = {
-    startGold: 330,
+    startGold: 260,
     startHp: 20,
     campMaxHp: 1200,
     maxSoldiersB: 18,
     soldierRespawnTime: 5.0,
     heroRespawnTime: 7.5, // 被宿敵武將擊倒後的負傷休戰時間（君主治療可大幅縮短至 ~3 秒！）
     maxLevel: 5,
-    heroLvCosts: [0, 65, 115, 180, 260],
+    heroLvCosts: [0, 80, 145, 225, 330],
     rallyOrderCd: 14,
     maxMetaLv: 30,
     dupHeroCostStep: 0.65,
@@ -38,9 +38,9 @@ window.TD_DATA = (function () {
     heroUnlockMight: [24, 58, 102, 155, 215, 285],
     initModeASlots: 3,
     maxModeASlots: 7,
-    modeASlotCosts: [0, 0, 0, 95, 140, 190, 245],
-    padUnlockCosts: [95, 140, 190, 245],
-    waveStartGold: [0, 80, 100, 115, 130, 145, 160, 175, 190, 205, 220, 240],
+    modeASlotCosts: [0, 0, 0, 90, 135, 185, 240],
+    padUnlockCosts: [90, 135, 185, 240],
+    waveStartGold: [0, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 145],
     fireOilCost: 65,
     fireOilCd: 14,
     orderChargeCd: 14,
@@ -92,6 +92,12 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v8.7", items: [
+      "🗺️ 修復出圖與屋頂出兵問題：五大關卡路線全部退回庭園石板內(x:136~664)、正從牌樓門洞(y=222)走出、武聖壇穩坐底欄上方(y=1170)，並把路面視覺大幅加寬為 50px 寬敞大道！",
+      "🔊 全新 12 顆真實元素與打擊音效（落雷打雷聲、火攻爆燃聲、寒冰碎晶聲、弓箭破空聲、近戰沉穩劈砍、無雙衝擊波）並大幅壓低預設音量與加上節流防爆音",
+      "⚖️ 再度精準校準模式 A 平衡：全軍陣法改為免費變陣並隨波次自動升階，金幣專注用於招將與武將升級；修正中後期波次血量曲線與關羽連斬重置，終結單將堵門與金幣溢出",
+      "🛠️ 順手修復快捷小卡「關羽」名稱直向斷行與神兵庫排版細節"
+    ]},
     { ver: "v8.6", items: [
       "💰 模式 A 12 波完整經濟重算：開局 💰330 起步＋新增「每波開戰固定軍餉(💰80→💰240)」並微調升級與擴位費用，每波皆有事做，打完 12 波可自然完成全場 90%~95% 目標（約 10 件事做完 9~10 件）",
       "🌀 五大關卡路線全面拉滿全畫面並大幅延長（第一章拉長至 4,590px・+35% 戰線與 11 顆寬敞石座），同時將波次怪物數量提高約 30% 割草更過癮",
@@ -693,7 +699,7 @@ window.TD_DATA = (function () {
       skills: {
         3: { A: { name: "溫酒斬華雄", stat: "對>70%血敵必2.4倍暴斬" },         B: { name: "刮骨破堅",   stat: "雙破75%/50%・敵易傷+20%" } },
         6: { A: { name: "青龍真焰波", stat: "青龍改真傷＋射出貫穿刀浪" },       B: { name: "水淹七軍",   stat: "刀氣激流緩45%並擊退敵軍" } },
-        9: { A: { name: "單刀赴會",   stat: "擊殺敵人立即重置60%攻速CD" },      B: { name: "武聖降臨",   stat: "每2擊大刀氣・掃中強制破隱" } }
+        9: { A: { name: "單刀赴會",   stat: "擊殺敵人立即重置30%攻速CD" },      B: { name: "武聖降臨",   stat: "每2擊大刀氣・掃中強制破隱" } }
       }
     },
     zhangfei: {
@@ -1559,145 +1565,132 @@ window.TD_DATA = (function () {
 
   const STAGES = [
     {
-      id: "bamboo_zig", index: 1, name: "第一關・竹林長彎", shortName: "竹林長彎",
-      mapSprite: "map_bamboo_arena", unlocked: true, startGold: 330,
-      layoutType: "s_curve", mechanicLabel: "🌀 滿版四折長道", mechanicType: "bamboo", hpScale: 1.00,
+      id: "bamboo_zig", index: 1, name: "第一關・竹林寬道", shortName: "竹林寬道",
+      mapSprite: "map_bamboo_arena", unlocked: true, startGold: 260,
+      layoutType: "s_curve", mechanicLabel: "🌀 庭園寬道三折", mechanicType: "bamboo", hpScale: 1.00,
       initPads: [1, 4, 7],
       paths: [[
-        { x: 400, y: 96 },  { x: 400, y: 148 }, { x: 54, y: 148 },  { x: 54, y: 438 },
-        { x: 746, y: 438 }, { x: 746, y: 728 }, { x: 54, y: 728 },  { x: 54, y: 1018 },
-        { x: 746, y: 1018 },{ x: 746, y: 1280 },{ x: 115, y: 1280 },{ x: 115, y: 1348 },
-        { x: 400, y: 1348 }
+        { x: 400, y: 222 }, { x: 400, y: 280 }, { x: 136, y: 280 }, { x: 136, y: 535 },
+        { x: 664, y: 535 }, { x: 664, y: 795 }, { x: 136, y: 795 }, { x: 136, y: 1055 },
+        { x: 664, y: 1055 }, { x: 664, y: 1170 }, { x: 400, y: 1170 }
       ]],
       path: [
-        { x: 400, y: 96 },  { x: 400, y: 148 }, { x: 54, y: 148 },  { x: 54, y: 438 },
-        { x: 746, y: 438 }, { x: 746, y: 728 }, { x: 54, y: 728 },  { x: 54, y: 1018 },
-        { x: 746, y: 1018 },{ x: 746, y: 1280 },{ x: 115, y: 1280 },{ x: 115, y: 1348 },
-        { x: 400, y: 1348 }
+        { x: 400, y: 222 }, { x: 400, y: 280 }, { x: 136, y: 280 }, { x: 136, y: 535 },
+        { x: 664, y: 535 }, { x: 664, y: 795 }, { x: 136, y: 795 }, { x: 136, y: 1055 },
+        { x: 664, y: 1055 }, { x: 664, y: 1170 }, { x: 400, y: 1170 }
       ],
       pads: [
-        { id: 0, x: 205, y: 293, row: "front" }, { id: 1, x: 400, y: 293, row: "front" }, { id: 2, x: 595, y: 293, row: "front" },
-        { id: 3, x: 205, y: 583, row: "mid" },   { id: 4, x: 400, y: 583, row: "mid" },   { id: 5, x: 595, y: 583, row: "mid" },
-        { id: 6, x: 205, y: 873, row: "back" },  { id: 7, x: 400, y: 873, row: "back" },  { id: 8, x: 595, y: 873, row: "back" },
-        { id: 9, x: 350, y: 1148, row: "back" }, { id: 10, x: 560, y: 1148, row: "back" }
+        { id: 0, x: 255, y: 408, row: "front" }, { id: 1, x: 400, y: 408, row: "front" }, { id: 2, x: 545, y: 408, row: "front" },
+        { id: 3, x: 255, y: 665, row: "mid" },   { id: 4, x: 400, y: 665, row: "mid" },   { id: 5, x: 545, y: 665, row: "mid" },
+        { id: 6, x: 255, y: 925, row: "back" },  { id: 7, x: 400, y: 925, row: "back" },  { id: 8, x: 545, y: 925, row: "back" }
       ],
       slipZones: [],
       waves: makeWaves("classic")
     },
     {
       id: "bamboo_coil", index: 2, name: "第二關・盤龍雙匯", shortName: "盤龍雙匯",
-      mapSprite: "map_bamboo_arena", unlocked: true, startGold: 345,
-      layoutType: "y_merge", mechanicLabel: "🔱 雙路長彎", initPads: [1, 4, 7], mechanicType: "bamboo", hpScale: 1.24,
+      mapSprite: "map_bamboo_arena", unlocked: true, startGold: 275,
+      layoutType: "y_merge", mechanicLabel: "🔱 雙路庭園寬道", initPads: [1, 4, 7], mechanicType: "bamboo", hpScale: 1.24,
       paths: [
         [
-          { x: 82, y: 96 }, { x: 82, y: 455 }, { x: 340, y: 455 }, { x: 340, y: 650 },
-          { x: 72, y: 785 }, { x: 72, y: 990 }, { x: 728, y: 990 }, { x: 728, y: 1215 },
-          { x: 140, y: 1215 }, { x: 400, y: 1348 }
+          { x: 156, y: 222 }, { x: 156, y: 525 }, { x: 400, y: 685 },
+          { x: 156, y: 845 }, { x: 156, y: 1030 }, { x: 644, y: 1030 }, { x: 644, y: 1170 }, { x: 400, y: 1170 }
         ],
         [
-          { x: 718, y: 96 }, { x: 718, y: 455 }, { x: 460, y: 455 }, { x: 460, y: 650 },
-          { x: 72, y: 785 }, { x: 72, y: 990 }, { x: 728, y: 990 }, { x: 728, y: 1215 },
-          { x: 140, y: 1215 }, { x: 400, y: 1348 }
+          { x: 644, y: 222 }, { x: 644, y: 525 }, { x: 400, y: 685 },
+          { x: 156, y: 845 }, { x: 156, y: 1030 }, { x: 644, y: 1030 }, { x: 644, y: 1170 }, { x: 400, y: 1170 }
         ]
       ],
       path: [
-        { x: 82, y: 96 }, { x: 82, y: 455 }, { x: 340, y: 455 }, { x: 340, y: 650 },
-        { x: 72, y: 785 }, { x: 72, y: 990 }, { x: 728, y: 990 }, { x: 728, y: 1215 },
-        { x: 140, y: 1215 }, { x: 400, y: 1348 }
+        { x: 156, y: 222 }, { x: 156, y: 525 }, { x: 400, y: 685 },
+        { x: 156, y: 845 }, { x: 156, y: 1030 }, { x: 644, y: 1030 }, { x: 644, y: 1170 }, { x: 400, y: 1170 }
       ],
       pads: [
-        { id: 0, x: 215, y: 295, row: "front" }, { id: 1, x: 400, y: 285, row: "front" }, { id: 2, x: 585, y: 295, row: "front" },
-        { id: 3, x: 210, y: 580, row: "mid" },   { id: 4, x: 400, y: 560, row: "mid" },   { id: 5, x: 590, y: 580, row: "mid" },
-        { id: 6, x: 255, y: 865, row: "back" },  { id: 7, x: 545, y: 865, row: "back" },
-        { id: 8, x: 320, y: 1102, row: "back" }, { id: 9, x: 540, y: 1102, row: "back" }
+        { id: 0, x: 265, y: 365, row: "front" }, { id: 1, x: 400, y: 355, row: "front" }, { id: 2, x: 535, y: 365, row: "front" },
+        { id: 3, x: 265, y: 545, row: "mid" },   { id: 4, x: 400, y: 530, row: "mid" },   { id: 5, x: 535, y: 545, row: "mid" },
+        { id: 6, x: 295, y: 850, row: "back" },  { id: 7, x: 505, y: 850, row: "back" },  { id: 8, x: 400, y: 1105, row: "back" }
       ],
       slipZones: [],
       waves: makeWaves("animal")
     },
     {
       id: "maple_fort", index: 3, name: "第三關・秋楓十字", shortName: "秋楓十字",
-      mapSprite: "map_maple_fort", unlocked: true, startGold: 360,
-      layoutType: "x_cross", mechanicLabel: "⚔️ 滿版X長道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 1.50,
+      mapSprite: "map_maple_fort", unlocked: true, startGold: 290,
+      layoutType: "x_cross", mechanicLabel: "⚔️ X字寬道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 1.50,
       paths: [
         [
-          { x: 72, y: 96 }, { x: 72, y: 365 }, { x: 245, y: 365 }, { x: 400, y: 635 },
-          { x: 735, y: 870 }, { x: 735, y: 1120 }, { x: 185, y: 1120 }, { x: 185, y: 1270 }, { x: 400, y: 1348 }
+          { x: 148, y: 222 }, { x: 148, y: 420 }, { x: 400, y: 665 },
+          { x: 652, y: 905 }, { x: 652, y: 1095 }, { x: 400, y: 1170 }
         ],
         [
-          { x: 728, y: 96 }, { x: 728, y: 365 }, { x: 555, y: 365 }, { x: 400, y: 635 },
-          { x: 65, y: 870 }, { x: 65, y: 1120 }, { x: 615, y: 1120 }, { x: 615, y: 1270 }, { x: 400, y: 1348 }
+          { x: 652, y: 222 }, { x: 652, y: 420 }, { x: 400, y: 665 },
+          { x: 148, y: 905 }, { x: 148, y: 1095 }, { x: 400, y: 1170 }
         ]
       ],
       path: [
-        { x: 72, y: 96 }, { x: 72, y: 365 }, { x: 245, y: 365 }, { x: 400, y: 635 },
-        { x: 735, y: 870 }, { x: 735, y: 1120 }, { x: 185, y: 1120 }, { x: 185, y: 1270 }, { x: 400, y: 1348 }
+        { x: 148, y: 222 }, { x: 148, y: 420 }, { x: 400, y: 665 },
+        { x: 652, y: 905 }, { x: 652, y: 1095 }, { x: 400, y: 1170 }
       ],
       pads: [
-        { id: 0, x: 225, y: 245, row: "front" }, { id: 1, x: 400, y: 245, row: "front" }, { id: 2, x: 575, y: 245, row: "front" },
-        { id: 3, x: 205, y: 545, row: "mid" },   { id: 4, x: 400, y: 455, row: "mid" },   { id: 5, x: 595, y: 545, row: "mid" },
-        { id: 6, x: 225, y: 825, row: "back" },  { id: 7, x: 400, y: 810, row: "back" },  { id: 8, x: 575, y: 825, row: "back" },
-        { id: 9, x: 400, y: 1005, row: "back" }
+        { id: 0, x: 265, y: 345, row: "front" }, { id: 1, x: 400, y: 310, row: "front" }, { id: 2, x: 535, y: 345, row: "front" },
+        { id: 3, x: 245, y: 665, row: "mid" },   { id: 4, x: 400, y: 495, row: "mid" },   { id: 5, x: 555, y: 665, row: "mid" },
+        { id: 6, x: 265, y: 965, row: "back" },  { id: 7, x: 400, y: 830, row: "back" },  { id: 8, x: 535, y: 965, row: "back" }
       ],
       slipZones: [],
       waves: makeWaves("animal")
     },
     {
       id: "snow_pass", index: 4, name: "第四關・寒松冰匯", shortName: "寒松冰匯",
-      mapSprite: "map_snow_pass", unlocked: true, startGold: 375,
-      layoutType: "y_merge", mechanicLabel: "❄️ 冰道雙長彎", initPads: [1, 4, 7], mechanicType: "snow", hpScale: 1.76,
+      mapSprite: "map_snow_pass", unlocked: true, startGold: 305,
+      layoutType: "y_merge", mechanicLabel: "❄️ 冰道雙匯", initPads: [1, 4, 7], mechanicType: "snow", hpScale: 1.76,
       paths: [
         [
-          { x: 82, y: 96 }, { x: 82, y: 455 }, { x: 340, y: 455 }, { x: 340, y: 650 },
-          { x: 72, y: 785 }, { x: 72, y: 990 }, { x: 728, y: 990 }, { x: 728, y: 1215 },
-          { x: 140, y: 1215 }, { x: 400, y: 1348 }
+          { x: 156, y: 222 }, { x: 156, y: 525 }, { x: 400, y: 685 },
+          { x: 156, y: 845 }, { x: 156, y: 1030 }, { x: 644, y: 1030 }, { x: 644, y: 1170 }, { x: 400, y: 1170 }
         ],
         [
-          { x: 718, y: 96 }, { x: 718, y: 455 }, { x: 460, y: 455 }, { x: 460, y: 650 },
-          { x: 72, y: 785 }, { x: 72, y: 990 }, { x: 728, y: 990 }, { x: 728, y: 1215 },
-          { x: 140, y: 1215 }, { x: 400, y: 1348 }
+          { x: 644, y: 222 }, { x: 644, y: 525 }, { x: 400, y: 685 },
+          { x: 156, y: 845 }, { x: 156, y: 1030 }, { x: 644, y: 1030 }, { x: 644, y: 1170 }, { x: 400, y: 1170 }
         ]
       ],
       path: [
-        { x: 82, y: 96 }, { x: 82, y: 455 }, { x: 340, y: 455 }, { x: 340, y: 650 },
-        { x: 72, y: 785 }, { x: 72, y: 990 }, { x: 728, y: 990 }, { x: 728, y: 1215 },
-        { x: 140, y: 1215 }, { x: 400, y: 1348 }
+        { x: 156, y: 222 }, { x: 156, y: 525 }, { x: 400, y: 685 },
+        { x: 156, y: 845 }, { x: 156, y: 1030 }, { x: 644, y: 1030 }, { x: 644, y: 1170 }, { x: 400, y: 1170 }
       ],
       pads: [
-        { id: 0, x: 215, y: 295, row: "front" }, { id: 1, x: 400, y: 285, row: "front" }, { id: 2, x: 585, y: 295, row: "front" },
-        { id: 3, x: 210, y: 580, row: "mid" },   { id: 4, x: 400, y: 560, row: "mid" },   { id: 5, x: 590, y: 580, row: "mid" },
-        { id: 6, x: 255, y: 865, row: "back" },  { id: 7, x: 545, y: 865, row: "back" },
-        { id: 8, x: 320, y: 1102, row: "back" }, { id: 9, x: 540, y: 1102, row: "back" }
+        { id: 0, x: 265, y: 365, row: "front" }, { id: 1, x: 400, y: 355, row: "front" }, { id: 2, x: 535, y: 365, row: "front" },
+        { id: 3, x: 265, y: 545, row: "mid" },   { id: 4, x: 400, y: 530, row: "mid" },   { id: 5, x: 535, y: 545, row: "mid" },
+        { id: 6, x: 295, y: 850, row: "back" },  { id: 7, x: 505, y: 850, row: "back" },  { id: 8, x: 400, y: 1105, row: "back" }
       ],
       slipZones: [
-        { x: 82, y: 380, r: 70 },
-        { x: 718, y: 380, r: 70 },
-        { x: 400, y: 990, r: 76 }
+        { x: 156, y: 425, r: 64 },
+        { x: 644, y: 425, r: 64 },
+        { x: 400, y: 685, r: 68 }
       ],
       waves: makeWaves("snow")
     },
     {
       id: "red_cliff", index: 5, name: "第五關・赤壁十字", shortName: "赤壁十字",
-      mapSprite: "map_maple_fort", unlocked: true, startGold: 390,
+      mapSprite: "map_maple_fort", unlocked: true, startGold: 320,
       layoutType: "x_cross", mechanicLabel: "🔥 赤壁火船X道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 2.04,
       paths: [
         [
-          { x: 72, y: 96 }, { x: 72, y: 365 }, { x: 245, y: 365 }, { x: 400, y: 635 },
-          { x: 735, y: 870 }, { x: 735, y: 1120 }, { x: 185, y: 1120 }, { x: 185, y: 1270 }, { x: 400, y: 1348 }
+          { x: 148, y: 222 }, { x: 148, y: 420 }, { x: 400, y: 665 },
+          { x: 652, y: 905 }, { x: 652, y: 1095 }, { x: 400, y: 1170 }
         ],
         [
-          { x: 728, y: 96 }, { x: 728, y: 365 }, { x: 555, y: 365 }, { x: 400, y: 635 },
-          { x: 65, y: 870 }, { x: 65, y: 1120 }, { x: 615, y: 1120 }, { x: 615, y: 1270 }, { x: 400, y: 1348 }
+          { x: 652, y: 222 }, { x: 652, y: 420 }, { x: 400, y: 665 },
+          { x: 148, y: 905 }, { x: 148, y: 1095 }, { x: 400, y: 1170 }
         ]
       ],
       path: [
-        { x: 72, y: 96 }, { x: 72, y: 365 }, { x: 245, y: 365 }, { x: 400, y: 635 },
-        { x: 735, y: 870 }, { x: 735, y: 1120 }, { x: 185, y: 1120 }, { x: 185, y: 1270 }, { x: 400, y: 1348 }
+        { x: 148, y: 222 }, { x: 148, y: 420 }, { x: 400, y: 665 },
+        { x: 652, y: 905 }, { x: 652, y: 1095 }, { x: 400, y: 1170 }
       ],
       pads: [
-        { id: 0, x: 225, y: 245, row: "front" }, { id: 1, x: 400, y: 245, row: "front" }, { id: 2, x: 575, y: 245, row: "front" },
-        { id: 3, x: 205, y: 545, row: "mid" },   { id: 4, x: 400, y: 455, row: "mid" },   { id: 5, x: 595, y: 545, row: "mid" },
-        { id: 6, x: 225, y: 825, row: "back" },  { id: 7, x: 400, y: 810, row: "back" },  { id: 8, x: 575, y: 825, row: "back" },
-        { id: 9, x: 400, y: 1005, row: "back" }
+        { id: 0, x: 265, y: 345, row: "front" }, { id: 1, x: 400, y: 310, row: "front" }, { id: 2, x: 535, y: 345, row: "front" },
+        { id: 3, x: 245, y: 665, row: "mid" },   { id: 4, x: 400, y: 495, row: "mid" },   { id: 5, x: 555, y: 665, row: "mid" },
+        { id: 6, x: 265, y: 965, row: "back" },  { id: 7, x: 400, y: 830, row: "back" },  { id: 8, x: 535, y: 965, row: "back" }
       ],
       slipZones: [],
       waves: makeWaves("allstar")

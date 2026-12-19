@@ -9,9 +9,9 @@
 <link rel="apple-touch-icon" href="guanyu.png">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1e241d">
-<meta name="app-version" content="v8.6">
-<title>犬國無雙 v8.6</title>
-<link rel="stylesheet" href="style.css?v=8.6">
+<meta name="app-version" content="v8.7">
+<title>犬國無雙 v8.7</title>
+<link rel="stylesheet" href="style.css?v=8.7">
 </head>
 <body>
 <div id="errBanner" role="alert"></div>
@@ -36,11 +36,11 @@
           </div>
           <div class="volRow">
             <span>🔊 音效</span>
-            <input id="rngTitleSfxVol" type="range" min="0" max="100" step="5" value="80">
-            <b id="valTitleSfxVol">80%</b>
+            <input id="rngTitleSfxVol" type="range" min="0" max="100" step="5" value="45">
+            <b id="valTitleSfxVol">45%</b>
           </div>
         </div>
-        <button id="titleUpdatePill" type="button" class="updPill latest">v8.6</button>
+        <button id="titleUpdatePill" type="button" class="updPill latest">v8.7</button>
       </div>
 
       <button id="btnTitleLord" class="lordBannerBtn" title="切換或改名主公">
@@ -78,7 +78,7 @@
       <div class="titleActions">
         <button id="btnTitlePlay" class="titleCta primary">
           <span class="ctaMain" id="titlePlayMain">⚔️ 開始征戰</span>
-          <span class="ctaSub" id="titlePlaySub">第一關・竹林大彎</span>
+          <span class="ctaSub" id="titlePlaySub">第一關・竹林寬道</span>
         </button>
         <div class="titleMidRow">
           <button id="btnTitleBarracks" class="titleCta secondary meatBtn">🗡️ 練武＆神兵</button>
@@ -91,7 +91,7 @@
         </div>
       </div>
 
-      <div class="titleFootNote">版本 v8.6</div>
+      <div class="titleFootNote">版本 v8.7</div>
     </div>
   </section>
 
@@ -161,12 +161,12 @@
         </div>
         <div class="volRow">
           <span>🔊 音效</span>
-          <input id="rngSfxVol" type="range" min="0" max="100" step="5" value="80">
-          <b id="valSfxVol">80%</b>
+          <input id="rngSfxVol" type="range" min="0" max="100" step="5" value="45">
+          <b id="valSfxVol">45%</b>
         </div>
       </div>
       <button id="btnBackTitle" class="popRowBtn fullRowBtn">🏠 儲存並回主畫面</button>
-      <div class="menuVerFooter">版本 v8.6 · 犬國無雙</div>
+      <div class="menuVerFooter">版本 v8.7 · 犬國無雙</div>
     </div>
 
     <!-- 移動調度／指定衝陣提示條 -->
@@ -214,7 +214,7 @@
       </button>
     </div>
 
-    <!-- v8.6 模式 A 點位快捷操作＆升級 3 選 1 強化小卡（不擋戰場・免反覆開大選單！） -->
+    <!-- v8.7 模式 A 點位快捷操作＆升級 3 選 1 強化小卡（不擋戰場・免反覆開大選單！） -->
     <div id="padQuickCard" class="padQuickCard hidden" aria-label="武將快捷操作小卡"></div>
 
     <!-- 輕量 Toast -->
@@ -263,12 +263,12 @@
   </div>
 </div>
 
-<script src="data.js?v=8.6"></script>
-<script src="art.js?v=8.6"></script>
-<script src="game.js?v=8.6"></script>
+<script src="data.js?v=8.7"></script>
+<script src="art.js?v=8.7"></script>
+<script src="game.js?v=8.7"></script>
 <script>
 (function () {
-  const APP_VER = "v8.6";
+  const APP_VER = "v8.7";
   window.TD_APP_VERSION = APP_VER;
   let swReg = null;
   let reloading = false;
