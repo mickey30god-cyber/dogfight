@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v8.7 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v8.8 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -1048,12 +1048,7 @@ window.TD_ART = (function () {
     ctx.fillStyle = "#fff6de"; ctx.font = "900 11.5px sans-serif";
     ctx.fillText(bossTag, 400, ry - 1);
 
-    // 下方我軍戰區標牌（顯示「全滅即敗・自由閃避拉打」，徹底無據點血條！）
-    ctx.fillStyle = "rgba(20, 58, 42, 0.88)";
-    roundRect(ctx, 326, ry + rh - 12, 148, 24, 12); ctx.fill();
-    ctx.strokeStyle = fac.accent || "#7df2b8"; ctx.lineWidth = 1.6; ctx.stroke();
-    ctx.fillStyle = "#fff9e6"; ctx.font = "900 11px sans-serif";
-    ctx.fillText(`${fac.badge}角鬥場・全滅即敗`, 400, ry + rh);
+    /* v8.8 移除多餘底部戰區綠牌，畫面更清爽 */
 
     // 2. 右側邊緣「👑 君主督戰帥座」（實裝三國專屬水墨帥椅模型！）
     const mx = f.monarchX, my = f.monarchY;
@@ -1594,7 +1589,7 @@ window.TD_ART = (function () {
     const sp = (spriteCache[spKey] && spriteCache[spKey].ready) ? spriteCache[spKey] : spriteCache[baseKey];
     const isModeA = state.gameMode === "A";
     const baseSize = isSoldier
-      ? (t.isEscort ? (62 + ((t.tier || 1) - 1) * 2.5) : (88 + ((t.tier || 1) - 1) * 5.5))
+      ? (t.isEscort ? (94 + ((t.tier || 1) - 1) * 3.5) : (88 + ((t.tier || 1) - 1) * 5.5))
       : (isModeA
           ? (160 + Math.min(4, t.level - 1) * 5.0 + Math.min(4, (t.meritRank || 1) - 1) * 2.0)
           : (136 + Math.min(4, t.level - 1) * 5.0 + Math.min(4, (t.meritRank || 1) - 1) * 2.0));
@@ -1953,7 +1948,7 @@ window.TD_ART = (function () {
       ctx.fillText(badgeTxt, 0, badgeY + 0.5);
 
       if (!isMaxLv && t.canSeeStealth) { ctx.font = isModeA ? "16px sans-serif" : "13px sans-serif"; ctx.fillText("👁️", bw / 2 + 13, badgeY); }
-      if (!isMaxLv && t.buffs && t.buffs.length > 0) {
+      if (!isSoldier && !isMaxLv && t.buffs && t.buffs.length > 0) {
         ctx.fillStyle = "#ffe066"; ctx.font = isModeA ? "900 14px sans-serif" : "900 11px sans-serif";
         ctx.fillText(`▲${t.buffs.length}`, -bw / 2 - 15, badgeY);
       }
@@ -2854,8 +2849,8 @@ window.TD_ART = (function () {
   function drawComicBubble(ctx, ax, ay, line1, line2, style, align, viewW) {
     ctx.save();
     ctx.font = "900 13px sans-serif";
-    const maxW = Math.min(238, viewW - 24);
-    const padX = 11, padY = 8;
+    const maxW = Math.min(198, viewW - 36);
+    const padX = 9, padY = 6;
     const innerMax = maxW - padX * 2;
     const wrapLine = (txt) => {
       const out = [];
@@ -2982,7 +2977,7 @@ window.TD_ART = (function () {
     const tierTxt = cnt >= 150 ? "🔥萬夫莫敵 +35%攻" : (cnt >= 80 ? "⚡無雙狂潮 +25%攻" : (cnt >= 30 ? "⚔️割草 +15%攻" : "⚔️連斬加速"));
 
     ctx.save();
-    const x = viewW - 10, y = 58;
+    const x = viewW - 10, y = (state.duel && (state.duel.phase === "pending" || state.duel.phase === "active")) ? 124 : 58;
     ctx.translate(x, y);
     ctx.scale(1 + pop, 1 + pop);
     ctx.textAlign = "right";

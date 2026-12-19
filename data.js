@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v8.7 — 犬國無雙：貼合地圖寬大道重排 × 12顆真實元素/打擊低噪音效 × 平衡難度與專注武將升級經濟
+   犬關羽：墨影塔防 v8.8 — 犬國無雙：模式 A 20波慢節奏重構 × 方案A路障親衛與兵種嚴格互剋 × 武將定位＆雙路線徹底分化 × 介面零裁切
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -7,14 +7,14 @@ window.TD_DATA = (function () {
   const MAP_H = 1440;
 
   const ECON = {
-    startGold: 260,
+    startGold: 220,
     startHp: 20,
     campMaxHp: 1200,
     maxSoldiersB: 18,
     soldierRespawnTime: 5.0,
     heroRespawnTime: 7.5, // 被宿敵武將擊倒後的負傷休戰時間（君主治療可大幅縮短至 ~3 秒！）
     maxLevel: 5,
-    heroLvCosts: [0, 80, 145, 225, 330],
+    heroLvCosts: [0, 95, 165, 255, 370],
     rallyOrderCd: 14,
     maxMetaLv: 30,
     dupHeroCostStep: 0.65,
@@ -40,7 +40,7 @@ window.TD_DATA = (function () {
     maxModeASlots: 7,
     modeASlotCosts: [0, 0, 0, 90, 135, 185, 240],
     padUnlockCosts: [90, 135, 185, 240],
-    waveStartGold: [0, 40, 50, 60, 70, 80, 90, 100, 110, 120, 130, 145],
+    waveStartGold: [0, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 105, 115, 130],
     fireOilCost: 65,
     fireOilCd: 14,
     orderChargeCd: 14,
@@ -92,6 +92,12 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v8.8", items: [
+      "🗺️ 模式 A 徹底重構為「20 波慢節奏策略塔防」：正式拔除多餘全軍陣型、放慢敵軍步調(0.84x)並收緊開局經濟，每波在「升核心將」與「補剋制新將」之間有真實取捨！",
+      "🛡️ 方案 A 親衛路障實裝＋嚴格兵種互剋：親衛放大至 94~108px 並自動上路迎敵！重盾每隻嚴格只卡 1~2 隻地面怪（絕不卡整排）、長槍穿刺但不攔怪、弓兵對空 +65%；飛行怪無視攔截且所有近戰無法普攻命中空軍！",
+      "🌳 武將定位與雙路線徹底分化：單體將攻擊 +18% 專斬王、範圍將單下 -18% 且掃擊上限壓至 3~4 敵（徹底告別門前單將堵死）、法師直傷 -25% 全面轉強 Debuff 持續與削抗；Lv.2 選定 A/B 路線後即專精該流派到底，絕不混成全能神將！",
+      "📱 立即修復模式 B 兵種按鈕隻數與價格被裁切吃掉的問題、修正連斬數字被單挑橫幅擋住，並清理無用小圖示與多餘場內標牌"
+    ]},
     { ver: "v8.7", items: [
       "🗺️ 修復出圖與屋頂出兵問題：五大關卡路線全部退回庭園石板內(x:136~664)、正從牌樓門洞(y=222)走出、武聖壇穩坐底欄上方(y=1170)，並把路面視覺大幅加寬為 50px 寬敞大道！",
       "🔊 全新 12 顆真實元素與打擊音效（落雷打雷聲、火攻爆燃聲、寒冰碎晶聲、弓箭破空聲、近戰沉穩劈砍、無雙衝擊波）並大幅壓低預設音量與加上節流防爆音",
@@ -625,7 +631,7 @@ window.TD_DATA = (function () {
       row: "mid", rowLabel: "中距刺殺", sprite: "soldier_spear",
       cost: 32, singleCost: 32, pairCost: 50, color: "#d65a3a", dmgType: "phys",
       maxHp: 225, dmgRed: 0.18, thorns: 0,
-      dmg: 40, range: 168, meleeReach: 145, rate: 1.02, crit: 0.18, pierce: 2, block: 1,
+      dmg: 40, range: 168, meleeReach: 145, rate: 1.02, crit: 0.18, pierce: 2, block: 0,
       moveSpeed: 178, idealDist: 105, retreatDist: 65,
       tag: "⚔️ 高攻脆皮・貫穿破盾",
       commanderHint: "跟隨中排突擊武將",
@@ -1265,27 +1271,35 @@ window.TD_DATA = (function () {
     const midBoss2 = theme === "classic" ? "boss_bear" : "boss_tiger";
     const endBoss = theme === "classic" ? "boss_tiger" : "boss_dragon";
     const isAllStar = theme === "allstar";
-    // v8.6 延長戰線＋怪物數量提升約 30%，讓無雙清兵更有割草節奏！
+    // v8.8 20波慢節奏塔防結構：明確兵種考題（W4空軍、W6重甲、W8中魔王、W9隱身、W12奶媽快怪、W14二王、W20終極決戰）
     return [
-      { groups: [{ t: "rat", n: 26, iv: 0.62 }, { t: "wolf", n: 8, iv: 0.78 }] },
-      { groups: [{ t: "rat", n: 30, iv: 0.56 }, { t: "wolf", n: 14, iv: 0.68 }, { t: "raccoon", n: 6, iv: 0.88 }] },
-      { groups: [{ t: "snake", n: 14, iv: 0.68 }, { t: "boar", n: 7, iv: 0.88 }, { t: "fox", n: 5, iv: 0.96 }, { t: "rat", n: 28, iv: 0.50 }] },
-      { groups: [{ t: "cat", n: 17, iv: 0.60 }, { t: "bat", n: 15, iv: 0.66 }, { t: "turtle", n: 8, iv: 0.88 }, { t: "wolf", n: 22, iv: 0.54 }] },
-      { groups: [{ t: "boar", n: 13, iv: 0.70 }, { t: "turtle", n: 10, iv: 0.82 }, { t: "raccoon", n: 11, iv: 0.74 }, { t: "rat", n: 36, iv: 0.44 }] },
-      { groups: [{ t: "raccoon", n: 10, iv: 0.70 }, { t: midBoss, n: 1, iv: 1.5 }, { t: "crow", n: 7, iv: 0.88 }, { t: "wolf", n: 22, iv: 0.52 }, { t: "rat", n: 34, iv: 0.42 }] },
-      { groups: [{ t: "cat", n: 22, iv: 0.52 }, { t: "bat", n: 22, iv: 0.54 }, { t: "snake", n: 18, iv: 0.58 }, { t: "rat", n: 34, iv: 0.40 }] },
-      { groups: [{ t: "turtle", n: 14, iv: 0.68 }, { t: "boar", n: 17, iv: 0.64 }, { t: "fox", n: 10, iv: 0.80 }, { t: "crow", n: 9, iv: 0.82 }, { t: "wolf", n: 38, iv: 0.44 }] },
-      { groups: [{ t: midBoss2, n: 1, iv: 1.6 }, { t: "boar", n: 18, iv: 0.60 }, { t: "bat", n: 22, iv: 0.52 }, { t: "fox", n: 10, iv: 0.78 }, { t: "rat", n: 42, iv: 0.38 }] },
-      { groups: [{ t: "cat", n: 24, iv: 0.48 }, { t: "wolf", n: 30, iv: 0.44 }, { t: "raccoon", n: 16, iv: 0.62 }, { t: "turtle", n: 14, iv: 0.70 }, { t: "crow", n: 12, iv: 0.74 }, { t: "snake", n: 14, iv: 0.56 }] },
-      { groups: [{ t: "boss_bear", n: 1, iv: 1.6 }, { t: "turtle", n: 16, iv: 0.66 }, { t: "boar", n: 19, iv: 0.56 }, { t: "bat", n: 22, iv: 0.50 }, { t: "fox", n: 12, iv: 0.76 }, { t: "rat", n: 46, iv: 0.38 }] },
-      { groups: [
-        { t: "turtle", n: 15, iv: 0.68 },
-        { t: endBoss, n: 1, iv: 1.8 },
-        ...(isAllStar ? [{ t: "boss_tiger", n: 1, iv: 2.2 }] : [{ t: "boss_bear", n: 1, iv: 2.2 }]),
-        { t: "crow", n: 12, iv: 0.76 },
-        { t: "cat", n: 22, iv: 0.48 },
-        { t: "wolf", n: 30, iv: 0.44 },
-        { t: "rat", n: 46, iv: 0.36 }
+      /* W01 */ { groups: [{ t: "rat", n: 18, iv: 0.85 }, { t: "wolf", n: 4, iv: 1.05 }] },
+      /* W02 */ { groups: [{ t: "rat", n: 22, iv: 0.78 }, { t: "wolf", n: 8, iv: 0.95 }] },
+      /* W03 */ { groups: [{ t: "snake", n: 10, iv: 0.88 }, { t: "rat", n: 20, iv: 0.72 }, { t: "raccoon", n: 4, iv: 1.05 }] },
+      /* W04 空軍初考 */ { groups: [{ t: "bat", n: 12, iv: 0.88 }, { t: "rat", n: 18, iv: 0.74 }, { t: "wolf", n: 8, iv: 0.90 }] },
+      /* W05 */ { groups: [{ t: "snake", n: 12, iv: 0.82 }, { t: "raccoon", n: 7, iv: 0.96 }, { t: "wolf", n: 12, iv: 0.80 }] },
+      /* W06 重甲考題 */ { groups: [{ t: "boar", n: 8, iv: 1.05 }, { t: "turtle", n: 5, iv: 1.15 }, { t: "rat", n: 22, iv: 0.68 }] },
+      /* W07 快怪＋空軍 */ { groups: [{ t: "wolf", n: 15, iv: 0.74 }, { t: "bat", n: 14, iv: 0.82 }, { t: "fox", n: 5, iv: 1.05 }] },
+      /* W08 首王壓境 */ { groups: [{ t: "raccoon", n: 7, iv: 0.90 }, { t: midBoss, n: 1, iv: 1.8 }, { t: "wolf", n: 14, iv: 0.72 }, { t: "rat", n: 22, iv: 0.62 }] },
+      /* W09 隱身考題 */ { groups: [{ t: "cat", n: 14, iv: 0.82 }, { t: "bat", n: 14, iv: 0.78 }, { t: "snake", n: 12, iv: 0.78 }] },
+      /* W10 雙抗混編 */ { groups: [{ t: "boar", n: 10, iv: 0.92 }, { t: "fox", n: 7, iv: 0.98 }, { t: "turtle", n: 7, iv: 1.05 }, { t: "rat", n: 24, iv: 0.58 }] },
+      /* W11 制空壓迫 */ { groups: [{ t: "crow", n: 8, iv: 0.96 }, { t: "bat", n: 16, iv: 0.72 }, { t: "wolf", n: 16, iv: 0.68 }] },
+      /* W12 奶媽快攻 */ { groups: [{ t: "cat", n: 15, iv: 0.72 }, { t: "fox", n: 8, iv: 0.92 }, { t: "crow", n: 7, iv: 0.95 }, { t: "wolf", n: 18, iv: 0.62 }] },
+      /* W13 鋼鐵重陣 */ { groups: [{ t: "turtle", n: 11, iv: 0.92 }, { t: "boar", n: 13, iv: 0.84 }, { t: "raccoon", n: 10, iv: 0.82 }, { t: "rat", n: 26, iv: 0.54 }] },
+      /* W14 二王決戰 */ { groups: [{ t: midBoss2, n: 1, iv: 2.0 }, { t: "boar", n: 11, iv: 0.82 }, { t: "bat", n: 16, iv: 0.68 }, { t: "fox", n: 8, iv: 0.90 }, { t: "wolf", n: 18, iv: 0.60 }] },
+      /* W15 空影雙襲 */ { groups: [{ t: "cat", n: 18, iv: 0.66 }, { t: "crow", n: 10, iv: 0.86 }, { t: "bat", n: 18, iv: 0.64 }, { t: "snake", n: 14, iv: 0.68 }] },
+      /* W16 鐵壁連營 */ { groups: [{ t: "turtle", n: 13, iv: 0.84 }, { t: "boar", n: 15, iv: 0.76 }, { t: "fox", n: 9, iv: 0.86 }, { t: "raccoon", n: 12, iv: 0.74 }] },
+      /* W17 狂潮奔襲 */ { groups: [{ t: "wolf", n: 24, iv: 0.54 }, { t: "cat", n: 18, iv: 0.62 }, { t: "crow", n: 10, iv: 0.82 }, { t: "bat", n: 20, iv: 0.58 }] },
+      /* W18 雙王前哨 */ { groups: [{ t: "boss_bear", n: 1, iv: 1.8 }, { t: "turtle", n: 12, iv: 0.80 }, { t: "boar", n: 14, iv: 0.72 }, { t: "crow", n: 10, iv: 0.82 }, { t: "fox", n: 9, iv: 0.84 }] },
+      /* W19 全軍總攻 */ { groups: [{ t: "turtle", n: 14, iv: 0.78 }, { t: "boar", n: 16, iv: 0.70 }, { t: "cat", n: 18, iv: 0.58 }, { t: "crow", n: 11, iv: 0.78 }, { t: "bat", n: 22, iv: 0.54 }, { t: "wolf", n: 24, iv: 0.50 }] },
+      /* W20 終極決戰 */ { groups: [
+        { t: "turtle", n: 12, iv: 0.78 },
+        { t: endBoss, n: 1, iv: 2.0 },
+        ...(isAllStar ? [{ t: "boss_tiger", n: 1, iv: 2.5 }] : [{ t: "boss_bear", n: 1, iv: 2.5 }]),
+        { t: "crow", n: 11, iv: 0.80 },
+        { t: "cat", n: 18, iv: 0.58 },
+        { t: "wolf", n: 24, iv: 0.50 },
+        { t: "rat", n: 32, iv: 0.44 }
       ] }
     ];
   }
@@ -1566,7 +1580,7 @@ window.TD_DATA = (function () {
   const STAGES = [
     {
       id: "bamboo_zig", index: 1, name: "第一關・竹林寬道", shortName: "竹林寬道",
-      mapSprite: "map_bamboo_arena", unlocked: true, startGold: 260,
+      mapSprite: "map_bamboo_arena", unlocked: true, startGold: 220,
       layoutType: "s_curve", mechanicLabel: "🌀 庭園寬道三折", mechanicType: "bamboo", hpScale: 1.00,
       initPads: [1, 4, 7],
       paths: [[
@@ -1589,7 +1603,7 @@ window.TD_DATA = (function () {
     },
     {
       id: "bamboo_coil", index: 2, name: "第二關・盤龍雙匯", shortName: "盤龍雙匯",
-      mapSprite: "map_bamboo_arena", unlocked: true, startGold: 275,
+      mapSprite: "map_bamboo_arena", unlocked: true, startGold: 230,
       layoutType: "y_merge", mechanicLabel: "🔱 雙路庭園寬道", initPads: [1, 4, 7], mechanicType: "bamboo", hpScale: 1.24,
       paths: [
         [
@@ -1615,7 +1629,7 @@ window.TD_DATA = (function () {
     },
     {
       id: "maple_fort", index: 3, name: "第三關・秋楓十字", shortName: "秋楓十字",
-      mapSprite: "map_maple_fort", unlocked: true, startGold: 290,
+      mapSprite: "map_maple_fort", unlocked: true, startGold: 240,
       layoutType: "x_cross", mechanicLabel: "⚔️ X字寬道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 1.50,
       paths: [
         [
@@ -1641,7 +1655,7 @@ window.TD_DATA = (function () {
     },
     {
       id: "snow_pass", index: 4, name: "第四關・寒松冰匯", shortName: "寒松冰匯",
-      mapSprite: "map_snow_pass", unlocked: true, startGold: 305,
+      mapSprite: "map_snow_pass", unlocked: true, startGold: 250,
       layoutType: "y_merge", mechanicLabel: "❄️ 冰道雙匯", initPads: [1, 4, 7], mechanicType: "snow", hpScale: 1.76,
       paths: [
         [
@@ -1671,7 +1685,7 @@ window.TD_DATA = (function () {
     },
     {
       id: "red_cliff", index: 5, name: "第五關・赤壁十字", shortName: "赤壁十字",
-      mapSprite: "map_maple_fort", unlocked: true, startGold: 320,
+      mapSprite: "map_maple_fort", unlocked: true, startGold: 260,
       layoutType: "x_cross", mechanicLabel: "🔥 赤壁火船X道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 2.04,
       paths: [
         [

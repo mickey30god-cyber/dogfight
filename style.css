@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v8.7 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v8.8 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -3305,4 +3305,63 @@ body:not(.modeB) .padQuickCard {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+/* ---------- v8.8 模式 A 拔除陣型鈕 → 乾淨滿版雙大鍵底欄 ＋ 修復模式 B 兵種卡文字裁切 ---------- */
+body:not(.modeB) #btnDrum {
+  display: none !important;
+}
+body:not(.modeB) #bottomActions {
+  grid-template-columns: 1fr 1.35fr !important;
+}
+
+/* 徹底修正截圖 23941 中模式 B 兵種卡「×隻數」與「$28」被吃掉的問題 */
+.bTroopGrid3 {
+  gap: 5px !important;
+}
+.bTroopBigCard {
+  padding: 3.5px !important;
+  gap: 3.5px !important;
+  overflow: hidden;
+}
+.bTroopBigCard .bTroopRecruit {
+  min-height: 44px !important;
+  padding: 4px 5px !important;
+  gap: 5px !important;
+  overflow: hidden;
+}
+.bTroopBigCard .bTroopImg {
+  width: 28px !important;
+  height: 28px !important;
+  flex-shrink: 0;
+}
+.bTroopBigCard .bTroopMeta {
+  min-width: 0;
+  flex: 1;
+  overflow: visible;
+}
+.bTroopBigCard .bTroopName {
+  font-size: 12px !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 2px !important;
+  overflow: visible !important;
+}
+.bTroopCntPill {
+  font-size: 10.5px !important;
+  height: 17px !important;
+  padding: 0 5px !important;
+  flex-shrink: 0;
+}
+.bTroopBigCard .bTroopSub {
+  font-size: 11.5px !important;
+  color: #ffe885 !important;
+  white-space: nowrap;
+}
+.bTroopBigCard .bTroopUpBtn {
+  min-height: 28px !important;
+  font-size: 11.5px !important;
+  gap: 4px !important;
+  padding: 2px 4px !important;
 }

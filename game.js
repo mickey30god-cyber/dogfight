@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v8.7";
+  const APP_VERSION = window.TD_APP_VERSION || "v8.8";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -2096,7 +2096,7 @@
         heroId: t.heroId, isSoldier: !!t.isSoldier,
         isSidelineMonarch: !!t.isSidelineMonarch,
         tier: t.tier || 1, level: t.level, skills: { ...t.skills }, ultChoice: t.ultChoice || null,
-        rage: Math.round(t.rage || 0), exp: Math.round(t.exp || 0), merit: Math.round(t.merit || 0), meritRank: t.meritRank || 1, upBonuses: t.upBonuses ? { ...t.upBonuses } : null, lv3SpecName: t.lv3SpecName || "",
+        rage: Math.round(t.rage || 0), exp: Math.round(t.exp || 0), merit: Math.round(t.merit || 0), meritRank: t.meritRank || 1, upBonuses: t.upBonuses ? { ...t.upBonuses } : null, lv3SpecName: t.lv3SpecName || "", branchPath: t.branchPath || null,
         spent: t.spent, fought: t.fought, totalDmg: Math.round(t.totalDmg), kills: t.kills
       }))
     };
@@ -2239,7 +2239,7 @@
       eatingTimer: 0, puffedTimer: 0, eventBuffTimer: 0, eventDebuffTimer: 0, wineBuffTimer: 0, monCritTimer: 0, monFireTimer: 0,
       exp: restore ? (restore.exp || 0) : 0,
       merit: restore ? (restore.merit || 0) : 0,
-      upBonuses: (restore && restore.upBonuses) ? { ...restore.upBonuses } : { dmgAdd: 0, rangeAdd: 0, critAdd: 0, critMAdd: 0, rateAdd: 0, penAdd: 0, bossDmgAdd: 0, hpAdd: 0, redAdd: 0, auraAdd: 0, healAdd: 0 }, lv3SpecName: (restore && restore.lv3SpecName) ? restore.lv3SpecName : "",
+      upBonuses: (restore && restore.upBonuses) ? { ...restore.upBonuses } : { dmgAdd: 0, rangeAdd: 0, critAdd: 0, critMAdd: 0, rateAdd: 0, penAdd: 0, bossDmgAdd: 0, hpAdd: 0, redAdd: 0, auraAdd: 0, healAdd: 0 }, lv3SpecName: (restore && restore.lv3SpecName) ? restore.lv3SpecName : "", branchPath: (restore && restore.branchPath) ? restore.branchPath : null,
       meritRank: restore ? (restore.meritRank || 1) : 1,
       isEscort: false,
       ownerHeroId: null,
@@ -2687,6 +2687,9 @@
         if (remainCombat === 0 && state.phase === "battle") {
           finishGame(false);
         }
+      } else if (unit.isEscort) {
+        unit.respawnTimer = 9.0;
+        addFloatText(unit.x, unit.y - 54, "🛡️ 親衛陣亡(9s重生)", "#ffae80", 12, false);
       } else {
         unit.downTimer = ECON.heroRespawnTime;
         addFloatText(unit.x, unit.y - 72, `💫 負傷休戰(${ECON.heroRespawnTime}s)`, "#ffd166", 14, true);
@@ -2867,14 +2870,14 @@
   // ⚔️ v8.0 宿敵感應系統：嚴控頻率（第5波起算・12波最多2次・強制間隔4波冷卻，珍貴有驚喜感！）
   function rollUpcomingRival() {
     if (state.gameMode === "B") return;
-    if (state.waveIdx < 4 || state.rolledRivalWave === state.waveIdx) return;
+    if (state.waveIdx < 6 || state.rolledRivalWave === state.waveIdx) return;
     state.rolledRivalWave = state.waveIdx;
     state.upcomingRival = null;
 
     // 強制冷卻 4 波＋正常 12 波上限最多 2 隻宿敵（無盡模式每 5 波最多 1 隻）
-    if (state.waveIdx - (state.lastRivalWaveIdx || -99) < 4) return;
+    if (state.waveIdx - (state.lastRivalWaveIdx || -99) < 6) return;
     if (!state.endlessMode && (state.rivalsSpawnedRun || 0) >= 2) return;
-    if (!state.endlessMode && state.waveIdx <= 8 && (state.rivalsSpawnedRun || 0) >= 1) return;
+    if (!state.endlessMode && state.waveIdx <= 13 && (state.rivalsSpawnedRun || 0) >= 1) return;
 
     const myHeroIds = new Set(state.towers.filter(t => !t.isSoldier).map(t => t.heroId));
     const rules = [];
@@ -2910,7 +2913,7 @@
     }
 
     // 低機率里程碑奇遇（僅第 6 波或第 11 波且本局尚未遇過宿敵時小幅補底）
-    const isMilestone = state.waveIdx === 5 || state.waveIdx === 10 || (state.endlessMode && state.waveIdx % 5 === 0);
+    const isMilestone = state.waveIdx === 7 || state.waveIdx === 14 || (state.endlessMode && state.waveIdx % 6 === 0);
     if (!state.upcomingRival && isMilestone && Math.random() < ((state.rivalsSpawnedRun || 0) === 0 ? 0.24 : 0.16)) {
       const oppPool = Object.values(RIVALS).filter(rv => rv.faction !== state.faction);
       const pick = Math.random() < 0.25 ? RIVALS.rival_lubu : oppPool[Math.floor(Math.random() * oppPool.length)];
@@ -3911,6 +3914,14 @@
       t.specRedAdd = lvSteps * (spG.redAdd || 0) + (upB.redAdd || 0);
       t.specAuraAdd = lvSteps * (spG.auraAdd || 0) + (upB.auraAdd || 0);
       t.specHealAdd = lvSteps * (spG.healAdd || 0) + (upB.healAdd || 0);
+      // ⚔️ v8.8 嚴格職責分化：單體強爆發、範圍降單下威力、法師降直傷改打核心 Debuff！
+      const _hRoleT = (HERO_ROLES[t.heroId] && HERO_ROLES[t.heroId].type) || "single";
+      const _hClsT = (HERO_ATTRS[t.heroId] && HERO_ATTRS[t.heroId].cls) || "melee";
+      if (!u.isSupport) {
+        if (_hClsT === "mage") dmgAdd -= 0.25;
+        else if (_hRoleT === "aoe") dmgAdd -= 0.18;
+        else if (_hRoleT === "single") dmgAdd += 0.18;
+      }
       if (t.heroId === "lubu") {
         if (hasSkill(t, 6, "A")) rateAdd += 0.25;
         if (hasSkill(t, 9, "A")) dmgAdd += 0.30;
@@ -3922,14 +3933,7 @@
       let rageGainMult = 1.0 + trRage;
       let burnBoost = 0;
       let hpAdd = 0.10 + mb.hpAdd + (t.level - 1) * 0.15 + trHp + (_tb.hpAdd || 0) + (t.specHpAdd || 0);
-      if (state.gameMode === "A") {
-        const fObj = FORMATIONS[state.formationId] || FORMATIONS.f_arrow;
-        const fLv = state.formationLv || 1;
-        if (fObj.atkPerLv) dmgAdd += fObj.atkPerLv * fLv;
-        if (fObj.penPerLv) armorPen = Math.min(0.85, armorPen + fObj.penPerLv * fLv);
-        if (fObj.spdPerLv) rateAdd += fObj.spdPerLv * fLv;
-        if (fObj.rngPerLv) rangeAdd += fObj.rngPerLv * fLv;
-      }
+      /* v8.8 模式 A 正式移除全軍陣型加成，回歸純武將專長與兵種配隊！ */
       let dmgRed = Math.min(0.76, (u.dmgRed || 0.20) + trRed);
 
       if (metaLv > 1) buffs.push({ cls: "purple", text: `🍖養將Lv.${metaLv}` });
@@ -4259,12 +4263,12 @@
     const isTrashMob = (type === "rat" || type === "wolf" || type === "snake" || type === "cat" || type === "bat");
     const stepHpMul = 1 + (state.arenaStep || 0) * 0.24;
     const modeScale = state.gameMode === "B" ? (isTrashMob ? (1.35 * stepHpMul) : (isRival || def.boss ? 2.35 : (1.45 * (1 + (state.arenaStep || 0) * 0.22)))) : (isTrashMob ? (state.waveIdx < 3 ? 0.88 : 1.06) : (isRival || def.boss ? (state.waveIdx < 5 ? 1.00 : 1.24) : (state.waveIdx < 3 ? 0.90 : 1.12)));
-    // v8.7 兩段式平滑難度：前 3 波照顧裸裝起手，第 4 波起穩健升壓（單靠 1 隻滿級將絕不能堵門通關！）
-    const baseWavePow = state.waveIdx < 3
-      ? Math.pow(1.13, state.waveIdx)
-      : (state.waveIdx < 10
-        ? Math.pow(1.13, 2) * Math.pow(1.195, state.waveIdx - 2)
-        : Math.pow(1.13, 2) * Math.pow(1.195, 7) * Math.pow(1.25, state.waveIdx - 9));
+    // v8.8 20波平滑漸進曲線：前 4 波穩健建立核心防線，第 5~20 波逐波升壓考驗兵種分工與專精路線！
+    const baseWavePow = state.waveIdx < 4
+      ? Math.pow(1.10, state.waveIdx)
+      : (state.waveIdx < 20
+        ? Math.pow(1.10, 3) * Math.pow(1.135, state.waveIdx - 3)
+        : Math.pow(1.10, 3) * Math.pow(1.135, 16) * Math.pow(1.22, state.waveIdx - 19));
     const waveScale = (isRival ? Math.pow(1.18, Math.max(0, state.waveIdx - 2)) : baseWavePow) * (state.stage.hpScale || 1.0) * modeScale;
     const endlessSpdMul = state.waveIdx >= 10 ? Math.min(1.45, 1 + (state.waveIdx - 9) * 0.03) : 1.0;
     const hpMul = opts.hpMul || 1.0;
@@ -4312,7 +4316,7 @@
       type, isRival, isArenaBoss: !!opts.isArenaBoss, heldEquipId, bossAtkCount: 0, laneX, tacticRole, flankArcher: (tacticRole === 'backlineDiver') || ((type === 'wolf' || type === 'cat' || type === 'bat' || type === 'rival_lumeng' || type === 'rival_zhangliao') && Math.random() < 0.52),
       rivalAtkCd: 1.0, siegeTargetX, attackingCamp: false, atkCd: 0.6, x: sx, y: sy, wp: 1, pathIdx: (typeof chosenPathIdx === "number" ? chosenPathIdx : 0), laneOffX: state.gameMode === "A" ? ((Math.random() - 0.5) * 18) : 0, laneOffY: state.gameMode === "A" ? ((Math.random() - 0.5) * 12) : 0, facing: 1,
       hp: maxHp, maxHp, shield: maxShield, maxShield,
-      speed: def.speed * (state.gameMode === "B" ? 0.62 : 1.0) * endlessSpdMul,
+      speed: def.speed * (state.gameMode === "B" ? 0.62 : 0.84) * endlessSpdMul,
       armor: def.armor || 0, magRes: def.magRes || 0,
       armorBrokenTimer: 0, armorBreakVal: 0,
       magBrokenTimer: 0, magBreakVal: 0,
@@ -4976,8 +4980,22 @@
     const comboAtkMul = (state.gameMode === "B" && state.comboTimer > 0) ? (state.comboCount >= 150 ? 1.35 : state.comboCount >= 80 ? 1.25 : state.comboCount >= 30 ? 1.15 : 1.0) : 1.0;
     let dmg = rawDmg * comboAtkMul * (state.teamAtkBuffTimer > 0 ? 1.38 : 1.0) * (state.feastTimer > 0 ? 1.35 : 1.0) * (state.monarchModTimer > 0 ? (1 + state.monarchModAtk) : 1.0);
     if (hasRelic("r_shred") && (e.armorBrokenTimer > 0 || e.shield > 0 || e.burnTimer > 0 || e.slowTimer > 0)) dmg *= 1.30;
-    if (state.gameMode === "A" && state.formationId === "f_bagua") dmg *= (1 + 0.07 * (state.formationLv || 1));
+    /* v8.8 模式 A 無陣型 */
     if (hasTactic("tc_bossbane") && ((getEnemyDef(e.type) || {}).boss || e.isRival)) dmg *= 1.38;
+    // 🦅 v8.8 對空專精加成：弓兵親衛/弓兵對飛怪 +65%，遠程神射武將對飛怪 +35%！
+    if ((getEnemyDef(e.type) || {}).flying && tower) {
+      if (tower.heroId === "soldier_archer") dmg *= 1.65;
+      else if (!tower.isSoldier && ((HERO_ATTRS[tower.heroId] || {}).cls === "ranged")) dmg *= 1.35;
+    }
+    // 🔮 v8.8 法師軍師專職 Debuff 增幅：命中自動強化雙抗削弱與易傷，成為團隊不可取代的拐點！
+    if (tower && !tower.isSoldier && ((HERO_ATTRS[tower.heroId] || {}).cls === "mage") && !opts.noCombo) {
+      e.vulnTimer = Math.max(e.vulnTimer || 0, 4.5);
+      e.vulnMult = Math.max(e.vulnMult || 1, 1.16);
+      e.slowTimer = Math.max(e.slowTimer || 0, 2.8);
+      e.slowFactor = Math.max(e.slowFactor || 0, 0.28);
+      e.armorBrokenTimer = Math.max(e.armorBrokenTimer || 0, 4.0);
+      e.armorBreakVal = Math.max(e.armorBreakVal || 0, 0.22);
+    }
     if (hasTactic("tc_reach") && tower && Math.hypot(e.x - tower.x, e.y - tower.y) >= 150) dmg *= 1.18;
     if (tower && (tower.upBossDmgAdd || 0) > 0 && ((getEnemyDef(e.type) || {}).boss || e.isRival)) dmg *= (1 + tower.upBossDmgAdd);
     if (hasTactic("tc_frost") && !opts.noCombo && Math.random() < 0.25) { e.slowTimer = Math.max(e.slowTimer, 2.5); e.slowFactor = Math.max(e.slowFactor, 0.35); }
@@ -5152,6 +5170,40 @@
 
 
   // 🎖️ v7.5 雙軌戰功軍階與親衛小兵管理
+
+  // 🛣️ v8.8 方案 A：計算離指定座標最近的馬路點（讓重盾親衛直接站到馬路正中央實體攔怪！）
+  function findNearestRoadPoint(px, py) {
+    const allPaths = (state.stage && state.stage.paths && state.stage.paths.length)
+      ? state.stage.paths
+      : ((state.stage && state.stage.path) ? [state.stage.path] : []);
+    let bestX = px, bestY = py, bestD = 1e9, bestTx = 1, bestTy = 0;
+    for (const pts of allPaths) {
+      if (!pts || pts.length < 2) continue;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const x1 = pts[i].x, y1 = pts[i].y, x2 = pts[i + 1].x, y2 = pts[i + 1].y;
+        const dx = x2 - x1, dy = y2 - y1;
+        const l2 = dx * dx + dy * dy || 1;
+        const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / l2));
+        const cx = x1 + t * dx, cy = y1 + t * dy;
+        const d = Math.hypot(px - cx, py - cy);
+        if (d < bestD) {
+          bestD = d; bestX = cx; bestY = cy;
+          const len = Math.sqrt(l2);
+          bestTx = dx / len; bestTy = dy / len;
+        }
+      }
+    }
+    return { x: bestX, y: bestY, tx: bestTx, ty: bestTy, dist: bestD };
+  }
+
+  // 🦅 v8.8 嚴格對空判定：近戰武將與盾／槍兵無法普攻打到飛行怪！僅弓手／遠程／法師可對空！
+  function canUnitHitFlying(t) {
+    if (!t) return false;
+    if (t.isSoldier) return t.heroId === "soldier_archer";
+    const cls = (HERO_ATTRS[t.heroId] || {}).cls || "melee";
+    return cls === "ranged" || cls === "mage";
+  }
+
   function getEscortTypeForHero(heroId) {
     const h = HEROES[heroId];
     if (!h) return "soldier_shield";
@@ -5191,7 +5243,7 @@
       inst.escortSlot = slot;
       inst.tier = wantTier;
       const sDef = SOLDIERS[sType] || SOLDIERS.soldier_shield;
-      inst.maxHp = Math.round((sDef.maxHp || 180) * (1 + (wantTier - 1) * 0.45));
+      inst.maxHp = Math.round((sDef.maxHp || 240) * (sType === "soldier_shield" ? 1.15 : 0.85) * (1 + (wantTier - 1) * 0.45));
       inst.hp = inst.maxHp;
       inst.effDmg = Math.round((sDef.dmg || 16) * (1 + (wantTier - 1) * 0.55));
       inst.effRange = sType === "soldier_archer" ? 210 : (sType === "soldier_spear" ? 130 : 95);
@@ -5527,6 +5579,7 @@
         if (!unitInDuel && e.id === activeDuelB.enemyId) continue;
       }
       if (e.stealth && !e.revealed && !t.canSeeStealth) continue;
+      if ((getEnemyDef(e.type) || {}).flying && !canUnitHitFlying(t)) continue;
       const vRngMul = (state.volleyOrderTimer > 0 && ((getUnitDef(t.heroId) || {}).row === "back")) ? 1.22 : 1.0;
       if (Math.hypot(e.x - t.x, e.y - t.y) <= t.effRange * vRngMul) cands.push(e);
     }
@@ -5591,7 +5644,7 @@
       state.skillFx.push({ kind: "shieldBash", x: target.x, y: target.y - 22, angle: aimAngle, radius: rad * 0.72, life: 0.25, maxLife: 0.25 });
       let hits = 0;
       for (const e of state.enemies) {
-        if (e.dead || hits >= (u.maxTargets || 4)) continue;
+        if (e.dead || (getEnemyDef(e.type) || {}).flying || hits >= (u.maxTargets || 4)) continue;
         if (e.id === target.id || Math.hypot(e.x - target.x, e.y - target.y) <= rad) {
           if (t.effArmorBreak > 0) { e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 4.0); e.armorBreakVal = Math.max(e.armorBreakVal, t.effArmorBreak); }
           if (t.effAntiHeal > 0) { e.antiHealTimer = Math.max(e.antiHealTimer, 4.0); e.antiHealPct = Math.max(e.antiHealPct, t.effAntiHeal); }
@@ -5609,7 +5662,7 @@
       const ux = Math.cos(aimAngle), uy = Math.sin(aimAngle);
       let hits = 0;
       for (const e of state.enemies) {
-        if (e.dead || hits >= (t.effPierce || 2)) continue;
+        if (e.dead || (getEnemyDef(e.type) || {}).flying || hits >= (t.effPierce || 2)) continue;
         const rx = e.x - t.x, ry = (e.y - 26) - (t.y - 40);
         const proj = rx * ux + ry * uy, perp = Math.abs(rx * (-uy) + ry * ux);
         if (e.id === target.id || (proj > 0 && proj <= distT + 75 && perp <= 36)) {
@@ -5736,10 +5789,10 @@
       const isDragon = t.atkCount % (hasSkill(t, 9, "B") ? 2 : 3) === 0;
       const rad = (u.splash + (hasSkill(t, 3, "B") ? 22 : 0)) * (isDragon ? 1.32 : 1.0);
       state.skillFx.push({ kind: "crescent", x: target.x, y: target.y - 26, angle: aimAngle, radius: rad * 0.74, dragon: isDragon, life: 0.30, maxLife: 0.30 });
-      const cap = (u.maxTargets || 6) + (state.gameMode === "B" ? 6 : 0) + (isDragon ? 3 : 0);
+      const cap = state.gameMode === "A" ? (isDragon ? 4 : 3) : ((u.maxTargets || 6) + 6 + (isDragon ? 3 : 0));
       let hits = 0;
       for (const e of state.enemies) {
-        if (e.dead || hits >= cap) continue;
+        if (e.dead || (getEnemyDef(e.type) || {}).flying || hits >= cap) continue;
         if (e.id === target.id || Math.hypot(e.x - target.x, e.y - target.y) <= rad) {
           const isMain = e.id === target.id;
           e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 5.5); e.armorBreakVal = Math.max(e.armorBreakVal, t.effArmorBreak || 0.55);
@@ -5804,10 +5857,10 @@
     if (t.heroId === "zhangfei") {
       const rad = u.splash * (hasSkill(t, 3, "B") ? 1.25 : 1.0);
       state.skillFx.push({ kind: "groundSlam", x: target.x, y: target.y - 8, radius: rad, seed: Math.random() * 3, life: 0.36, maxLife: 0.36 });
-      const cap = (u.maxTargets || 6) + (hasSkill(t, 3, "B") ? 2 : 0);
+      const cap = state.gameMode === "A" ? (hasSkill(t, 3, "B") ? 4 : 3) : ((u.maxTargets || 6) + (hasSkill(t, 3, "B") ? 2 : 0));
       let hits = 0, stunnedAny = false;
       for (const e of state.enemies) {
-        if (e.dead || hits >= cap) continue;
+        if (e.dead || (getEnemyDef(e.type) || {}).flying || hits >= cap) continue;
         if (e.id === target.id || Math.hypot(e.x - target.x, e.y - target.y) <= rad) {
           e.antiHealTimer = Math.max(e.antiHealTimer, hasSkill(t, 3, "B") ? 6.5 : 5.0);
           e.antiHealPct = Math.max(e.antiHealPct, hasSkill(t, 3, "B") ? 1.0 : 0.80);
@@ -5931,7 +5984,7 @@
       state.skillFx.push({ kind: "halberdCross", x: target.x, y: target.y - 22, radius: isWhirl ? 76 : 52, life: 0.28, maxLife: 0.28 });
       let hits = 0;
       for (const e of state.enemies) {
-        if (e.dead || hits >= ((u.maxTargets || 6) + (state.gameMode === "B" ? 5 : 0))) continue;
+        if (e.dead || (getEnemyDef(e.type) || {}).flying || hits >= (state.gameMode === "A" ? 4 : ((u.maxTargets || 6) + 5))) continue;
         if (e.id === target.id || Math.hypot(e.x - target.x, e.y - target.y) <= rad) {
           e.armorBrokenTimer = Math.max(e.armorBrokenTimer, 4.5); e.armorBreakVal = Math.max(e.armorBreakVal, t.effArmorBreak || 0.45);
           if (hasSkill(t, 3, "B")) { e.bleedTimer = 5.0; e.bleedDps = t.effDmg * 0.45; }
@@ -5952,7 +6005,7 @@
       const stChance = hasSkill(t, 3, "B") ? 0.45 : u.stunChance;
       let hits = 0;
       for (const e of state.enemies) {
-        if (e.dead || hits >= ((u.maxTargets || 6) + (state.gameMode === "B" ? 5 : 0))) continue;
+        if (e.dead || (getEnemyDef(e.type) || {}).flying || hits >= (state.gameMode === "A" ? 3 : ((u.maxTargets || 6) + 5))) continue;
         if (e.id === target.id || Math.hypot(e.x - target.x, e.y - target.y) <= rad) {
           e.antiHealTimer = Math.max(e.antiHealTimer, 4.5); e.antiHealPct = Math.max(e.antiHealPct, 0.75);
           if (hasSkill(t, 3, "B")) { e.slowTimer = Math.max(e.slowTimer, 3.0); e.slowFactor = Math.max(e.slowFactor, 0.45); }
@@ -6174,10 +6227,10 @@
       // 👹 客卿鬼神・呂布：方天畫戟超大範圍橫掃＋殘血斬殺！
       const rad = (u.splash || 115) * (state.gameMode === "B" ? 1.15 : 1.0) * (hasSkill(t, 3, "A") ? 1.30 : 1.0);
       state.skillFx.push({ kind: "halberdCross", x: target.x, y: target.y - 24, radius: rad, life: 0.28, maxLife: 0.28 });
-      const cap = (u.maxTargets || 7) + (state.gameMode === "B" ? 6 : 0);
+      const cap = state.gameMode === "A" ? 4 : ((u.maxTargets || 7) + 6);
       let hits = 0;
       for (const e of state.enemies) {
-        if (e.dead || hits >= cap) continue;
+        if (e.dead || (getEnemyDef(e.type) || {}).flying || hits >= cap) continue;
         if (e.id === target.id || Math.hypot(e.x - target.x, e.y - target.y) <= rad) {
           const isMain = e.id === target.id;
           damageEnemy(e, baseDmg * (isMain ? 1.05 : 0.78), "phys", t, isCrit && isMain, { silent: !isMain, shredShield: isMain });
@@ -6528,8 +6581,14 @@
         if (t.respawnTimer <= 0) {
           t.respawnTimer = 0;
           t.hp = t.maxHp;
-          t.x = MODE_B_FIELD.campX + (Math.random() - 0.5) * 140;
-          t.y = MODE_B_FIELD.campY - 30;
+          if (t.isEscort) {
+            const ownR = state.towers.find(u => u.id === t.ownerHeroId && !u.isSoldier);
+            t.x = ownR ? ownR.x : t.x;
+            t.y = ownR ? (ownR.y + 18) : t.y;
+          } else {
+            t.x = MODE_B_FIELD.campX + (Math.random() - 0.5) * 140;
+            t.y = MODE_B_FIELD.campY - 30;
+          }
           addRing(t.x, t.y, 54, "#7cf2c0", 3.5);
           addFloatText(t.x, t.y - 54, "⚔️ 歸陣!", "#90ffca", 13, false);
         }
@@ -6805,10 +6864,27 @@
           t.isMoving = true;
           continue;
         }
-        const ang = (t.escortSlot || 0) === 0 ? -2.35 : -0.78;
-        const hx = owner.x + Math.cos(ang) * 56, hy = owner.y + Math.sin(ang) * 32 + 22;
+        // 🛡️⚔️🏹 v8.8 方案 A：重盾親衛直接站上馬路中央卡怪(最多2隻)；長槍站路緣穿刺不卡怪；弓兵站主將側翼對空！
+        const roadPt = findNearestRoadPoint(owner.x, owner.y);
+        const slotOff = ((t.escortSlot || 0) === 0 ? -1 : 1);
+        let hx = owner.x + slotOff * 58, hy = owner.y + 28;
+        if (t.heroId === "soldier_shield") {
+          hx = roadPt.x + roadPt.tx * (slotOff * 22);
+          hy = roadPt.y + roadPt.ty * (slotOff * 22);
+          t.effBlock = 2; // 嚴格最多卡 2 隻地面怪，絕不卡死一整排！
+        } else if (t.heroId === "soldier_spear") {
+          const rx = owner.x - roadPt.x, ry = owner.y - roadPt.y;
+          const rl = Math.hypot(rx, ry) || 1;
+          hx = roadPt.x + (rx / rl) * 38 + roadPt.tx * (slotOff * 24);
+          hy = roadPt.y + (ry / rl) * 38 + roadPt.ty * (slotOff * 24);
+          t.effBlock = 0; // 長槍無法攔怪！
+        } else {
+          hx = owner.x + slotOff * 62;
+          hy = owner.y + 26;
+          t.effBlock = 0; // 弓兵無法攔怪！
+        }
         const dx = hx - t.x, dy = hy - t.y, dd = Math.hypot(dx, dy);
-        if (dd > 12) { t.x += (dx / dd) * 210 * step; t.y += (dy / dd) * 210 * step; t.facing = dx >= 0 ? 1 : -1; t.isMoving = true; }
+        if (dd > 10) { t.x += (dx / dd) * 220 * step; t.y += (dy / dd) * 220 * step; t.facing = dx >= 0 ? 1 : -1; t.isMoving = true; }
         else { t.isMoving = false; }
       } else if (t.isMoving) {
         const dx = t.targetX - t.x, dy = t.targetY - t.y;
@@ -6957,7 +7033,7 @@
       if (e.stunImmune > 0) e.stunImmune = Math.max(0, e.stunImmune - step);
       if (e.hasteTimer > 0) e.hasteTimer = Math.max(0, e.hasteTimer - step);
 
-      const baguaSlow = (state.gameMode === "A" && state.formationId === "f_bagua") ? (1 - 0.07 * (state.formationLv || 1)) : 1.0;
+      const baguaSlow = 1.0;
       const spd = e.speed * (1 - e.slowFactor) * baguaSlow * (state.weiWhipActive ? 0.85 : 1.0) * (e.onSlip ? 1.40 : 1.0) * (e.hasteTimer > 0 ? 1.35 : 1.0);
       const def = (getEnemyDef(e.type) || {});
 
@@ -7102,6 +7178,29 @@
           }
         }
       } else {
+        // 🛡️ v8.8 模式 A 實體路障攔截：僅「重盾親衛」可卡住最多 2 隻地面怪（飛行怪無視直接飛過去！）
+        let blockerA = null;
+        if (!def.flying && e.spawnInvuln <= 0) {
+          let bestBD = 46;
+          for (const t of state.towers) {
+            if (!t.isEscort || t.heroId !== "soldier_shield" || t.respawnTimer > 0 || t.downTimer > 0 || (t.panicTimer || 0) > 0) continue;
+            if ((t.blockingCount || 0) >= 2) continue;
+            const d = Math.hypot(t.x - e.x, t.y - e.y);
+            if (d < bestBD) { bestBD = d; blockerA = t; }
+          }
+        }
+        if (blockerA) {
+          blockerA.blockingCount = (blockerA.blockingCount || 0) + 1;
+          e.blockedById = blockerA.id;
+          if (Math.abs(blockerA.x - e.x) > 2) e.facing = blockerA.x >= e.x ? 1 : -1;
+          e.atkCd = (e.atkCd || 0.7) - step;
+          if (e.atkCd <= 0) {
+            e.atkCd = (def.boss || e.isRival) ? 1.35 : 1.25;
+            const eHitDmg = Math.round((def.atkDmg || 22) * (1 + state.waveIdx * 0.12));
+            damageFriendlyUnit(blockerA, eHitDmg, e);
+          }
+          continue;
+        }
         const ePath = (state.stage.paths && state.stage.paths[e.pathIdx || 0]) || path;
         const tgt = ePath[e.wp];
         if (!tgt) continue;
@@ -7309,7 +7408,7 @@
         state.autoWaveTimer = state.autoWave ? ECON.autoWaveDelay : 0;
         autoSave(true);
         if (clearedNum % 5 === 0) openRelicChoiceModal(clearedNum);
-        else if (clearedNum % 2 === 0) openTacticChoiceModal(clearedNum);
+        else if (clearedNum % 4 === 0) openTacticChoiceModal(clearedNum);
       }
     }
 
@@ -7620,14 +7719,7 @@
       else if (state.volleyOrderCd > 0) { btnFeast.disabled = true; fMain.textContent = `🏹 ${Math.ceil(state.volleyOrderCd)}s`; fSub.textContent = "齊射冷卻"; }
       else { btnFeast.disabled = state.phase !== "battle"; fMain.textContent = "🏹 弓兵齊射"; fSub.textContent = "停腳蓄力3波雨"; }
     } else {
-      // 🚩 v8.6 模式 A 滿版底欄左鈕：全軍陣法
-      const curF = FORMATIONS[state.formationId] || FORMATIONS.f_arrow;
-      const fLv = getAutoFormationLv();
-      state.formationLv = fLv;
-      btnDrum.disabled = false;
-      btnDrum.className = "actBtn modeAFormBtn";
-      dMain.textContent = `${curF.icon} ${curF.name}Lv.${fLv}`;
-      dSub.textContent = "免費切換陣型";
+      /* v8.8 模式 A 隱藏左陣型鈕，底欄精簡為「帥位擴編 ＋ 開波主鈕」雙大鍵！ */
 
       // ⚔️ v8.6 模式 A 滿版底欄中鈕：帥位狀態／擴編帥位
       const depA = getModeADeployedCount();
@@ -7701,9 +7793,9 @@
 
     const facCombatHeroes = getPlayableFactionHeroes(state.faction).filter(h => !h.isSupport);
     const colSpecs = [
-      { row: "front", sid: "soldier_shield", cls: "c-front", icon: "🛡️", short: "重盾" },
-      { row: "mid",   sid: "soldier_spear",  cls: "c-mid",   icon: "⚔️", short: "長槍" },
-      { row: "back",  sid: "soldier_archer", cls: "c-back",  icon: "🏹", short: "弓兵" }
+      { row: "front", sid: "soldier_shield", cls: "c-front", short: "重盾" },
+      { row: "mid",   sid: "soldier_spear",  cls: "c-mid",   short: "長槍" },
+      { row: "back",  sid: "soldier_archer", cls: "c-back",  short: "弓兵" }
     ];
 
     colsWrap.className = "bCols3 bLayoutV81";
@@ -7716,7 +7808,7 @@
               <button type="button" class="bTroopRecruit" id="bRec_${s.id}" data-rec-sid="${s.id}">
                 <img class="bTroopImg" id="bRecImg_${s.id}" src="${ART.getPortrait(getSoldierDisplaySprite(s.id), "hero", state.classTiers[s.id] || 1)}" alt="${s.shortName}">
                 <div class="bTroopMeta">
-                  <div class="bTroopName"><span>${col.icon}${col.short}</span><span class="bTroopCntPill" id="bRecCnt_${s.id}">×0</span></div>
+                  <div class="bTroopName"><span>${col.short}</span><span class="bTroopCntPill" id="bRecCnt_${s.id}">×0</span></div>
                   <div class="bTroopSub" id="bRecSub_${s.id}"></div>
                 </div>
               </button>
@@ -7796,14 +7888,14 @@
       const cntEl = document.getElementById("bRecCnt_" + s.id);
       if (cntEl) cntEl.textContent = `×${aliveCnt}`;
       const sEl = document.getElementById("bRecSub_" + s.id);
-      if (sEl) sEl.textContent = totalSoldiers >= maxS ? "兵額已滿" : `+1兵 💰${sCost}`;
+      if (sEl) sEl.textContent = totalSoldiers >= maxS ? "已滿編" : `+1 $${sCost}`;
       const upBtn = document.getElementById("bUp_" + s.id);
       if (upBtn) {
         upBtn.disabled = !canUp;
         const upTxt = nextT ? `${nextT.tier}|${nextT.cost}` : "MAX";
         if (upBtn.dataset.lbl !== upTxt) {
           upBtn.dataset.lbl = upTxt;
-          upBtn.innerHTML = nextT ? `<span>⬆️升${nextT.tier}階</span><span>💰${nextT.cost}</span>` : `<span>👑 滿階</span>`;
+          upBtn.innerHTML = nextT ? `<span>升${nextT.tier}階</span><span>$${nextT.cost}</span>` : `<span>滿階</span>`;
         }
       }
     }
@@ -7965,41 +8057,71 @@
     if (el) el.classList.add("hidden");
   }
 
-  // 🌳 v8.0 依該武將目前等級回傳「專屬技能樹 A/B」或「職責專屬深化 A/B」，絕不全員一樣！
+  // 🌳 v8.8 雙路線徹底分化：Lv.2 選定專精 A 線或 B 線後鎖定該路線到底（3A→6A→9A 或 3B→6B→9B），絕不混成全能武將！
   function getHeroUpgradeOptions(unit) {
     if (!unit || unit.isSoldier || unit.level >= ECON.maxLevel) return null;
     const u = HEROES[unit.heroId];
     if (!u) return null;
     const nextLv = unit.level + 1;
     const spG = (HERO_SPECIALTY_GROWTH && HERO_SPECIALTY_GROWTH[unit.heroId]) || { label: "武將專長" };
+    const committed = unit.branchPath || (unit.skills && unit.skills[3]) || null;
 
-    // Lv.1→2 覺醒一階技能(skills[3])｜Lv.3→4 覺醒二階技能(skills[6])｜Lv.4→5 覺醒武聖終極技(skills[9])
-    const skMap = { 2: 3, 4: 6, 5: 9 };
-    const skTier = skMap[nextLv];
-    if (skTier && u.skills && u.skills[skTier]) {
-      const pair = u.skills[skTier];
-      const tierTitle = skTier === 3 ? "一階專屬技" : (skTier === 6 ? "二階專精技" : "武聖終極覺醒");
+    // Lv.1 → Lv.2：選擇終身專精路線（A 線 vs B 線，預覽完整三階成長脈絡！）
+    if (nextLv === 2 && u.skills && u.skills[3]) {
+      const s3 = u.skills[3], s6 = u.skills[6], s9 = u.skills[9];
+      const pathAHint = s6 && s9 ? `（後續路線：${s6.A.name} → ${s9.A.name}）` : "";
+      const pathBHint = s6 && s9 ? `（後續路線：${s6.B.name} → ${s9.B.name}）` : "";
       return {
-        kind: "skill",
-        skTier,
-        title: `🌳 ${u.name} · ${tierTitle}（二選一）`,
-        hint: `同步強化【${spG.label}】專屬成長`,
+        kind: "branchInit",
+        skTier: 3,
+        title: `🌳 ${u.name} · 決定專精路線（選定後鎖定流派！）`,
+        hint: `同步強化【${spG.label}】，不再混修雙線變全能`,
         options: [
-          { key: "A", icon: "🅰️", name: pair.A.name, stat: pair.A.stat },
-          { key: "B", icon: "🅱️", name: pair.B.name, stat: pair.B.stat }
+          { key: "A", icon: "🅰️", name: `路線A・${s3.A.name}`, stat: `${s3.A.stat}${pathAHint}` },
+          { key: "B", icon: "🅱️", name: `路線B・${s3.B.name}`, stat: `${s3.B.stat}${pathBHint}` }
         ]
       };
     }
 
-    // Lv.2→3 職責專屬深化（按武將定位分流，絕不全員共用隨機卡！）
-    const roleType = (HERO_ROLES[unit.heroId] && HERO_ROLES[unit.heroId].type) || (u.isSupport ? "support" : "aoe");
-    const roleSpecs = (HERO_LV3_SPECIALS && HERO_LV3_SPECIALS[roleType]) || HERO_LV3_SPECIALS.aoe;
-    return {
-      kind: "spec",
-      title: `⚔️ ${u.name} · 職責專長深化（二選一）`,
-      hint: `依【${(HERO_ROLES[unit.heroId] && HERO_ROLES[unit.heroId].badge) || spG.label}】定位強化`,
-      options: roleSpecs.map(c => ({ key: c.id, icon: c.icon, name: c.name, stat: c.stat, specObj: c }))
-    };
+    // Lv.2 → Lv.3：依該武將自身職責專長深化（單體／範圍／法師／君主各走各的強項）
+    if (nextLv === 3) {
+      const roleType = (HERO_ROLES[unit.heroId] && HERO_ROLES[unit.heroId].type) || (u.isSupport ? "support" : "aoe");
+      const roleSpecs = (HERO_LV3_SPECIALS && HERO_LV3_SPECIALS[roleType]) || HERO_LV3_SPECIALS.aoe;
+      return {
+        kind: "spec",
+        title: `⚔️ ${u.name} · 職責專長深化（路線 ${committed || "A"}）`,
+        hint: `只強化【${(HERO_ROLES[unit.heroId] && HERO_ROLES[unit.heroId].badge) || spG.label}】核心優勢`,
+        options: roleSpecs.map(c => ({ key: c.id, icon: c.icon, name: c.name, stat: c.stat, specObj: c }))
+      };
+    }
+
+    // Lv.3 → Lv.4 / Lv.4 → Lv.5：嚴格沿已選路線(committed)覺醒，並於該路線內微調「增威」或「增效」！
+    const skTier = nextLv === 4 ? 6 : 9;
+    const pathKey = committed === "B" ? "B" : "A";
+    if (u.skills && u.skills[skTier] && u.skills[skTier][pathKey]) {
+      const sk = u.skills[skTier][pathKey];
+      const tierTitle = skTier === 6 ? `路線${pathKey}・二階覺醒` : `路線${pathKey}・終極宗師`;
+      const isMage = ((HERO_ATTRS[unit.heroId] || {}).cls === "mage");
+      const isSup = !!u.isSupport;
+      const opt1 = isSup
+        ? { key: pathKey + "_1", branch: pathKey, icon: "✨", name: `${sk.name}・廣域`, stat: `${sk.stat}（額外光環範圍+15%）`, bonus: { auraAdd: 0.15 } }
+        : (isMage
+          ? { key: pathKey + "_1", branch: pathKey, icon: "🌀", name: `${sk.name}・擴域`, stat: `${sk.stat}（額外射程+12%・攻速+10%）`, bonus: { rangeAdd: 0.12, rateAdd: 0.10 } }
+          : { key: pathKey + "_1", branch: pathKey, icon: "⚔️", name: `${sk.name}・極威`, stat: `${sk.stat}（額外專長傷害+16%）`, bonus: { dmgAdd: 0.16 } });
+      const opt2 = isSup
+        ? { key: pathKey + "_2", branch: pathKey, icon: "💚", name: `${sk.name}・厚澤`, stat: `${sk.stat}（額外療盾+18%）`, bonus: { healAdd: 0.18 } }
+        : (isMage
+          ? { key: pathKey + "_2", branch: pathKey, icon: "🔮", name: `${sk.name}・深蝕`, stat: `${sk.stat}（額外破防+15%・對王+14%）`, bonus: { penAdd: 0.15, bossDmgAdd: 0.14 } }
+          : { key: pathKey + "_2", branch: pathKey, icon: "⚡", name: `${sk.name}・疾擊`, stat: `${sk.stat}（額外攻速+14%・暴率+6%）`, bonus: { rateAdd: 0.14, critAdd: 0.06 } });
+      return {
+        kind: "branchStep",
+        skTier,
+        title: `🌳 ${u.name} · ${tierTitle}`,
+        hint: `鎖定專精路線 ${pathKey}，擇一方向將該流派推向極致`,
+        options: [opt1, opt2]
+      };
+    }
+    return null;
   }
 
   function openPadQuickCard(padId, mode) {
@@ -8035,7 +8157,23 @@
     if (!unit.skills) unit.skills = {};
     if (!unit.upBonuses) unit.upBonuses = { dmgAdd: 0, rangeAdd: 0, critAdd: 0, critMAdd: 0, rateAdd: 0, penAdd: 0, bossDmgAdd: 0, hpAdd: 0, redAdd: 0, auraAdd: 0, healAdd: 0 };
 
-    if (pack.kind === "skill") {
+    if (pack.kind === "branchInit") {
+      unit.branchPath = picked.key;
+      unit.skills[pack.skTier] = picked.key;
+    } else if (pack.kind === "branchStep") {
+      const bk = picked.branch || unit.branchPath || "A";
+      unit.branchPath = bk;
+      unit.skills[pack.skTier] = bk;
+      const b = picked.bonus || {};
+      if (b.dmgAdd) unit.upBonuses.dmgAdd += b.dmgAdd;
+      if (b.rateAdd) unit.upBonuses.rateAdd += b.rateAdd;
+      if (b.rangeAdd) unit.upBonuses.rangeAdd += b.rangeAdd;
+      if (b.critAdd) unit.upBonuses.critAdd += b.critAdd;
+      if (b.penAdd) unit.upBonuses.penAdd += b.penAdd;
+      if (b.bossDmgAdd) unit.upBonuses.bossDmgAdd += b.bossDmgAdd;
+      if (b.auraAdd) unit.upBonuses.auraAdd += b.auraAdd;
+      if (b.healAdd) unit.upBonuses.healAdd += b.healAdd;
+    } else if (pack.kind === "skill") {
       unit.skills[pack.skTier] = picked.key;
     } else if (picked.specObj) {
       const ch = picked.specObj;
