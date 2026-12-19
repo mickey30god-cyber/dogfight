@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.3.4 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
+   犬關羽：墨影塔防 v9.4 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -94,6 +94,12 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v9.4", items: [
+      "👹 終極隱藏武將「呂布」重製為全遊戲最難取得：未達終極條件前徹底從全遊戲消失（招將／練武堂／神兵庫鍛造／討伐清單全隱藏，舊存檔自動安全收回並退回身上裝備）！",
+      "🔒 呂布四重終極解鎖條件：模式 A 五章全破 ＋ 累積 12⭐ ＋ 蜀魏吳三國全通關 → 解封隱藏討伐，於模式 B「🔴 修羅難度」正面斬殺鬼神呂布，方正式入陣並解封方天鬼神戟！",
+      "🔥 雙模式全面升壓平衡（補償 v9.3 裝備詞條強度）：模式 A 拉陡 20 波血量與五章階梯（最高 5.65x）、超出戰力動態加壓升至 60%、第 6 波起敵軍加速、收斂自然回怒",
+      "⚔️ 模式 B 補齊難度敵傷倍率（菁英 1.25x／修羅 1.55x）並強化敵軍體質、名將壓迫力與微調經濟節奏，考驗三兵種協同與開大時機！"
+    ]},
     { ver: "v9.3.4", items: [
       "🎨 第二批 7 把本命專武全數補齊：趙雲「龍膽亮銀槍」、馬超「虎頭湛金槍」、張遼「黃龍鉤鐮刀」、呂蒙「白衣渡江陌刀」、夏侯惇「剛烈麒麟刀」、甘寧「錦帆百翎鋸刀」、太史慈「神亭穿雲雙戟弓」——全三國 22 位武將 100% 一人一圖不撞臉！",
       "✨ 第三批 7 顆戰場介面水墨圖示實裝：紫金戰魂珠（取代 🔮）、模式 A 三大主動救場錦囊（萬箭／冰封／火攻）、模式 B 三大戰法徽章（突陣／齊射／固守）全換手繪水墨去背圖！",
@@ -2072,16 +2078,16 @@ window.TD_DATA = (function () {
   // 🎯 v7.6 模式 B「指定討伐獵場」＆ 三階難度（普通／菁英／修羅）
   // =========================================================
   const MODE_B_DIFFS = {
-    normal: { id: "normal", name: "普通", badge: "🟢 普通", hpMul: 1.00, treasChance: 0.25, pityMax: 4, rivalDrop: 0.22, matMul: 1.0, scoreMul: 1.0, desc: "持寶25%・4場保底・中段名將掉裝22%" },
-    elite:  { id: "elite",  name: "菁英", badge: "🟣 菁英", hpMul: 1.48, treasChance: 0.38, pityMax: 3, rivalDrop: 0.34, matMul: 1.5, scoreMul: 1.5, desc: "持寶38%・3場保底・高階藍紫詞條" },
-    asura:  { id: "asura",  name: "修羅", badge: "🔴 修羅", hpMul: 2.15, treasChance: 0.55, pityMax: 2, rivalDrop: 0.48, matMul: 2.2, scoreMul: 2.2, desc: "持寶55%・2場必出・高金詞條＆雙倍材" }
+    normal: { id: "normal", name: "普通", badge: "🟢 普通", hpMul: 1.00, dmgMul: 1.00, treasChance: 0.25, pityMax: 4, rivalDrop: 0.22, matMul: 1.0, scoreMul: 1.0, desc: "標準硬仗・持寶25%・4場保底" },
+    elite:  { id: "elite",  name: "菁英", badge: "🟣 菁英", hpMul: 1.65, dmgMul: 1.25, treasChance: 0.38, pityMax: 3, rivalDrop: 0.34, matMul: 1.5, scoreMul: 1.5, desc: "敵血1.65x・敵攻1.25x・持寶38%・3場保底" },
+    asura:  { id: "asura",  name: "修羅", badge: "🔴 修羅", hpMul: 2.55, dmgMul: 1.55, treasChance: 0.55, pityMax: 2, rivalDrop: 0.48, matMul: 2.2, scoreMul: 2.2, desc: "敵血2.55x・敵攻1.55x・2場必出・終極試煉" }
   };
 
   const BOUNTY_TARGETS = [
     { id: "boss_bear",      name: "🐻 黑熊魔將",   unlockBy: "default",             drops: ["eq_w_shred", "eq_w_blood", "eq_w_bow_std", "eq_w_fan_std", "eq_m_warhorse"],  desc: "預設開放・農四職過渡裝與戰馬" },
     { id: "boss_tiger",     name: "🐯 金虎魔將",   unlockBy: "stage:2",             drops: ["eq_w_serpent", "eq_w_machao", "eq_w_pierce", "eq_w_xuchu"],                   desc: "通關 A 第2關・農張飛/馬超/黃忠/許褚專武" },
     { id: "boss_dragon",    name: "🐉 墨焰魔龍王", unlockBy: "stage:3",             drops: ["eq_w_liubei", "eq_w_caocao", "eq_w_sunquan", "eq_w_feather"],                 desc: "通關 A 第3關・農三國主公劍＆諸葛天雷扇" },
-    { id: "rival_lubu",     name: "👹 鬼神・呂布", unlockBy: "rival:rival_lubu",    drops: ["eq_w_halberd", "eq_m_chitu", "eq_b_sunzi"],                                   desc: "擊退宿敵呂布・農方天鬼神戟＆赤兔神駒" },
+    { id: "rival_lubu",     name: "👹 虎牢鬼神・呂布", unlockBy: "lubu_trial", requireDiff: "asura", drops: ["eq_w_halberd", "eq_m_chitu", "eq_b_sunzi"],               desc: "終極隱藏試煉（限 🔴 修羅難度）・斬殺後方正式解鎖傳奇客卿與方天鬼神戟！" },
     { id: "rival_lumeng",   name: "🦊 白衣・呂蒙", unlockBy: "rival:rival_lumeng",  drops: ["eq_w_lumeng", "eq_w_ganning", "eq_w_taishici", "eq_b_jinfan"],                desc: "擊退宿敵呂蒙・農呂蒙/甘寧/太史慈專武" },
     { id: "rival_simayi",   name: "🌑 冢虎・司馬懿",unlockBy: "rival:rival_simayi", drops: ["eq_w_simayi", "eq_w_frost", "eq_b_shadow", "eq_b_bagua"],                     desc: "擊退宿敵司馬懿・農司馬/郭嘉專武＆狼顧" },
     { id: "rival_zhangliao",name: "🐺 威震・張遼", unlockBy: "rival:rival_zhangliao",drops: ["eq_w_zhangliao", "eq_w_xiahoudun", "eq_m_jueying", "eq_b_mengde"],           desc: "擊退宿敵張遼・農張遼/夏侯惇專武＆絕影" },
@@ -2118,7 +2124,7 @@ window.TD_DATA = (function () {
     {
       id: "bamboo_coil", index: 2, name: "第二關・盤龍雙匯", shortName: "盤龍雙匯",
       mapSprite: "map_bamboo_arena", unlocked: true, startGold: 230,
-      layoutType: "y_merge", mechanicLabel: "🔱 雙路庭園寬道", initPads: [1, 4, 7], mechanicType: "bamboo", hpScale: 1.65, recPower: 150, enemyTraits: ["sprint_low"],
+      layoutType: "y_merge", mechanicLabel: "🔱 雙路庭園寬道", initPads: [1, 4, 7], mechanicType: "bamboo", hpScale: 1.85, recPower: 155, enemyTraits: ["sprint_low"],
       paths: [
         [
           { x: 156, y: 222 }, { x: 156, y: 525 }, { x: 400, y: 685 },
@@ -2144,7 +2150,7 @@ window.TD_DATA = (function () {
     {
       id: "maple_fort", index: 3, name: "第三關・秋楓十字", shortName: "秋楓十字",
       mapSprite: "map_maple_fort", unlocked: true, startGold: 240,
-      layoutType: "x_cross", mechanicLabel: "⚔️ X字寬道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 2.45, recPower: 210, enemyTraits: ["sprint_low", "ward_shield"],
+      layoutType: "x_cross", mechanicLabel: "⚔️ X字寬道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 2.85, recPower: 225, enemyTraits: ["sprint_low", "ward_shield"],
       paths: [
         [
           { x: 148, y: 222 }, { x: 148, y: 420 }, { x: 400, y: 665 },
@@ -2170,7 +2176,7 @@ window.TD_DATA = (function () {
     {
       id: "snow_pass", index: 4, name: "第四關・寒松冰匯", shortName: "寒松冰匯",
       mapSprite: "map_snow_pass", unlocked: true, startGold: 250,
-      layoutType: "y_merge", mechanicLabel: "❄️ 冰道雙匯", initPads: [1, 4, 7], mechanicType: "snow", hpScale: 3.50, recPower: 280, enemyTraits: ["sprint_low", "ward_shield", "frost_bite"],
+      layoutType: "y_merge", mechanicLabel: "❄️ 冰道雙匯", initPads: [1, 4, 7], mechanicType: "snow", hpScale: 4.10, recPower: 300, enemyTraits: ["sprint_low", "ward_shield", "frost_bite"],
       paths: [
         [
           { x: 156, y: 222 }, { x: 156, y: 525 }, { x: 400, y: 685 },
@@ -2200,7 +2206,7 @@ window.TD_DATA = (function () {
     {
       id: "red_cliff", index: 5, name: "第五關・赤壁十字", shortName: "赤壁十字",
       mapSprite: "map_maple_fort", unlocked: true, startGold: 260,
-      layoutType: "x_cross", mechanicLabel: "🔥 赤壁火船X道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 4.80, recPower: 360, enemyTraits: ["sprint_low", "ward_shield", "frost_bite", "war_cleanse"],
+      layoutType: "x_cross", mechanicLabel: "🔥 赤壁火船X道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 5.65, recPower: 390, enemyTraits: ["sprint_low", "ward_shield", "frost_bite", "war_cleanse"],
       paths: [
         [
           { x: 148, y: 222 }, { x: 148, y: 420 }, { x: 400, y: 665 },

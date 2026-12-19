@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.3.4 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v9.4 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -3835,4 +3835,23 @@ body.modeB.bCompactBar .lootToastBox {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+}
+
+/* ---------- v9.4 終極隱藏武將封印卡 ＋ 鬼神試煉紅金高亮 ---------- */
+.stageCard.mysteryTrialCard {
+  border-style: dashed;
+  border-color: rgba(155, 118, 198, 0.55);
+  background: linear-gradient(135deg, #241b2e, #181220);
+  color: #e6dcf2;
+}
+.stageCard.mysteryTrialCard .stageCardTitle { color: #d8b4ff; }
+.stageCard.mysteryTrialCard .stageFeat {
+  background: rgba(255, 255, 255, 0.06);
+  color: #d6cbe8;
+}
+.stageCard.lubuTrialCard {
+  border-width: 2.2px !important;
+  border-color: #d93848 !important;
+  background: linear-gradient(135deg, #fff1f2, #ffd6da) !important;
+  box-shadow: 0 0 14px rgba(217, 56, 72, 0.30);
 }
