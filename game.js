@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v8.4";
+  const APP_VERSION = window.TD_APP_VERSION || "v8.5";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -926,6 +926,8 @@
       if (obj && typeof obj === "object") {
         if (typeof obj.bgm === "boolean") state.bgmEnabled = obj.bgm;
         if (typeof obj.sfx === "boolean") state.soundEnabled = obj.sfx;
+        if (typeof obj.bgmVol === "number" && !isNaN(obj.bgmVol)) state.bgmVol = Math.max(0, Math.min(1, obj.bgmVol));
+        if (typeof obj.sfxVol === "number" && !isNaN(obj.sfxVol)) state.sfxVol = Math.max(0, Math.min(1, obj.sfxVol));
       }
     } catch (e) {}
   }
@@ -934,7 +936,9 @@
     try {
       localStorage.setItem(AUDIO_PREF_KEY, JSON.stringify({
         bgm: !!state.bgmEnabled,
-        sfx: !!state.soundEnabled
+        sfx: !!state.soundEnabled,
+        bgmVol: Number((state.bgmVol ?? 0.70).toFixed(2)),
+        sfxVol: Number((state.sfxVol ?? 0.80).toFixed(2))
       }));
     } catch (e) {}
   }
@@ -1064,6 +1068,12 @@
       sTitle.textContent = state.soundEnabled ? "🔊 音效" : "🔇 音效";
       sTitle.classList.toggle("muted", !state.soundEnabled);
     }
+    const bvPct = Math.round((state.bgmVol ?? 0.70) * 100);
+    const svPct = Math.round((state.sfxVol ?? 0.80) * 100);
+    for (const id of ["rngBgmVol", "rngTitleBgmVol"]) { const el = document.getElementById(id); if (el) el.value = String(bvPct); }
+    for (const id of ["valBgmVol", "valTitleBgmVol"]) { const el = document.getElementById(id); if (el) el.textContent = bvPct + "%"; }
+    for (const id of ["rngSfxVol", "rngTitleSfxVol"]) { const el = document.getElementById(id); if (el) el.value = String(svPct); }
+    for (const id of ["valSfxVol", "valTitleSfxVol"]) { const el = document.getElementById(id); if (el) el.textContent = svPct + "%"; }
   }
 
   function attemptPlayPlayer(p) {
@@ -1183,7 +1193,7 @@
       if (curP && curP.status !== "failed" && curP.level > 0.005) {
         curP.level = Math.max(0, curP.level - safeDt / 0.35);
         curP.pendingPlay = false;
-        const v = Math.pow(curP.level, 1.55) * (BGM_BASE_VOL[currentPlayingKey] || 0.38) * duckMul;
+        const v = Math.pow(curP.level, 1.55) * (BGM_BASE_VOL[currentPlayingKey] || 0.38) * (state.bgmVol ?? 0.70) * duckMul;
         try { curP.audio.volume = Math.max(0, Math.min(1, v)); } catch (e) {}
         if (curP.level > 0.005) stillAudible = true;
         else {
@@ -1241,7 +1251,7 @@
         if (rem < 1.4) loopEnv = Math.max(0.05, rem / 1.4);
         else if (p.hasLooped && a.currentTime < 0.50) loopEnv = Math.max(0.08, a.currentTime / 0.50);
       }
-      const v = Math.pow(p.level, 1.55) * (BGM_BASE_VOL[desiredKey] || 0.38) * duckMul * loopEnv;
+      const v = Math.pow(p.level, 1.55) * (BGM_BASE_VOL[desiredKey] || 0.38) * (state.bgmVol ?? 0.70) * duckMul * loopEnv;
       try { a.volume = Math.max(0, Math.min(1, v)); } catch (e) {}
 
       // 停掉備援合成器
@@ -1253,7 +1263,7 @@
       // 該曲未放 MP3 時由內建合成器平滑淡入補位
       bgmSynthLevel = Math.min(1, bgmSynthLevel + safeDt / 0.45);
       if (bgmSynthGain && audioCtx) {
-        try { bgmSynthGain.gain.setTargetAtTime(Math.max(0.0001, Math.pow(bgmSynthLevel, 1.5) * duckMul), audioCtx.currentTime, 0.03); } catch (e) {}
+        try { bgmSynthGain.gain.setTargetAtTime(Math.max(0.0001, Math.pow(bgmSynthLevel, 1.5) * (state.bgmVol ?? 0.70) * duckMul), audioCtx.currentTime, 0.03); } catch (e) {}
       }
     }
   }
@@ -1325,12 +1335,12 @@
       const probe = new Audio();
       probe.preload = "auto";
       const loadExt = () => {
-        probe.src = `assets/audio/sfx_${key}${SFX_EXTS[pool.extIdx]}`;
+        probe.src = `assets/audio/sfx_${key}${SFX_EXTS[pool.extIdx]}?v=8.5`;
       };
       probe.oncanplaythrough = () => {
         if (pool.ready) return;
         pool.ready = true;
-        const okPath = `assets/audio/sfx_${key}${SFX_EXTS[pool.extIdx]}`;
+        const okPath = `assets/audio/sfx_${key}${SFX_EXTS[pool.extIdx]}?v=8.5`;
         for (let i = 1; i < 4; i++) {
           const v = new Audio(okPath);
           v.preload = "auto";
@@ -1355,7 +1365,7 @@
       const a = pool.voices[pool.idx % pool.voices.length];
       pool.idx++;
       a.currentTime = 0;
-      a.volume = Math.min(1, 0.55 * volMul);
+      a.volume = Math.min(1, 0.78 * volMul);
       a.play().catch(() => {});
       return true;
     } catch (e) {
@@ -1365,7 +1375,9 @@
 
   function playSfx(type) {
     if (!state.soundEnabled || isAppBackgrounded || document.hidden) return;
-    const volMul = (state.funnyMuteTimer > 0) ? 0.14 : 1.0;
+    const sfxUserVol = Math.max(0, Math.min(1, state.sfxVol ?? 0.80));
+    if (sfxUserVol <= 0.005) return;
+    const volMul = ((state.funnyMuteTimer > 0) ? 0.14 : 1.0) * sfxUserVol;
     const nowMs = performance.now();
     if (type === "hit" && nowMs - lastHitSfxTs < 55) return;
     if (type === "hit") lastHitSfxTs = nowMs;
@@ -1551,6 +1563,8 @@
     paused: false,
     soundEnabled: true,
     bgmEnabled: true,
+    bgmVol: 0.70,
+    sfxVol: 0.80,
     fps30: false,
     time: 0,
     drumCd: 0,
@@ -3948,9 +3962,9 @@
         }
       }
       if (t.equipFxSet.has("starfall") || t.equipFxSet.has("bagua_zone")) canSee = true;
-      if (t.equipFxSet.has("execute_22")) execPct = Math.max(execPct, 0.22);
+      if (t.equipFxSet.has("execute_22")) execPct = Math.max(execPct, 0.14);
       if (t.equipFxSet.has("shield_shred")) shieldBonusMult += 1.10;
-      if (t.equipFxSet.has("armor_pen_air")) armorPen = Math.min(0.85, armorPen + 0.48);
+      if (t.equipFxSet.has("armor_pen_air")) armorPen = Math.min(0.85, armorPen + 0.28);
       if (t.equipFxSet.has("rival_counter")) eqShieldAdd += 0.35;
 
       const _rawEqDmg = dmgAdd - _dmgBeforeEq;
@@ -4230,10 +4244,10 @@
     const isRival = !!RIVALS[type];
     const isTrashMob = (type === "rat" || type === "wolf" || type === "snake" || type === "cat" || type === "bat");
     const stepHpMul = 1 + (state.arenaStep || 0) * 0.24;
-    const modeScale = state.gameMode === "B" ? (isTrashMob ? (1.35 * stepHpMul) : (isRival || def.boss ? 2.35 : (1.45 * (1 + (state.arenaStep || 0) * 0.22)))) : (isTrashMob ? 1.38 : (isRival || def.boss ? 1.25 : 1.48));
+    const modeScale = state.gameMode === "B" ? (isTrashMob ? (1.35 * stepHpMul) : (isRival || def.boss ? 2.35 : (1.45 * (1 + (state.arenaStep || 0) * 0.22)))) : (isTrashMob ? 0.88 : (isRival || def.boss ? 0.95 : 0.90));
     const baseWavePow = state.waveIdx < 10
-      ? Math.pow(1.22, state.waveIdx)
-      : Math.pow(1.22, 9) * Math.pow(1.30, state.waveIdx - 9);
+      ? Math.pow(1.145, state.waveIdx)
+      : Math.pow(1.145, 9) * Math.pow(1.22, state.waveIdx - 9);
     const waveScale = (isRival ? Math.pow(1.18, Math.max(0, state.waveIdx - 2)) : baseWavePow) * (state.stage.hpScale || 1.0) * modeScale;
     const endlessSpdMul = state.waveIdx >= 10 ? Math.min(1.45, 1 + (state.waveIdx - 9) * 0.03) : 1.0;
     const hpMul = opts.hpMul || 1.0;
@@ -4976,7 +4990,7 @@
       if (e.stunTimer > 0) debuffs++; if (e.antiHealTimer > 0) debuffs++; if (e.vulnTimer > 0) debuffs++; if (e.bleedTimer > 0) debuffs++;
       if (debuffs > 0) dmg *= (1 + Math.min(4, debuffs) * 0.12);
     }
-    if (tower && hasEquipFx(tower, "debuff_amp") && (e.slowTimer > 0 || e.armorBrokenTimer > 0 || e.stunTimer > 0 || e.burnTimer > 0 || e.curseTimer > 0 || e.vulnTimer > 0 || e.bleedTimer > 0)) dmg *= 1.42;
+    if (tower && hasEquipFx(tower, "debuff_amp") && (e.slowTimer > 0 || e.armorBrokenTimer > 0 || e.stunTimer > 0 || e.burnTimer > 0 || e.curseTimer > 0 || e.vulnTimer > 0 || e.bleedTimer > 0)) dmg *= 1.22;
     if (tower && tower.heroId === "dianwei" && hasSkill(tower, 9, "B") && e.bleedTimer > 0) dmg *= 1.65;
     if (tower && tower.heroId === "xiahoudun") {
       if (hasSkill(tower, 3, "A") && (e.armorBrokenTimer > 0 || e.slowTimer > 0 || e.bleedTimer > 0)) dmg *= 1.40;
@@ -5102,7 +5116,7 @@
     if (tower && !tower.isSoldier && e.hp > 0) {
       const isB = !!((getEnemyDef(e.type) || {}).boss || e.isRival);
       let execTh = tower.adjLubuExec || 0;
-      const canBossExec = (hasEquipFx(tower, "execute_22") && e.hp / e.maxHp <= 0.10);
+      const canBossExec = (hasEquipFx(tower, "execute_22") && e.hp / e.maxHp <= 0.06);
       if (tower.heroId === "zhangliao" && hasSkill(tower, 9, "B") && e.slowTimer > 0) execTh = Math.max(execTh, 0.25);
       if (tower.heroId === "simayi" && hasSkill(tower, 9, "A") && e.curseTimer > 0) execTh = Math.max(execTh, 0.22);
       if ((!isB && execTh > 0 && e.hp / e.maxHp <= execTh) || (isB && canBossExec)) {
@@ -5318,7 +5332,7 @@
     }
 
     if (killer && !killer.isSoldier) {
-      if (hasEquipFx(killer, "kill_reset")) killer.cd *= 0.45;
+      if (hasEquipFx(killer, "kill_reset")) killer.cd *= 0.65;
       if (hasEquipFx(killer, "kill_gold")) goldReward += 1;
     }
     if (state.towers.some(m => !m.isSoldier && m.heroId === "caocao" && hasSkill(m, 3, "A"))) {
@@ -5705,7 +5719,7 @@
         damageEnemy(ce, t.effDmg * 0.60, "phys", t, false, { silent: true, noCombo: true });
       }
     }
-    if (hasEquipFx(t, "double_strike") && Math.random() < 0.30 && !target.dead) {
+    if (hasEquipFx(t, "double_strike") && Math.random() < 0.20 && !target.dead) {
       state.skillFx.push({ kind: "spearThrust", x: t.x, y: t.y - 42, angle: aimAngle, len: 120, life: 0.16, maxLife: 0.16 });
       damageEnemy(target, baseDmg * 0.80, "phys", t, false, { silent: true, noCombo: true });
     }
@@ -9619,6 +9633,49 @@
   if (_btnTitleBgm) _btnTitleBgm.onclick = (ev) => { ev.stopPropagation(); toggleBgmEnabled(); };
   const _btnTitleSfx = document.getElementById("btnTitleSfx");
   if (_btnTitleSfx) _btnTitleSfx.onclick = (ev) => { ev.stopPropagation(); toggleSfxEnabled(); };
+  const _btnTitleVol = document.getElementById("btnTitleVol");
+  const _titleVolPop = document.getElementById("titleVolPop");
+  if (_btnTitleVol && _titleVolPop) {
+    _btnTitleVol.onclick = (ev) => {
+      ev.stopPropagation();
+      unlockAudio();
+      _titleVolPop.classList.toggle("hidden");
+    };
+    _titleVolPop.onclick = (ev) => ev.stopPropagation();
+    document.addEventListener("pointerdown", (ev) => {
+      if (!_titleVolPop.classList.contains("hidden") && !_titleVolPop.contains(ev.target) && ev.target !== _btnTitleVol) {
+        _titleVolPop.classList.add("hidden");
+      }
+    });
+  }
+  function setBgmVolumePct(pct) {
+    const v = Math.max(0, Math.min(1, Number(pct) / 100));
+    state.bgmVol = v;
+    if (v <= 0.005) state.bgmEnabled = false;
+    else if (!state.bgmEnabled) { state.bgmEnabled = true; unlockAudio(); }
+    saveAudioPrefs();
+    syncAudioButtonsUI();
+  }
+  function setSfxVolumePct(pct, previewPing) {
+    const v = Math.max(0, Math.min(1, Number(pct) / 100));
+    state.sfxVol = v;
+    if (v <= 0.005) state.soundEnabled = false;
+    else if (!state.soundEnabled) state.soundEnabled = true;
+    saveAudioPrefs();
+    syncAudioButtonsUI();
+    if (previewPing && v > 0.01) { unlockAudio(); playSfx("coin"); }
+  }
+  for (const id of ["rngBgmVol", "rngTitleBgmVol"]) {
+    const el = document.getElementById(id);
+    if (el) el.oninput = (ev) => setBgmVolumePct(ev.target.value);
+  }
+  for (const id of ["rngSfxVol", "rngTitleSfxVol"]) {
+    const el = document.getElementById(id);
+    if (el) {
+      el.oninput = (ev) => setSfxVolumePct(ev.target.value, false);
+      el.onchange = (ev) => setSfxVolumePct(ev.target.value, true);
+    }
+  }
 
   // 首次任意點擊／觸控／按鍵立即解鎖音訊並平滑淡入首頁音樂
   function handleAudioUnlockGesture() {

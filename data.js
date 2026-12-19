@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v8.4 — 犬國無雙：無雙實錄音效包 × 關卡機關＆魔王紅圈大招 × 軍政科技＆一鍵神裝 × 羈絆合體無雙
+   犬關羽：墨影塔防 v8.5 — 犬國無雙：原聲器樂音效重製 × 音樂音效獨立音量條 × 吹風機貼臉直吹 × 裸裝難度與裝備平權重調
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -91,6 +91,12 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v8.5", items: [
+      "🔊 8 顆戰鬥音效全數重製（32kHz 真實器樂與物理建模：鋼刃劈砍、鍛鋼交鳴、大太鼓與銅鑼無雙、古戰號角、玉石落座、古銅錢、Karplus-Strong 古箏撥弦），徹底擺脫電子音",
+      "🎚️ 首頁與選單同步新增「🎵 音樂音量」與「🔊 音效音量」獨立滑桿（0%～100% 即時調整並自動記憶）",
+      "💨 吹風機突發事件全面改版：取消側邊狀態框與左牆駐留，改為把吹風機直接架在受害武將正旁邊貼臉狂吹熱風！",
+      "⚖️ 裸裝（零裝備／零科技／Lv.1 練武）第一關至第五關難度重算，修復第三波直接卡關問題；24 件神兵與升星倍率同步溫和收斂（降約 45% 膨脹），讓配隊與技能樹回歸主角"
+    ]},
     { ver: "v8.4", items: [
       "🔊 內建 8 顆無雙實錄級物理建模短音效（assets/audio/sfx_*.wav：鋼刃劈砍、金屬暴擊、大太鼓銅鑼無雙、戰鼓號角、落石、古銅錢、古箏獎賞、警報），並加入柔和微震感回饋",
       "🌋 第 2～5 關專屬戰場機關（秋楓迷霧風陣、寒松凍潮、赤壁定時火船爆破）＋ 三大魔王「地上紅圈預警大招」（模式 A 移防完美閃避獎 +15% 怒｜模式 B 立鐵壁盾牆 80% 減傷反震！）",
@@ -344,61 +350,61 @@ window.TD_DATA = (function () {
     // -------------------- 🗡️ 武器類（10件） --------------------
     eq_w_dragonwave: {
       id: "eq_w_dragonwave", reqClass: "melee", reqStat: { key: "str", val: 80 }, sigHero: ["guanyu"], img: "wpn_guandao", slot: "weapon", rarity: "legend", icon: "🐉",
-      name: "青龍真焰刀", stats: { dmgPct: 0.26 },
+      name: "青龍真焰刀", stats: { dmgPct: 0.14 },
       fx: "dragon_wave", fxName: "青龍刀浪",
       desc: "每3擊斬出220px貫穿翡翠真傷刀浪＋雙破甲"
     },
     eq_w_halberd: {
       id: "eq_w_halberd", reqClass: "melee", reqStat: { key: "str", val: 86 }, sigHero: ["lubu"], img: "wpn_halberd", slot: "weapon", rarity: "legend", icon: "👹",
-      name: "方天鬼神戟", stats: { dmgPct: 0.36, crit: 0.15 },
+      name: "方天鬼神戟", stats: { dmgPct: 0.16, crit: 0.06 },
       fx: "execute_22", fxName: "鬼神斬殺",
-      desc: "小怪血<22%直接斬殺（王/宿敵<10%直斬！）"
+      desc: "小怪血<14%直接斬殺（王/宿敵<6%直斬！）"
     },
     eq_w_feather: {
       id: "eq_w_feather", reqClass: "mage", reqStat: { key: "int", val: 82 }, sigHero: ["zhuge"], img: "wpn_zhugefan", slot: "weapon", rarity: "legend", icon: "⚡",
-      name: "諸葛天雷扇", stats: { dmgPct: 0.24, rangePct: 0.15 },
+      name: "諸葛天雷扇", stats: { dmgPct: 0.12, rangePct: 0.08 },
       fx: "starfall", fxName: "星落天劫",
       desc: "永久全距👁️真視＋破隱傷+55%・每3擊喚星隕真雷"
     },
     eq_w_firefan: {
       id: "eq_w_firefan", reqClass: "mage", reqStat: { key: "int", val: 80 }, sigHero: ["zhouyu", "luxun"], img: "wpn_zhouyufan", slot: "weapon", rarity: "legend", icon: "🔥",
-      name: "赤壁烈焰扇", stats: { dmgPct: 0.24 },
+      name: "赤壁烈焰扇", stats: { dmgPct: 0.12 },
       fx: "fire_spread", fxName: "赤壁傳火",
       desc: "命中點燃敵軍並傳火・燃燒敵死後原地烈焰爆炸"
     },
     eq_w_serpent: {
       id: "eq_w_serpent", reqClass: "melee", reqStat: { key: "str", val: 82 }, sigHero: ["zhangfei", "xuchu"], img: "wpn_serpentspear", slot: "weapon", rarity: "epic", icon: "🌋",
-      name: "丈八赤焰矛", stats: { dmgPct: 0.22 },
+      name: "丈八赤焰矛", stats: { dmgPct: 0.11 },
       fx: "lava_zone", fxName: "裂地岩漿",
       desc: "命中留3.5s灼熱岩漿真傷區＋100%封療反噬"
     },
     eq_w_frost: {
       id: "eq_w_frost", reqClass: "mage", reqStat: { key: "int", val: 78 }, sigHero: ["guojia", "simayi"], img: "wpn_frostslips", slot: "weapon", rarity: "epic", icon: "❄️",
-      name: "寒冰鬼才簡", stats: { dmgPct: 0.18, ratePct: 0.10 },
+      name: "寒冰鬼才簡", stats: { dmgPct: 0.09, ratePct: 0.06 },
       fx: "frost_zone", fxName: "極寒領域",
       desc: "命中留4s寒冰領域（緩48%＋易傷30%・每3擊凍結）"
     },
     eq_w_pierce: {
       id: "eq_w_pierce", reqClass: "ranged", reqStat: { key: "str", val: 74 }, sigHero: ["huangzhong", "taishici", "sunshangxiang"], img: "wpn_dragonbow", slot: "weapon", rarity: "epic", icon: "🏹",
-      name: "養由基神弓", stats: { dmgPct: 0.20, rangePct: 0.22 },
+      name: "養由基神弓", stats: { dmgPct: 0.10, rangePct: 0.11 },
       fx: "armor_pen_air", fxName: "穿楊破甲",
-      desc: "無視48%物防・對空中與頭目必暴擊"
+      desc: "無視28%物防・對空中與頭目必暴擊"
     },
     eq_w_jade: {
       id: "eq_w_jade", reqClass: "monarch", reqStat: { key: "ldr", val: 80 }, sigHero: ["liubei", "caocao", "sunquan"], img: "wpn_jadeseal", slot: "weapon", rarity: "epic", icon: "💚",
-      name: "仁德翡翠玉璽", stats: { healPct: 0.50, hpPct: 0.20 },
+      name: "仁德翡翠玉璽", stats: { healPct: 0.24, hpPct: 0.12 },
       fx: "monarch_double", fxName: "仁心妙手",
       desc: "君主神裝：單次多奶1名友軍・急救復活加速2倍"
     },
     eq_w_shred: {
       id: "eq_w_shred", reqClass: "melee", reqStat: { key: "str", val: 74 }, sigHero: ["zhaoyun", "machao", "zhangliao", "lumeng"], img: "wpn_silverspear", slot: "weapon", rarity: "rare", icon: "💎",
-      name: "亮銀碎甲槍", stats: { dmgPct: 0.16, ratePct: 0.10 },
+      name: "亮銀碎甲槍", stats: { dmgPct: 0.08, ratePct: 0.05 },
       fx: "shield_shred", fxName: "碎盾回怒",
       desc: "碎盾傷害+110%・擊碎護盾立即回復25%怒氣"
     },
     eq_w_blood: {
       id: "eq_w_blood", reqClass: "melee", reqStat: { key: "str", val: 74 }, sigHero: ["ganning", "dianwei", "xiahoudun"], img: "wpn_cleaver", slot: "weapon", rarity: "rare", icon: "🩸",
-      name: "嗜血大砍刀", stats: { dmgPct: 0.18 },
+      name: "嗜血大砍刀", stats: { dmgPct: 0.09 },
       fx: "bleed_frenzy", fxName: "流血狂怒",
       desc: "命中附4.5s流血真傷・暴擊攻速飆升+35%"
     },
@@ -406,37 +412,37 @@ window.TD_DATA = (function () {
     // -------------------- 🐎 坐騎類（6件） --------------------
     eq_m_chitu: {
       id: "eq_m_chitu", img: "mount_chitu", slot: "mount", rarity: "legend", icon: "🐎",
-      name: "赤兔神駒", stats: { ratePct: 0.24, crit: 0.10 },
+      name: "赤兔神駒", stats: { ratePct: 0.12, crit: 0.05 },
       fx: "kill_reset", fxName: "單刀連斬",
-      desc: "擊殺敵軍立即重置55%攻擊冷卻！收割神駒"
+      desc: "擊殺敵軍立即重置35%攻擊冷卻！收割神駒"
     },
     eq_m_jueying: {
       id: "eq_m_jueying", img: "mount_jueying", slot: "mount", rarity: "epic", icon: "⚡",
-      name: "絕影快馬", stats: { ratePct: 0.18, ragePct: 0.35 },
+      name: "絕影快馬", stats: { ratePct: 0.10, ragePct: 0.16 },
       fx: "double_strike", fxName: "雙龍疾擊",
-      desc: "30%機率瞬發額外追擊一次（80%傷害）"
+      desc: "20%機率瞬發額外追擊一次（70%傷害）"
     },
     eq_m_dilu: {
       id: "eq_m_dilu", img: "mount_dilu", slot: "mount", rarity: "epic", icon: "🐴",
-      name: "的盧寶馬", stats: { hpPct: 0.32, dmgRed: 0.12 },
+      name: "的盧寶馬", stats: { hpPct: 0.16, dmgRed: 0.06 },
       fx: "rival_counter", fxName: "死士反劈",
       desc: "受宿敵攻擊反劈280%真傷・護盾厚度+35%"
     },
     eq_m_zhuafeng: {
       id: "eq_m_zhuafeng", img: "mount_feidian", slot: "mount", rarity: "rare", icon: "🌊",
-      name: "爪黃飛電", stats: { dmgPct: 0.14, ratePct: 0.10 },
+      name: "爪黃飛電", stats: { dmgPct: 0.07, ratePct: 0.05 },
       fx: "water_kb", fxName: "激流擊退",
       desc: "每3擊激流漩渦擊退敵軍38px並緩速42%"
     },
     eq_m_ironhorse: {
       id: "eq_m_ironhorse", reqClass: "any", reqStat: { key: "str", val: 72 }, img: "mount_xiliang", slot: "mount", rarity: "rare", icon: "🛡️",
-      name: "西涼鐵騎", stats: { hpPct: 0.22, dmgPct: 0.12 },
+      name: "西涼鐵騎", stats: { hpPct: 0.12, dmgPct: 0.06 },
       fx: "stun_break", fxName: "鐵騎震暈",
       desc: "26%機率震暈敵軍0.8s並附65%破甲"
     },
     eq_m_warhorse: {
       id: "eq_m_warhorse", img: "mount_wuzhui", slot: "mount", rarity: "common", icon: "🐴",
-      name: "烏騅戰馬", stats: { dmgPct: 0.10, ratePct: 0.08, hpPct: 0.12 },
+      name: "烏騅戰馬", stats: { dmgPct: 0.05, ratePct: 0.04, hpPct: 0.07 },
       fx: "steady_charge", fxName: "穩健奔襲",
       desc: "每4擊對周圍敵人造成一次60%衝鋒餘震"
     },
@@ -444,49 +450,49 @@ window.TD_DATA = (function () {
     // -------------------- 📜 兵法類（8件） --------------------
     eq_b_bagua: {
       id: "eq_b_bagua", img: "book_bagua", slot: "book", rarity: "legend", icon: "☯️",
-      name: "八卦陣圖", stats: { dmgPct: 0.18, rangePct: 0.16 },
+      name: "八卦陣圖", stats: { dmgPct: 0.09, rangePct: 0.08 },
       fx: "bagua_zone", fxName: "八卦困龍",
       desc: "全將可裝：永久全距👁️真視＋破隱傷+55%・布八卦陣"
     },
     eq_b_sunzi: {
       id: "eq_b_sunzi", img: "book_suntzu", slot: "book", rarity: "legend", icon: "📜",
-      name: "孫子兵法", stats: { dmgPct: 0.20, critMult: 0.45, ragePct: 0.40 },
+      name: "孫子兵法", stats: { dmgPct: 0.10, critMult: 0.20, ragePct: 0.18 },
       fx: "auto_rage", fxName: "兵聖蓄勢",
       desc: "戰中每4秒自動額外回復12%無雙怒氣！"
     },
     eq_b_taiping: {
       id: "eq_b_taiping", img: "book_taiping", slot: "book", rarity: "epic", icon: "✨",
-      name: "太平要術", stats: { healPct: 0.40, hpPct: 0.25 },
+      name: "太平要術", stats: { healPct: 0.20, hpPct: 0.14 },
       fx: "global_aura", fxName: "皇威全圖",
       desc: "君主光環與治療覆蓋全圖！每4秒全軍+10%怒"
     },
     eq_b_firebook: {
       id: "eq_b_firebook", img: "book_firecamp", slot: "book", rarity: "epic", icon: "💥",
-      name: "連營火攻策", stats: { dmgPct: 0.18 },
+      name: "連營火攻策", stats: { dmgPct: 0.09 },
       fx: "fire_detonate", fxName: "火燒連營",
       desc: "攻擊著火敵人直接觸發範圍真傷大爆炸！"
     },
     eq_b_shadow: {
       id: "eq_b_shadow", img: "book_wolfgaze", slot: "book", rarity: "epic", icon: "🌑",
-      name: "狼顧密卷", stats: { dmgPct: 0.18 },
+      name: "狼顧密卷", stats: { dmgPct: 0.09 },
       fx: "shadow_curse", fxName: "狼顧詛咒",
       desc: "命中掛暗影詛咒持續真傷・敵亡自動傳染2名"
     },
     eq_b_mengde: {
       id: "eq_b_mengde", img: "book_mengde", slot: "book", rarity: "epic", icon: "📘",
-      name: "孟德新書", stats: { dmgPct: 0.16, crit: 0.12 },
+      name: "孟德新書", stats: { dmgPct: 0.08, crit: 0.05 },
       fx: "debuff_amp", fxName: "乘勝追擊",
-      desc: "對緩速/破甲/暈眩/燃燒/詛咒敵傷+42%"
+      desc: "對緩速/破甲/暈眩/燃燒/詛咒敵傷+22%"
     },
     eq_b_jinfan: {
       id: "eq_b_jinfan", img: "book_brocadesail", slot: "book", rarity: "rare", icon: "💰",
-      name: "錦帆劫營策", stats: { ratePct: 0.10, crit: 0.08 },
+      name: "錦帆劫營策", stats: { ratePct: 0.05, crit: 0.04 },
       fx: "kill_gold", fxName: "劫營生財",
-      desc: "擊殺敵軍額外劫取 +💰2 銅錢（波末+💰35）"
+      desc: "擊殺敵軍額外劫取 +💰1 銅錢（波末+💰18）"
     },
     eq_b_iron: {
       id: "eq_b_iron", img: "book_vanguard", slot: "book", rarity: "common", icon: "🛡️",
-      name: "陷陣兵書", stats: { hpPct: 0.20, dmgRed: 0.10 },
+      name: "陷陣兵書", stats: { hpPct: 0.12, dmgRed: 0.05 },
       fx: "anti_heal", fxName: "陷陣封療",
       desc: "攻擊附帶85%封療4.5秒・剋制回血妖道"
     }
@@ -565,7 +571,7 @@ window.TD_DATA = (function () {
     return { allowed, reason, isOverweight, statMul, spdPenalty, isSig, hasSigList, fxActive, reqText, attrs };
   }
 
-  function getEquipStarMul(star) { return 1 + (Math.max(1, star || 1) - 1) * 0.14; }
+  function getEquipStarMul(star) { return 1 + (Math.max(1, star || 1) - 1) * 0.08; }
   // ⚖️ v7.7 練武堂平滑遞減成長（壓縮新手與滿級老手 12 倍落差至 ~2.8 倍，維持養成爽感又不破壞關卡！）
   function getMetaStatBonus(metaLv) {
     const lv = Math.max(1, Math.min(30, Number(metaLv) || 1));
@@ -1185,57 +1191,57 @@ window.TD_DATA = (function () {
     },
     snake: {
       id: "snake", name: "🐍 碧鱗毒蛇兵", sprite: "enemy_snake",
-      hp: 255, speed: 86, gold: 3, meatRate: 0.12, meatVal: 1, exp: 16, pts: 32, dmg: 1, atkDmg: 28, campDmg: 12, blockWeight: 1, armor: 0.30, magRes: 0.30, scale: 1.02,
+      hp: 225, speed: 86, gold: 3, meatRate: 0.12, meatVal: 1, exp: 16, pts: 32, dmg: 1, atkDmg: 28, campDmg: 12, blockWeight: 1, armor: 0.25, magRes: 0.25, scale: 1.02,
       tag: "雙抗毒刃精銳", counter: "雙抗均衡｜破甲＋元素引爆／真傷剋制"
     },
     cat: {
       id: "cat", name: "🐱 影爪黑貓刺客", sprite: "enemy_cat",
-      hp: 205, speed: 122, gold: 4, meatRate: 0.15, meatVal: 1, exp: 18, pts: 42, dmg: 2, atkDmg: 34, campDmg: 14, blockWeight: 1, stealth: true, scale: 0.96, special: "assassin",
+      hp: 195, speed: 122, gold: 4, meatRate: 0.15, meatVal: 1, exp: 18, pts: 42, dmg: 2, atkDmg: 34, campDmg: 14, blockWeight: 1, stealth: true, scale: 0.96, special: "assassin",
       tag: "高速潛行", counter: "近戰貼身/範圍技/火油/軍師脈衝皆可破隱；戴👁️真視裝額外+55%傷！"
     },
     bat: {
       id: "bat", name: "🦇 夜影蝙蝠刺客", sprite: "enemy_bat",
-      hp: 190, speed: 115, gold: 4, meatRate: 0.15, meatVal: 1, exp: 18, pts: 44, dmg: 2, atkDmg: 22, campDmg: 12, blockWeight: 0, stealth: true, flying: true, scale: 0.98, special: "assassin",
+      hp: 180, speed: 115, gold: 4, meatRate: 0.15, meatVal: 1, exp: 18, pts: 44, dmg: 2, atkDmg: 22, campDmg: 12, blockWeight: 0, stealth: true, flying: true, scale: 0.98, special: "assassin",
       tag: "空中潛行・飛越盾陣", counter: "不受近戰阻擋！須靠反隱與神射／法師擊落"
     },
     boar: {
       id: "boar", name: "🐗 重甲山豬衛", sprite: "enemy_boar",
-      hp: 470, speed: 60, gold: 4, meatRate: 0.16, meatVal: 2, exp: 22, pts: 42, dmg: 2, atkDmg: 42, campDmg: 22, blockWeight: 2, armor: 0.65, scale: 1.12,
+      hp: 410, speed: 60, gold: 4, meatRate: 0.16, meatVal: 2, exp: 22, pts: 42, dmg: 2, atkDmg: 42, campDmg: 22, blockWeight: 2, armor: 0.55, scale: 1.12,
       tag: "重甲猛撞・佔2阻擋", counter: "高物防！破甲猛將／天雷／暗影真傷／火燒連營"
     },
     turtle: {
       id: "turtle", name: "🐢 鐵甲巨龜衛", sprite: "enemy_turtle",
-      hp: 430, shield: 410, speed: 52, gold: 5, meatRate: 0.18, meatVal: 2, exp: 24, pts: 48, dmg: 2, atkDmg: 32, campDmg: 20, blockWeight: 2, armor: 0.62, scale: 1.14, special: "shield",
+      hp: 380, shield: 340, speed: 52, gold: 5, meatRate: 0.18, meatVal: 2, exp: 24, pts: 48, dmg: 2, atkDmg: 32, campDmg: 20, blockWeight: 2, armor: 0.52, scale: 1.14, special: "shield",
       tag: "重甲厚盾・佔2阻擋", counter: "剋星：趙雲／張遼／呂蒙／太史慈專碎厚盾"
     },
     raccoon: {
       id: "raccoon", name: "🦝 爆裂浣熊兵", sprite: "enemy_raccoon",
-      hp: 290, shield: 360, speed: 70, gold: 4, meatRate: 0.15, meatVal: 2, exp: 22, pts: 46, dmg: 2, atkDmg: 28, campDmg: 18, blockWeight: 1, scale: 1.04, special: "shield", bombHaste: true,
+      hp: 260, shield: 280, speed: 70, gold: 4, meatRate: 0.15, meatVal: 2, exp: 22, pts: 46, dmg: 2, atkDmg: 28, campDmg: 18, blockWeight: 1, scale: 1.04, special: "shield", bombHaste: true,
       tag: "厚盾・亡語加速", counter: "死後炸藥讓周圍加速｜暈殺或速碎盾"
     },
     fox: {
       id: "fox", name: "🦊 白狐道醫", sprite: "enemy_fox",
-      hp: 320, speed: 72, gold: 5, meatRate: 0.16, meatVal: 2, exp: 24, pts: 48, dmg: 2, atkDmg: 18, campDmg: 10, blockWeight: 1, magRes: 0.62, healer: true, scale: 1.04, special: "medic",
+      hp: 280, speed: 72, gold: 5, meatRate: 0.16, meatVal: 2, exp: 24, pts: 48, dmg: 2, atkDmg: 18, campDmg: 10, blockWeight: 1, magRes: 0.52, healer: true, scale: 1.04, special: "medic",
       tag: "魔抗・群體強奶", counter: "剋星：張飛／許褚／司馬懿／呂蒙封療斬殺"
     },
     crow: {
       id: "crow", name: "🐦‍⬛ 鬼火烏鴉妖道", sprite: "enemy_crow",
-      hp: 345, shield: 220, speed: 70, gold: 5, meatRate: 0.16, meatVal: 2, exp: 24, pts: 50, dmg: 2, atkDmg: 24, campDmg: 14, blockWeight: 1, magRes: 0.65, healer: true, scale: 1.06, special: "medic",
+      hp: 310, shield: 190, speed: 70, gold: 5, meatRate: 0.16, meatVal: 2, exp: 24, pts: 50, dmg: 2, atkDmg: 24, campDmg: 14, blockWeight: 1, magRes: 0.55, healer: true, scale: 1.06, special: "medic",
       tag: "58%魔抗・鬼火護符回血", counter: "物理穿透＋封療＋真傷剋制"
     },
     boss_bear: {
       id: "boss_bear", name: "🐻 黑熊魔將", sprite: "boss_bear",
-      hp: 3600, shield: 1300, speed: 44, gold: 55, meatRate: 1.0, meatVal: 15, exp: 210, pts: 480, dmg: 6, atkDmg: 95, campDmg: 48, blockWeight: 3, armor: 0.55, boss: true, scale: 1.72,
+      hp: 3200, shield: 1100, speed: 44, gold: 55, meatRate: 1.0, meatVal: 15, exp: 210, pts: 480, dmg: 6, atkDmg: 95, campDmg: 48, blockWeight: 3, armor: 0.48, boss: true, scale: 1.72,
       tag: "重裝大將・狼牙重擊", counter: "半血狂暴再盾｜開破甲與全軍無雙集火！"
     },
     boss_tiger: {
       id: "boss_tiger", name: "🐯 金虎魔將", sprite: "boss_tiger",
-      hp: 5800, shield: 1900, speed: 46, gold: 75, meatRate: 1.0, meatVal: 24, exp: 310, pts: 750, dmg: 8, atkDmg: 118, campDmg: 62, blockWeight: 3, armor: 0.48, magRes: 0.44, boss: true, scale: 1.85,
+      hp: 5200, shield: 1600, speed: 46, gold: 75, meatRate: 1.0, meatVal: 24, exp: 310, pts: 750, dmg: 8, atkDmg: 118, campDmg: 62, blockWeight: 3, armor: 0.42, magRes: 0.38, boss: true, scale: 1.85,
       tag: "獸軍大將・大量鮮肉", counter: "高攻狂暴｜吃肉犒賞三軍＋全軍齊放無雙！"
     },
     boss_dragon: {
       id: "boss_dragon", name: "🐉 墨焰魔龍王", sprite: "boss_dragon",
-      hp: 8400, shield: 2600, speed: 42, gold: 110, meatRate: 1.0, meatVal: 38, exp: 440, pts: 1100, dmg: 12, atkDmg: 135, campDmg: 78, blockWeight: 0, armor: 0.45, magRes: 0.45, healer: true, flying: true, boss: true, scale: 1.98,
+      hp: 7500, shield: 2200, speed: 42, gold: 110, meatRate: 1.0, meatVal: 38, exp: 440, pts: 1100, dmg: 12, atkDmg: 135, campDmg: 78, blockWeight: 0, armor: 0.40, magRes: 0.40, healer: true, flying: true, boss: true, scale: 1.98,
       tag: "終極魔龍・盤空霸主", counter: "高血厚盾自回血｜封療＋碎盾＋全軍衝陣無雙！"
     }
   };
@@ -1245,27 +1251,27 @@ window.TD_DATA = (function () {
     const midBoss2 = theme === "classic" ? "boss_bear" : "boss_tiger";
     const endBoss = theme === "classic" ? "boss_tiger" : "boss_dragon";
     const isAllStar = theme === "allstar";
-    // v7.8 出怪間隔拉寬（0.42s~1.05s），讓怪物排隊進場不擠成一坨！
+    // v8.5 裸裝實測校準波次曲線：第 1～3 波平順上手、中後期隨技能樹與破防陣容漸進升壓！
     return [
-      { groups: [{ t: "rat", n: 22, iv: 0.72 }, { t: "wolf", n: 7, iv: 0.90 }] },
-      { groups: [{ t: "rat", n: 24, iv: 0.64 }, { t: "wolf", n: 13, iv: 0.78 }, { t: "raccoon", n: 6, iv: 0.96 }] },
-      { groups: [{ t: "snake", n: 14, iv: 0.74 }, { t: "boar", n: 9, iv: 0.94 }, { t: "fox", n: 6, iv: 1.05 }, { t: "rat", n: 24, iv: 0.56 }] },
-      { groups: [{ t: "cat", n: 15, iv: 0.68 }, { t: "bat", n: 13, iv: 0.74 }, { t: "turtle", n: 8, iv: 0.96 }, { t: "wolf", n: 20, iv: 0.60 }] },
-      { groups: [{ t: "boar", n: 14, iv: 0.76 }, { t: "turtle", n: 10, iv: 0.88 }, { t: "raccoon", n: 10, iv: 0.80 }, { t: "rat", n: 32, iv: 0.48 }] },
-      { groups: [{ t: "raccoon", n: 10, iv: 0.76 }, { t: midBoss, n: 1, iv: 1.6 }, { t: "crow", n: 7, iv: 0.95 }, { t: "wolf", n: 20, iv: 0.56 }, { t: "rat", n: 30, iv: 0.46 }] },
-      { groups: [{ t: "cat", n: 18, iv: 0.58 }, { t: "bat", n: 18, iv: 0.62 }, { t: "snake", n: 16, iv: 0.66 }, { t: "rat", n: 26, iv: 0.46 }] },
-      { groups: [{ t: "turtle", n: 14, iv: 0.76 }, { t: "boar", n: 16, iv: 0.70 }, { t: "fox", n: 10, iv: 0.88 }, { t: "crow", n: 8, iv: 0.90 }, { t: "wolf", n: 34, iv: 0.50 }] },
-      { groups: [{ t: midBoss2, n: 1, iv: 1.8 }, { t: "boar", n: 18, iv: 0.66 }, { t: "bat", n: 18, iv: 0.58 }, { t: "fox", n: 10, iv: 0.84 }, { t: "rat", n: 38, iv: 0.44 }] },
-      { groups: [{ t: "cat", n: 20, iv: 0.54 }, { t: "wolf", n: 26, iv: 0.48 }, { t: "raccoon", n: 14, iv: 0.68 }, { t: "turtle", n: 13, iv: 0.76 }, { t: "crow", n: 10, iv: 0.82 }, { t: "snake", n: 12, iv: 0.62 }] },
-      { groups: [{ t: "boss_bear", n: 1, iv: 1.8 }, { t: "turtle", n: 14, iv: 0.72 }, { t: "boar", n: 18, iv: 0.62 }, { t: "bat", n: 18, iv: 0.56 }, { t: "fox", n: 11, iv: 0.82 }, { t: "rat", n: 38, iv: 0.42 }] },
+      { groups: [{ t: "rat", n: 20, iv: 0.74 }, { t: "wolf", n: 6, iv: 0.92 }] },
+      { groups: [{ t: "rat", n: 22, iv: 0.66 }, { t: "wolf", n: 11, iv: 0.80 }, { t: "raccoon", n: 4, iv: 1.00 }] },
+      { groups: [{ t: "snake", n: 10, iv: 0.78 }, { t: "boar", n: 5, iv: 1.00 }, { t: "fox", n: 4, iv: 1.10 }, { t: "rat", n: 20, iv: 0.60 }] },
+      { groups: [{ t: "cat", n: 13, iv: 0.70 }, { t: "bat", n: 11, iv: 0.76 }, { t: "turtle", n: 6, iv: 1.00 }, { t: "wolf", n: 16, iv: 0.64 }] },
+      { groups: [{ t: "boar", n: 10, iv: 0.80 }, { t: "turtle", n: 8, iv: 0.92 }, { t: "raccoon", n: 8, iv: 0.84 }, { t: "rat", n: 26, iv: 0.52 }] },
+      { groups: [{ t: "raccoon", n: 8, iv: 0.80 }, { t: midBoss, n: 1, iv: 1.6 }, { t: "crow", n: 5, iv: 0.98 }, { t: "wolf", n: 16, iv: 0.60 }, { t: "rat", n: 24, iv: 0.50 }] },
+      { groups: [{ t: "cat", n: 16, iv: 0.60 }, { t: "bat", n: 16, iv: 0.64 }, { t: "snake", n: 14, iv: 0.68 }, { t: "rat", n: 24, iv: 0.48 }] },
+      { groups: [{ t: "turtle", n: 11, iv: 0.78 }, { t: "boar", n: 13, iv: 0.72 }, { t: "fox", n: 8, iv: 0.90 }, { t: "crow", n: 7, iv: 0.92 }, { t: "wolf", n: 28, iv: 0.52 }] },
+      { groups: [{ t: midBoss2, n: 1, iv: 1.8 }, { t: "boar", n: 14, iv: 0.68 }, { t: "bat", n: 16, iv: 0.60 }, { t: "fox", n: 8, iv: 0.86 }, { t: "rat", n: 32, iv: 0.46 }] },
+      { groups: [{ t: "cat", n: 18, iv: 0.56 }, { t: "wolf", n: 22, iv: 0.50 }, { t: "raccoon", n: 12, iv: 0.70 }, { t: "turtle", n: 11, iv: 0.78 }, { t: "crow", n: 9, iv: 0.84 }, { t: "snake", n: 10, iv: 0.64 }] },
+      { groups: [{ t: "boss_bear", n: 1, iv: 1.8 }, { t: "turtle", n: 12, iv: 0.74 }, { t: "boar", n: 15, iv: 0.64 }, { t: "bat", n: 16, iv: 0.58 }, { t: "fox", n: 9, iv: 0.84 }, { t: "rat", n: 34, iv: 0.44 }] },
       { groups: [
-        { t: "turtle", n: 13, iv: 0.74 },
+        { t: "turtle", n: 11, iv: 0.76 },
         { t: endBoss, n: 1, iv: 2.0 },
         ...(isAllStar ? [{ t: "boss_tiger", n: 1, iv: 2.4 }] : [{ t: "boss_bear", n: 1, iv: 2.4 }]),
-        { t: "crow", n: 11, iv: 0.82 },
-        { t: "cat", n: 18, iv: 0.54 },
-        { t: "wolf", n: 24, iv: 0.48 },
-        { t: "rat", n: 38, iv: 0.42 }
+        { t: "crow", n: 9, iv: 0.84 },
+        { t: "cat", n: 16, iv: 0.56 },
+        { t: "wolf", n: 22, iv: 0.50 },
+        { t: "rat", n: 34, iv: 0.44 }
       ] }
     ];
   }

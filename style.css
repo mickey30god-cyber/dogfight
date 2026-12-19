@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v8.4 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v8.5 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -3180,4 +3180,55 @@ body.modeB #bottomActions {
   color: #fffef4 !important;
   box-shadow: 0 0 16px rgba(255, 196, 60, 0.85) !important;
   animation: pulseGold 0.95s infinite;
+}
+
+/* ---------- v8.5 獨立音樂／音效音量滑桿 ---------- */
+.titleTopPills.titleBarRow {
+  position: relative;
+}
+.volPopover {
+  position: absolute;
+  top: 36px;
+  left: 0;
+  z-index: 45;
+  width: min(88vw, 270px);
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: rgba(18, 28, 22, 0.96);
+  border: 1.8px solid #f6c95b;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.56);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.volPopover.hidden { display: none !important; }
+.menuVolBox {
+  margin: 6px 0;
+  padding: 8px 9px;
+  border-radius: 10px;
+  background: rgba(255, 250, 232, 0.08);
+  border: 1px solid rgba(246, 201, 91, 0.34);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.volRow {
+  display: grid;
+  grid-template-columns: 56px 1fr 38px;
+  align-items: center;
+  gap: 7px;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #fff4d2;
+}
+.volRow b {
+  text-align: right;
+  color: #ffe388;
+  font-size: 12px;
+}
+.volRow input[type="range"] {
+  width: 100%;
+  accent-color: #f6c95b;
+  height: 20px;
+  cursor: pointer;
 }

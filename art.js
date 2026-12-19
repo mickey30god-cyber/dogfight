@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v8.4 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v8.5 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -2720,28 +2720,57 @@ window.TD_ART = (function () {
       else { ctx.font = "48px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle"; ctx.scale(-1, 1); ctx.fillText("🛵", 0, 0); }
       ctx.restore();
     } else if (fe.id === "blow_dryer") {
+      // 💨 v8.5 吹風機直接架在每位受害武將正旁邊貼臉狂吹（完全不在畫面側邊出現多餘狀態框！）
       const drSp = spriteCache["event_dryer"];
-      const dx0 = 88, dy0 = 635;
-      fe.curX = dx0; fe.curY = dy0;
-      if (drSp && drSp.ready && drSp.img) {
-        const vib = Math.sin(time * 40) * 3;
-        ctx.drawImage(drSp.img, dx0 - 70 + vib, dy0 - 70, 142, 142);
-      }
-      // 畫出直接吹向那 2～3 隻指定目標狗的熱風氣流！
       const tIds = fe.targetIds || [];
-      ctx.strokeStyle = "rgba(255, 228, 150, 0.78)";
-      ctx.lineWidth = 3.2;
       for (const tid of tIds) {
-        const tg = state.towers.find(u => u.id === tid);
+        const tg = state.towers.find(u => u.id === tid && !(u.respawnTimer > 0));
         if (!tg) continue;
-        for (let k = -1; k <= 1; k++) {
-          const prog = ((time * 2.2 + (k + 1) * 0.33) % 1);
-          const x1 = dx0 + 48 + (tg.x - (dx0 + 48)) * Math.max(0, prog - 0.25);
-          const y1 = dy0 + k * 14 + (tg.y - 24 - dy0) * Math.max(0, prog - 0.25);
-          const x2 = dx0 + 48 + (tg.x - (dx0 + 48)) * prog;
-          const y2 = dy0 + k * 14 + (tg.y - 24 - dy0) * prog;
+        // 靠左的武將從右側吹、靠右或中間的從左側吹，避免出畫面邊緣
+        const fromLeft = tg.x >= 210;
+        const dir = fromLeft ? 1 : -1;
+        const vibX = Math.sin(time * 46 + tg.id) * 2.8;
+        const vibY = Math.cos(time * 38 + tg.id) * 2.0;
+        const dx = tg.x - dir * 82 + vibX;
+        const dy = tg.y - 46 + vibY;
+
+        ctx.save();
+        ctx.translate(dx, dy);
+        if (!fromLeft) ctx.scale(-1, 1);
+        if (drSp && drSp.ready && drSp.img) {
+          ctx.drawImage(drSp.img, -44, -44, 88, 88);
+        } else {
+          ctx.font = "38px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+          ctx.fillText("💨", 0, 0);
+        }
+        ctx.restore();
+
+        // 貼臉熱風氣流線（從吹嘴直接噴到武將臉上＋吹飛炸毛絨球！）
+        const nozX = dx + dir * 32;
+        const nozY = dy - 2;
+        ctx.save();
+        ctx.lineCap = "round";
+        for (let k = -2; k <= 2; k++) {
+          const prog = ((time * 3.4 + (k + 2) * 0.21 + tg.id * 0.13) % 1);
+          const p0 = Math.max(0, prog - 0.34);
+          const spanX = (tg.x + dir * 34) - nozX;
+          const x1 = nozX + spanX * p0;
+          const x2 = nozX + spanX * prog;
+          const y1 = nozY + k * 7 + Math.sin(prog * 7 + k) * 4;
+          const y2 = nozY + k * 12 + Math.sin(prog * 7 + k + 1.2) * 5;
+          ctx.strokeStyle = k % 2 === 0 ? `rgba(255, 240, 185, ${0.90 * (1 - prog * 0.4)})` : `rgba(255, 196, 130, ${0.78 * (1 - prog * 0.4)})`;
+          ctx.lineWidth = k === 0 ? 3.2 : 2.2;
           ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
         }
+        // 武將另一側被吹散的毛球與旋轉氣旋
+        for (let m = 0; m < 3; m++) {
+          const mp = ((time * 2.5 + m * 0.33) % 1);
+          const fx = tg.x + dir * (12 + mp * 48);
+          const fy = tg.y - 54 + (m - 1) * 16 - mp * 12;
+          ctx.fillStyle = `rgba(255, 245, 224, ${0.75 * (1 - mp)})`;
+          ctx.beginPath(); ctx.arc(fx, fy, 4.5 + mp * 3, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.restore();
       }
     } else if (fe.id === "giant_bone") {
       const bx = fe.x || 400, by = fe.y || 665;
@@ -2884,9 +2913,7 @@ window.TD_ART = (function () {
         const sub = fe.delivered ? `${hNm}停手開吃軍糧中…` : `木牛流馬急件送給【${hNm}】!`;
         drawComicBubble(ctx, pt.x, pt.y, `🛵「${hNm}的軍糧急件到啦！」`, sub, "event", "center", viewW);
       } else if (fe.id === "blow_dryer") {
-        const pt = w2s(155, 570);
-        const names = (fe.targetNames && fe.targetNames.length) ? fe.targetNames.join("、") : "犬將";
-        drawComicBubble(ctx, pt.x, pt.y, "💨 諸葛亮東風借過頭！", `${names} 炸毛遮眼（攻速-28%）`, "bad", "center", viewW);
+        /* v8.5 吹風機直接架在武將旁邊貼臉吹，不再於側邊顯示額外狀態框！ */
       } else if (fe.id === "giant_bone") {
         const pt = w2s(wx, wy + 12);
         drawComicBubble(ctx, pt.x, pt.y, "🦴 曹公「望骨止渴」！", "貪吃犬兵聞香分心發呆", "event", "center", viewW);
