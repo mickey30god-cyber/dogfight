@@ -1,19 +1,5 @@
-  const BOUNTY_TARGETS = [
-    { id: "boss_bear",      name: "🐻 黑熊魔將",   unlockBy: "default",             drops: ["eq_w_shred", "eq_w_blood", "eq_w_bow_std", "eq_w_fan_std", "eq_m_warhorse"],  desc: "預設開放・農四職過渡裝與戰馬" },
-    { id: "boss_tiger",     name: "🐯 金虎魔將",   unlockBy: "stage:2",             drops: ["eq_w_serpent", "eq_w_machao", "eq_w_pierce", "eq_w_xuchu"],                   desc: "通關 A 第2關・農張飛/馬超/黃忠/許褚專武" },
-    { id: "boss_dragon",    name: "🐉 墨焰魔龍王", unlockBy: "stage:3",             drops: ["eq_w_liubei", "eq_w_caocao", "eq_w_sunquan", "eq_w_feather"],                 desc: "通關 A 第3關・農三國主公劍＆諸葛天雷扇" },
-    { id: "rival_lubu",     name: "👹 鬼神・呂布", unlockBy: "rival:rival_lubu",    drops: ["eq_w_halberd", "eq_m_chitu", "eq_b_sunzi"],                                   desc: "擊退宿敵呂布・農方天鬼神戟＆赤兔神駒" },
-    { id: "rival_lumeng",   name: "🦊 白衣・呂蒙", unlockBy: "rival:rival_lumeng",  drops: ["eq_w_lumeng", "eq_w_ganning", "eq_w_taishici", "eq_b_jinfan"],                desc: "擊退宿敵呂蒙・農呂蒙/甘寧/太史慈專武" },
-    { id: "rival_simayi",   name: "🌑 冢虎・司馬懿",unlockBy: "rival:rival_simayi", drops: ["eq_w_simayi", "eq_w_frost", "eq_b_shadow", "eq_b_bagua"],                     desc: "擊退宿敵司馬懿・農司馬/郭嘉專武＆狼顧" },
-    { id: "rival_zhangliao",name: "🐺 威震・張遼", unlockBy: "rival:rival_zhangliao",drops: ["eq_w_zhangliao", "eq_w_xiahoudun", "eq_m_jueying", "eq_b_mengde"],           desc: "擊退宿敵張遼・農張遼/夏侯惇專武＆絕影" },
-    { id: "rival_guanyu",   name: "🐉 武聖・關羽", unlockBy: "rival:rival_guanyu",  drops: ["eq_w_dragonwave", "eq_m_dilu", "eq_m_chitu"],                                 desc: "擊退宿敵關羽・農青龍真焰刀＆名馬" },
-    { id: "rival_zhouyu",   name: "🔥 都督・周瑜", unlockBy: "rival:rival_zhouyu",  drops: ["eq_w_firefan", "eq_w_luxun", "eq_w_ssx", "eq_b_firebook"],                    desc: "擊退宿敵周瑜・農周瑜/陸遜/孫尚香專武" },
-    { id: "rival_dianwei",  name: "⚔️ 惡來・典韋", unlockBy: "rival:rival_dianwei", drops: ["eq_w_dianwei", "eq_w_xuchu", "eq_m_ironhorse", "eq_b_iron"],                  desc: "擊退宿敵典韋・農惡來雙戟＆虎癡碎山錘" },
-    { id: "rival_zhaoyun",  name: "⚡ 常山・趙雲", unlockBy: "rival:rival_zhaoyun", drops: ["eq_w_zhaoyun", "eq_w_machao", "eq_m_zhuafeng", "eq_b_taiping"],               desc: "擊退宿敵趙雲・農龍膽亮銀槍＆虎頭湛金槍" }
-  ];
-
 /* =========================================================
-   犬關羽：墨影塔防 v9.3 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
+   犬關羽：墨影塔防 v9.3.2 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -108,6 +94,11 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v9.3.2", items: [
+      "🔧 徹底修復 v9.3.1 導致整頁按鈕失靈的致命語法錯誤（game.js 宿敵掉寶段重複 else 導致整支腳本未解析）",
+      "🔧 修正 data.js 討伐目標表位置（22 把專武討伐池正式生效）",
+      "🧹 移除首頁底部重複的版本號文字，全首頁僅保留右上角單一版本鈕（v9.3.2），並將錯誤監控提前至頁首確保不再靜默卡住"
+    ]},
     { ver: "v9.3.1", items: [
       "🔧 緊急修復卡在主畫面進不了關卡的兩個致命錯誤：補齊 data.js/game.js 副詞條函式匯出與導入，並修正 startStage 開局初始化誤用存檔物件(obj)導致閃斷的問題",
       "🔧 同步補齊模式 B 續關時還原階段進度(arenaStep)與清場狀態，確保「繼續上一局 / 重新開始」雙模式皆順暢切換"
@@ -2056,17 +2047,17 @@ window.TD_DATA = (function () {
   };
 
   const BOUNTY_TARGETS = [
-    { id: "boss_bear",      name: "🐻 黑熊魔將",   unlockBy: "default",        drops: ["eq_w_shred", "eq_w_blood", "eq_m_warhorse", "eq_b_iron"],   desc: "預設開放・農基礎武器與戰馬" },
-    { id: "boss_tiger",     name: "🐯 金虎魔將",   unlockBy: "stage:2",        drops: ["eq_w_serpent", "eq_w_pierce", "eq_m_ironhorse", "eq_b_mengde"], desc: "通關 A 第2關解鎖・農史詩矛弓" },
-    { id: "boss_dragon",    name: "🐉 墨焰魔龍王", unlockBy: "stage:3",        drops: ["eq_w_dragonwave", "eq_w_firefan", "eq_b_sunzi", "eq_b_bagua"], desc: "通關 A 第3關解鎖・農傳說兵法神兵" },
-    { id: "rival_lubu",     name: "👹 鬼神・呂布", unlockBy: "rival:rival_lubu", drops: ["eq_w_halberd", "eq_m_chitu"],                               desc: "擊退宿敵呂布解鎖・必農方天戟＆赤兔＋解鎖客卿呂布！" },
-    { id: "rival_lumeng",   name: "🦊 白衣・呂蒙", unlockBy: "rival:rival_lumeng", drops: ["eq_w_shred", "eq_b_jinfan"],                              desc: "擊退宿敵呂蒙解鎖・農碎甲槍＆劫營策" },
-    { id: "rival_simayi",   name: "🌑 冢虎・司馬懿", unlockBy: "rival:rival_simayi", drops: ["eq_b_shadow", "eq_w_frost"],                            desc: "擊退宿敵司馬懿解鎖・農狼顧密卷＆寒冰簡" },
-    { id: "rival_zhangliao",name: "🐺 威震・張遼", unlockBy: "rival:rival_zhangliao", drops: ["eq_m_jueying", "eq_w_shred"],                          desc: "擊退宿敵張遼解鎖・農絕影快馬" },
-    { id: "rival_guanyu",   name: "🐉 武聖・關羽", unlockBy: "rival:rival_guanyu", drops: ["eq_w_dragonwave", "eq_m_chitu"],                          desc: "擊退宿敵關羽解鎖・農青龍真焰刀" },
-    { id: "rival_zhouyu",   name: "🔥 都督・周瑜", unlockBy: "rival:rival_zhouyu", drops: ["eq_w_firefan", "eq_b_firebook"],                          desc: "擊退宿敵周瑜解鎖・農赤壁烈焰扇＆火攻策" },
-    { id: "rival_dianwei",  name: "⚔️ 惡來・典韋", unlockBy: "rival:rival_dianwei", drops: ["eq_w_blood", "eq_b_iron"],                               desc: "擊退宿敵典韋解鎖・農嗜血大砍刀" },
-    { id: "rival_zhaoyun",  name: "⚡ 常山・趙雲", unlockBy: "rival:rival_zhaoyun", drops: ["eq_w_shred", "eq_m_zhuafeng"],                           desc: "擊退宿敵趙雲解鎖・農爪黃飛電" }
+    { id: "boss_bear",      name: "🐻 黑熊魔將",   unlockBy: "default",             drops: ["eq_w_shred", "eq_w_blood", "eq_w_bow_std", "eq_w_fan_std", "eq_m_warhorse"],  desc: "預設開放・農四職過渡裝與戰馬" },
+    { id: "boss_tiger",     name: "🐯 金虎魔將",   unlockBy: "stage:2",             drops: ["eq_w_serpent", "eq_w_machao", "eq_w_pierce", "eq_w_xuchu"],                   desc: "通關 A 第2關・農張飛/馬超/黃忠/許褚專武" },
+    { id: "boss_dragon",    name: "🐉 墨焰魔龍王", unlockBy: "stage:3",             drops: ["eq_w_liubei", "eq_w_caocao", "eq_w_sunquan", "eq_w_feather"],                 desc: "通關 A 第3關・農三國主公劍＆諸葛天雷扇" },
+    { id: "rival_lubu",     name: "👹 鬼神・呂布", unlockBy: "rival:rival_lubu",    drops: ["eq_w_halberd", "eq_m_chitu", "eq_b_sunzi"],                                   desc: "擊退宿敵呂布・農方天鬼神戟＆赤兔神駒" },
+    { id: "rival_lumeng",   name: "🦊 白衣・呂蒙", unlockBy: "rival:rival_lumeng",  drops: ["eq_w_lumeng", "eq_w_ganning", "eq_w_taishici", "eq_b_jinfan"],                desc: "擊退宿敵呂蒙・農呂蒙/甘寧/太史慈專武" },
+    { id: "rival_simayi",   name: "🌑 冢虎・司馬懿",unlockBy: "rival:rival_simayi", drops: ["eq_w_simayi", "eq_w_frost", "eq_b_shadow", "eq_b_bagua"],                     desc: "擊退宿敵司馬懿・農司馬/郭嘉專武＆狼顧" },
+    { id: "rival_zhangliao",name: "🐺 威震・張遼", unlockBy: "rival:rival_zhangliao",drops: ["eq_w_zhangliao", "eq_w_xiahoudun", "eq_m_jueying", "eq_b_mengde"],           desc: "擊退宿敵張遼・農張遼/夏侯惇專武＆絕影" },
+    { id: "rival_guanyu",   name: "🐉 武聖・關羽", unlockBy: "rival:rival_guanyu",  drops: ["eq_w_dragonwave", "eq_m_dilu", "eq_m_chitu"],                                 desc: "擊退宿敵關羽・農青龍真焰刀＆名馬" },
+    { id: "rival_zhouyu",   name: "🔥 都督・周瑜", unlockBy: "rival:rival_zhouyu",  drops: ["eq_w_firefan", "eq_w_luxun", "eq_w_ssx", "eq_b_firebook"],                    desc: "擊退宿敵周瑜・農周瑜/陸遜/孫尚香專武" },
+    { id: "rival_dianwei",  name: "⚔️ 惡來・典韋", unlockBy: "rival:rival_dianwei", drops: ["eq_w_dianwei", "eq_w_xuchu", "eq_m_ironhorse", "eq_b_iron"],                  desc: "擊退宿敵典韋・農惡來雙戟＆虎癡碎山錘" },
+    { id: "rival_zhaoyun",  name: "⚡ 常山・趙雲", unlockBy: "rival:rival_zhaoyun", drops: ["eq_w_zhaoyun", "eq_w_machao", "eq_m_zhuafeng", "eq_b_taiping"],               desc: "擊退宿敵趙雲・農龍膽亮銀槍＆虎頭湛金槍" }
   ];
 
   const STAGES = [

@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v9.3.1";
+  const APP_VERSION = window.TD_APP_VERSION || "v9.3.2";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -6359,9 +6359,9 @@
             const tag = dropRes.dismantled ? "拆🧩2🔩8" : (dropRes.isNew ? "NEW!" : `★${dropRes.star}`);
             showLootToast(dropRes.def, tag, "🌟 彩蛋掉寶！");
           }
+        } else {
+          showToast(`🏆 擊退 ${def.name}！已解鎖 B 模式刷寶池`);
         }
-      } else {
-        showToast(`🏆 擊退 ${def.name}！已解鎖 B 模式刷寶池`);
       }
     } else if (def.boss) {
       if (state.gameMode === "B") { if (Math.random() < 0.65) { addLordShards(1); addLordIron(1); } } else if (Math.random() < 0.10) { addLordIron(1); }
@@ -10003,7 +10003,7 @@
         playSfx("meat");
         updateHud(); updateTitleScreenUI();
         if (res) {
-          const tag = res.maxedMeat ? `滿星換🍖+${res.maxedMeat}` : (res.isNew ? "新神兵!" : `升至★${res.star}!`);
+          const tag = res.dismantled ? "滿★拆🧩2🔩8" : (res.isNew ? "NEW!" : `升至★${res.star}!`);
           showToast(`🔥 鍛造出【${res.def.name}】(${tag})！`, "cardDrop", true);
         }
         openBarracksModal();
