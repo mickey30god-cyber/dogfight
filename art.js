@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v8.9 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v9.0 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -1084,8 +1084,8 @@ window.TD_ART = (function () {
 
     // 上方敵軍出征帥旗（同步顯示階段＋敵方當前戰法！）
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    const phaseNames = ["① 先鋒割草", "② 敵將突擊", "③ 中軍大戰", "④ 雙將圍攻", "👑 魔王決戰"];
-    const pName = phaseNames[Math.min(4, state.arenaStep || 0)] || "⚔️ 敵軍壓境";
+    const phaseNames = ["① 盾陣肉搏", "② 槍陣破盾", "③ 三軍齊發", "④ 先鋒名將", "⑤ 中軍會戰", "⑥ 雙將圍攻", "👑 魔王決戰"];
+    const pName = phaseNames[Math.min(6, state.arenaStep || 0)] || "敵軍壓境";
     const tacName = state.enemyTacticName ? ` · ${state.enemyTacticName}` : "";
     const bossTag = pName + tacName;
     const tagW = Math.max(126, bossTag.length * 12 + 24);
