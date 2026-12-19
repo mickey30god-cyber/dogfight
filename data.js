@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.1 — 犬國無雙：五項軍團戰力評分 × 五章漸進敵軍特質與陡峭階梯 × A模式純推關極低掉寶 × 戰功瘦身與難度校準
+   犬關羽：墨影塔防 v9.2 — 犬國無雙：主畫面進關必問重來或繼續(過版重來) × B模式自由招兵＋銅錢/戰魂雙軌脫鉤重平衡 × 全介面精簡圖示化
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -10,7 +10,7 @@ window.TD_DATA = (function () {
     startGold: 225,
     startHp: 20,
     campMaxHp: 1200,
-    maxSoldiersB: 18,
+    maxSoldiersB: 24,
     soldierRespawnTime: 5.0,
     heroRespawnTime: 7.5, // 被宿敵武將擊倒後的負傷休戰時間（君主治療可大幅縮短至 ~3 秒！）
     maxLevel: 5,
@@ -34,9 +34,10 @@ window.TD_DATA = (function () {
     moveCostBattle: 15,
     autoWaveDelay: 1.8,
     maxCombatHeroesB: 6,
-    baseSoldierPairsB: 4,
-    heroUnlockMight: [52, 102, 158, 220, 290, 368],
-    modeBUnlockSec: { soldier_shield: 0, soldier_spear: 38, soldier_archer: 78 },
+    baseSoldierPairsB: 6,
+    heroUnlockMight: [0, 0, 0, 0, 0, 0],
+    heroSoulLvCostsB: [0, 30, 48, 70, 96],
+    modeBUnlockSec: { soldier_shield: 0, soldier_spear: 0, soldier_archer: 0 },
     initModeASlots: 3,
     maxModeASlots: 7,
     modeASlotCosts: [0, 0, 0, 90, 135, 185, 240],
@@ -93,6 +94,12 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v9.2", items: [
+      "🔄 每次離開後從主畫面進入關卡，若有未完成進度都會彈出「▶️ 繼續上一局／🔄 重新開始」讓你選；只要偵測到版本更新（過版），舊戰局一律自動重來（永久鮮肉與裝備完整保留）",
+      "🆓 B 模式解除全部時間限制：開局 0 秒即自由招募重盾／長槍／弓兵與施放三戰法，兵力上限擴至 12~24 兵",
+      "🔮 B 模式資源徹底脫鉤並重調平衡：💰銅錢 100% 專用於招兵與兵營升階，🔮戰魂 100% 專用於招武將與武將升級（不再互搶資源！），並微調中後期敵軍倍率讓會戰刺激又打得贏",
+      "✨ 全介面精簡圖示化：首頁音訊鈕、模式 A/B 軍團列、戰法鈕、快捷操作卡與小徽章改用直覺小圖示取代冗長文字，視野更清爽"
+    ]},
     { ver: "v9.1", items: [
       "📊 新增「五項軍團戰力總評分」（練武堂、神兵配裝、軍政科技、陣營客卿、通關星數），選關介面直接對比「目前戰力 vs 建議戰力」",
       "⛰️ 第 1～5 章固定難度階梯大幅拉開（1.00x → 1.65x → 2.45x → 3.50x → 4.80x），超出建議戰力時啟動 40% 軟性動態加壓（純挑戰・模式 A 絕無掉寶加成）",
@@ -1741,9 +1748,9 @@ window.TD_DATA = (function () {
 
   // 🎒 v8.9 主動救場錦囊（模式 A 緊急時點一下立即釋放救回關卡！最多囤 2 顆）
   const RESCUE_KITS = [
-    { id: "kit_arrows", icon: "🏹", name: "萬箭齊發", short: "萬箭救場", stat: "全場降下破空箭雨：對空中飛怪轟出毀滅真傷並破盾（專救漏招防空！）" },
-    { id: "kit_freeze", icon: "❄️", name: "寒冰鎖江", short: "冰封救場", stat: "全場敵軍強制冰凍定身 3.5 秒（頭目 1.8 秒）並全圖破隱！" },
-    { id: "kit_fire",   icon: "🔥", name: "赤壁火攻", short: "火攻救場", stat: "鎖定最靠近武聖壇的敵群砸下毀滅火浪真傷＋強灼燒（專救門前漏怪！）" }
+    { id: "kit_arrows", icon: "🏹", name: "萬箭齊發", short: "萬箭", stat: "全場降下破空箭雨：對空中飛怪轟出毀滅真傷並破盾（專救漏招防空！）" },
+    { id: "kit_freeze", icon: "❄️", name: "寒冰鎖江", short: "冰封", stat: "全場敵軍強制冰凍定身 3.5 秒（頭目 1.8 秒）並全圖破隱！" },
+    { id: "kit_fire",   icon: "🔥", name: "赤壁火攻", short: "火攻", stat: "鎖定最靠近武聖壇的敵群砸下毀滅火浪真傷＋強灼燒（專救門前漏怪！）" }
   ];
 
 

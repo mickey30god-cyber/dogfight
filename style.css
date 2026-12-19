@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.1 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v9.2 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -3537,4 +3537,41 @@ body.modeB.bCompactBar .lootToastBox {
   color: #8f1d1d;
   font-size: 11px;
   font-weight: 900;
+}
+
+/* ---------- v9.2 重來或繼續彈窗 ＋ 模式 B 戰魂雙軌膠囊 ＋ 精簡圖示排版 ---------- */
+.resumeChoiceGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+}
+.bArmyInfo {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: nowrap;
+}
+.bStatTag {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 248, 224, 0.12);
+  border: 1px solid rgba(246, 201, 91, 0.34);
+  font-size: 12px;
+  font-weight: 900;
+  color: #fff4d2;
+  white-space: nowrap;
+}
+.bStatTag.soulPill {
+  background: linear-gradient(135deg, rgba(114, 48, 178, 0.90), rgba(70, 26, 122, 0.94));
+  border-color: #d6a4ff;
+  color: #f6e8ff;
+  box-shadow: 0 0 8px rgba(186, 118, 255, 0.38);
+}
+.titleAudioPills .audioQuickPill {
+  min-width: 38px;
+  padding: 4px 10px;
+  font-size: 15px;
+  justify-content: center;
 }
