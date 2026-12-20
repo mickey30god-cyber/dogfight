@@ -9,9 +9,9 @@
 <link rel="apple-touch-icon" href="guanyu.png">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="theme-color" content="#1e241d">
-<meta name="app-version" content="v9.4">
-<title>犬國無雙 v9.4</title>
-<link rel="stylesheet" href="style.css?v=9.4">
+<meta name="app-version" content="v9.4.1">
+<title>犬國無雙 v9.4.1</title>
+<link rel="stylesheet" href="style.css?v=9.4.1">
 </head>
 <body>
 <div id="errBanner" role="alert"></div>
@@ -40,11 +40,11 @@
             <b id="valTitleSfxVol">45%</b>
           </div>
         </div>
-        <button id="titleUpdatePill" type="button" class="updPill latest">v9.4</button>
+        <button id="titleUpdatePill" type="button" class="updPill latest">v9.4.1</button>
       </div>
 
       <button id="btnTitleLord" class="lordBannerBtn" title="切換或改名主公">
-        <span id="titleLordName">👤 未命名主公</span>
+        <span id="titleLordName"><img class="menuIcoImg" src="assets/items/ico_menu_lord.png?img=941" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline'"><span style="display:none">👤</span> 未命名主公</span>
         <span class="lordMeatTag">🍖 <b id="titleLordMeat">0</b></span>
         <span class="lordSwitchHint">名冊 ▾</span>
       </button>
@@ -71,23 +71,23 @@
       </div>
 
       <div class="modeSwitchBox" role="radiogroup" aria-label="選擇遊戲模式">
-        <button id="btnModeA" class="modeCard active" data-mode="A"><b>🗺️ A・塔防</b></button>
-        <button id="btnModeB" class="modeCard" data-mode="B"><b>⚔️ B・野戰</b></button>
+        <button id="btnModeA" class="modeCard active" data-mode="A"><b><img class="menuIcoImg" src="assets/items/ico_menu_map.png?img=941" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline'"><span style="display:none">🗺️</span> A・塔防</b></button>
+        <button id="btnModeB" class="modeCard" data-mode="B"><b><img class="menuIcoImg" src="assets/items/ico_menu_battle.png?img=941" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline'"><span style="display:none">⚔️</span> B・野戰</b></button>
       </div>
 
       <div class="titleActions">
         <button id="btnTitlePlay" class="titleCta primary">
-          <span class="ctaMain" id="titlePlayMain">⚔️ 開始征戰</span>
+          <span class="ctaMain" id="titlePlayMain"><img class="menuIcoImg lg" src="assets/items/ico_menu_battle.png?img=941" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline'"><span style="display:none">⚔️</span> 開始征戰</span>
           <span class="ctaSub" id="titlePlaySub">第一關・竹林寬道</span>
         </button>
         <div class="titleMidRow">
-          <button id="btnTitleBarracks" class="titleCta secondary meatBtn">🗡️ 練武</button>
-          <button id="btnTitleStages" class="titleCta secondary">🗺️ 關卡</button>
+          <button id="btnTitleBarracks" class="titleCta secondary meatBtn"><img class="menuIcoImg" src="assets/items/ico_menu_battle.png?img=941" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline'"><span style="display:none">🗡️</span> 練武</button>
+          <button id="btnTitleStages" class="titleCta secondary"><img class="menuIcoImg" src="assets/items/ico_menu_map.png?img=941" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline'"><span style="display:none">🗺️</span> 關卡</button>
         </div>
         <div class="titleSubRow">
-          <button id="btnTitleLb" class="titleMiniBtn">🏆 排行</button>
-          <button id="btnTitleCodex" class="titleMiniBtn">📖 圖鑑</button>
-          <button id="btnTitleLordMgr" class="titleMiniBtn">👤 主公</button>
+          <button id="btnTitleLb" class="titleMiniBtn"><img class="menuIcoImg sm" src="assets/items/ico_menu_trophy.png?img=941" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline'"><span style="display:none">🏆</span> 排行</button>
+          <button id="btnTitleCodex" class="titleMiniBtn"><img class="menuIcoImg sm" src="assets/items/ico_menu_codex.png?img=941" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline'"><span style="display:none">📖</span> 圖鑑</button>
+          <button id="btnTitleLordMgr" class="titleMiniBtn"><img class="menuIcoImg sm" src="assets/items/ico_menu_lord.png?img=941" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline'"><span style="display:none">👤</span> 主公</button>
         </div>
       </div>
     </div>
@@ -104,9 +104,9 @@
         <span class="hudSep"></span>
         <div class="hudStat meat" title="永久鮮肉（養將／犒賞三軍）"><img class="hudIcoImg" src="assets/items/mat_meat.png?img=780" alt="" onerror="this.style.display='none';this.nextElementSibling.style.display='inline'"><span class="ico" style="display:none">🍖</span><b id="valMeat">0</b></div>
         <span class="hudSep"></span>
-        <div class="hudStat hp" title="氣血／城牆耐久"><span class="ico" id="icoHp">❤️</span><b id="valHp">20</b></div>
+        <div class="hudStat hp" title="氣血／城牆耐久"><img class="hudIcoImg" id="icoHpImg" src="assets/items/ico_hud_hp.png?img=941" alt="" onerror="this.style.display='none';var s=document.getElementById('icoHp');if(s)s.style.display='inline'"><span class="ico" id="icoHp" style="display:none">❤️</span><b id="valHp">20</b></div>
         <span class="hudSep"></span>
-        <div class="hudStat wave" title="波數"><span class="ico">🚩</span><b id="valWave">1/20</b></div>
+        <div class="hudStat wave" title="波數"><img class="hudIcoImg" src="assets/items/ico_hud_wave.png?img=941" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline'"><span style="display:none">🚩</span><b id="valWave">1/20</b></div>
       </div>
 
       <div class="hudCtrlGroup">
@@ -134,10 +134,10 @@
       <div class="menuGrid2">
         <button id="btnPause" class="popRowBtn">⏸ 暫停</button>
         <button id="btnDps" class="popRowBtn">📊 戰報</button>
-        <button id="btnLeaderboard" class="popRowBtn">🏆 排行</button>
-        <button id="btnCodex" class="popRowBtn">📖 圖鑑</button>
+        <button id="btnLeaderboard" class="popRowBtn"><img class="menuIcoImg sm" src="assets/items/ico_menu_trophy.png?img=941" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline'"><span style="display:none">🏆</span> 排行</button>
+        <button id="btnCodex" class="popRowBtn"><img class="menuIcoImg sm" src="assets/items/ico_menu_codex.png?img=941" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline'"><span style="display:none">📖</span> 圖鑑</button>
         <button id="btnRestartStage" class="popRowBtn">🔄 重開本關</button>
-        <button id="btnBarracksMenu" class="popRowBtn">🗡️ 練武/神兵</button>
+        <button id="btnBarracksMenu" class="popRowBtn"><img class="menuIcoImg sm" src="assets/items/ico_menu_battle.png?img=941" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline'"><span style="display:none">🗡️</span> 練武/神兵</button>
         <button id="btnZoomCycle" class="popRowBtn">🔍 1.0x</button>
         <button id="btnCamReset" class="popRowBtn">🎯 歸位</button>
       </div>
@@ -164,7 +164,7 @@
         </div>
       </div>
       <button id="btnBackTitle" class="popRowBtn fullRowBtn">🏠 儲存並回主畫面</button>
-      <div class="menuVerFooter">版本 v9.4 · 犬國無雙</div>
+      <div class="menuVerFooter">版本 v9.4.1 · 犬國無雙</div>
     </div>
 
     <!-- 移動調度／指定衝陣提示條 -->
@@ -174,7 +174,7 @@
     </div>
 
     <!-- 左下角動態微浮標 -->
-    <!-- 🎒 v9.4 模式 A 主動救場錦囊快捷列（點一下立即釋放救回關卡！） -->
+    <!-- 🎒 v9.4.1 模式 A 主動救場錦囊快捷列（點一下立即釋放救回關卡！） -->
     <div id="rescueKitBar" class="rescueKitBar hidden" aria-label="主動救場錦囊"></div>
 
     <div id="cornerBadges">
@@ -216,7 +216,7 @@
       </button>
     </div>
 
-    <!-- v9.4 模式 A 點位快捷操作＆升級 3 選 1 強化小卡（不擋戰場・免反覆開大選單！） -->
+    <!-- v9.4.1 模式 A 點位快捷操作＆升級 3 選 1 強化小卡（不擋戰場・免反覆開大選單！） -->
     <div id="padQuickCard" class="padQuickCard hidden" aria-label="武將快捷操作小卡"></div>
 
     <!-- 輕量 Toast -->
@@ -271,12 +271,12 @@ window.onerror = function (msg, url, line) {
   if (b) { b.style.display = "block"; b.textContent = "遊戲錯誤：" + msg + " (行 " + line + ")"; }
 };
 </script>
-<script src="data.js?v=9.4"></script>
-<script src="art.js?v=9.4"></script>
-<script src="game.js?v=9.4"></script>
+<script src="data.js?v=9.4.1"></script>
+<script src="art.js?v=9.4.1"></script>
+<script src="game.js?v=9.4.1"></script>
 <script>
 (function () {
-  const APP_VER = "v9.4";
+  const APP_VER = "v9.4.1";
   window.TD_APP_VERSION = APP_VER;
   let swReg = null;
   let reloading = false;

@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v9.4";
+  const APP_VERSION = window.TD_APP_VERSION || "v9.4.1";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -148,7 +148,7 @@
   function renderUiIconImg(spriteKey, fallbackEmoji, cls) {
     const base = spriteKey && SPRITE_PATHS && SPRITE_PATHS[spriteKey];
     if (!base) return `<span>${fallbackEmoji || ""}</span>`;
-    return `<img class="${cls || "uiIcoImg"}" src="${base}.png?img=934" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline'"><span style="display:none">${fallbackEmoji || ""}</span>`;
+    return `<img class="${cls || "uiIcoImg"}" src="${base}.png?img=941" alt="" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='inline'"><span style="display:none">${fallbackEmoji || ""}</span>`;
   }
 
   function renderItemImgHtml(eqDef, cls) {
@@ -2172,7 +2172,7 @@
     const lord = getActiveLord();
     /* v7.5 首頁移除星數與無盡重複徽章 */
     const nameEl = document.getElementById("titleLordName");
-    if (nameEl) nameEl.textContent = `👤 主公：${lord.name}`;
+    if (nameEl) nameEl.innerHTML = `${renderUiIconImg("ico_menu_lord", "👤", "menuIcoImg")} 主公：${lord.name}`;
     const meatEl = document.getElementById("titleLordMeat");
     if (meatEl) meatEl.textContent = Math.floor(lord.meat || 0);
 
@@ -2211,18 +2211,18 @@
     const stagesBtn = document.getElementById("btnTitleStages");
     const modeLabel = `${fac.badge}・${state.gameMode === "B" ? "三國野戰" : "武將塔防"}`;
     if (state.gameMode === "B") {
-      if (playMain) playMain.textContent = hasProgress ? "⚔️ 進入討伐" : `⚔️ ${fac.name}討伐`;
+      if (playMain) playMain.innerHTML = `${renderUiIconImg("ico_menu_battle", "⚔️", "menuIcoImg lg")} ${hasProgress ? "進入討伐" : `${fac.name}討伐`}`;
       if (playSub) playSub.textContent = `${getActiveModeBDiff().badge} · ${getActiveBountyTarget().name}`;
-      if (stagesBtn) stagesBtn.textContent = "🎯 討伐";
+      if (stagesBtn) stagesBtn.innerHTML = `${renderUiIconImg("ico_menu_map", "🎯", "menuIcoImg")} 討伐`;
     } else {
       if (hasProgress) {
-        if (playMain) playMain.textContent = "⚔️ 進入征戰";
+        if (playMain) playMain.innerHTML = `${renderUiIconImg("ico_menu_battle", "⚔️", "menuIcoImg lg")} 進入征戰`;
         if (playSub) playSub.textContent = `[${modeLabel}] ${state.stage.shortName}・第 ${state.waveIdx + 1} 波`;
       } else {
-        if (playMain) playMain.textContent = `⚔️ ${fac.name}出征`;
+        if (playMain) playMain.innerHTML = `${renderUiIconImg("ico_menu_battle", "⚔️", "menuIcoImg lg")} ${fac.name}出征`;
         if (playSub) playSub.textContent = `[${modeLabel}] ${state.stage.name}`;
       }
-      if (stagesBtn) stagesBtn.textContent = `🗺️ ${unlockedCnt}/${STAGES.length}`;
+      if (stagesBtn) stagesBtn.innerHTML = `${renderUiIconImg("ico_menu_map", "🗺️", "menuIcoImg")} ${unlockedCnt}/${STAGES.length}`;
     }
   }
 
@@ -8543,7 +8543,11 @@
     const n = state.activeBonds.length;
     if (n === 0) { btn.classList.add("hidden"); pop.classList.add("hidden"); return; }
     btn.classList.remove("hidden");
-    btn.textContent = `✨${n}光環`;
+    const bSig = String(n);
+    if (btn.dataset.bSig !== bSig) {
+      btn.dataset.bSig = bSig;
+      btn.innerHTML = `${renderUiIconImg("ico_act_bond", "✨", "chipIcoImg")}<span>${n}光環</span>`;
+    }
     pop.innerHTML = state.activeBonds.map(b => `<div class="popBondItem ${b.gold ? "goldLink" : ""}">${b.text}</div>`).join("");
   }
 
@@ -8577,6 +8581,16 @@
     const hpEl = document.getElementById("valHp");
     const aliveCombatB = state.towers.filter(t => !t.isSidelineMonarch).length;
     if (icoHp) icoHp.textContent = state.gameMode === "B" ? "🐕" : "❤️";
+    const icoHpImg = document.getElementById("icoHpImg");
+    if (icoHpImg) {
+      const wantKey = state.gameMode === "B" ? "ico_hud_dog" : "ico_hud_hp";
+      if (icoHpImg.dataset.icoKey !== wantKey) {
+        icoHpImg.dataset.icoKey = wantKey;
+        icoHpImg.style.display = "";
+        if (icoHp) icoHp.style.display = "none";
+        icoHpImg.src = `assets/items/${wantKey}.png?img=941`;
+      }
+    }
     if (hpEl) {
       const dispHp = state.gameMode === "B" ? aliveCombatB : state.hp;
       const isDanger = state.gameMode === "B" ? (aliveCombatB <= 2) : (state.hp <= 5);
@@ -8621,7 +8635,13 @@
         const curW = (WEATHERS && WEATHERS[state.weatherId]) || WEATHERS.clear;
         const nxtW = state.nextWeatherId ? WEATHERS[state.nextWeatherId] : null;
         wPill.className = `miniChip weatherChip ${curW.id}`;
-        wPill.textContent = nxtW ? `${curW.icon}${curW.short} → ${nxtW.icon}` : `${curW.icon} ${curW.short}`;
+        const wSig = curW.id + "|" + (nxtW ? nxtW.id : "");
+        if (wPill.dataset.wSig !== wSig) {
+          wPill.dataset.wSig = wSig;
+          wPill.innerHTML = nxtW
+            ? `${renderUiIconImg(curW.img, curW.icon, "chipIcoImg")}<span>${curW.short}→</span>${renderUiIconImg(nxtW.img, nxtW.icon, "chipIcoImg")}`
+            : `${renderUiIconImg(curW.img, curW.icon, "chipIcoImg")}<span>${curW.short}</span>`;
+        }
       } else {
         wPill.classList.add("hidden");
       }
@@ -8661,11 +8681,15 @@
       if (comboReady && state.phase === "battle") {
         ultAllBtn.classList.remove("hidden");
         ultAllBtn.classList.add("comboReady");
-        ultAllBtn.textContent = `⚡合體:${comboReady.combo.name.split("・")[0]}!`;
+        const cSig = "c|" + comboReady.combo.name; if (ultAllBtn.dataset.uSig !== cSig) { ultAllBtn.dataset.uSig = cSig; ultAllBtn.innerHTML = `${renderUiIconImg("ico_act_ult", "⚡", "chipIcoImg")}<span>${comboReady.combo.name.split("・")[0]}!</span>`; }
       } else if (readyCnt > 0 && state.phase === "battle") {
         ultAllBtn.classList.remove("hidden");
         ultAllBtn.classList.remove("comboReady");
-        ultAllBtn.textContent = `🔥 衝陣齊放(${readyCnt})`;
+        const uSig = "r|" + readyCnt;
+        if (ultAllBtn.dataset.uSig !== uSig) {
+          ultAllBtn.dataset.uSig = uSig;
+          ultAllBtn.innerHTML = `${renderUiIconImg("ico_act_ult", "🔥", "chipIcoImg")}<span>齊放(${readyCnt})</span>`;
+        }
       } else {
         ultAllBtn.classList.add("hidden");
         ultAllBtn.classList.remove("comboReady");
@@ -8854,7 +8878,11 @@
 
     const infoEl = document.getElementById("bArmyInfoTxt");
     if (infoEl) {
-      infoEl.innerHTML = `<span class="bStatTag">🐕 ${totalSoldiers}/${maxS}</span><span class="bStatTag">⚔️ ${everHeroes}/${ECON.maxCombatHeroesB}</span><span class="bStatTag soulPill">${renderUiIconImg("mat_soul", "🔮", "soulIcoImg")}${Math.floor(state.might)}</span>`;
+      const aSig = `${totalSoldiers}/${maxS}|${everHeroes}|${Math.floor(state.might)}`;
+      if (infoEl.dataset.aSig !== aSig) {
+        infoEl.dataset.aSig = aSig;
+        infoEl.innerHTML = `<span class="bStatTag">${renderUiIconImg("ico_hud_dog", "🐕", "bMiniIcoImg")}${totalSoldiers}/${maxS}</span><span class="bStatTag">${renderUiIconImg("ico_menu_battle", "⚔️", "bMiniIcoImg")}${everHeroes}/${ECON.maxCombatHeroesB}</span><span class="bStatTag soulPill">${renderUiIconImg("mat_soul", "🔮", "soulIcoImg")}${Math.floor(state.might)}</span>`;
+      }
     }
     const bMon = document.getElementById("btnCallMonarchB");
     if (bMon) {
@@ -8866,7 +8894,12 @@
         else { mCls += " active"; mLbl = `👑${mr}%`; }
       }
       if (bMon.className !== mCls) bMon.className = mCls;
-      if (bMon.textContent !== mLbl) bMon.textContent = mLbl;
+      if (bMon.dataset.mLbl !== mLbl) {
+        bMon.dataset.mLbl = mLbl;
+        if (mLbl.startsWith("🔥")) bMon.innerHTML = `${renderUiIconImg("ico_act_ult", "🔥", "bMiniIcoImg")}${mLbl.slice(2)}`;
+        else if (mLbl.startsWith("👑")) bMon.innerHTML = `${renderUiIconImg("ico_menu_lord", "👑", "bMiniIcoImg")}${mLbl.slice(2)}`;
+        else bMon.textContent = mLbl;
+      }
     }
 
     for (const s of Object.values(SOLDIERS)) {
@@ -8932,8 +8965,12 @@
       const subEl = document.getElementById("bHeroSub_" + h.id);
       if (subEl && subEl.dataset.lbl !== subTxt) {
         subEl.dataset.lbl = subTxt;
-        if (subTxt.includes("🔮")) {
-          subEl.innerHTML = subTxt.replace("🔮", renderUiIconImg("mat_soul", "🔮", "soulMiniImg"));
+        if (subTxt.includes("🔥")) {
+          subEl.innerHTML = subTxt.replace("🔥", renderUiIconImg("ico_act_ult", "🔥", "soulMiniImg"));
+        } else if (subTxt.includes("🔮")) {
+          let sHtml = subTxt.replace("🔮", renderUiIconImg("mat_soul", "🔮", "soulMiniImg"));
+          if (sHtml.includes("⬆️")) sHtml = sHtml.replace("⬆️", renderUiIconImg("ico_act_upgrade", "⬆️", "soulMiniImg"));
+          subEl.innerHTML = sHtml;
         } else {
           subEl.textContent = subTxt;
         }
@@ -9266,13 +9303,13 @@
     }
 
     const nextPack = !isMax ? getHeroUpgradeOptions(unit) : null;
-    const upLbl = isMax ? "👑MAX" : `⬆️<br>💰${lvCost}`;
+    const upLbl = isMax ? `${renderUiIconImg("ico_menu_lord", "👑", "pqIcoImg")}<br>MAX` : `${renderUiIconImg("ico_act_upgrade", "⬆️", "pqIcoImg")}<br>💰${lvCost}`;
 
     el.innerHTML = headHtml + `
       <div class="pqBtns4">
         <button id="btnPqUp" type="button" class="pqBtn upBtn" ${isMax || state.gold < lvCost ? "disabled" : ""}>${upLbl}</button>
         <button id="btnPqMove" type="button" class="pqBtn">${moveText}</button>
-        <button id="btnPqEquip" type="button" class="pqBtn">🗡️<br>裝備</button>
+        <button id="btnPqEquip" type="button" class="pqBtn">${renderUiIconImg("ico_menu_battle", "🗡️", "pqIcoImg")}<br>裝備</button>
         <button id="btnPqSell" type="button" class="pqBtn sellBtn">♻️<br>+$${refundGold}</button>
       </div>
     `;

@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.4 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
+   犬關羽：墨影塔防 v9.4.1 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -94,6 +94,11 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v9.4.1", items: [
+      "🎨 全新 16 顆手繪水墨小圖示全面實裝：頂欄氣血紅寶心、波次軍旗、模式 B 戰犬盔、五大隨機天氣圖（晴朗／起風／雷雨／烈日／寒霧）全換上水墨風格！",
+      "✨ 首頁主選單（出征、練武、關卡、排行、圖鑑、主公）與戰場操作鈕（無雙龍焰、羈絆共鳴環、武將升階箭紋）同步升級水墨徽章，全面告別原生 Emoji 違和感",
+      "📦 16 顆新圖全數壓成 192×192 輕量透明 PNG（合計僅 ~210 KB），手機秒開不吃流量！"
+    ]},
     { ver: "v9.4", items: [
       "👹 終極隱藏武將「呂布」重製為全遊戲最難取得：未達終極條件前徹底從全遊戲消失（招將／練武堂／神兵庫鍛造／討伐清單全隱藏，舊存檔自動安全收回並退回身上裝備）！",
       "🔒 呂布四重終極解鎖條件：模式 A 五章全破 ＋ 累積 12⭐ ＋ 蜀魏吳三國全通關 → 解封隱藏討伐，於模式 B「🔴 修羅難度」正面斬殺鬼神呂布，方正式入陣並解封方天鬼神戟！",
@@ -370,6 +375,22 @@ window.TD_DATA = (function () {
     ico_tac_charge: "assets/items/ico_tac_charge",
     ico_tac_volley: "assets/items/ico_tac_volley",
     ico_tac_shield: "assets/items/ico_tac_shield",
+    ico_hud_hp: "assets/items/ico_hud_hp",
+    ico_hud_wave: "assets/items/ico_hud_wave",
+    ico_hud_dog: "assets/items/ico_hud_dog",
+    ico_w_clear: "assets/items/ico_w_clear",
+    ico_w_wind: "assets/items/ico_w_wind",
+    ico_w_storm: "assets/items/ico_w_storm",
+    ico_w_sun: "assets/items/ico_w_sun",
+    ico_w_frost: "assets/items/ico_w_frost",
+    ico_menu_battle: "assets/items/ico_menu_battle",
+    ico_menu_map: "assets/items/ico_menu_map",
+    ico_menu_trophy: "assets/items/ico_menu_trophy",
+    ico_menu_codex: "assets/items/ico_menu_codex",
+    ico_menu_lord: "assets/items/ico_menu_lord",
+    ico_act_ult: "assets/items/ico_act_ult",
+    ico_act_bond: "assets/items/ico_act_bond",
+    ico_act_upgrade: "assets/items/ico_act_upgrade",
     mount_chitu: "assets/items/mount_chitu",
     mount_jueying: "assets/items/mount_jueying",
     mount_dilu: "assets/items/mount_dilu",
@@ -1996,11 +2017,11 @@ window.TD_DATA = (function () {
 
   // 🌦️ v8.9 系統隨機天氣事件（每 4 波隨機變天，逼出臨場應變！）
   const WEATHERS = {
-    clear: { id: "clear", icon: "🌤️", name: "晴朗無風", short: "晴朗", stat: "天候平穩，無額外戰場加成（第 5 波起系統隨機變天！）" },
-    wind:  { id: "wind",  icon: "💨", name: "借東風",   short: "起風", stat: "弓兵／遠程射程 +18%・攻速 +22%｜火系(周瑜/陸遜/孫尚香)傷害 +35%" },
-    storm: { id: "storm", icon: "⛈️", name: "雷雨天",   short: "雷雨", stat: "雷咒法師(諸葛/司馬)傷害 +35%｜全地面敵軍泥濘移速 -18%" },
-    sun:   { id: "sun",   icon: "☀️", name: "烈日當空", short: "烈日", stat: "近戰猛將攻擊 +20%・暴擊傷害 +30%" },
-    frost: { id: "frost", icon: "🌫️", name: "寒霜起霧", short: "寒霧", stat: "冰系(郭嘉)與所有緩速／易傷／破防持續 +40%・效果加深" }
+    clear: { id: "clear", icon: "🌤️", img: "ico_w_clear", name: "晴朗無風", short: "晴朗", stat: "天候平穩，無額外戰場加成（第 5 波起系統隨機變天！）" },
+    wind:  { id: "wind",  icon: "💨", img: "ico_w_wind", name: "借東風",   short: "起風", stat: "弓兵／遠程射程 +18%・攻速 +22%｜火系(周瑜/陸遜/孫尚香)傷害 +35%" },
+    storm: { id: "storm", icon: "⛈️", img: "ico_w_storm", name: "雷雨天",   short: "雷雨", stat: "雷咒法師(諸葛/司馬)傷害 +35%｜全地面敵軍泥濘移速 -18%" },
+    sun:   { id: "sun",   icon: "☀️", img: "ico_w_sun", name: "烈日當空", short: "烈日", stat: "近戰猛將攻擊 +20%・暴擊傷害 +30%" },
+    frost: { id: "frost", icon: "🌫️", img: "ico_w_frost", name: "寒霜起霧", short: "寒霧", stat: "冰系(郭嘉)與所有緩速／易傷／破防持續 +40%・效果加深" }
   };
 
 

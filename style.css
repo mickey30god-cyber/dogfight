@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.4 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v9.4.1 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -3854,4 +3854,54 @@ body.modeB.bCompactBar .lootToastBox {
   border-color: #d93848 !important;
   background: linear-gradient(135deg, #fff1f2, #ffd6da) !important;
   box-shadow: 0 0 14px rgba(217, 56, 72, 0.30);
+}
+
+/* ---------- v9.4.1 全介面手繪水墨小圖示尺寸與對齊 ---------- */
+.menuIcoImg {
+  width: 19px;
+  height: 19px;
+  object-fit: contain;
+  vertical-align: -3px;
+  margin-right: 3px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+.menuIcoImg.lg {
+  width: 23px;
+  height: 23px;
+  vertical-align: -4px;
+  margin-right: 4px;
+}
+.menuIcoImg.sm {
+  width: 16px;
+  height: 16px;
+  vertical-align: -2px;
+  margin-right: 2px;
+}
+.chipIcoImg {
+  width: 17px;
+  height: 17px;
+  object-fit: contain;
+  flex-shrink: 0;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
+}
+.miniChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.bMiniIcoImg {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  margin-right: 2px;
+  vertical-align: -3px;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.5));
+}
+.pqIcoImg {
+  width: 19px;
+  height: 19px;
+  object-fit: contain;
+  display: inline-block;
+  vertical-align: middle;
+  filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
 }
