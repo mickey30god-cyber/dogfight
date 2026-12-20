@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.5.1 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
+   犬關羽：墨影塔防 v9.6 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -102,6 +102,13 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v9.6", items: [
+      "🐾 新增 6 件「搞笑狗狗奇趣裝備」與專屬實景戰場動畫：🥏超音速飛盤(4連彈射＋小兵興奮加速)、🤖掃地機器人(自主巡航吸彈撞怪偶爾發呆轉圈)、🐔鎮魂尖叫雞(魔音震暈嚇慌)、🦴戰斧大骨頭(旋轉金骨暴走回血)、🛸恥辱伊莉莎白圈(防舔罩反震)、🥩頂級和牛凍乾(聞香拉士氣套盾)！",
+      "🏆 雙模式結算頁全面暗金捲軸重製：換上主角灰貴賓 Rocky「凱旋金龍盃／哭哭舉白旗」專屬水墨大徽章，嚴格分流模式 A/B 按鈕不再穿幫；打到的裝備預設入庫並附單鍵「🔨拆解」換精簡材料",
+      "⚖️ 模式 B 拉鋸深度校正：改採溫和士氣階級曲線（1.0x→1.48x 徹底根治 30 秒變★5堵門）、新增我方推進防堵門警戒線與敵軍逆風增援波；士氣拔河條獨立搬至頂欄下方大字高對比顯示、單挑降為 20% 機率且每場限 1 次",
+      "💥 壓軸魔王「清場大圍毆」＋ 地板光柱實體掉寶：第 7 階段魔王登場自動震退雜魚讓全軍圍毆大王，掉寶時噴出沖天光柱落於戰場地板發光旋轉再飛入袋中！",
+      "💎 收緊模式 B 防浮濫三階掉寶：普通專農狗狗裝與過渡裝(3%專武彩蛋)、菁英(18%/5場保底)與修羅(32%/3場保底)主力刷專武且未擁有權重×3、打輸不扣保底、鮮肉鍛造改不抽傳說、殘片自選(史詩30/傳說50)"
+    ]},
     { ver: "v9.5.1", items: [
       "🔧 緊急修復模式 B 開戰即報錯卡住（move is not defined）問題，戰鬥順暢運行！",
       "🧹 修正模式 B 隱藏被擋住的舊版殘留徽章，並將有效光環／齊放徽章抬高至軍團指令列正上方零遮擋",
@@ -429,7 +436,15 @@ window.TD_DATA = (function () {
     mat_coin: "assets/items/mat_coin",
     mat_meat: "assets/items/mat_meat",
     mat_shard: "assets/items/mat_shard",
-    mat_iron: "assets/items/mat_iron"
+    mat_iron: "assets/items/mat_iron",
+    dog_bone: "assets/items/dog_bone",
+    dog_frisbee: "assets/items/dog_frisbee",
+    dog_chicken: "assets/items/dog_chicken",
+    dog_cone: "assets/items/dog_cone",
+    dog_roomba: "assets/items/dog_roomba",
+    dog_wagyu: "assets/items/dog_wagyu",
+    ui_victory_banner: "assets/items/ui_victory_banner",
+    ui_defeat_banner: "assets/items/ui_defeat_banner"
   };
 
   // =========================================================
@@ -746,6 +761,44 @@ window.TD_DATA = (function () {
       name: "陷陣兵書", stats: { hpPct: 0.12, dmgRed: 0.05 },
       fx: "anti_heal", fxName: "陷陣封療",
       desc: "攻擊附帶85%封療4.5秒・剋制回血妖道"
+    },
+
+    // -------------------- 🐾 v9.6 搞笑狗狗奇趣裝備（6件・自帶戰場實景搞笑特效！） --------------------
+    eq_b_dog_bone: {
+      id: "eq_b_dog_bone", img: "dog_bone", slot: "book", rarity: "rare", icon: "🦴", isDogFun: true,
+      name: "戰斧大骨頭", stats: { dmgPct: 0.07, hpPct: 0.09 },
+      fx: "dog_bone_frenzy", fxName: "啃骨暴走",
+      desc: "狗狗奇趣：15%機率啃骨暴走(頭冒旋轉金骨・攻速+45%・回8%血)"
+    },
+    eq_b_dog_frisbee: {
+      id: "eq_b_dog_frisbee", img: "dog_frisbee", slot: "book", rarity: "epic", icon: "🥏", isDogFun: true,
+      name: "超音速飛盤", stats: { ratePct: 0.08, rangePct: 0.07 },
+      fx: "dog_frisbee", fxName: "飛盤彈射",
+      desc: "狗狗奇趣：每5擊甩出旋轉飛盤4連彈射破甲・沿途友兵興奮加速+30%！"
+    },
+    eq_b_dog_chicken: {
+      id: "eq_b_dog_chicken", img: "dog_chicken", slot: "book", rarity: "epic", icon: "🐔", isDogFun: true,
+      name: "鎮魂尖叫雞", stats: { dmgPct: 0.08, crit: 0.04 },
+      fx: "dog_chicken", fxName: "嗷嗚震波",
+      desc: "狗狗奇趣：隨機彈出尖叫雞擴散魔音環・暈敵1.2s並30%嚇慌敵兵！"
+    },
+    eq_m_dog_cone: {
+      id: "eq_m_dog_cone", img: "dog_cone", slot: "mount", rarity: "epic", icon: "🛸", isDogFun: true,
+      name: "恥辱伊莉莎白圈", stats: { hpPct: 0.14, dmgRed: 0.14 },
+      fx: "dog_cone", fxName: "防舔反震",
+      desc: "狗狗奇趣：自帶防舔防護罩・遭近戰敲擊炸出反震波彈飛並反220%真傷！"
+    },
+    eq_m_dog_roomba: {
+      id: "eq_m_dog_roomba", img: "dog_roomba", slot: "mount", rarity: "epic", icon: "🤖", isDogFun: true,
+      name: "掃地機器人", stats: { ratePct: 0.07, hpPct: 0.10 },
+      fx: "dog_roomba", fxName: "巡航吸塵",
+      desc: "狗狗奇趣：派出迷你掃地機滿場巡航撞怪並吸掉敵彈（偶爾發呆轉圈賣萌）"
+    },
+    eq_m_dog_wagyu: {
+      id: "eq_m_dog_wagyu", img: "dog_wagyu", slot: "mount", rarity: "rare", icon: "🥩", isDogFun: true,
+      name: "頂級和牛凍乾", stats: { hpPct: 0.10, ragePct: 0.12 },
+      fx: "dog_wagyu", fxName: "聞香狂喜",
+      desc: "狗狗奇趣：擊殺機率飄出和牛香氣・我軍士氣+3並替友軍套飽腹護盾！"
     }
   };
 
@@ -906,7 +959,7 @@ window.TD_DATA = (function () {
     };
   }
 
-  function getEquipImgUrl(eqOrId) { const e = typeof eqOrId === "string" ? EQUIPMENTS[eqOrId] : eqOrId; return (e && e.img && SPRITE_PATHS[e.img]) ? (SPRITE_PATHS[e.img] + ".png?img=934") : ""; }
+  function getEquipImgUrl(eqOrId) { const e = typeof eqOrId === "string" ? EQUIPMENTS[eqOrId] : eqOrId; return (e && e.img && SPRITE_PATHS[e.img]) ? (SPRITE_PATHS[e.img] + ".png?img=960") : ""; }
 
   // 三大三國犬兵營（模式 B 專用）
   const SOLDIERS = {
@@ -2132,13 +2185,13 @@ window.TD_DATA = (function () {
   // 🎯 v7.6 模式 B「指定討伐獵場」＆ 三階難度（普通／菁英／修羅）
   // =========================================================
   const MODE_B_DIFFS = {
-    normal: { id: "normal", name: "普通", badge: "🟢 普通", hpMul: 1.00, dmgMul: 1.00, treasChance: 0.25, pityMax: 4, rivalDrop: 0.22, matMul: 1.0, scoreMul: 1.0, desc: "標準硬仗・持寶25%・4場保底" },
-    elite:  { id: "elite",  name: "菁英", badge: "🟣 菁英", hpMul: 1.65, dmgMul: 1.25, treasChance: 0.38, pityMax: 3, rivalDrop: 0.34, matMul: 1.5, scoreMul: 1.5, desc: "敵血1.65x・敵攻1.25x・持寶38%・3場保底" },
-    asura:  { id: "asura",  name: "修羅", badge: "🔴 修羅", hpMul: 2.55, dmgMul: 1.55, treasChance: 0.55, pityMax: 2, rivalDrop: 0.48, matMul: 2.2, scoreMul: 2.2, desc: "敵血2.55x・敵攻1.55x・2場必出・終極試煉" }
+    normal: { id: "normal", name: "普通", badge: "🟢 普通", hpMul: 1.00, dmgMul: 1.00, treasChance: 0.25, pityMax: 4, rivalDrop: 0.08, legEggChance: 0.03, matMul: 1.0, scoreMul: 1.0, desc: "農過渡/狗狗裝與材料・4場保底・3%專武彩蛋" },
+    elite:  { id: "elite",  name: "菁英", badge: "🟣 菁英", hpMul: 1.65, dmgMul: 1.25, treasChance: 0.18, pityMax: 5, rivalDrop: 0.10, legEggChance: 1.00, matMul: 1.5, scoreMul: 1.5, desc: "專武主力獵場・持寶18%・5場保底・敵攻1.25x" },
+    asura:  { id: "asura",  name: "修羅", badge: "🔴 修羅", hpMul: 2.55, dmgMul: 1.55, treasChance: 0.32, pityMax: 3, rivalDrop: 0.12, legEggChance: 1.00, matMul: 2.2, scoreMul: 2.2, desc: "持寶32%・3場必出・高金詞條・敵攻1.55x" }
   };
 
   const BOUNTY_TARGETS = [
-    { id: "boss_bear",      name: "🐻 黑熊魔將",   unlockBy: "default",             drops: ["eq_w_shred", "eq_w_blood", "eq_w_bow_std", "eq_w_fan_std", "eq_m_warhorse"],  desc: "預設開放・農四職過渡裝與戰馬" },
+    { id: "boss_bear",      name: "🐻 黑熊魔將",   unlockBy: "default",             drops: ["eq_b_dog_bone", "eq_b_dog_frisbee", "eq_b_dog_chicken", "eq_m_dog_cone", "eq_m_dog_roomba", "eq_m_dog_wagyu"],  desc: "預設開放・農 6 件狗狗奇趣裝備與過渡神兵" },
     { id: "boss_tiger",     name: "🐯 金虎魔將",   unlockBy: "stage:2",             drops: ["eq_w_serpent", "eq_w_machao", "eq_w_pierce", "eq_w_xuchu"],                   desc: "通關 A 第2關・農張飛/馬超/黃忠/許褚專武" },
     { id: "boss_dragon",    name: "🐉 墨焰魔龍王", unlockBy: "stage:3",             drops: ["eq_w_liubei", "eq_w_caocao", "eq_w_sunquan", "eq_w_feather"],                 desc: "通關 A 第3關・農三國主公劍＆諸葛天雷扇" },
     { id: "rival_lubu",     name: "👹 虎牢鬼神・呂布", unlockBy: "lubu_trial", requireDiff: "asura", drops: ["eq_w_halberd", "eq_m_chitu", "eq_b_sunzi"],               desc: "終極隱藏試煉（限 🔴 修羅難度）・斬殺後方正式解鎖傳奇客卿與方天鬼神戟！" },

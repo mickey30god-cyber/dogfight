@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.5.1 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v9.6 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -4186,4 +4186,269 @@ body.modeB .lootToastBox {
 @keyframes qTipIn {
   from { opacity: 0; transform: translateY(4px) scale(0.96); }
   to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* ---------- v9.6 頂部獨立大字士氣拔河條 ＋ 暗金捲軸雙模式結算頁 ＋ 單鍵拆解戰利品卡 ---------- */
+.modeBMoraleHud {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--sat) + 45px);
+  transform: translateX(-50%);
+  z-index: 23;
+  width: min(94vw, 430px);
+  padding: 5px 9px 6px;
+  border-radius: 13px;
+  background: linear-gradient(180deg, rgba(16, 22, 18, 0.90), rgba(10, 15, 12, 0.88));
+  border: 1.5px solid rgba(246, 201, 91, 0.65);
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.45);
+  pointer-events: none;
+}
+.modeBMoraleHud.hidden { display: none !important; }
+.mHudTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.mHudPhase {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #ffe680;
+  white-space: nowrap;
+}
+.mHudMidTxt {
+  font-size: 12px;
+  font-weight: 900;
+  color: #e6f5ea;
+  white-space: nowrap;
+}
+.mHudBarWrap {
+  position: relative;
+  height: 20px;
+  border-radius: 999px;
+  background: #1a1f1c;
+  border: 1.4px solid rgba(255, 224, 102, 0.72);
+  overflow: hidden;
+  display: flex;
+}
+.mHudAllyFill {
+  height: 100%;
+  background: linear-gradient(90deg, #1b8c5a, #3ee092);
+  transition: width 0.22s ease-out;
+}
+.mHudEnemyFill {
+  height: 100%;
+  flex: 1;
+  background: linear-gradient(90deg, #e03a48, #9c1824);
+}
+.mHudKnot {
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 5px;
+  transform: translateX(-50%);
+  background: #fff7b8;
+  box-shadow: 0 0 8px #ffe066;
+  transition: left 0.22s ease-out;
+}
+.mHudNum {
+  position: absolute;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #ffffff;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.92);
+  pointer-events: none;
+}
+.mHudNum.left  { left: 9px; }
+.mHudNum.right { right: 9px; }
+
+/* 調整模式 B 頂部提示條在士氣條正下方不互壓 */
+body.modeB .tacticAlertBar { top: calc(var(--sat) + 104px) !important; }
+body.modeB .bossAlert      { top: calc(var(--sat) + 104px) !important; }
+body.modeB .duelBanner     { top: calc(var(--sat) + 102px) !important; }
+body.modeB #toastBox       { top: calc(var(--sat) + 104px) !important; }
+
+/* 🏆 v9.6 暗金水墨捲軸結算頁（質感大幅升級！） */
+.modalCard.v96EndCard {
+  background: linear-gradient(175deg, #212c24 0%, #141c16 58%, #0e1410 100%) !important;
+  border: 2.2px solid #f0bf52 !important;
+  box-shadow: 0 16px 46px rgba(0, 0, 0, 0.78), 0 0 26px rgba(240, 191, 82, 0.22) !important;
+  color: #fff6dc;
+  padding: 14px 14px 16px;
+  max-height: 90dvh;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+.modalCard.v96EndCard.isDefeat {
+  background: linear-gradient(175deg, #261c22 0%, #171216 58%, #100c0f 100%) !important;
+  border-color: #b87c82 !important;
+}
+.endBannerHero {
+  position: relative;
+  width: 100%;
+  min-height: 116px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+.endBannerImg {
+  width: min(76%, 248px);
+  height: auto;
+  max-height: 156px;
+  object-fit: contain;
+  filter: drop-shadow(0 6px 16px rgba(0, 0, 0, 0.65));
+  animation: endBadgePop 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+}
+@keyframes endBadgePop {
+  from { opacity: 0; transform: scale(0.84) translateY(8px); }
+  to   { opacity: 1; transform: scale(1) translateY(0); }
+}
+.v96EndTitle {
+  margin: 0 0 2px;
+  font-size: 21px !important;
+  font-weight: 900;
+  letter-spacing: 1px;
+  background: linear-gradient(180deg, #fffdf0 0%, #ffe380 55%, #d69628 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.7));
+}
+.modalCard.v96EndCard.isDefeat .v96EndTitle {
+  background: linear-gradient(180deg, #fff2f4 0%, #f5b0b8 60%, #c96874 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+}
+.v96EndCard .endStars {
+  font-size: 20px;
+  margin: 2px 0 8px;
+  color: #ffe378;
+}
+.v96ScoreBox {
+  background: linear-gradient(135deg, rgba(246, 201, 91, 0.16), rgba(34, 54, 42, 0.65)) !important;
+  border: 1.5px solid rgba(246, 201, 91, 0.68) !important;
+  border-radius: 13px !important;
+  padding: 9px 12px !important;
+  margin-bottom: 9px !important;
+}
+.v96EndCard .endStats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin-bottom: 9px;
+}
+.v96EndCard .endStats .statPill {
+  background: rgba(255, 248, 224, 0.08);
+  border: 1px solid rgba(246, 201, 91, 0.34);
+  color: #fff6dc;
+  border-radius: 10px;
+  padding: 6px 4px;
+  font-size: 13.5px;
+}
+.v96EndCard .endStats .statPill span {
+  color: #b7ceb9;
+  font-size: 10.5px;
+}
+
+/* 滿寬戰利品開箱＆單鍵拆解區（預設全收、不塞冗餘收下鈕！） */
+.endLootPanel {
+  width: 100%;
+  margin-bottom: 9px;
+  padding: 9px 10px;
+  border-radius: 13px;
+  background: rgba(12, 18, 15, 0.72);
+  border: 1.5px solid rgba(246, 201, 91, 0.58);
+  text-align: left;
+}
+.endLootPanel.hidden { display: none !important; }
+.endLootHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #ffe680;
+  margin-bottom: 7px;
+}
+.endLootRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  margin-bottom: 6px;
+  border-radius: 11px;
+  background: rgba(255, 250, 232, 0.07);
+  border: 1.4px solid rgba(246, 201, 91, 0.35);
+}
+.endLootRow:last-child { margin-bottom: 0; }
+.endLootRow.r-legend { border-color: #ffe066; background: rgba(154, 92, 14, 0.24); }
+.endLootRow.r-epic   { border-color: #c98cff; background: rgba(96, 38, 146, 0.22); }
+.endLootRow.r-rare   { border-color: #6cc4f5; background: rgba(30, 82, 134, 0.20); }
+.endLootRow.dismantled { opacity: 0.62; border-style: dashed; }
+.endLootIco {
+  width: 40px;
+  height: 40px;
+  border-radius: 9px;
+  background: rgba(16, 24, 20, 0.85);
+  border: 1px solid rgba(246, 201, 91, 0.45);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.endLootIco img { width: 34px; height: 34px; object-fit: contain; }
+.endLootMeta { flex: 1; min-width: 0; }
+.endLootMeta b {
+  display: block;
+  font-size: 13px;
+  color: #fff8de;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.endLootMeta .elTag {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 900;
+  padding: 0 5px;
+  border-radius: 5px;
+  background: rgba(38, 140, 92, 0.85);
+  color: #fff;
+  margin-left: 4px;
+}
+.endSalvageBtn {
+  min-height: 36px;
+  padding: 4px 9px;
+  border-radius: 9px;
+  border: 1.4px solid #ffaa80;
+  background: linear-gradient(135deg, #8c3424, #5c1c12);
+  color: #fff2eb;
+  font-size: 11px;
+  font-weight: 900;
+  line-height: 1.2;
+  cursor: pointer;
+  flex-shrink: 0;
+  text-align: center;
+}
+.endSalvageBtn:active { transform: scale(0.95); }
+.endSalvageDone {
+  font-size: 11px;
+  font-weight: 900;
+  color: #9effc8;
+  text-align: right;
+  flex-shrink: 0;
+}
+.v96EndCard .stageFeat {
+  background: rgba(255, 248, 224, 0.08);
+  border: 1px solid rgba(246, 201, 91, 0.30);
+  color: #ffe699;
+}
+.v96EndCard .endActions .primaryBtn.secondary {
+  background: rgba(255, 248, 224, 0.12);
+  color: #fff6dc;
+  border-color: rgba(246, 201, 91, 0.45);
 }

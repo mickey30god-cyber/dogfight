@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.5.1 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v9.6 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -394,7 +394,7 @@ window.TD_ART = (function () {
     if (fac.chairSprite) loadSprite(fac.chairSprite, false, 2);
     ["prop_altar", "prop_drum", "vfx_dragon", "vfx_bagua", "vfx_phoenix", "vfx_asura",
      "event_delivery", "event_bone", "event_dryer", "event_camera",
-     "boss_bear_max", "boss_tiger_max", "boss_dragon_max", "lubu_max"
+     "boss_bear_max", "boss_tiger_max", "boss_dragon_max", "lubu_max", "dog_bone", "dog_frisbee", "dog_chicken", "dog_cone", "dog_roomba", "dog_wagyu"
     ].forEach(k => loadSprite(k, false, 3));
     facHeroes.forEach(h => loadSprite((h.sprite || h.id) + "_max", false, 3));
   }
@@ -916,6 +916,67 @@ window.TD_ART = (function () {
     drawProjectiles(ctx, state);
     drawBeams(ctx, state);
     drawParticles(ctx, state);
+    // 🤖 v9.6 迷你掃地機器人自主巡航實體
+    if (Array.isArray(state.roombas) && state.roombas.length > 0) {
+      const rSp = spriteCache["dog_roomba"];
+      for (const rb of state.roombas) {
+        ctx.save();
+        ctx.translate(rb.x, rb.y);
+        ctx.fillStyle = "rgba(10, 14, 12, 0.38)";
+        ctx.beginPath(); ctx.ellipse(0, 10, 24, 11, 0, 0, Math.PI * 2); ctx.fill();
+        drawGlow(ctx, 0, 0, 32, "#6df5c8", 0.35);
+        ctx.save();
+        ctx.rotate(rb.spin || 0);
+        if (rSp && rSp.ready && rSp.img) ctx.drawImage(rSp.img, -24, -24, 48, 48);
+        else { ctx.fillStyle = "#c9963a"; ctx.beginPath(); ctx.arc(0, 0, 18, 0, Math.PI * 2); ctx.fill(); }
+        ctx.restore();
+        if ((rb.idleTimer || 0) > 0) {
+          ctx.font = "900 18px sans-serif"; ctx.textAlign = "center";
+          ctx.fillStyle = "#ffe66d";
+          ctx.fillText("❓", 0, -28 + Math.sin(time * 10) * 3);
+        }
+        ctx.restore();
+      }
+    }
+    // 🌟 v9.6 戰場實體掉寶：沖天金/紫光柱＋彈跳旋轉裝備本體！
+    if (Array.isArray(state.floorDrops) && state.floorDrops.length > 0) {
+      for (const fd of state.floorDrops) {
+        const def = fd.def;
+        if (!def) continue;
+        const isLeg = def.rarity === "legend";
+        const col = isLeg ? "#ffe066" : (def.rarity === "epic" ? "#d28cff" : "#6ecbff");
+        const age = Math.max(0, (fd.maxLife || 3.4) - (fd.life || 0));
+        const bounceH = age < 0.65 ? Math.abs(Math.sin((age / 0.65) * Math.PI * 2)) * (56 * (1 - age / 0.65)) : (Math.sin(time * 6 + fd.id) * 5);
+        ctx.save();
+        ctx.translate(fd.x, fd.y);
+        // 沖天光柱
+        const pGrad = ctx.createLinearGradient(0, -220, 0, 10);
+        pGrad.addColorStop(0, "rgba(255,255,255,0)");
+        pGrad.addColorStop(0.55, isLeg ? "rgba(255, 224, 102, 0.36)" : "rgba(210, 140, 255, 0.32)");
+        pGrad.addColorStop(1, isLeg ? "rgba(255, 236, 150, 0.78)" : "rgba(220, 165, 255, 0.72)");
+        ctx.fillStyle = pGrad;
+        ctx.fillRect(-16, -220, 32, 228);
+        // 地面發光法陣
+        drawGlow(ctx, 0, 0, 48, col, 0.65);
+        ctx.strokeStyle = col; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.ellipse(0, 2, 28, 13, 0, 0, Math.PI * 2); ctx.stroke();
+        // 裝備本體圖示
+        if (def.img && !spriteCache[def.img]) loadSprite(def.img, false, 1);
+        const eqSp = def.img ? spriteCache[def.img] : null;
+        if (eqSp && eqSp.ready && eqSp.img) {
+          ctx.drawImage(eqSp.img, -24, -42 - bounceH, 48, 48);
+        } else {
+          ctx.font = "28px sans-serif"; ctx.textAlign = "center"; ctx.fillText(def.icon || "🎁", 0, -20 - bounceH);
+        }
+        // 清晰品名浮標
+        ctx.font = "900 13.5px sans-serif"; ctx.textAlign = "center";
+        ctx.lineWidth = 3.6; ctx.strokeStyle = "rgba(12, 14, 12, 0.94)";
+        ctx.strokeText(def.name, 0, -54 - bounceH);
+        ctx.fillStyle = col;
+        ctx.fillText(def.name, 0, -54 - bounceH);
+        ctx.restore();
+      }
+    }
 
     // 8.5 指定衝陣無雙提示圈
     if (state.aimingUltTowerId) {
@@ -1082,45 +1143,7 @@ window.TD_ART = (function () {
     ctx.lineWidth = 1.6;
     ctx.beginPath(); ctx.moveTo(rx + 28, midY); ctx.lineTo(rx + rw - 28, midY); ctx.stroke();
 
-    // 上方敵軍出征帥旗（同步顯示階段＋敵方當前戰法！）
-    ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    const phaseNames = ["① 盾陣肉搏", "② 槍陣破盾", "③ 三軍齊發", "④ 先鋒名將", "⑤ 中軍會戰", "⑥ 雙將圍攻", "👑 魔王決戰"];
-    const pName = phaseNames[Math.min(6, state.arenaStep || 0)] || "敵軍壓境";
-    const tacName = state.enemyTacticName ? ` · ${state.enemyTacticName}` : "";
-    const bossTag = pName + tacName;
-    const tagW = Math.max(126, bossTag.length * 12 + 24);
-    ctx.fillStyle = "rgba(156, 28, 24, 0.92)";
-    roundRect(ctx, 400 - tagW / 2, ry - 13, tagW, 24, 12); ctx.fill();
-    ctx.strokeStyle = "#ffd878"; ctx.lineWidth = 1.8; ctx.stroke();
-    ctx.fillStyle = "#fff6de"; ctx.font = "900 11.5px sans-serif";
-    ctx.fillText(bossTag, 400, ry - 1);
-
-    // 📊 v9.5 雙邊「士氣拔河條」（雙方小兵自動依自家士氣升階換甲！）
-    const mVal = Math.max(5, Math.min(95, Math.round(typeof state.moraleB === "number" ? state.moraleB : 50)));
-    const eVal = 100 - mVal;
-    const allyT = state.allyMoraleTier || 2;
-    const enemyT = state.enemyMoraleTier || 2;
-    const mbW = 340, mbH = 14, mbX = 400 - mbW / 2, mbY = ry + 18;
-    ctx.fillStyle = "rgba(14, 18, 16, 0.88)";
-    roundRect(ctx, mbX - 2, mbY - 2, mbW + 4, mbH + 4, 8); ctx.fill();
-    const splitX = mbX + mbW * (mVal / 100);
-    ctx.fillStyle = mVal >= 65 ? "#3cd08a" : (mVal < 35 ? "#6e8f7b" : "#28a872");
-    roundRect(ctx, mbX, mbY, Math.max(8, splitX - mbX), mbH, 6); ctx.fill();
-    ctx.fillStyle = eVal >= 65 ? "#e63946" : (eVal < 35 ? "#9c4b52" : "#c8323e");
-    roundRect(ctx, splitX, mbY, Math.max(8, mbX + mbW - splitX), mbH, 6); ctx.fill();
-    ctx.fillStyle = "#ffe66d";
-    ctx.fillRect(splitX - 2, mbY - 2, 4, mbH + 4);
-    ctx.strokeStyle = "rgba(255, 224, 102, 0.72)";
-    ctx.lineWidth = 1.4;
-    roundRect(ctx, mbX - 2, mbY - 2, mbW + 4, mbH + 4, 8); ctx.stroke();
-    ctx.font = "900 10.5px sans-serif";
-    ctx.textBaseline = "middle";
-    ctx.fillStyle = "#fffef2";
-    ctx.textAlign = "left";
-    ctx.fillText(`我軍★${allyT} ${mVal}`, mbX + 7, mbY + mbH / 2 + 0.5);
-    ctx.textAlign = "right";
-    ctx.fillText(`${eVal} ★${enemyT}敵軍`, mbX + mbW - 7, mbY + mbH / 2 + 0.5);
-    ctx.textAlign = "center";
+        // 📊 v9.6 階段與士氣拔河條已移至頂部獨立大字 HTML HUD（#modeBMoraleHud），戰場視野更寬敞！
 
     // 🛡️ v9.5 我方「銅牆鐵壁」前排六角光幕特效（開盾牆時一眼看見防禦強化線！）
     if (state.shieldWallOn || (state.shieldWallTimer || 0) > 0) {
@@ -2042,7 +2065,7 @@ window.TD_ART = (function () {
             ? `${["","什","校","偏","鎮","聖"][t.meritRank || 1]}·滿級`
             : `${["","什","校","偏","鎮","聖"][t.meritRank || 1]}·Lv.${t.level}`));
 
-      ctx.font = isSoldier ? "900 13.5px sans-serif" : (isModeA ? "900 22px sans-serif" : "900 17px sans-serif");
+      ctx.font = isSoldier ? "900 15px sans-serif" : (isModeA ? "900 22px sans-serif" : "900 19px sans-serif");
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       if (!isMaxLv) {
         ctx.lineWidth = isModeA ? 4.2 : 3.2;
@@ -2152,6 +2175,36 @@ window.TD_ART = (function () {
     else if (fe && fe.id === "empty_fort") stPill = { bg: "rgba(255, 252, 238, 0.94)", bd: "#22a86e", fg: "#1c241d", txt: "😇裝沒事" };
     if (!stPill && isSoldier && (t.panicTimer || 0) > 0) stPill = { bg: "rgba(182, 42, 34, 0.94)", bd: "#ffe082", fg: "#fffdf2", txt: "😱好可怕!" };
     else if (!stPill && isSoldier && state.rallyOrderTimer > 0) stPill = { bg: "rgba(22, 118, 72, 0.92)", bd: "#ffe46b", fg: "#fff", txt: "📣穩住!" };
+    // 🛸 v9.6 恥辱伊莉莎白圈：常駐淡青防舔透明護罩光圈！
+    if (!isSoldier && t.equipFxSet && t.equipFxSet.has("dog_cone")) {
+      ctx.save();
+      const cP = 0.5 + 0.5 * Math.sin(time * 4.5 + t.id);
+      ctx.strokeStyle = `rgba(128, 245, 224, ${0.48 + cP * 0.25})`;
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.ellipse(0, -baseSize * 0.48, 36, 22, 0, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "rgba(120, 240, 220, 0.10)";
+      ctx.fill();
+      ctx.restore();
+    }
+    // 🦴 v9.6 戰斧大骨頭「啃骨暴走」頭頂旋轉金骨＋狂暴金焰！
+    if ((t.boneFrenzyTimer || 0) > 0) {
+      drawGlow(ctx, 0, -baseSize * 0.45, 48, "#ffd859", 0.48);
+      const bSp = spriteCache["dog_bone"];
+      ctx.save();
+      ctx.translate(0, -baseSize - 26 + Math.sin(time * 14) * 5);
+      ctx.rotate(time * 7.5);
+      if (bSp && bSp.ready && bSp.img) ctx.drawImage(bSp.img, -20, -20, 40, 40);
+      ctx.restore();
+    }
+    // 🥏 被飛盤路過激勵的興奮小兵（頭頂冒金光 !）
+    if ((t.frisbeeHypeTimer || 0) > 0) {
+      ctx.save();
+      ctx.fillStyle = "#ffe66d";
+      ctx.font = "900 16px sans-serif";
+      ctx.textAlign = "center";
+      ctx.fillText("❗⚡", 0, badgeY - 22 + Math.sin(time * 16) * 3);
+      ctx.restore();
+    }
     if (state.gameMode === "B" && isSoldier && t.heroId === "soldier_shield" && (state.shieldWallOn || (state.shieldWallTimer || 0) > 0)) {
       ctx.save();
       ctx.strokeStyle = "rgba(142, 255, 202, 0.88)";
@@ -2791,6 +2844,54 @@ window.TD_ART = (function () {
         ctx.strokeStyle = "#ffe178"; ctx.lineWidth = 5 * alpha;
         ctx.beginPath(); ctx.ellipse(0, 0, r, r * 0.6, 0, 0, Math.PI * 2); ctx.stroke();
         ctx.restore();
+      } else if (fx.kind === "chickenScream") {
+        // 🐔 鎮魂尖叫雞：彈出尖叫雞＋三圈金色鋸齒魔音環！
+        const cSp = spriteCache["dog_chicken"];
+        ctx.save(); ctx.translate(fx.x, fx.y);
+        ctx.globalAlpha = Math.min(1, alpha * 1.4);
+        const pop = 0.8 + 0.35 * Math.sin(p * Math.PI);
+        if (cSp && cSp.ready && cSp.img) {
+          ctx.drawImage(cSp.img, -28 * pop, -56 * pop, 56 * pop, 56 * pop);
+        }
+        ctx.globalCompositeOperation = "lighter";
+        for (let k = 0; k < 3; k++) {
+          const rp = Math.max(0, Math.min(1, p * 1.4 - k * 0.22));
+          if (rp <= 0) continue;
+          const r = (fx.radius || 160) * rp;
+          ctx.strokeStyle = k % 2 === 0 ? "#ffe466" : "#ff9e3d";
+          ctx.lineWidth = (5 - k) * (1 - rp);
+          ctx.beginPath(); ctx.arc(0, -20, r, 0, Math.PI * 2); ctx.stroke();
+        }
+        ctx.restore();
+      } else if (fx.kind === "coneReflect") {
+        // 🛸 恥辱伊莉莎白圈：青白反震電環！
+        drawGlow(ctx, fx.x, fx.y, 70, "#70f5e8", alpha * 0.72);
+        ctx.save(); ctx.translate(fx.x, fx.y);
+        ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = alpha;
+        const r = 24 + p * 82;
+        ctx.strokeStyle = "#8effea"; ctx.lineWidth = 7 * alpha;
+        ctx.beginPath(); ctx.arc(0, 0, r, 0, Math.PI * 2); ctx.stroke();
+        ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 3 * alpha;
+        ctx.beginPath(); ctx.arc(0, 0, r * 0.72, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      } else if (fx.kind === "wagyuAroma") {
+        // 🥩 頂級和牛凍乾：飄升和牛與暖金香味愛心！
+        const wSp = spriteCache["dog_wagyu"];
+        drawGlow(ctx, fx.x, fx.y - p * 35, 64, "#ffd166", alpha * 0.55);
+        ctx.save(); ctx.translate(fx.x, fx.y - p * 42);
+        ctx.globalAlpha = alpha;
+        if (wSp && wSp.ready && wSp.img) ctx.drawImage(wSp.img, -24, -24, 48, 48);
+        ctx.font = "16px sans-serif"; ctx.textAlign = "center";
+        ctx.fillText("✨💕✨", 0, -28 - p * 14);
+        ctx.restore();
+      } else if (fx.kind === "bossClearWave") {
+        // 💥 第 7 階段壓軸魔王清場號角金紅衝擊波！
+        drawGlow(ctx, 400, 560, 260 + p * 260, "#ffaa33", alpha * 0.65);
+        ctx.save(); ctx.translate(400, 560);
+        ctx.globalCompositeOperation = "lighter"; ctx.globalAlpha = alpha;
+        ctx.strokeStyle = "#ffe066"; ctx.lineWidth = 14 * alpha;
+        ctx.beginPath(); ctx.arc(0, 0, 60 + p * 380, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
       }
     }
     ctx.restore();
@@ -2807,8 +2908,23 @@ window.TD_ART = (function () {
           ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
         }
       }
-      ctx.globalAlpha = 1; ctx.fillStyle = "#fff9e6"; ctx.strokeStyle = p.color; ctx.lineWidth = 3;
-      ctx.beginPath(); ctx.arc(p.x, p.y, p.size || 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      if (p.isFrisbee) {
+        const fSp = spriteCache["dog_frisbee"];
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((state.time || 0) * 18 + (p.x * 0.05));
+        drawGlow(ctx, 0, 0, 26, "#66f0ff", 0.55);
+        if (fSp && fSp.ready && fSp.img) {
+          ctx.drawImage(fSp.img, -20, -20, 40, 40);
+        } else {
+          ctx.fillStyle = "#4dffcc"; ctx.strokeStyle = "#ffe066"; ctx.lineWidth = 3;
+          ctx.beginPath(); ctx.ellipse(0, 0, 14, 9, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        }
+        ctx.restore();
+      } else {
+        ctx.globalAlpha = 1; ctx.fillStyle = "#fff9e6"; ctx.strokeStyle = p.color; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(p.x, p.y, p.size || 5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      }
     }
     ctx.restore();
   }
