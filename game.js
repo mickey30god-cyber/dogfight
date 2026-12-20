@@ -17,12 +17,13 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v9.6";
+  const APP_VERSION = window.TD_APP_VERSION || "v9.6.1";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
-  const LB_KEY = "dogGuanyu_lb_v75";
-  const LB_SEASON_TAG = "v7.5";
+  const LB_KEY = "dogGuanyu_lb_v96";
+  const LB_SEASON_TAG = "v9.6";
+  const LB_WIPE_TS_KEY = "dogGuanyu_lb_wipe_ts";
   const CLOUD_LB_URL = "https://script.google.com/macros/s/AKfycbykMWWNVxH34YAAXMQRb_uc3TcvCT-2ufSDWRxqJ2MEsYakLtleC8Yi9YGVfIrQPxTi/exec";
 
   // =========================================================
@@ -1084,11 +1085,28 @@
   let cloudLbLoading = false;
   try {
     // v4.4 徹底清除舊版雜亂排行榜資料
-    localStorage.removeItem("dogGuanyu_lb_v30"); localStorage.removeItem("dogGuanyu_lb_v44");
+    localStorage.removeItem("dogGuanyu_lb_v30"); localStorage.removeItem("dogGuanyu_lb_v44"); localStorage.removeItem("dogGuanyu_lb_v75");
     const rawLb = localStorage.getItem(LB_KEY);
     if (rawLb) leaderboard = JSON.parse(rawLb);
     if (!Array.isArray(leaderboard)) leaderboard = [];
   } catch (e) { leaderboard = []; }
+
+  function getLbCutoffTs() {
+    try {
+      return Math.max(
+        Number(localStorage.getItem(WIPE_TS_KEY) || 0),
+        Number(localStorage.getItem(LB_WIPE_TS_KEY) || 0)
+      );
+    } catch (e) { return 0; }
+  }
+
+  function extractEntryTs(r) {
+    if (!r || typeof r !== "object") return 0;
+    if (Number(r.ts) > 1e12) return Number(r.ts);
+    const m = String(r.id || "").match(/_(\d{13})_/);
+    if (m && m[1]) return Number(m[1]);
+    return 0;
+  }
 
   function isValidSubmittedEntry(r) {
     if (!r || typeof r !== "object") return false;
@@ -1097,8 +1115,17 @@
     const nk = String(r.nick || "").trim();
     const sn = String(r.stageName || "").trim();
     if (!nk || !sn || !Number.isFinite(sc) || sc <= 0 || !Number.isFinite(wv) || wv < 1) return false;
-    // 僅接受 v4.4 起由玩家手動點「🏆 登榜」送出的正規戰績（徹底隔絕舊版自動存檔垃圾列）
+    // 🏆 v9.6.1 僅接受本賽季(v9.6)戰績，並嚴格過濾掉「清空時間戳」之前的殘留紀錄！
     if (!sn.includes(LB_SEASON_TAG) && r.season !== LB_SEASON_TAG) return false;
+    const cutoff = getLbCutoffTs();
+    if (cutoff > 0) {
+      const ets = extractEntryTs(r);
+      if (ets > 0 && ets < cutoff) return false;
+      if (ets === 0) {
+        const dMs = Date.parse(String(r.date || ""));
+        if (!Number.isFinite(dMs) || dMs + 86400000 < cutoff) return false;
+      }
+    }
     return true;
   }
 
@@ -1121,6 +1148,7 @@
         heroes: Math.max(0, Number(r.heroes) || 0),
         grade: String(r.grade || "A"),
         date: String(r.date || "").slice(0, 10),
+        ts: extractEntryTs(r),
         season: LB_SEASON_TAG
       });
     }
@@ -1210,7 +1238,8 @@
     const waveReached = win && !state.endlessMode ? state.stage.waves.length : (state.waveIdx + 1);
     const modeTag = state.gameMode === "B" ? "[野戰]" : "[塔防]";
     const entry = {
-      id: "v44_" + Date.now() + "_" + Math.floor(Math.random() * 999),
+      id: "v96_" + Date.now() + "_" + Math.floor(Math.random() * 999),
+      ts: Date.now(),
       season: LB_SEASON_TAG,
       nick: cleanNick,
       stageId: state.stageId,
@@ -9665,6 +9694,9 @@
     const btnFeast = document.getElementById("btnFeast");
     const fMain = document.getElementById("feastMain");
     const fSub = document.getElementById("feastSub");
+    const btnWave = document.getElementById("btnNextWave");
+    const wMain = document.getElementById("nextWaveMain");
+    const wSub = document.getElementById("nextWaveSub");
 
     const setTacMain = (el, key, fb, txt) => {
       const sig = key + "|" + txt;
@@ -9685,9 +9717,9 @@
       else if (state.volleyOrderCd > 0) { btnFeast.disabled = true; setTacMain(fMain, "ico_tac_volley", "🏹", `${Math.ceil(state.volleyOrderCd)}s`); fSub.textContent = "冷卻"; }
       else { btnFeast.disabled = state.phase !== "battle" || !hasTally; setTacMain(fMain, "ico_tac_volley", "🏹", "齊射"); fSub.textContent = hasTally ? "狙殺|剋突" : "需1虎符"; }
     } else {
-      if (dMain.dataset.tacSig) delete dMain.dataset.tacSig;
-      if (fMain.dataset.tacSig) delete fMain.dataset.tacSig;
-      if (wMain.dataset.tacSig) delete wMain.dataset.tacSig;
+      if (dMain && dMain.dataset.tacSig) delete dMain.dataset.tacSig;
+      if (fMain && fMain.dataset.tacSig) delete fMain.dataset.tacSig;
+      if (wMain && wMain.dataset.tacSig) delete wMain.dataset.tacSig;
       /* v8.8 模式 A 隱藏左陣型鈕，底欄精簡為「帥位擴編 ＋ 開波主鈕」雙大鍵！ */
 
       // ⚔️ v8.6 模式 A 滿版底欄中鈕：帥位狀態／擴編帥位
@@ -9710,10 +9742,7 @@
       }
     }
 
-    // 下一波按鈕
-    const btnWave = document.getElementById("btnNextWave");
-    const wMain = document.getElementById("nextWaveMain");
-    const wSub = document.getElementById("nextWaveSub");
+    // 下一波按鈕（btnWave / wMain / wSub 已於上方提前宣告，避免模式 A 初始化前存取錯誤！）
     const earlyBonus = calcEarlyBonus();
     if (state.phase === "prep") {
       btnWave.disabled = false; btnWave.className = "actBtn start";
@@ -11245,7 +11274,7 @@
   function openLeaderboardModal(skipFetch) {
     setModalChoiceLock(false);
     if (CLOUD_LB_URL && !skipFetch) syncCloudLeaderboard(true);
-    modalTitle.textContent = "🏆 全球排行榜（v7.5 犬國無雙）";
+    modalTitle.textContent = "🏆 全球排行榜（v9.6 犬國無雙）";
     const isEndlessTab = state.lbTab === "endless";
     const list = leaderboard.filter(x => isEndlessTab ? x.endless : !x.endless).slice(0, 15);
     const statusTxt = cloudLbLoading ? "⏳ 同步雲端戰績中…" : "過關自動寫入";
@@ -11617,6 +11646,7 @@
         <button id="devTrigEvent" class="primaryBtn" style="background:#6c3b8e">🎭 觸發搞笑事件</button>
         <button id="devTrigRival" class="primaryBtn" style="background:#9e2a2b">⚔️ 召喚呂布踢館</button>
       </div>
+      <button id="devWipeLbOnly" class="primaryBtn" style="margin-top:8px;background:linear-gradient(135deg,#8c4a12,#592c08);border-color:#ffd57a">🧹 僅清空排行榜（保留本機主公與神兵）</button>
       <button id="devWipeAll" class="devDangerBtn">💥 清除所有資料（含清空全球排行榜）</button>
     `;
     document.getElementById("devHpMul").onchange = (e) => { devCfg.hpMul = Number(e.target.value); saveDevCfg(); };
@@ -11650,24 +11680,50 @@
       modalOverlay.classList.add("hidden");
       spawnEnemy("rival_lubu", { isRival: true });
     };
+    const sendCloudWipeSignal = async (actionName, tsVal) => {
+      if (!CLOUD_LB_URL) return;
+      const tasks = [
+        fetch(CLOUD_LB_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify({ action: actionName, pw: DEV_PW, clientTs: tsVal })
+        }).catch(() => {}),
+        fetch(`${CLOUD_LB_URL}?action=${encodeURIComponent(actionName)}&pw=${encodeURIComponent(DEV_PW)}&clientTs=${tsVal}&t=${Date.now()}`, {
+          method: "GET",
+          mode: "no-cors",
+          cache: "no-store"
+        }).catch(() => {})
+      ];
+      await Promise.all(tasks);
+      await new Promise(r => setTimeout(r, 850));
+    };
+    document.getElementById("devWipeLbOnly").onclick = async () => {
+      if (!confirm("🧹 確定要清空目前排行榜紀錄嗎？（主公存檔與神兵會保留）")) return;
+      const nowTs = Date.now();
+      leaderboard = [];
+      try {
+        localStorage.removeItem(LB_KEY);
+        localStorage.removeItem("dogGuanyu_lb_v75");
+        localStorage.setItem(LB_WIPE_TS_KEY, String(nowTs));
+      } catch (e) {}
+      await sendCloudWipeSignal("wipe_all", nowTs);
+      showToast("🧹 排行榜已徹底清空！", "cardDrop", true);
+      modalOverlay.classList.add("hidden");
+    };
     document.getElementById("devWipeAll").onclick = async () => {
       if (!confirm("⚠️ 確定要清除所有資料（包含全球排行榜，所有人都重頭來）嗎？")) return;
       if (!confirm("再次確認：這個動作無法復原！")) return;
       const nowTs = Date.now();
       isWipingAll = true;
+      leaderboard = [];
       try {
-        if (CLOUD_LB_URL) {
-          await fetch(CLOUD_LB_URL, {
-            method: "POST",
-            mode: "no-cors",
-            headers: { "Content-Type": "text/plain;charset=utf-8" },
-            body: JSON.stringify({ action: "wipe_all", pw: DEV_PW, clientTs: nowTs })
-          });
-        }
+        await sendCloudWipeSignal("wipe_all", nowTs);
       } catch (e) {}
       try {
         localStorage.clear();
         localStorage.setItem(WIPE_TS_KEY, String(nowTs));
+        localStorage.setItem(LB_WIPE_TS_KEY, String(nowTs));
         localStorage.setItem(WIPE_SELF_KEY, String(nowTs));
       } catch (e) {}
       alert("✅ 已清空本機與送出雲端清空指令，即將重新載入！");
