@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.6.3 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v9.6.4 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -4451,4 +4451,68 @@ body.modeB #toastBox       { top: calc(var(--sat) + 104px) !important; }
   background: rgba(255, 248, 224, 0.12);
   color: #fff6dc;
   border-color: rgba(246, 201, 91, 0.45);
+}
+
+/* ---------- v9.6.4 零重疊通知分區 ＋ 模式 B「🥁 鼓舞」金幣消耗鈕 ＋ 升級武將高亮 ---------- */
+body.modeB #toastBox {
+  left: calc(var(--sal) + 8px) !important;
+  top: calc(var(--sat) + 108px) !important;
+  transform: none !important;
+  max-width: min(56vw, 215px) !important;
+  z-index: 36 !important;
+}
+body.modeB.topAlertOpen #toastBox {
+  top: calc(var(--sat) + 144px) !important;
+}
+body.modeB.duelOpen #toastBox {
+  top: calc(var(--sat) + 178px) !important;
+}
+body.modeB .tacticAlertBar,
+body.modeB .bossAlert {
+  top: calc(var(--sat) + 106px) !important;
+  z-index: 42 !important;
+}
+body.modeB .monarchSpeechBar {
+  display: none !important;
+}
+
+/* 🥁 模式 B 軍團列中間「鼓舞 💰80」按鈕（招滿兵時花多餘金幣回虎符＋全軍爆發！） */
+.bStripRight {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.bWarDrumBtn {
+  height: 27px;
+  padding: 0 9px;
+  border-radius: 999px;
+  border: 1.4px solid #ffe066;
+  background: linear-gradient(135deg, #b85814, #7a3208);
+  color: #fffaf0;
+  font-size: 11px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  box-shadow: 0 0 8px rgba(255, 196, 72, 0.35);
+}
+.bWarDrumBtn:active { transform: scale(0.94); }
+.bWarDrumBtn:disabled {
+  opacity: 0.45;
+  background: rgba(46, 52, 48, 0.85);
+  border-color: rgba(180, 190, 182, 0.38);
+  box-shadow: none;
+  cursor: not-allowed;
+}
+.bHeroBtn.canUpSkill {
+  border-color: #7df2b8 !important;
+  box-shadow: 0 0 10px rgba(110, 245, 178, 0.55) !important;
+  animation: upHeroPulse 1.6s ease-in-out infinite;
+}
+@keyframes upHeroPulse {
+  0%, 100% { box-shadow: 0 0 6px rgba(110, 245, 178, 0.38); }
+  50% { box-shadow: 0 0 14px rgba(142, 255, 202, 0.88); }
 }

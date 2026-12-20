@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.6.3 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v9.6.4 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -3184,7 +3184,7 @@ window.TD_ART = (function () {
   }
 
   // 💬 螢幕空間實景對話氣泡渲染器（清晰 13px 大字・自動換行・絕不裁出畫面邊界！）
-  function drawComicBubble(ctx, ax, ay, line1, line2, style, align, viewW) {
+  function drawComicBubble(ctx, ax, ay, line1, line2, style, align, viewW, minTopY) {
     ctx.save();
     ctx.font = "900 11.5px sans-serif";
     const maxW = Math.min(168, viewW - 44);
@@ -3221,7 +3221,7 @@ window.TD_ART = (function () {
       by = ay - bh - 12;
     }
     bx = Math.max(8, Math.min(viewW - bw - 8, bx));
-    by = Math.max(50, by);
+    by = Math.max(minTopY || 110, by);
 
     const isBad = style === "bad";
     const isEvent = style === "event";
@@ -3269,7 +3269,10 @@ window.TD_ART = (function () {
     const sideM = state.towers.find(t => !t.isSoldier && t.isSidelineMonarch && t.speechBubble && t.speechTimer > 0);
     if (sideM) {
       const hName = (HEROES[sideM.heroId] || HEROES.liubei).name;
-      drawComicBubble(ctx, viewW - 6, 118, `${hName}：${sideM.speechBubble}`, sideM.speechEffect || "", sideM.speechIsBad ? "bad" : "good", "leftOf", viewW);
+      const mPt = w2s(sideM.x - 20, sideM.y - 48);
+      // 📐 v9.6.4 嚴格釘在右側君主帥椅旁（y ≥ 210 且在底欄上方），徹底杜絕壓到士氣條、通知條或連斬！
+      const safeY = Math.max(216, Math.min(viewH - 325, mPt.y));
+      drawComicBubble(ctx, Math.min(viewW - 8, mPt.x + 12), safeY, `${hName}：${sideM.speechBubble}`, sideM.speechEffect || "", sideM.speechIsBad ? "bad" : "good", "leftOf", viewW, 198);
     }
 
     // 2. 🎭 突發搞笑事件（100% 三國史實＋狗梗，對話全浮在當事人頭上！）
@@ -3281,26 +3284,26 @@ window.TD_ART = (function () {
         const pt = w2s(wx, wy - 12);
         const hNm = fe.targetHeroName || "將軍";
         const sub = fe.delivered ? `${hNm}停手開吃軍糧中…` : `木牛流馬急件送給【${hNm}】!`;
-        drawComicBubble(ctx, pt.x, pt.y, `🛵「${hNm}的軍糧急件到啦！」`, sub, "event", "center", viewW);
+        drawComicBubble(ctx, pt.x, pt.y, `🛵「${hNm}的軍糧急件到啦！」`, sub, "event", "center", viewW, state.gameMode === "B" ? 196 : 112);
       } else if (fe.id === "blow_dryer") {
         /* v8.5 吹風機直接架在武將旁邊貼臉吹，不再於側邊顯示額外狀態框！ */
       } else if (fe.id === "giant_bone") {
         const pt = w2s(wx, wy + 12);
-        drawComicBubble(ctx, pt.x, pt.y, "🦴 曹公「望骨止渴」！", "貪吃犬兵聞香分心發呆", "event", "center", viewW);
+        drawComicBubble(ctx, pt.x, pt.y, "🦴 曹公「望骨止渴」！", "貪吃犬兵聞香分心發呆", "event", "center", viewW, state.gameMode === "B" ? 196 : 112);
       } else if (fe.id === "warm_wine") {
         const spk = state.towers.find(t => t.id === fe.targetHeroId) || state.towers[0];
         const pt = spk ? w2s(spk.x, spk.y - 78) : { x: viewW / 2, y: 120 };
-        drawComicBubble(ctx, pt.x, pt.y, "🍷「且慢！溫酒還沒溫好！」", "喝完酒壯狗膽 暴擊+45%！", "event", "center", viewW);
+        drawComicBubble(ctx, pt.x, pt.y, "🍷「且慢！溫酒還沒溫好！」", "喝完酒壯狗膽 暴擊+45%！", "event", "center", viewW, state.gameMode === "B" ? 196 : 112);
       } else if (fe.id === "jianggan") {
         const spk = state.towers.find(t => t.id === fe.targetHeroId) || state.towers.find(t => !t.isSoldier && !t.isSidelineMonarch);
         const pt = spk ? w2s(spk.x, spk.y - 78) : { x: viewW / 2, y: 120 };
-        drawComicBubble(ctx, pt.x, pt.y, "📜 蔣幹誤偷「狗糧採購單」!", "敵軍看傻暈眩・我軍怒氣+22%", "event", "center", viewW);
+        drawComicBubble(ctx, pt.x, pt.y, "📜 蔣幹誤偷「狗糧採購單」!", "敵軍看傻暈眩・我軍怒氣+22%", "event", "center", viewW, state.gameMode === "B" ? 196 : 112);
       } else if (fe.id === "sudden_rain") {
         const spk = state.towers.find(t => t.heroId === "zhouyu" || t.heroId === "zhuge") || state.towers[0];
         const pt = spk ? w2s(spk.x, spk.y - 76) : { x: viewW / 2, y: 120 };
-        drawComicBubble(ctx, pt.x, pt.y, "🌧️「不是吧剛點完赤壁火！」", "諸葛：借風不保固下雨（雷傷+40%）", "event", "center", viewW);
+        drawComicBubble(ctx, pt.x, pt.y, "🌧️「不是吧剛點完赤壁火！」", "諸葛：借風不保固下雨（雷傷+40%）", "event", "center", viewW, state.gameMode === "B" ? 196 : 112);
       } else if (fe.id === "empty_fort") {
-        drawComicBubble(ctx, viewW - 92, 182, "🏯 孔明城樓彈琴開空城計！", "敵軍懷疑有埋伏停步 2.2s", "event", "center", viewW);
+        drawComicBubble(ctx, viewW - 92, 182, "🏯 孔明城樓彈琴開空城計！", "敵軍懷疑有埋伏停步 2.2s", "event", "center", viewW, state.gameMode === "B" ? 196 : 112);
       }
     }
   }
@@ -3309,18 +3312,20 @@ window.TD_ART = (function () {
   function drawComboHud(ctx, state, viewW, time) {
     const cnt = state.comboCount || 0;
     const pct = Math.max(0, Math.min(1, (state.comboTimer || 0) / 3.8));
-    const pop = Math.max(0, (state.comboPop || 0)) * 0.22;
+    const pop = Math.max(0, (state.comboPop || 0)) * 0.16;
     const tierCol = cnt >= 150 ? "#ff4764" : (cnt >= 80 ? "#ff922b" : (cnt >= 30 ? "#ffe066" : "#8ceeff"));
-    const tierTxt = cnt >= 150 ? "🔥萬夫莫敵 +35%攻" : (cnt >= 80 ? "⚡無雙狂潮 +25%攻" : (cnt >= 30 ? "⚔️割草 +15%攻" : "⚔️連斬加速"));
+    const tierTxt = cnt >= 150 ? "🔥萬夫莫敵 +15%攻" : (cnt >= 80 ? "⚡無雙狂潮 +10%攻" : (cnt >= 30 ? "⚔️連斬 +5%攻" : "⚔️連斬勢起"));
 
     ctx.save();
-    const x = viewW - 10, y = (state.duel && (state.duel.phase === "pending" || state.duel.phase === "active")) ? 174 : 124;
+    const hasDuel = !!(state.duel && (state.duel.phase === "pending" || state.duel.phase === "active"));
+    const hasTopAlert = !!(state._recCounterTactic || (state.bossTelegraphs && state.bossTelegraphs.length > 0));
+    const x = viewW - 10, y = hasDuel ? 186 : (hasTopAlert ? 156 : 122);
     ctx.translate(x, y);
     ctx.scale(1 + pop, 1 + pop);
     ctx.textAlign = "right";
     ctx.textBaseline = "middle";
 
-    ctx.font = "900 22px sans-serif";
+    ctx.font = "900 18.5px sans-serif";
     ctx.lineWidth = 4.5;
     ctx.lineJoin = "round";
     ctx.strokeStyle = "rgba(18, 12, 8, 0.92)";
