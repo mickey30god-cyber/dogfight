@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v9.6.2";
+  const APP_VERSION = window.TD_APP_VERSION || "v9.6.3";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -2505,13 +2505,13 @@
       if (getActiveBountyTarget().id === "rival_lubu" && activeLordName && lordsMap[activeLordName]) {
         lordsMap[activeLordName].modeBDiff = "asura";
       }
-      state.gold = 110 + (_tbStart.startGoldAdd || 0);
+      state.gold = 155 + (_tbStart.startGoldAdd || 0);
       state.classTiers = { soldier_shield: 2, soldier_spear: 2, soldier_archer: 2 };
-      state.might = 10; // 開局贈送 10 基礎戰魂！
+      state.might = 14; // 開局贈送 14 基礎戰魂，前 1 分鐘順順叫出雙武將！
       state.soldiersRecruitedB = 0;
-      // 🆓 v9.2 開局給 2 隻前排重盾＋充裕 💰260，盾／槍／弓全部零限制自由招募開陣！
-      [325, 475].forEach((sx) => {
-        const vInst = createUnitInstance({ id: -1, x: sx, y: 710 }, "soldier_shield");
+      // 🛡️ v9.6.3 開局 2 隻前排重盾自動分守左右半場（240 / 560），封鎖敵軍三線側翼！
+      [240, 560].forEach((sx) => {
+        const vInst = createUnitInstance({ id: -1, x: sx, y: 705 }, "soldier_shield");
         state.towers.push(vInst);
       });
     }
@@ -2880,16 +2880,23 @@
   // v6.0 模式 B：不排排站的有機散落出生點（近／中／遠明顯拉開距離！）
   function getOrganicSpawnPosB(row) {
     const f = MODE_B_FIELD;
-    let yMin = 710, yMax = 805;
-    if (row === "mid") { yMin = 795; yMax = 875; }
-    else if (row === "back") { yMin = 868; yMax = 945; }
+    let yMin = 695, yMax = 775;
+    if (row === "mid") { yMin = 780; yMax = 855; }
+    else if (row === "back") { yMin = 865; yMax = 935; }
+    // 🛡️ v9.6.3 智慧三線補位：自動偵測左(165)／中(400)／右(635)哪一路同排兵最少，優先補防空洞！
+    const laneCenters = [165, 400, 635];
+    const rowUnits = state.towers.filter(u => !u.isSidelineMonarch && !(u.respawnTimer > 0) && ((getUnitDef(u.heroId) || {}).row === row));
+    const counts = laneCenters.map(cx => rowUnits.filter(u => Math.abs(u.x - cx) < 125).length);
+    let minCnt = Math.min(...counts);
+    const weakIdx = counts.map((c, i) => (c === minCnt ? i : -1)).filter(i => i >= 0);
+    const chosenLaneX = laneCenters[weakIdx[Math.floor(Math.random() * weakIdx.length)]];
     for (let tries = 0; tries < 10; tries++) {
-      const x = f.minX + 42 + Math.random() * (f.maxX - f.minX - 84);
+      const x = Math.max(f.minX + 40, Math.min(f.maxX - 40, chosenLaneX + (Math.random() - 0.5) * 86));
       const y = yMin + Math.random() * (yMax - yMin);
-      const tooClose = state.towers.some(t => Math.hypot(t.x - x, t.y - y) < 46);
+      const tooClose = state.towers.some(t => Math.hypot(t.x - x, t.y - y) < 44);
       if (!tooClose || tries === 9) return { x, y };
     }
-    return { x: 400 + (Math.random() - 0.5) * 320, y: (yMin + yMax) / 2 };
+    return { x: chosenLaneX, y: (yMin + yMax) / 2 };
   }
 
   function getAliveCombatHeroesB() {
@@ -5021,9 +5028,9 @@
         let pierce = isModeBSol ? Math.min(2, td.pierce || u.pierce || 1) : (td.pierce || u.pierce || 1);
         let multiShot = isModeBSol ? ((t.tier || 1) >= 4 ? 2 : 1) : (td.multiShot || u.multiShot || 1);
         let baseRed = typeof td.dmgRed === "number" ? td.dmgRed : (u.dmgRed || 0);
-        if (isModeBSol && t.heroId === "soldier_shield") baseRed = Math.min(0.42, 0.34 + ((t.tier || 1) - 1) * 0.02);
-        else if (isModeBSol) baseRed = Math.min(0.14, baseRed * 0.7);
-        let dmgRed = Math.min(isModeBSol ? 0.48 : 0.78, baseRed + trRed + (_tb.redAdd || 0));
+        if (isModeBSol && t.heroId === "soldier_shield") baseRed = Math.min(0.50, 0.40 + ((t.tier || 1) - 1) * 0.025);
+        else if (isModeBSol) baseRed = Math.min(0.18, baseRed * 0.80);
+        let dmgRed = Math.min(isModeBSol ? 0.56 : 0.78, baseRed + trRed + (_tb.redAdd || 0));
         let canSee = (t.heroId === "soldier_archer" && t.tier >= 3);
         let shieldMult = ((t.heroId === "soldier_spear") ? (t.tier >= 2 ? 1.75 : 1.40) : 1.0) + trShldM;
         let armorPen = Math.min(0.85, ((t.heroId === "soldier_spear" && t.tier >= 3) ? 0.45 : 0) + trPen);
@@ -5053,10 +5060,10 @@
         const effDmgM = state.gameMode === "B" ? bRowM.dmg : (td.dmgMul || 1);
         const effRateM = state.gameMode === "B" ? bRowM.rate : (td.rateMul || 1);
         const baseHpS = isModeBSol
-          ? (t.heroId === "soldier_shield" ? 480 : (t.heroId === "soldier_spear" ? 190 : 105))
+          ? (t.heroId === "soldier_shield" ? 580 : (t.heroId === "soldier_spear" ? 225 : 125))
           : (u.maxHp || 200);
         const baseDmgS = isModeBSol
-          ? (t.heroId === "soldier_shield" ? 10 : (t.heroId === "soldier_spear" ? 26 : 24))
+          ? (t.heroId === "soldier_shield" ? 12 : (t.heroId === "soldier_spear" ? 31 : 29))
           : (u.dmg || 20);
         const oldMax = t.maxHp || baseHpS;
         const newMax = Math.round(baseHpS * effHpM * (1 + hpAdd));
@@ -5414,7 +5421,7 @@
       // v7.1 開局直接湧出 24 隻妖獸大軍，滿場割草零冷場！
       // v7.7 開場 14 隻先鋒分三路迎戰，讓前排重盾・中排長槍・後排弓手紮實廝殺，不再開場一秒蒸發！
       // 🛡️ v9.0 階段 1 開場：敵我純肉盾小兵正面互砍！
-      const openers = ["boar", "rat", "rat", "rat", "rat", "boar"];
+      const openers = ["boar", "rat", "rat", "boar"];
       state.enemyTacticId = "front_clash"; state.enemyTacticName = "盾兵互砍";
       openers.forEach((ot, idx) => spawnEnemy(ot, { tactic: "front_clash", laneIdx: idx, hpMul: ot === "boar" ? 0.85 : 1.05 }));
       playSfx("wave");
@@ -5478,7 +5485,7 @@
     const stepHpMul = 1 + (state.arenaStep || 0) * 0.16;
     const _dynA = state.gameMode === "A" ? getModeADynamicScale(state.stage).mul : 1.0;
     const modeScale = state.gameMode === "B"
-      ? (isTrashMob ? (1.48 * stepHpMul) : (isRival || def.boss ? 2.30 : (1.65 * (1 + (state.arenaStep || 0) * 0.18))))
+      ? (isTrashMob ? (1.28 * stepHpMul) : (isRival || def.boss ? 2.12 : (1.42 * (1 + (state.arenaStep || 0) * 0.16))))
       : ((isTrashMob ? (state.waveIdx < 2 ? 1.06 : 1.36) : (isRival || def.boss ? (state.waveIdx < 5 ? 1.35 : 1.72) : (state.waveIdx < 2 ? 1.15 : 1.50))) * _dynA);
     // v9.4 雙模式硬核升壓曲線（補償 v9.3 裝備副詞條與本命專武強度！）
     const baseWavePow = state.waveIdx < 3
@@ -6901,7 +6908,7 @@
         playSfx("combo");
       }
       const prevSlots = getUnlockedHeroSlots();
-      state.might += (def.boss || e.isRival) ? 11 : 0.52;
+      state.might += (def.boss || e.isRival) ? 12 : 0.72;
       const mGain = ((def.boss || e.isRival) ? 4.5 : 0.55) * ((state.sniperVolleyTimer || 0) > 0 ? 1.8 : 1.0);
       shiftMoraleB(mGain, "kill");
       const newSlots = getUnlockedHeroSlots();
@@ -7106,7 +7113,7 @@
     }
 
     // 💰 銅錢入帳
-    if (state.gameMode === "B") goldReward = Math.max(1, Math.round(goldReward * 0.55));
+    if (state.gameMode === "B") goldReward = Math.max(2, Math.round(goldReward * 0.70));
     state.gold += goldReward;
     state.goldEarnedB += goldReward;
     if (state.gameMode === "A" || def.boss || e.isRival || state.enemies.length <= 16) addFloatText(e.x, e.y - 28, `+💰${goldReward}`, "#ffdf6e", 12.5, false);
@@ -8035,17 +8042,17 @@
       }
 
       state.arenaMightTick += step;
-      if (state.arenaMightTick >= 3.5) {
-        state.arenaMightTick -= 3.5;
-        state.might += 1.3;
-        state.gold += 3;
-        state.goldEarnedB += 3;
+      if (state.arenaMightTick >= 3.0) {
+        state.arenaMightTick -= 3.0;
+        state.might += 1.6;
+        state.gold += 5;
+        state.goldEarnedB += 5;
       }
 
       // ⚔️ v9.0 模式 B：7 階段長會戰（純盾肉搏 → 槍兵解鎖 → 弓兵解鎖 → 雙方名將輪番對決 → 268s 魔王決戰！）
-      const phaseCaps  = [14, 20, 26, 32, 38, 44, 52];
-      const phaseIvs   = [5.8, 5.2, 4.6, 4.2, 3.8, 3.4, 3.1];
-      const phasePacks = [3, 4, 5, 6, 7, 7, 8];
+      const phaseCaps  = [12, 18, 24, 30, 36, 42, 50];
+      const phaseIvs   = [6.8, 6.2, 5.6, 5.0, 4.5, 4.1, 3.8];
+      const phasePacks = [3, 4, 4, 5, 6, 6, 7];
       const curStepIdx = Math.min(6, state.arenaStep || 0);
       const curCap = phaseCaps[curStepIdx];
       state.arenaReinforceCd -= step;
@@ -8411,8 +8418,10 @@
         } else if (isShieldSol && (state.shieldWallOn || (state.shieldWallTimer || 0) > 0)) {
           const idxS = Math.max(0, friendlyShieldSols.findIndex(x => x.id === t.id));
           const cntS = Math.max(1, friendlyShieldSols.length);
-          const spanS = Math.min(480, Math.max(120, (cntS - 1) * 64));
-          const homeX = 400 - spanS / 2 + (cntS === 1 ? 0 : (idxS / (cntS - 1)) * spanS);
+          const homeX = cntS === 1 ? 400
+            : (cntS === 2 ? (idxS === 0 ? 230 : 570)
+            : (cntS === 3 ? [165, 400, 635][idxS]
+            : (130 + (idxS / (cntS - 1)) * 540)));
           const homeY = 700;
           const hdx = homeX - t.x, hdy = homeY - t.y, hd = Math.hypot(hdx, hdy);
           if (hd > 10) { vx = (hdx / hd) * moveSpd * 1.65; vy = (hdy / hd) * moveSpd * 1.65; }
@@ -8461,12 +8470,14 @@
             t.lockedEnemyId = target ? target.id : null;
           }
 
-          // 計算整齊三排橫向槽位 X（防止所有小兵吸向正中央擠成肉球！）
+          // 🛡️ v9.6.3 全寬三線陣型槽位：2兵分守左右(230/570)、3兵嚴格對齊左中右三路(165/400/635)、4+兵鋪滿全場(130~670)！
           const slotXOf = (list, unitObj) => {
             const idx = Math.max(0, list.findIndex(x => x.id === unitObj.id));
             const cnt = Math.max(1, list.length);
-            const span = Math.min(480, Math.max(160, (cnt - 1) * 76));
-            return 400 - span / 2 + (cnt === 1 ? 0 : (idx / (cnt - 1)) * span);
+            if (cnt === 1) return 400;
+            if (cnt === 2) return idx === 0 ? 230 : 570;
+            if (cnt === 3) return [165, 400, 635][idx];
+            return 130 + (idx / (cnt - 1)) * 540;
           };
 
           if (isBack && outerEnemies.length > 0) {
@@ -8531,15 +8542,25 @@
             }
           } else if (isFront && target) {
             if (isShieldSol) {
-              // 🛡️ 重盾平時維持一字橫排往前推進，不再全部擠到同一個點！
+              // 🛡️ v9.6.3 重盾主動三線巡防＋橫移截殺側翼越線敵軍（不再死守中路放側翼偷家！）
               const laneX = slotXOf(friendlyShieldSols, t);
-              const nearInLane = outerEnemies.filter(e => Math.abs(e.x - laneX) <= 135).sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y))[0];
-              const aimE = nearInLane || target;
-              const gx = laneX * 0.65 + aimE.x * 0.35;
-              const gy = Math.max(MODE_B_FIELD.minY + 60, aimE.y + 38);
+              const groundOut = outerEnemies.filter(e => !(getEnemyDef(e.type) || {}).flying);
+              // 優先攔截同線半區內最靠後的敵人，其次攔截任何越過 y>560 企圖抄後排的側翼敵！
+              const laneThreat = groundOut
+                .filter(e => Math.abs(e.x - laneX) <= 215)
+                .sort((a, b) => (b.y - a.y) * 1.4 + (Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y)))[0];
+              const flankLeak = groundOut
+                .filter(e => e.y >= 560 && !e.blockedById)
+                .sort((a, b) => Math.hypot(a.x - t.x, a.y - t.y) - Math.hypot(b.x - t.x, b.y - t.y))[0];
+              const aimE = laneThreat || flankLeak || target;
+              // 若發現有人逼近我方中後排，重盾全力橫移卡位攔截；平時兼顧所屬路線與敵人位置！
+              const isEmergency = !!(aimE && aimE.y >= 585);
+              const gx = isEmergency ? aimE.x : (laneX * 0.42 + aimE.x * 0.58);
+              const gy = Math.max(MODE_B_FIELD.minY + 60, aimE.y + 34);
               const dx = gx - t.x, dy = gy - t.y, dist = Math.hypot(dx, dy) || 1;
-              if (t.blockingCount === 0 && dist > 26) {
-                vx = (dx / dist) * moveSpd; vy = (dy / dist) * moveSpd;
+              if (t.blockingCount === 0 && dist > 22) {
+                const intSpd = isEmergency ? moveSpd * 1.32 : moveSpd * 1.12;
+                vx = (dx / dist) * intSpd; vy = (dy / dist) * intSpd;
               }
             } else {
               // 前排武將自動帶頭壓線推進！
@@ -8860,7 +8881,7 @@
         // 1. 檢查是否被我方「還有空位的前排盾兵」攔截住（開鐵壁盾牆時攔截半徑擴大至 132px！）
         let interceptShield = null;
         if (!isDuelBoss && !def.flying && !isRangedEnemy) {
-          let bestShD = state.shieldWallOn ? 132 : 98;
+          let bestShD = state.shieldWallOn ? 180 : 145;
           for (const t of allyPool) {
             const uRow = (getUnitDef(t.heroId) || {}).row;
             if (uRow !== "front") continue;
@@ -8899,9 +8920,9 @@
             }
             e.atkCd -= step * chituSpd * (isDuelBoss ? 1.25 : 1.0);
             if (e.atkCd <= 0) {
-              e.atkCd = (def.boss || e.isRival) ? 1.55 : 1.25;
+              e.atkCd = (def.boss || e.isRival) ? 1.65 : 1.42;
               const rawAtk = def.heroAtkDmg || def.atkDmg || 18;
-              const stepDmgArr = [0.95, 1.08, 1.22, 1.38, 1.54, 1.70, 1.88];
+              const stepDmgArr = [0.74, 0.85, 0.96, 1.08, 1.20, 1.32, 1.45];
               const bDiffDmg = state.gameMode === "B" ? (getActiveModeBDiff().dmgMul || 1.0) : (1 + Math.max(0, (state.stage.index || 1) - 1) * 0.22);
               const vsSoldierMul = (targetUnit.isSoldier && !def.boss && !e.isRival) ? (stepDmgArr[Math.min(6, state.arenaStep || 0)] || 0.95) : 1.0;
               if ((e.panicTimer || 0) > 0 || (e.musouWindup || 0) > 0) continue;
@@ -8980,7 +9001,7 @@
               e.y = Math.max(MODE_B_FIELD.minY, Math.min(MODE_B_FIELD.maxY, e.y + Math.sin(pAng) * pm));
             } else {
               const eChargeSpd = (state.enemyTacticActive === "charge" && !isRangedEnemy) ? 1.38 : ((state.enemyTacticActive === "shield" && (e.type === "boar" || e.type === "turtle")) ? 0.20 : 1.0);
-              const move = spd * 0.56 * chituSpd * eChargeSpd * step;
+              const move = spd * 0.42 * chituSpd * eChargeSpd * step;
               e.x = Math.max(MODE_B_FIELD.minX, Math.min(MODE_B_FIELD.maxX, e.x + (fx / fl) * move));
               e.y = Math.max(MODE_B_FIELD.minY, Math.min(MODE_B_FIELD.maxY, e.y + (fy / fl) * move));
               e.progress += move;
