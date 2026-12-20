@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v9.5";
+  const APP_VERSION = window.TD_APP_VERSION || "v9.5.1";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -2115,6 +2115,66 @@
   }
 
   let toastFadeTimer = null, toastRemoveTimer = null;
+
+  // 💡 v9.5.1 點擊即顯迷你說明氣泡（自動定位在該元素正上方或正下方，絕不遮全場！）
+  let uiQuickTipTimer = null;
+  function hideUiQuickTip() {
+    const el = document.getElementById("uiQuickTip");
+    if (el) el.classList.add("hidden");
+    clearTimeout(uiQuickTipTimer);
+  }
+  function showUiQuickTip(anchorEl, title, desc, durMs) {
+    const tip = document.getElementById("uiQuickTip");
+    const wrap = document.getElementById("stageWrap");
+    if (!tip || !wrap || !anchorEl) return;
+    tip.innerHTML = `<b>${title}</b><span>${desc}</span>`;
+    tip.classList.remove("hidden", "above", "below");
+    tip.style.left = "8px";
+    tip.style.top = "8px";
+    const wRect = wrap.getBoundingClientRect();
+    const aRect = anchorEl.getBoundingClientRect();
+    const tRect = tip.getBoundingClientRect();
+    const aCenterX = aRect.left - wRect.left + aRect.width / 2;
+    const placeBelow = (aRect.top - wRect.top) < (tRect.height + 24);
+    let left = Math.max(8, Math.min(wRect.width - tRect.width - 8, aCenterX - tRect.width / 2));
+    let top = placeBelow
+      ? (aRect.bottom - wRect.top + 10)
+      : (aRect.top - wRect.top - tRect.height - 10);
+    top = Math.max(8, Math.min(wRect.height - tRect.height - 8, top));
+    const arrowX = Math.max(14, Math.min(tRect.width - 14, aCenterX - left));
+    tip.style.left = Math.round(left) + "px";
+    tip.style.top = Math.round(top) + "px";
+    tip.style.setProperty("--tip-arrow-x", Math.round(arrowX) + "px");
+    tip.classList.add(placeBelow ? "below" : "above");
+    clearTimeout(uiQuickTipTimer);
+    uiQuickTipTimer = setTimeout(hideUiQuickTip, durMs || 4200);
+  }
+  function showTermTipByKey(anchorEl, key) {
+    const isB = state.gameMode === "B";
+    if (key === "soul") {
+      showUiQuickTip(anchorEl, "🔮 紫色戰魂（召喚＆升階武將）", "擊殺敵軍或隨時間自動累積！專門用來點下方名將頭像【召喚武將】與【一鍵升階】；與招小兵的銅錢完全分開。");
+    } else if (key === "soldiers") {
+      showUiQuickTip(anchorEl, "🐕 場上兵力 / 上限", `目前小兵 ${state.towers.filter(t => t.isSoldier).length}/${getMaxSoldiersB()}。每多召喚 1 位本國武將，小兵上限自動 +2！`);
+    } else if (key === "tiger") {
+      const curT = (state.tigerTokens || 0).toFixed(1);
+      showUiQuickTip(anchorEl, `🐯 共用虎符（現有 ${curT} / 3 枚）`, "每 9 秒自動回 1 枚。底部三大兵法（突陣／齊射／固守）各耗 1 枚；成功反制敵兵法或擋下無雙立回 +0.5 枚＋士氣+8！");
+    } else if (key === "gold") {
+      showUiQuickTip(anchorEl, "💰 局內銅錢（軍費）", isB ? "模式 B 專用招兵費（重盾34／長槍38／弓兵38）。殺敵與每 3 秒自動進帳，專心補前排與輸出兵線！" : "模式 A 用來招將、升階與擴編帥位；每波守住沒漏怪可領連勝利息！");
+    } else if (key === "meat") {
+      showUiQuickTip(anchorEl, "🍖 永久烤鮮肉", "過關、打王與擊退宿敵永久累積！回主畫面【練武堂】養將升三圍、點軍政科技，或在換裝頁【洗鍊副詞條】。");
+    } else if (key === "hp") {
+      showUiQuickTip(anchorEl, isB ? "🐕 場上存活作戰單位" : "❤️ 武聖壇氣血", isB ? "代表我方目前場上還活著的總人數（含小兵與武將），全軍覆沒即戰敗！" : "漏怪會扣氣血，歸零戰敗；過關剩餘 ≥85% 氣血即可拿滿 3⭐！");
+    } else if (key === "wave") {
+      showUiQuickTip(anchorEl, isB ? "🚩 會戰階段（1～7）" : "🚩 關卡波數進度", isB ? "第 1～3 階段兵線拉鋸，第 4～6 階段敵方名將進場，第 7 階段壓軸討伐目標魔王登場！" : "守完所有波次即通關！第 5 波起會隨機變換天氣，關鍵波次可挑主動救場錦囊。");
+    } else if (key === "monarch") {
+      const ms = getMonarchStatusB();
+      const cfg = MONARCH_COMMANDS[ms.mid] || {};
+      showUiQuickTip(anchorEl, `👑 ${ms.def ? ms.def.name : "君主"}督戰帥席`, ms.active
+        ? "君主已在右側帥席督戰！會定時喊話拉士氣／給增益，小兵被打到慌亂時還有高機率跳出搞笑重整軍心；滿怒點一下放全軍大招！"
+        : `達標條件：${cfg.condLabel || ms.progressTxt}。達標後點此免費請主公上座督戰、拉士氣與救場！`);
+    }
+  }
+
   function showToast(msg, cls, force) {
     const box = document.getElementById("toastBox");
     if (!box) return;
@@ -8631,8 +8691,8 @@
               const move = spd * 0.56 * chituSpd * eChargeSpd * step;
               e.x = Math.max(MODE_B_FIELD.minX, Math.min(MODE_B_FIELD.maxX, e.x + (fx / fl) * move));
               e.y = Math.max(MODE_B_FIELD.minY, Math.min(MODE_B_FIELD.maxY, e.y + (fy / fl) * move));
+              e.progress += move;
             }
-            e.progress += move;
           }
         }
       } else {
@@ -9139,27 +9199,20 @@
     const scEl = document.getElementById("valScore");
     if (scEl) scEl.textContent = Math.round(state.score || 0).toLocaleString();
 
-    // 軍威進度徽章（僅模式 B 顯示；模式 A 純武將塔防直接隱藏！）
+    // 🧹 v9.5.1 模式 B 軍團列已內建兵力／戰魂／虎符，隱藏過時的 mightPill 與模式 A 專用利息條 econPill！
     const mp = document.getElementById("mightPill");
-    if (mp) {
-      if (state.gameMode !== "B") {
-        mp.classList.add("hidden");
-      } else {
-        mp.classList.remove("hidden");
-        const unlocked = getUnlockedHeroSlots();
-        const deployedH = state.towers.filter(t => !t.isSoldier).length;
-        const nxtTh = getNextHeroMightThreshold();
-        const canSummonMore = unlocked > deployedH;
-        mp.classList.toggle("ready", canSummonMore);
-        if (canSummonMore) mp.textContent = `👑 可請犬將(${deployedH}/${unlocked})`;
-        else if (nxtTh !== null) mp.textContent = `👑 軍威 ${state.might}/${nxtTh}`;
-        else mp.textContent = `👑 七將全開(${deployedH}/7)`;
-      }
-    }
+    if (mp) mp.classList.add("hidden");
 
     const { gain } = calcInterestPreview();
     const ep = document.getElementById("econPill");
-    if (ep) ep.textContent = state.leakedThisWave ? `⚠️+💰${gain}` : `🔥${state.streak} +💰${gain}`;
+    if (ep) {
+      if (state.gameMode === "B") {
+        ep.classList.add("hidden");
+      } else {
+        ep.classList.remove("hidden");
+        ep.textContent = state.leakedThisWave ? `⚠️+💰${gain}` : `🔥${state.streak} +💰${gain}`;
+      }
+    }
 
     const wPill = document.getElementById("weatherPill");
     if (wPill) {
@@ -9348,7 +9401,21 @@
       <span class="bArmyInfo" id="bArmyInfoTxt"></span>
       <button id="btnCallMonarchB" type="button" class="bMonarchBtn"></button>
     `;
-    document.getElementById("btnCallMonarchB").onclick = () => { unlockAudio(); summonMonarchSidelineB(false); };
+    document.getElementById("btnCallMonarchB").onclick = (ev) => {
+      ev.stopPropagation();
+      unlockAudio();
+      const ms = getMonarchStatusB();
+      if (!ms.active && !ms.ready) { showTermTipByKey(ev.currentTarget, "monarch"); return; }
+      summonMonarchSidelineB(false);
+    };
+    const _aInfoB = document.getElementById("bArmyInfoTxt");
+    if (_aInfoB) _aInfoB.onclick = (ev) => {
+      const chip = ev.target && ev.target.closest ? ev.target.closest("[data-tip]") : null;
+      if (!chip) return;
+      ev.stopPropagation();
+      unlockAudio();
+      showTermTipByKey(chip, chip.dataset.tip);
+    };
 
     const facCombatHeroes = getPlayableFactionHeroes(state.faction).filter(h => !h.isSupport);
     const colSpecs = [
@@ -9365,9 +9432,12 @@
           return `
             <div class="bTroopBigCard pureRecruit ${col.cls}" id="bCard_${s.id}">
               <button type="button" class="bTroopRecruit" id="bRec_${s.id}" data-rec-sid="${s.id}">
-                <img class="bTroopImg" id="bRecImg_${s.id}" src="${ART.getPortrait(getSoldierDisplaySprite(s.id), "hero", state.classTiers[s.id] || 2)}" alt="${s.shortName}">
+                <div class="bTroopImgWrap">
+                  <img class="bTroopImg" id="bRecImg_${s.id}" src="${ART.getPortrait(getSoldierDisplaySprite(s.id), "hero", state.classTiers[s.id] || 2)}" alt="${s.shortName}">
+                  <span class="bTroopCntCorner" id="bRecCnt_${s.id}">×0</span>
+                </div>
                 <div class="bTroopMeta">
-                  <div class="bTroopName"><span>${col.short}</span><span class="bTroopTierMini" id="bRecTier_${s.id}">★2</span><span class="bTroopCntPill" id="bRecCnt_${s.id}">×0</span></div>
+                  <div class="bTroopName"><span>${col.short}</span><span class="bTroopTierMini" id="bRecTier_${s.id}">★2</span></div>
                   <div class="bTroopSub" id="bRecSub_${s.id}"></div>
                 </div>
               </button>
@@ -9425,7 +9495,7 @@
           const cls = tVal >= idx + 1 ? "full" : (tVal >= idx + 0.5 ? "half" : "");
           return `<i class="bTigerDot ${cls}"></i>`;
         }).join("");
-        infoEl.innerHTML = `<span class="bStatTag">${renderUiIconImg("ico_hud_dog", "🐕", "bMiniIcoImg")}${totalSoldiers}/${maxS}</span><span class="bStatTag soulPill">${renderUiIconImg("mat_soul", "🔮", "soulIcoImg")}${Math.floor(state.might)}</span><span class="bTigerPill" title="共用虎符（每9秒+1枚・反制成功回0.5枚）">🐯${tDots}</span>`;
+        infoEl.innerHTML = `<span class="bStatTag" data-tip="soldiers">${renderUiIconImg("ico_hud_dog", "🐕", "bMiniIcoImg")}${totalSoldiers}/${maxS}</span><span class="bStatTag soulPill" data-tip="soul">${renderUiIconImg("mat_soul", "🔮", "soulIcoImg")}${Math.floor(state.might)}</span><span class="bTigerPill" data-tip="tiger">🐯${tDots}</span>`;
       }
     }
     const bMon = document.getElementById("btnCallMonarchB");
@@ -9469,7 +9539,11 @@
         imgEl.src = ART.getPortrait(getSoldierDisplaySprite(s.id), "hero", lv);
       }
       const sEl = document.getElementById("bRecSub_" + s.id);
-      if (sEl) sEl.textContent = totalSoldiers >= maxS ? "MAX" : `💰${sCost}`;
+      const subSig = totalSoldiers >= maxS ? "MAX" : String(sCost);
+      if (sEl && sEl.dataset.subSig !== subSig) {
+        sEl.dataset.subSig = subSig;
+        sEl.innerHTML = totalSoldiers >= maxS ? "已滿" : `${renderUiIconImg("mat_coin", "💰", "bCoinMini")}<span>${sCost}</span>`;
+      }
       const upBtn = document.getElementById("bUp_" + s.id);
       if (upBtn) {
         upBtn.disabled = !canUp;
@@ -11396,12 +11470,11 @@
   if (_btnPending) _btnPending.onclick = () => { unlockAudio(); openNextPendingChoice(); };
   const _wPillBtn = document.getElementById("weatherPill");
   if (_wPillBtn) {
-    _wPillBtn.onclick = () => {
+    _wPillBtn.onclick = (ev) => {
+      ev.stopPropagation();
       const curW = (WEATHERS && WEATHERS[state.weatherId]) || WEATHERS.clear;
       const nxtW = state.nextWeatherId ? WEATHERS[state.nextWeatherId] : null;
-      showToast(nxtW
-        ? `${curW.icon} 當前【${curW.name}】：${curW.stat}｜下波預告：${nxtW.icon}${nxtW.name}`
-        : `${curW.icon} 當前【${curW.name}】：${curW.stat}`, "", true);
+      showUiQuickTip(ev.currentTarget, `${curW.icon} 當前天氣：${curW.name}`, nxtW ? `${curW.stat}｜下波預告：${nxtW.icon}${nxtW.name}` : curW.stat);
     };
   }
 
@@ -11451,10 +11524,27 @@
     const nxt = getNextHeroMightThreshold();
     showToast(unlocked > dep ? `👑 可點任意空座迎請犬武將（${dep}/${unlocked}）！` : (nxt ? `👑 軍威 ${state.might}/${nxt}，擊殺敵軍或出兵可累積！` : "👑 六大犬武將名額已全解鎖！"));
   };
-  document.getElementById("econPill").onclick = () => {
+  document.getElementById("econPill").onclick = (ev) => {
+    ev.stopPropagation();
     const { gain, cap } = calcInterestPreview();
-    showToast(`💰 本波利息 +💰${gain}（上限 ${cap}）`);
+    showUiQuickTip(ev.currentTarget, "🔥 連勝與利息", `本波結束可領利息 +💰${gain}（目前上限 ${cap}），沒漏怪可繼續疊高連勝！`);
   };
+  document.querySelectorAll("[data-hudtip]").forEach(el => {
+    el.onclick = (ev) => {
+      ev.stopPropagation();
+      unlockAudio();
+      showTermTipByKey(el, el.dataset.hudtip);
+    };
+  });
+  const _uiTipEl = document.getElementById("uiQuickTip");
+  if (_uiTipEl) _uiTipEl.onclick = (ev) => { ev.stopPropagation(); hideUiQuickTip(); };
+  document.addEventListener("pointerdown", (ev) => {
+    const tip = document.getElementById("uiQuickTip");
+    if (!tip || tip.classList.contains("hidden")) return;
+    if (tip.contains(ev.target)) return;
+    if (ev.target && ev.target.closest && (ev.target.closest("[data-tip]") || ev.target.closest("[data-hudtip]") || ev.target.closest("#weatherPill") || ev.target.closest("#econPill") || ev.target.closest("#btnCallMonarchB"))) return;
+    hideUiQuickTip();
+  });
   document.getElementById("btnBondSummary").onclick = (e) => {
     e.stopPropagation();
     if (menuPopover) menuPopover.classList.add("hidden");

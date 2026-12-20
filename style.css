@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.5 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v9.5.1 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -4002,4 +4002,188 @@ body.modeB.bCompactBar .lootToastBox {
   width: min(52vw, 205px) !important;
   padding: 5px 9px !important;
   border-radius: 12px !important;
+}
+
+/* ---------- v9.5.1 修正遮擋 ＋ 底部三鈕全寬均分 ＋ 清爽招兵卡 ＋ 點擊即顯迷你說明氣泡 ---------- */
+
+/* 1. 底部三顆兵法鈕（突陣／齊射／固守或角鬥開戰）在模式 B 改為全寬三等分均分，徹底消除中間空洞！ */
+body.modeB #bottomActions {
+  display: grid !important;
+  grid-template-columns: repeat(3, 1fr) !important;
+  gap: 7px !important;
+  align-items: stretch !important;
+}
+body.modeB .botLeftBtns {
+  display: contents !important;
+}
+body.modeB #bottomActions .actBtn,
+body.modeB #btnNextWave {
+  width: 100% !important;
+  min-width: 0 !important;
+  min-height: 46px !important;
+  padding: 5px 6px !important;
+}
+
+/* 2. 模式 B 角落徽章抬高至軍團指令列上方，絕不壓在黑框背後被切一半！ */
+body.modeB #cornerBadges {
+  bottom: calc(var(--sab) + 272px) !important;
+  z-index: 25 !important;
+}
+body.modeB .miniPopover.bottomPop {
+  bottom: calc(var(--sab) + 306px) !important;
+}
+body.modeB .lootToastBox {
+  bottom: calc(var(--sab) + 276px) !important;
+}
+
+/* 3. 重製三張召喚小兵卡片：去掉多餘雙層框套框、隻數改浮在頭像右下角，名稱/星數/價格永遠清楚不截斷！ */
+.bTroopBigCard.pureRecruit {
+  padding: 0 !important;
+  background: transparent !important;
+  border: none !important;
+  overflow: visible !important;
+}
+.bTroopBigCard.pureRecruit .bTroopRecruit {
+  width: 100% !important;
+  min-height: 50px !important;
+  padding: 5px 7px !important;
+  gap: 7px !important;
+  border-radius: 11px !important;
+  background: linear-gradient(150deg, rgba(30, 62, 48, 0.92), rgba(16, 36, 28, 0.96)) !important;
+  border: 1.6px solid rgba(246, 201, 91, 0.45) !important;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12) !important;
+  overflow: hidden !important;
+  transition: transform 0.08s ease, border-color 0.15s ease;
+}
+.bTroopBigCard.pureRecruit.c-front .bTroopRecruit { border-color: rgba(110, 226, 255, 0.65) !important; }
+.bTroopBigCard.pureRecruit.c-mid   .bTroopRecruit { border-color: rgba(255, 148, 108, 0.68) !important; }
+.bTroopBigCard.pureRecruit.c-back  .bTroopRecruit { border-color: rgba(138, 214, 255, 0.68) !important; }
+.bTroopBigCard.pureRecruit .bTroopRecruit.canBuy {
+  border-color: #ffe480 !important;
+  box-shadow: 0 0 9px rgba(246, 201, 91, 0.30), inset 0 1px 0 rgba(255, 255, 255, 0.18) !important;
+}
+.bTroopImgWrap {
+  position: relative;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+}
+.bTroopImgWrap .bTroopImg {
+  width: 36px !important;
+  height: 36px !important;
+  border-radius: 8px !important;
+  display: block;
+}
+.bTroopCntCorner {
+  position: absolute;
+  right: -4px;
+  bottom: -4px;
+  min-width: 19px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: rgba(14, 22, 18, 0.95);
+  border: 1.2px solid #ffe066;
+  color: #fff2a6;
+  font-size: 10px;
+  font-weight: 900;
+  line-height: 14px;
+  text-align: center;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.6);
+}
+.bTroopBigCard.pureRecruit .bTroopMeta {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+.bTroopBigCard.pureRecruit .bTroopName {
+  font-size: 12.5px !important;
+  font-weight: 900 !important;
+  color: #fffdf4 !important;
+  display: flex !important;
+  align-items: center !important;
+  justify-content: space-between !important;
+  gap: 3px !important;
+  white-space: nowrap !important;
+}
+.bTroopBigCard.pureRecruit .bTroopSub {
+  font-size: 12px !important;
+  font-weight: 900 !important;
+  color: #ffe478 !important;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.bCoinMini {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+/* 可點擊說明小標籤互動感 */
+.tappableStat,
+.bStatTag[data-tip],
+.bTigerPill[data-tip] {
+  cursor: pointer;
+  pointer-events: auto;
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+.tappableStat:active,
+.bStatTag[data-tip]:active,
+.bTigerPill[data-tip]:active {
+  transform: scale(0.94);
+  filter: brightness(1.18);
+}
+
+/* 4. 點擊即顯迷你說明氣泡（自動定位在點擊處正上方／正下方＋指向箭頭） */
+.uiQuickTip {
+  position: absolute;
+  z-index: 55;
+  max-width: min(82vw, 275px);
+  padding: 8px 11px;
+  border-radius: 12px;
+  background: linear-gradient(155deg, rgba(24, 34, 28, 0.97), rgba(14, 20, 17, 0.98));
+  border: 1.8px solid #ffe066;
+  color: #fffaf0;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.62), 0 0 10px rgba(255, 224, 102, 0.25);
+  pointer-events: auto;
+  animation: qTipIn 0.14s ease-out;
+}
+.uiQuickTip.hidden { display: none !important; }
+.uiQuickTip b {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 900;
+  color: #ffe680;
+  margin-bottom: 3px;
+}
+.uiQuickTip span {
+  display: block;
+  font-size: 11.5px;
+  line-height: 1.42;
+  color: #e2eee5;
+  font-weight: 700;
+}
+.uiQuickTip::after {
+  content: "";
+  position: absolute;
+  left: var(--tip-arrow-x, 50%);
+  transform: translateX(-50%);
+  border: 7px solid transparent;
+}
+.uiQuickTip.above::after {
+  top: 100%;
+  border-top-color: #ffe066;
+}
+.uiQuickTip.below::after {
+  bottom: 100%;
+  border-bottom-color: #ffe066;
+}
+@keyframes qTipIn {
+  from { opacity: 0; transform: translateY(4px) scale(0.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
 }
