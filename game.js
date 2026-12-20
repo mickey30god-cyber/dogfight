@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v9.6.4";
+  const APP_VERSION = window.TD_APP_VERSION || "v9.6.5";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -529,9 +529,16 @@
   }
 
   // ⚡🔥 v8.4 羈絆合體無雙偵測與施放！
+  // 🔒 v9.6.5 模式 A 無雙解鎖條件：必須升至滿級 Lv.5 才開放無雙與合體無雙（模式 B 維持原本規則）
+  function canHeroUseUltA(t) {
+    if (!t || t.isSoldier) return false;
+    if (state.gameMode !== "A") return true;
+    return (t.level || 1) >= (ECON.maxLevel || 5);
+  }
+
   function findReadyBondCombo() {
     if (!state.enemies.length || state.phase !== "battle") return null;
-    const readyHeroes = state.towers.filter(t => !t.isSoldier && !t.isSidelineMonarch && !(t.respawnTimer > 0) && !(t.downTimer > 0) && (t.rage || 0) >= 100 && !t.ultDash);
+    const readyHeroes = state.towers.filter(t => !t.isSoldier && !t.isSidelineMonarch && !(t.respawnTimer > 0) && !(t.downTimer > 0) && canHeroUseUltA(t) && (t.rage || 0) >= 100 && !t.ultDash);
     if (readyHeroes.length < 2) return null;
     for (const c of (BOND_COMBO_ULTS || [])) {
       if (c.requireAny) {
@@ -2380,6 +2387,7 @@
   function enterAimUltMode(towerId) {
     const t = state.towers.find(x => x.id === towerId);
     if (!t || t.isSoldier || (t.rage || 0) < 100) return;
+    if (!canHeroUseUltA(t)) { showToast("🔒 模式 A 需升至 Lv.5 才解鎖無雙！", "", true); return; }
     state.movingTowerId = null;
     state.aimingUltTowerId = t.id;
     closeDrawer(true);
@@ -4342,6 +4350,10 @@
 
   function castUltimate(t, manualPt) {
     if (!t || t.isSoldier || (t.rage || 0) < 100 || state.phase === "over") return false;
+    if (!canHeroUseUltA(t)) {
+      if (state.gameMode === "A") showToast(`🔒 ${HEROES[t.heroId] ? HEROES[t.heroId].name : "武將"} 需升至 Lv.5 才解鎖無雙！`, "", true);
+      return false;
+    }
     if (t.ultDash && t.ultDash.life > 0) return false;
     const h = HEROES[t.heroId];
     const ch = t.ultChoice || "A";
@@ -5529,11 +5541,13 @@
       ? (isTrashMob ? (1.26 * stepHpMul) : (isRival || def.boss ? (2.10 * _bHeroScaleHp) : (1.40 * stepHpMul)))
       : ((isTrashMob ? (state.waveIdx < 2 ? 1.06 : 1.36) : (isRival || def.boss ? (state.waveIdx < 5 ? 1.35 : 1.72) : (state.waveIdx < 2 ? 1.15 : 1.50))) * _dynA);
     // v9.4 雙模式硬核升壓曲線（補償 v9.3 裝備副詞條與本命專武強度！）
-    const baseWavePow = state.waveIdx < 3
+    // ⚖️ v9.6.5 模式 A 中後期（第 9 波起）防單將通吃加壓：拉陡中後段血盾階梯，逼出多武將分工！
+    const _midBoostA = (state.gameMode === "A" && state.waveIdx >= 8) ? (1 + (state.waveIdx - 7) * 0.068) : 1.0;
+    const baseWavePow = (state.waveIdx < 3
       ? Math.pow(1.15, state.waveIdx)
       : (state.waveIdx < 20
         ? Math.pow(1.15, 2) * Math.pow(1.205, state.waveIdx - 2)
-        : Math.pow(1.15, 2) * Math.pow(1.205, 17) * Math.pow(1.28, state.waveIdx - 19));
+        : Math.pow(1.15, 2) * Math.pow(1.205, 17) * Math.pow(1.28, state.waveIdx - 19))) * _midBoostA;
     const waveScale = (isRival ? Math.pow(1.21, Math.max(0, state.waveIdx - 2)) : baseWavePow) * (state.stage.hpScale || 1.0) * modeScale;
     const endlessSpdMul = state.waveIdx >= 5 ? Math.min(1.42, 1 + (state.waveIdx - 4) * 0.022) : 1.0;
     const hpMul = opts.hpMul || 1.0;
@@ -6483,9 +6497,14 @@
         dmg *= (1 - Math.max(0, e.magRes * (1 - Math.min(0.90, mb))));
       }
       if (tower) { if (!e.hitByIds) e.hitByIds = new Set(); e.hitByIds.add(tower.isEscort ? tower.ownerHeroId : tower.id); }
-      if (state.gameMode === "B" && ((getEnemyDef(e.type) || {}).boss || e.isRival || e.isArenaBoss)) {
-        const capPct = opts.isUlt ? 0.15 : 0.07;
-        dmg = Math.min(dmg, Math.max(45, e.maxHp * capPct));
+      if (((getEnemyDef(e.type) || {}).boss || e.isRival || e.isArenaBoss)) {
+        if (state.gameMode === "B") {
+          const capPct = opts.isUlt ? 0.15 : 0.07;
+          dmg = Math.min(dmg, Math.max(45, e.maxHp * capPct));
+        } else if (state.waveIdx >= 7) {
+          const capPctA = opts.isUlt ? 0.18 : 0.085;
+          dmg = Math.min(dmg, Math.max(60, e.maxHp * capPctA));
+        }
       }
       e.hp -= dmg;
       if (e._pendingShieldBurst && e.shield <= 0 && e.hp > 0) {
@@ -9172,7 +9191,10 @@
       const uDefAct = getUnitDef(t.heroId);
       const isPureSupport = !!(uDefAct && uDefAct.isSupport);
 
-      if (!t.isSoldier && (t.rage || 0) >= 100 && state.enemies.length > 0) {
+      if (!t.isSoldier && state.gameMode === "A" && !canHeroUseUltA(t) && (t.rage || 0) > 95) {
+        t.rage = 95;
+      }
+      if (!t.isSoldier && canHeroUseUltA(t) && (t.rage || 0) >= 100 && state.enemies.length > 0) {
         if (state.autoUltMode === "auto") {
           castUltimate(t);
           continue;
@@ -9181,7 +9203,8 @@
 
       if (isPureSupport) {
         if (state.phase === "battle" && state.enemies.length > 0) {
-          t.rage = Math.min(100, (t.rage || 0) + 1.35 * step * (t.rageGainMult || 1.0) * (hasRelic("r_rage") ? 1.45 : 1.0));
+          const _rCapS = canHeroUseUltA(t) ? 100 : 95;
+          t.rage = Math.min(_rCapS, (t.rage || 0) + 1.35 * step * (t.rageGainMult || 1.0) * (hasRelic("r_rage") ? 1.45 : 1.0));
         }
         t.cd -= step;
         if (t.cd <= 0 && (state.phase === "battle" || state.towers.some(a => a.hp < a.maxHp || a.downTimer > 0))) {
@@ -9212,7 +9235,8 @@
           if (!t.isSoldier) {
             const baseGain = Math.min(3.4, Math.max(1.2, (state.gameMode === "B" ? 1.8 : 1.45) / Math.max(0.42, HEROES[t.heroId].rate)));
             const duelRageM = (isUnitInActiveDuel(t) ? 1.35 : 1.0) * (1 + (getTechBonuses().rageAdd || 0));
-            t.rage = Math.min(100, (t.rage || 0) + baseGain * duelRageM * (t.rageGainMult || 1.0) * (hasRelic("r_rage") ? 1.45 : 1.0) * (state.feastTimer > 0 ? 2.0 : 1.0));
+            const _rCapAtk = canHeroUseUltA(t) ? 100 : 95;
+            t.rage = Math.min(_rCapAtk, (t.rage || 0) + baseGain * duelRageM * (t.rageGainMult || 1.0) * (hasRelic("r_rage") ? 1.45 : 1.0) * (state.feastTimer > 0 ? 2.0 : 1.0));
           }
           let effSpd = t.effRate;
           if (t.heroId === "zhaoyun") effSpd *= (1 + t.rampStacks * 0.045);
@@ -9750,7 +9774,7 @@
     const ultAllBtn = document.getElementById("btnUltAll");
     if (ultAllBtn) {
       const comboReady = findReadyBondCombo();
-      const readyCnt = state.enemies.length > 0 ? state.towers.filter(t => !t.isSoldier && !(t.respawnTimer > 0) && (t.rage || 0) >= 100 && !t.ultDash).length : 0;
+      const readyCnt = state.enemies.length > 0 ? state.towers.filter(t => !t.isSoldier && !(t.respawnTimer > 0) && canHeroUseUltA(t) && (t.rage || 0) >= 100 && !t.ultDash).length : 0;
       if (comboReady && state.phase === "battle") {
         ultAllBtn.classList.remove("hidden");
         ultAllBtn.classList.add("comboReady");
@@ -10328,7 +10352,12 @@
     unit.hp = unit.maxHp;
     playSfx("build");
     addRing(unit.x, unit.y, 78, "#ffe066", 4.5);
-    addFloatText(unit.x, unit.y - 96, `🌳 專精「${picked.name}」Lv.${unit.level}!`, "#ffe66d", 15.5, true);
+    if (!isB && unit.level >= ECON.maxLevel) {
+      addFloatText(unit.x, unit.y - 96, `🔥 滿級 Lv.${unit.level}・無雙解鎖!`, "#ffaa44", 16.5, true);
+      showToast(`🔥 【${HEROES[unit.heroId] ? HEROES[unit.heroId].name : "武將"}】達成 Lv.${unit.level} 滿級！正式解鎖無雙必殺！`, "cardDrop", true);
+    } else {
+      addFloatText(unit.x, unit.y - 96, `🌳 專精「${picked.name}」Lv.${unit.level}!`, "#ffe66d", 15.5, true);
+    }
     state.padQuickMode = "actions";
     state.padQuickChoices = [];
     updateHud();
@@ -10396,7 +10425,7 @@
           <div class="pqMeta">${u.isSupport
             ? `💚${Math.round(unit.effHeal)} · 🛡️${Math.round(unit.effShield)} · 🎯${Math.round(unit.effAuraRange > 1000 ? 999 : unit.effAuraRange)}`
             : `⚔️${Math.round(unit.effDmg)} · ⚡${unit.effRate.toFixed(2)} · 🎯${Math.round(unit.effRange)} · 💥${Math.round((unit.effCrit || 0) * 100)}%`}</div>
-          ${skTags.length ? `<div class="pqSkillTags">${skTags.map(n => `<span class="pqSkillTag">✦${n}</span>`).join("")}</div>` : ""}
+          ${(skTags.length || !isMax) ? `<div class="pqSkillTags">${skTags.map(n => `<span class="pqSkillTag">✦${n}</span>`).join("")}${!isMax ? `<span class="pqUltLockTag">🔒 Lv.${ECON.maxLevel}解鎖無雙</span>` : `<span class="pqSkillTag">🔥無雙已解鎖</span>`}</div>` : ""}
         </div>
         <button id="btnPqClose" class="pqClose" type="button">✕</button>
       </div>
@@ -10698,8 +10727,9 @@
     drawerTitle.textContent = `👑 ${u.fullName} Lv.${unit.level}`;
     drawerSub.textContent = `養將 Lv.${getHeroMetaLv(unit.heroId)} · ${getHeroAttrBadge(unit.heroId)}`;
 
-    const rageVal = Math.min(100, Math.round(unit.rage || 0));
-    const ultReady = rageVal >= 100;
+    const ultUnlocked = canHeroUseUltA(unit);
+    const rageVal = Math.min(ultUnlocked ? 100 : 95, Math.round(unit.rage || 0));
+    const ultReady = ultUnlocked && rageVal >= 100;
     const curUltCh = unit.ultChoice || "A";
 
     const eqSlotsHtml = EQUIP_SLOTS.map(sl => {
@@ -10763,9 +10793,10 @@
 
       <div class="ultSection">
         <div class="ultSectionHead">
-          <span>🔥 無雙必殺（選清兵技或打王技）</span>
+          <span>🔥 無雙必殺${ultUnlocked ? "（選清兵技或打王技）" : "（🔒 Lv.5 解鎖）"}</span>
           <button id="btnToggleAutoUlt" class="ultModeBtn ${state.autoUltMode === "auto" ? "m-auto" : ""}">${state.autoUltMode === "auto" ? "⚡ 自動施放" : "✋ 手動施放"}</button>
         </div>
+        ${!ultUnlocked ? `<div class="ultLockBanner">🔒 升至滿級 Lv.${ECON.maxLevel} 即正式解鎖無雙與合體無雙（目前 Lv.${unit.level}，怒氣暫存上限 95%）</div>` : ""}
         <div class="ultModePair">
           <button class="ultTypeBtn ${curUltCh === "A" ? "active" : ""}" data-ult-ch="A">
             <b>🌊 ${u.ults.A.name}</b>
@@ -10779,7 +10810,7 @@
         <div class="ultRow">
           <div class="ultBarTrack"><div class="ultBarFill ${ultReady ? "ready" : ""}" style="width:${rageVal}%"></div></div>
           <button id="btnAimUlt" class="ultDashBtn" ${ultReady ? "" : "disabled"} title="點擊地圖指定衝入位置">🎯指點</button>
-          <button id="btnCastUlt" class="ultCastBtn" ${ultReady ? "" : "disabled"}>${ultReady ? "🔥 衝陣!" : rageVal + "%"}</button>
+          <button id="btnCastUlt" class="ultCastBtn" ${ultReady ? "" : "disabled"}>${!ultUnlocked ? "🔒Lv.5" : (ultReady ? "🔥 衝陣!" : rageVal + "%")}</button>
         </div>
       </div>
     `;
@@ -12203,7 +12234,7 @@
   document.getElementById("btnUltAll").onclick = () => {
     const comboReady = findReadyBondCombo();
     if (comboReady) { triggerBondComboUlt(comboReady); return; }
-    const ready = state.towers.filter(t => !t.isSoldier && !(t.respawnTimer > 0) && (t.rage || 0) >= 100 && !t.ultDash);
+    const ready = state.towers.filter(t => !t.isSoldier && !(t.respawnTimer > 0) && canHeroUseUltA(t) && (t.rage || 0) >= 100 && !t.ultDash);
     if (!ready.length || !state.enemies.length) return;
     let cnt = 0;
     for (const t of ready) if (castUltimate(t)) cnt++;

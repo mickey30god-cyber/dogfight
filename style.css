@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.6.4 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v9.6.5 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -4515,4 +4515,28 @@ body.modeB .monarchSpeechBar {
 @keyframes upHeroPulse {
   0%, 100% { box-shadow: 0 0 6px rgba(110, 245, 178, 0.38); }
   50% { box-shadow: 0 0 14px rgba(142, 255, 202, 0.88); }
+}
+
+/* ---------- v9.6.5 模式 A Lv.5 解鎖無雙提示標籤 ---------- */
+.pqUltLockTag {
+  display: inline-block;
+  font-size: 10.5px;
+  font-weight: 900;
+  padding: 1.5px 7px;
+  border-radius: 999px;
+  background: rgba(120, 96, 56, 0.28);
+  border: 1px solid rgba(246, 201, 91, 0.55);
+  color: #ffe299;
+  margin-left: 4px;
+}
+.ultLockBanner {
+  font-size: 11px;
+  font-weight: 800;
+  color: #ffd57a;
+  background: rgba(255, 213, 122, 0.12);
+  border: 1px dashed rgba(255, 213, 122, 0.55);
+  border-radius: 8px;
+  padding: 4px 8px;
+  margin-bottom: 6px;
+  text-align: center;
 }

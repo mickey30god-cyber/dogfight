@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.6.4 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v9.6.5 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -2262,13 +2262,14 @@ window.TD_ART = (function () {
     }
 
     if (!isSoldier) {
-      const ragePct = Math.min(1, Math.max(0, (t.rage || 0) / 100));
+      const ultLockedA = (state.gameMode === "A" && (t.level || 1) < ((ECON && ECON.maxLevel) || 5));
+      const ragePct = Math.min(ultLockedA ? 0.95 : 1, Math.max(0, (t.rage || 0) / 100));
       ctx.fillStyle = "rgba(18, 22, 18, 0.85)";
       ctx.fillRect(-22, badgeY + 9, 44, 4.5);
-      ctx.fillStyle = ragePct >= 1 ? "#ff7a3b" : "#4cc3ff";
+      ctx.fillStyle = ultLockedA ? "#5f8399" : (ragePct >= 1 ? "#ff7a3b" : "#4cc3ff");
       ctx.fillRect(-22, badgeY + 9, 44 * ragePct, 4.5);
 
-      if (ragePct >= 1 && state.autoUltMode === "off") {
+      if (!ultLockedA && ragePct >= 1 && state.autoUltMode === "off") {
         const bounce = Math.sin(time * 8) * 3.5;
         ctx.font = "16px sans-serif";
         ctx.fillText("🔥", 0, badgeY - 23 + bounce);
