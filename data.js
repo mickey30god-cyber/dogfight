@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.6.1 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
+   犬關羽：墨影塔防 v9.6.2 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -39,9 +39,9 @@ window.TD_DATA = (function () {
     heroSoulLvCostsB: [0, 30, 48, 70, 96],
     modeBUnlockSec: { soldier_shield: 0, soldier_spear: 0, soldier_archer: 0 },
     tigerMax: 3.0,
-    tigerStart: 1.5,
-    tigerRegenSec: 9.0,
-    tacticAntiSpamCd: 5.0,
+    tigerStart: 1.0,
+    tigerRegenSec: 14.0,
+    tacticAntiSpamCd: 8.0,
     shieldWallDur: 6.5,
     spearBreakDur: 5.5,
     sniperVolleyDur: 4.8,
@@ -102,6 +102,12 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v9.6.2", items: [
+      "🔧 修復士氣卡在 ★4 卻瘋狂重複彈出「晉升 ★5」的震盪 Bug：放寬士氣區間(2~98)並加入 6 點防抖緩衝帶＋通知冷卻，升階真正生效絕不洗頻！",
+      "⚖️ 模式 B 真正拉鋸大校準：拔除舊版小兵 +35% 溢出血量與過高減傷、收斂模式 B 長槍/弓兵傷害與多箭、強化敵軍體質與攻速傷害，前排小兵真正會戰損陣亡，不再無腦壓著敵軍打！",
+      "💰 收緊模式 B 經濟與士氣節奏：開局降為 💰110、移除重複擊殺金並降低自然進帳，士氣升幅放緩約 60%，每次招兵與開盾都更有取捨",
+      "🐯 降低兵法、單挑與掉寶頻率：虎符改為每 14 秒回 1 枚(單招 CD 8s)、敵軍兵法與無雙間隔拉長至 ~30 秒、單挑降至 8%（僅第 4 階段起・每場限 1 次）、全面下調三階掉寶與保底（普通12%/6場、菁英10%/7場、修羅18%/5場）並修正連斬字被士氣條遮住的問題"
+    ]},
     { ver: "v9.6.1", items: [
       "🔧 緊急修復清空資料／進入模式 A 時跳出「Cannot access wMain before initialization (行 9690)」紅字報錯的問題（調整按鈕變數宣告順序並補上防呆檢查）",
       "🏆 全球排行榜正式切入「v9.6 新賽季」（自動淘汰 v7.5 舊制 12 波殘留分數），並強化清空資料／新增「🧹 僅清空排行榜」與時間戳過濾機制，徹底解決排行榜清不掉的問題！"
@@ -2189,9 +2195,9 @@ window.TD_DATA = (function () {
   // 🎯 v7.6 模式 B「指定討伐獵場」＆ 三階難度（普通／菁英／修羅）
   // =========================================================
   const MODE_B_DIFFS = {
-    normal: { id: "normal", name: "普通", badge: "🟢 普通", hpMul: 1.00, dmgMul: 1.00, treasChance: 0.25, pityMax: 4, rivalDrop: 0.08, legEggChance: 0.03, matMul: 1.0, scoreMul: 1.0, desc: "農過渡/狗狗裝與材料・4場保底・3%專武彩蛋" },
-    elite:  { id: "elite",  name: "菁英", badge: "🟣 菁英", hpMul: 1.65, dmgMul: 1.25, treasChance: 0.18, pityMax: 5, rivalDrop: 0.10, legEggChance: 1.00, matMul: 1.5, scoreMul: 1.5, desc: "專武主力獵場・持寶18%・5場保底・敵攻1.25x" },
-    asura:  { id: "asura",  name: "修羅", badge: "🔴 修羅", hpMul: 2.55, dmgMul: 1.55, treasChance: 0.32, pityMax: 3, rivalDrop: 0.12, legEggChance: 1.00, matMul: 2.2, scoreMul: 2.2, desc: "持寶32%・3場必出・高金詞條・敵攻1.55x" }
+    normal: { id: "normal", name: "普通", badge: "🟢 普通", hpMul: 1.00, dmgMul: 1.00, treasChance: 0.12, pityMax: 6, rivalDrop: 0.03, legEggChance: 0.01, matMul: 1.0, scoreMul: 1.0, desc: "農過渡/狗狗裝與材料・6場保底・1%專武彩蛋" },
+    elite:  { id: "elite",  name: "菁英", badge: "🟣 菁英", hpMul: 1.65, dmgMul: 1.25, treasChance: 0.10, pityMax: 7, rivalDrop: 0.04, legEggChance: 1.00, matMul: 1.5, scoreMul: 1.5, desc: "專武主力獵場・持寶10%・7場保底・敵攻1.25x" },
+    asura:  { id: "asura",  name: "修羅", badge: "🔴 修羅", hpMul: 2.55, dmgMul: 1.55, treasChance: 0.18, pityMax: 5, rivalDrop: 0.06, legEggChance: 1.00, matMul: 2.2, scoreMul: 2.2, desc: "持寶18%・5場必出・高金詞條・敵攻1.55x" }
   };
 
   const BOUNTY_TARGETS = [

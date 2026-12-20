@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v9.6.1";
+  const APP_VERSION = window.TD_APP_VERSION || "v9.6.2";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -2192,7 +2192,7 @@
       showUiQuickTip(anchorEl, "🐕 場上兵力 / 上限", `目前小兵 ${state.towers.filter(t => t.isSoldier).length}/${getMaxSoldiersB()}。每多召喚 1 位本國武將，小兵上限自動 +2！`);
     } else if (key === "tiger") {
       const curT = (state.tigerTokens || 0).toFixed(1);
-      showUiQuickTip(anchorEl, `🐯 共用虎符（現有 ${curT} / 3 枚）`, "每 9 秒自動回 1 枚。底部三大兵法（突陣／齊射／固守）各耗 1 枚；成功反制敵兵法或擋下無雙立回 +0.5 枚＋士氣+8！");
+      showUiQuickTip(anchorEl, `🐯 共用虎符（現有 ${curT} / 3 枚）`, "每 14 秒自動回 1 枚。底部三大兵法（突陣／齊射／固守）各耗 1 枚；成功反制敵兵法或擋下無雙立回 +0.5 枚＋士氣+8！");
     } else if (key === "gold") {
       showUiQuickTip(anchorEl, "💰 局內銅錢（軍費）", isB ? "模式 B 專用招兵費（重盾34／長槍38／弓兵38）。殺敵與每 3 秒自動進帳，專心補前排與輸出兵線！" : "模式 A 用來招將、升階與擴編帥位；每波守住沒漏怪可領連勝利息！");
     } else if (key === "meat") {
@@ -2494,10 +2494,10 @@
     const ltEl = document.getElementById("lootToastBox"); if (ltEl) ltEl.classList.add("hidden");
     state.moraleB = 50; state.allyMoraleTier = 2; state.enemyMoraleTier = 2;
     state.allyMoraleDir = 0; state.allyMoraleIndTimer = 0;
-    state.tigerTokens = (ECON && ECON.tigerStart) || 1.5;
+    state.tigerTokens = (ECON && ECON.tigerStart) || 1.0;
     state.shieldWallTimer = 0; state.sniperVolleyTimer = 0;
     state.enemyTacticActive = null; state.enemyTacticTimer = 0;
-    state.enemyTacticCd = 15.0; state.enemyTacticCountered = false;
+    state.enemyTacticCd = 28.0; state.enemyTacticCountered = false;
     state.monarchRallyCd = 0; state.dynamicRivalCd = 22.0;
     state.floorDrops = []; state.roombas = []; state.duelsOfferedB = 0; state.midDropCountB = 0; state.bossClearPause = 0; state.treasBossPendingWin = false;
     const _taReset = document.getElementById("tacticAlertBar"); if (_taReset) _taReset.classList.add("hidden");
@@ -2505,7 +2505,7 @@
       if (getActiveBountyTarget().id === "rival_lubu" && activeLordName && lordsMap[activeLordName]) {
         lordsMap[activeLordName].modeBDiff = "asura";
       }
-      state.gold = 160 + (_tbStart.startGoldAdd || 0);
+      state.gold = 110 + (_tbStart.startGoldAdd || 0);
       state.classTiers = { soldier_shield: 2, soldier_spear: 2, soldier_archer: 2 };
       state.might = 10; // 開局贈送 10 基礎戰魂！
       state.soldiersRecruitedB = 0;
@@ -2702,7 +2702,7 @@
     state.allyMoraleTier = getMoraleTier(state.moraleB);
     state.enemyMoraleTier = getMoraleTier(100 - state.moraleB);
     state.tigerTokens = typeof obj.tigerTokens === "number" ? obj.tigerTokens : 1.5;
-    state.shieldWallTimer = 0; state.sniperVolleyTimer = 0; state.enemyTacticActive = null; state.enemyTacticTimer = 0; state.enemyTacticCd = 14.0; state.monarchRallyCd = 0; state.dynamicRivalCd = 20.0;
+    state.shieldWallTimer = 0; state.sniperVolleyTimer = 0; state.enemyTacticActive = null; state.enemyTacticTimer = 0; state.enemyTacticCd = 26.0; state.monarchRallyCd = 0; state.dynamicRivalCd = 20.0;
     state.floorDrops = []; state.roombas = []; state.duelsOfferedB = 0; state.midDropCountB = 0; state.bossClearPause = 0; state.treasBossPendingWin = false;
     state.arenaBossSpawned = false; state.arenaBossKilled = false;
     state.deadHeroesB = []; state.runLootLog = []; state.dupCompareQueue = [];
@@ -2904,11 +2904,14 @@
   // 🆓🔮 v9.2 模式 B 全面自由招兵（無時間鎖！）＋ 資源脫鉤（💰專管小兵｜🔮戰魂專管武將召喚與升級！）
 
   // 📊 v9.5 雙邊「士氣拔河」自動升階引擎（雙方小兵皆隨殺敵戰功與士氣自動換甲！）
-  function getMoraleTier(m) {
-    if (m >= 92) return 5;
-    if (m >= 82) return 4;
-    if (m >= 65) return 3;
-    if (m >= 35) return 2;
+  function getMoraleTier(m, curTier) {
+    const t = curTier || 2;
+    // 防抖緩衝帶（Hysteresis）：升階門檻 36 / 64 / 80 / 90，降階需跌破門檻以下 6 點，絕不卡邊界來回閃跳！
+    if (t >= 5) { if (m < 84) return getMoraleTier(m, 4); return 5; }
+    if (t === 4) { if (m >= 90) return 5; if (m < 74) return getMoraleTier(m, 3); return 4; }
+    if (t === 3) { if (m >= 80) return 4; if (m < 58) return getMoraleTier(m, 2); return 3; }
+    if (t === 2) { if (m >= 64) return 3; if (m < 30) return 1; return 2; }
+    if (m >= 36) return getMoraleTier(m, 2);
     return 1;
   }
 
@@ -3015,18 +3018,24 @@
 
   function shiftMoraleB(delta, reason) {
     if (state.gameMode !== "B" || !delta) return;
-    const prevAllyT = state.allyMoraleTier || getMoraleTier(state.moraleB || 50);
-    const prevEnemyT = state.enemyMoraleTier || getMoraleTier(100 - (state.moraleB || 50));
-    // ⚖️ v9.6 拉鋸阻力：高士氣(>68)再上推阻力加倍，防止 30 秒灌爆 95 堵門！
+    const prevAllyT = state.allyMoraleTier || 2;
+    const prevEnemyT = state.enemyMoraleTier || 2;
+    // ⚖️ v9.6.2 兩段阻力曲線：高士氣越難再推，確保小兵循序漸進不會開局衝頂！
     let effDelta = delta;
-    if (effDelta > 0 && (state.moraleB || 50) >= 68) effDelta *= 0.42;
-    else if (effDelta < 0 && (state.moraleB || 50) <= 32) effDelta *= 0.45;
-    state.moraleB = Math.max(8, Math.min(92, (state.moraleB || 50) + effDelta));
+    const curM = typeof state.moraleB === "number" ? state.moraleB : 50;
+    if (effDelta > 0) {
+      if (curM >= 80) effDelta *= 0.30;
+      else if (curM >= 62) effDelta *= 0.50;
+    } else if (effDelta < 0) {
+      if (curM <= 20) effDelta *= 0.35;
+      else if (curM <= 38) effDelta *= 0.55;
+    }
+    state.moraleB = Math.max(2, Math.min(98, curM + effDelta));
     state.allyMoraleDir = delta > 0 ? 1 : -1;
     state.allyMoraleIndTimer = 2.6;
 
-    const newAllyT = getMoraleTier(state.moraleB);
-    const newEnemyT = getMoraleTier(100 - state.moraleB);
+    const newAllyT = getMoraleTier(state.moraleB, prevAllyT);
+    const newEnemyT = getMoraleTier(100 - state.moraleB, prevEnemyT);
     state.allyMoraleTier = newAllyT;
     state.enemyMoraleTier = newEnemyT;
 
@@ -3039,22 +3048,26 @@
         }
       }
       recalcBondsAndStats();
-      if (newAllyT > prevAllyT) {
-        playSfx("meat");
-        showToast(`🔥 士氣高昂！我軍全營小兵自動晉升 ★${newAllyT} 階！`, "cardDrop", true);
-      } else {
-        showToast(`⚠️ 士氣受挫！我軍小兵降至 ★${newAllyT} 階，快反擊拉回士氣！`, "", true);
+      const nowT = state.time || 0;
+      if (nowT - (state._lastMoraleToastT || -99) >= 5.5) {
+        state._lastMoraleToastT = nowT;
+        if (newAllyT > prevAllyT) {
+          playSfx("meat");
+          showToast(`🔥 士氣高昂！我軍小兵晉升 ★${newAllyT} 階！`, "cardDrop", true);
+        } else {
+          showToast(`⚠️ 士氣受挫！我軍小兵降至 ★${newAllyT} 階！`, "", true);
+        }
       }
     }
     if (newEnemyT > prevEnemyT && newEnemyT >= 3) {
-      showToast(`🔴 敵軍士氣高漲！敵兵自動強化至 ★${newEnemyT} 階！`, "", true);
+      showToast(`🔴 敵軍士氣高漲！敵兵強化至 ★${newEnemyT} 階！`, "", true);
     }
   }
 
   function consumeTigerTally(cost) {
     const need = cost || 1;
     if ((state.tigerTokens || 0) < need) {
-      showToast(`🐯 虎符不足（需 1 枚，每 9 秒自動回復 1 枚）`, "", true);
+      showToast(`🐯 虎符不足（需 1 枚，每 14 秒自動回復 1 枚）`, "", true);
       return false;
     }
     state.tigerTokens = Math.max(0, (state.tigerTokens || 0) - need);
@@ -3243,7 +3256,7 @@
     if (state.gameMode !== "B" || state.phase !== "battle") return;
 
     const maxT = (ECON && ECON.tigerMax) || 3.0;
-    const regSec = (ECON && ECON.tigerRegenSec) || 9.0;
+    const regSec = (ECON && ECON.tigerRegenSec) || 14.0;
     if ((state.tigerTokens || 0) < maxT) {
       state.tigerTokens = Math.min(maxT, (state.tigerTokens || 0) + step / regSec);
     }
@@ -3251,10 +3264,10 @@
     if ((state.allyMoraleIndTimer || 0) > 0) state.allyMoraleIndTimer = Math.max(0, state.allyMoraleIndTimer - step);
     // ⚖️ v9.6 士氣緩慢回歸中線（避免鎖死單邊）＋ 壓軸清場暫停計時
     if ((state.bossClearPause || 0) > 0) state.bossClearPause = Math.max(0, state.bossClearPause - step);
-    if ((state.moraleB || 50) > 64) state.moraleB = Math.max(50, state.moraleB - 0.55 * step);
-    else if ((state.moraleB || 50) < 36) state.moraleB = Math.min(50, state.moraleB + 0.35 * step);
-    const _aTNow = getMoraleTier(state.moraleB);
-    const _eTNow = getMoraleTier(100 - state.moraleB);
+    if ((state.moraleB || 50) > 58) state.moraleB = Math.max(50, state.moraleB - 0.28 * step);
+    else if ((state.moraleB || 50) < 42) state.moraleB = Math.min(50, state.moraleB + 0.24 * step);
+    const _aTNow = getMoraleTier(state.moraleB, state.allyMoraleTier || 2);
+    const _eTNow = getMoraleTier(100 - state.moraleB, state.enemyMoraleTier || 2);
     if (_aTNow !== state.allyMoraleTier) {
       state.allyMoraleTier = _aTNow;
       state.classTiers = { soldier_shield: _aTNow, soldier_spear: _aTNow, soldier_archer: _aTNow };
@@ -3304,10 +3317,10 @@
         state.enemyTacticActive = null;
         state.enemyTacticCountered = false;
       }
-    } else if (state.enemies.length >= 4 && state.arenaTime >= 16) {
-      state.enemyTacticCd = (typeof state.enemyTacticCd === "number" ? state.enemyTacticCd : 15) - step;
+    } else if (state.enemies.length >= 5 && state.arenaTime >= 28) {
+      state.enemyTacticCd = (typeof state.enemyTacticCd === "number" ? state.enemyTacticCd : 28) - step;
       if (state.enemyTacticCd <= 0) {
-        state.enemyTacticCd = 15 + Math.random() * 5;
+        state.enemyTacticCd = 28 + Math.random() * 10;
         const pool = ["shield", "charge", "volley"];
         const pick = pool[Math.floor(Math.random() * pool.length)];
         state.enemyTacticActive = pick;
@@ -3335,9 +3348,9 @@
           resolveEnemyRivalMusouB(e);
         }
       } else if (e.stunTimer <= 0 && (e.panicTimer || 0) <= 0) {
-        e.musouCd = (typeof e.musouCd === "number" ? e.musouCd : (10 + Math.random() * 5)) - step;
+        e.musouCd = (typeof e.musouCd === "number" ? e.musouCd : (16 + Math.random() * 6)) - step;
         if (e.musouCd <= 0 && !activeWindupEnemy) {
-          e.musouCd = 16 + Math.random() * 5;
+          e.musouCd = 26 + Math.random() * 8;
           e.musouWindup = (ECON && ECON.musouWindupSec) || 2.8;
           activeWindupEnemy = e;
           playSfx("panic");
@@ -3796,7 +3809,7 @@
         if (unit.isSoldier) {
           state.soldiersLostB++;
           state.might += 1.2;
-          shiftMoraleB(-2.2, "ally_lost");
+          shiftMoraleB(-3.0, "ally_lost");
           addFloatText(unit.x, unit.y - 66, "💀陣亡 +1魂", "#ff9999", 12.5, false);
         } else {
           state.deadHeroesB.push(unit);
@@ -4997,30 +5010,34 @@
       if (t.isSoldier) {
         if (!t.isEscort) t.tier = state.classTiers[t.heroId] || t.tier || 1;
         const td = u.tiers[Math.min(u.tiers.length - 1, t.tier - 1)] || u.tiers[0];
-        let hpAdd = (t.level - 1) * 0.08 + trHp + (_tb.hpAdd || 0) + (state.gameMode === "B" ? 0.35 : 0);
+        const isModeBSol = (state.gameMode === "B");
+        let hpAdd = (t.level - 1) * 0.08 + trHp + (_tb.hpAdd || 0);
         let dmgAdd = (t.level - 1) * 0.10 + trAtk;
         let rateAdd = (t.level - 1) * 0.025 + trSpd + (hasZhouyu9B ? 0.20 : 0) + (hasRelic("r_haste") ? 0.22 : 0) + ((state.gameMode === "A" && state.weatherId === "wind" && t.heroId === "soldier_archer") ? 0.22 : 0);
         let rangeAdd = (t.level - 1) * 0.012 + (hasTactic("tc_reach") ? 0.15 : 0) + ((state.gameMode === "A" && state.weatherId === "wind" && t.heroId === "soldier_archer") ? 0.18 : 0);
-        let crit = u.crit + (t.tier - 1) * 0.03 + trCrit + (hasRelic("r_crit") ? 0.12 : 0);
-        let critMult = 1.75 + trCritM + (hasRelic("r_crit") ? 0.35 : 0);
-        let block = (td.block || u.block || 0) + ((state.gameMode === "B" && state.shieldWallOn && t.heroId === "soldier_shield") ? 4 : 0);
-        let pierce = td.pierce || u.pierce || 1;
-        let multiShot = td.multiShot || u.multiShot || 1;
-        let dmgRed = Math.min(0.78, (typeof td.dmgRed === "number" ? td.dmgRed : (u.dmgRed || 0)) + trRed + (_tb.redAdd || 0));
+        let crit = u.crit + (t.tier - 1) * 0.02 + trCrit + (hasRelic("r_crit") ? 0.12 : 0);
+        let critMult = 1.70 + trCritM + (hasRelic("r_crit") ? 0.35 : 0);
+        let block = (td.block || u.block || 0) + ((isModeBSol && state.shieldWallOn && t.heroId === "soldier_shield") ? 4 : 0);
+        let pierce = isModeBSol ? Math.min(2, td.pierce || u.pierce || 1) : (td.pierce || u.pierce || 1);
+        let multiShot = isModeBSol ? ((t.tier || 1) >= 4 ? 2 : 1) : (td.multiShot || u.multiShot || 1);
+        let baseRed = typeof td.dmgRed === "number" ? td.dmgRed : (u.dmgRed || 0);
+        if (isModeBSol && t.heroId === "soldier_shield") baseRed = Math.min(0.42, 0.34 + ((t.tier || 1) - 1) * 0.02);
+        else if (isModeBSol) baseRed = Math.min(0.14, baseRed * 0.7);
+        let dmgRed = Math.min(isModeBSol ? 0.48 : 0.78, baseRed + trRed + (_tb.redAdd || 0));
         let canSee = (t.heroId === "soldier_archer" && t.tier >= 3);
         let shieldMult = ((t.heroId === "soldier_spear") ? (t.tier >= 2 ? 1.75 : 1.40) : 1.0) + trShldM;
         let armorPen = Math.min(0.85, ((t.heroId === "soldier_spear" && t.tier >= 3) ? 0.45 : 0) + trPen);
 
         const rowHeroes = towers.filter(h => !h.isSoldier && HEROES[h.heroId] && HEROES[h.heroId].row === u.row);
         if (rowHeroes.length > 0) {
-          hpAdd += 0.28; dmgAdd += 0.26; rateAdd += 0.20;
+          hpAdd += isModeBSol ? 0.12 : 0.28; dmgAdd += isModeBSol ? 0.14 : 0.26; rateAdd += isModeBSol ? 0.10 : 0.20;
           if (u.row === "front") block += 1;
-          if (u.row === "mid") pierce += 1;
+          if (u.row === "mid" && !isModeBSol) pierce += 1;
           if (u.row === "back" && (hasHero("zhuge") || hasHero("simayi") || hasHero("lumeng"))) canSee = true;
           buffs.push({ cls: "jade", text: `👑${HEROES[rowHeroes[0].heroId].name}統帥` });
         }
         for (const m of activeMonarchs) {
-          if (m.isSidelineMonarch || hasEquipFx(m, "global_aura") || Math.hypot(m.x - t.x, m.y - t.y) <= m.effAuraRange) { dmgAdd += 0.22; rateAdd += 0.16; break; }
+          if (m.isSidelineMonarch || hasEquipFx(m, "global_aura") || Math.hypot(m.x - t.x, m.y - t.y) <= m.effAuraRange) { dmgAdd += isModeBSol ? 0.12 : 0.22; rateAdd += isModeBSol ? 0.10 : 0.16; break; }
         }
 
         // ⚖️ v9.6 模式 B 溫和士氣階級倍率（★1:0.90x → ★5:1.48x，徹底根治 30 秒變★5三倍碾壓堵門！）
@@ -5035,15 +5052,21 @@
         const effHpM = state.gameMode === "B" ? bRowM.hp : (td.hpMul || 1);
         const effDmgM = state.gameMode === "B" ? bRowM.dmg : (td.dmgMul || 1);
         const effRateM = state.gameMode === "B" ? bRowM.rate : (td.rateMul || 1);
-        const oldMax = t.maxHp || u.maxHp || 200;
-        const newMax = Math.round((u.maxHp || 200) * effHpM * (1 + hpAdd));
+        const baseHpS = isModeBSol
+          ? (t.heroId === "soldier_shield" ? 480 : (t.heroId === "soldier_spear" ? 190 : 105))
+          : (u.maxHp || 200);
+        const baseDmgS = isModeBSol
+          ? (t.heroId === "soldier_shield" ? 10 : (t.heroId === "soldier_spear" ? 26 : 24))
+          : (u.dmg || 20);
+        const oldMax = t.maxHp || baseHpS;
+        const newMax = Math.round(baseHpS * effHpM * (1 + hpAdd));
         t.maxHp = newMax;
         if (t.hp > newMax) t.hp = newMax;
         else if (newMax > oldMax && !(t.respawnTimer > 0)) t.hp += (newMax - oldMax);
         t.effDmgRed = dmgRed;
-        t.effThorns = (u.thorns || 0) + (t.heroId === "soldier_shield" && t.tier >= 5 ? 0.16 : 0);
+        t.effThorns = isModeBSol ? ((t.heroId === "soldier_shield") ? 0.12 : 0) : ((u.thorns || 0) + (t.heroId === "soldier_shield" && t.tier >= 5 ? 0.16 : 0));
         t.buffs = buffs;
-        t.effDmg = u.dmg * effDmgM * (1 + dmgAdd);
+        t.effDmg = baseDmgS * effDmgM * (1 + dmgAdd);
         t.effRate = Math.min(3.2, u.rate * effRateM * Math.min(2.1, 1 + rateAdd));
         t.effRange = t.isEscort ? (t.heroId === "soldier_archer" ? 235 : (t.heroId === "soldier_spear" ? 150 : 110)) : Math.min(540, u.range * td.rangeMul * Math.min(1.50, 1 + rangeAdd));
         t.effCrit = Math.min(0.70, crit);
@@ -5455,7 +5478,7 @@
     const stepHpMul = 1 + (state.arenaStep || 0) * 0.16;
     const _dynA = state.gameMode === "A" ? getModeADynamicScale(state.stage).mul : 1.0;
     const modeScale = state.gameMode === "B"
-      ? (isTrashMob ? (1.20 * stepHpMul) : (isRival || def.boss ? 2.05 : (1.30 * (1 + (state.arenaStep || 0) * 0.16))))
+      ? (isTrashMob ? (1.48 * stepHpMul) : (isRival || def.boss ? 2.30 : (1.65 * (1 + (state.arenaStep || 0) * 0.18))))
       : ((isTrashMob ? (state.waveIdx < 2 ? 1.06 : 1.36) : (isRival || def.boss ? (state.waveIdx < 5 ? 1.35 : 1.72) : (state.waveIdx < 2 ? 1.15 : 1.50))) * _dynA);
     // v9.4 雙模式硬核升壓曲線（補償 v9.3 裝備副詞條與本命專武強度！）
     const baseWavePow = state.waveIdx < 3
@@ -5931,7 +5954,7 @@
     if (state.gameMode !== "B" || state.phase !== "battle" || !enemy || enemy.dead) return;
     if (state.duel || enemy.isArenaBoss) return;
     // ⚔️ v9.6 單挑大幅降頻：每場最多 1 次且僅 20% 機率觸發，不打斷大軍圍毆節奏！
-    if ((state.duelsOfferedB || 0) >= 1 || Math.random() >= 0.20) return;
+    if ((state.arenaStep || 0) < 3 || (state.duelsOfferedB || 0) >= 1 || Math.random() >= 0.08) return;
     state.duelsOfferedB = (state.duelsOfferedB || 0) + 1;
     const hero = pickBestDuelHeroB();
     if (!hero) return;
@@ -6878,10 +6901,9 @@
         playSfx("combo");
       }
       const prevSlots = getUnlockedHeroSlots();
-      state.might += (def.boss || e.isRival) ? 12 : 0.58;
-      const mGain = ((def.boss || e.isRival) ? 9 : 1.6) * ((state.sniperVolleyTimer || 0) > 0 ? 2.0 : 1.0);
+      state.might += (def.boss || e.isRival) ? 11 : 0.52;
+      const mGain = ((def.boss || e.isRival) ? 4.5 : 0.55) * ((state.sniperVolleyTimer || 0) > 0 ? 1.8 : 1.0);
       shiftMoraleB(mGain, "kill");
-      if (!def.boss && !e.isRival) { state.gold += 1; state.goldEarnedB += 1; }
       const newSlots = getUnlockedHeroSlots();
       if (newSlots > prevSlots && newSlots <= ECON.maxCombatHeroesB) {
         showToast(`👑 戰魂達標！可召第 ${newSlots} 位戰鬥犬將！`, "cardDrop", true);
@@ -7084,7 +7106,7 @@
     }
 
     // 💰 銅錢入帳
-    if (state.gameMode === "B") goldReward = Math.max(1, Math.round(goldReward * 0.72));
+    if (state.gameMode === "B") goldReward = Math.max(1, Math.round(goldReward * 0.55));
     state.gold += goldReward;
     state.goldEarnedB += goldReward;
     if (state.gameMode === "A" || def.boss || e.isRival || state.enemies.length <= 16) addFloatText(e.x, e.y - 28, `+💰${goldReward}`, "#ffdf6e", 12.5, false);
@@ -7168,7 +7190,7 @@
       }
     } else if (def.boss) {
       if (state.gameMode === "B") { if (Math.random() < 0.65) { addLordShards(1); addLordIron(1); } } else if (Math.random() < 0.10) { addLordIron(1); }
-      const _bDropP = state.gameMode === "A" ? 0.001 : (0.02 * (devCfg.dropMul || 1.0));
+      const _bDropP = state.gameMode === "A" ? 0.001 : 0;
       if (Math.random() < _bDropP) {
         const dropId = rollRandomEquip("boss");
         const dropRes = grantEquipItem(dropId);
@@ -8013,11 +8035,11 @@
       }
 
       state.arenaMightTick += step;
-      if (state.arenaMightTick >= 3.0) {
-        state.arenaMightTick -= 3.0;
-        state.might += 1.4;
-        state.gold += 5;
-        state.goldEarnedB += 5;
+      if (state.arenaMightTick >= 3.5) {
+        state.arenaMightTick -= 3.5;
+        state.might += 1.3;
+        state.gold += 3;
+        state.goldEarnedB += 3;
       }
 
       // ⚔️ v9.0 模式 B：7 階段長會戰（純盾肉搏 → 槍兵解鎖 → 弓兵解鎖 → 雙方名將輪番對決 → 268s 魔王決戰！）
@@ -8877,9 +8899,9 @@
             }
             e.atkCd -= step * chituSpd * (isDuelBoss ? 1.25 : 1.0);
             if (e.atkCd <= 0) {
-              e.atkCd = (def.boss || e.isRival) ? 1.72 : 1.48;
+              e.atkCd = (def.boss || e.isRival) ? 1.55 : 1.25;
               const rawAtk = def.heroAtkDmg || def.atkDmg || 18;
-              const stepDmgArr = [0.58, 0.68, 0.78, 0.88, 0.98, 1.08, 1.18];
+              const stepDmgArr = [0.95, 1.08, 1.22, 1.38, 1.54, 1.70, 1.88];
               const bDiffDmg = state.gameMode === "B" ? (getActiveModeBDiff().dmgMul || 1.0) : (1 + Math.max(0, (state.stage.index || 1) - 1) * 0.22);
               const vsSoldierMul = (targetUnit.isSoldier && !def.boss && !e.isRival) ? (stepDmgArr[Math.min(6, state.arenaStep || 0)] || 0.95) : 1.0;
               if ((e.panicTimer || 0) > 0 || (e.musouWindup || 0) > 0) continue;
@@ -9567,10 +9589,10 @@
     if (mHud) {
       if (state.gameMode === "B" && !state.inTitle && state.phase !== "over") {
         mHud.classList.remove("hidden");
-        const mV = Math.max(8, Math.min(92, Math.round(typeof state.moraleB === "number" ? state.moraleB : 50)));
+        const mV = Math.max(2, Math.min(98, Math.round(typeof state.moraleB === "number" ? state.moraleB : 50)));
         const eV = 100 - mV;
-        const aT = state.allyMoraleTier || getMoraleTier(mV);
-        const eT = state.enemyMoraleTier || getMoraleTier(eV);
+        const aT = state.allyMoraleTier || 2;
+        const eT = state.enemyMoraleTier || 2;
         const pNames = ["① 盾陣肉搏", "② 槍陣破盾", "③ 三軍齊發", "④ 先鋒名將", "⑤ 中軍會戰", "⑥ 雙將圍攻", "👑 壓軸魔王決戰"];
         const pLbl = (pNames[Math.min(6, state.arenaStep || 0)] || "野戰交鋒") + (state.enemyTacticName ? ` · ${state.enemyTacticName}` : "");
         const elPh = document.getElementById("mHudPhase"); if (elPh && elPh.textContent !== pLbl) elPh.textContent = pLbl;
