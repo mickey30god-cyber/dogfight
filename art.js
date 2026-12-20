@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.4.1 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v9.5 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -1095,7 +1095,65 @@ window.TD_ART = (function () {
     ctx.fillStyle = "#fff6de"; ctx.font = "900 11.5px sans-serif";
     ctx.fillText(bossTag, 400, ry - 1);
 
-    /* v8.8 移除多餘底部戰區綠牌，畫面更清爽 */
+    // 📊 v9.5 雙邊「士氣拔河條」（雙方小兵自動依自家士氣升階換甲！）
+    const mVal = Math.max(5, Math.min(95, Math.round(typeof state.moraleB === "number" ? state.moraleB : 50)));
+    const eVal = 100 - mVal;
+    const allyT = state.allyMoraleTier || 2;
+    const enemyT = state.enemyMoraleTier || 2;
+    const mbW = 340, mbH = 14, mbX = 400 - mbW / 2, mbY = ry + 18;
+    ctx.fillStyle = "rgba(14, 18, 16, 0.88)";
+    roundRect(ctx, mbX - 2, mbY - 2, mbW + 4, mbH + 4, 8); ctx.fill();
+    const splitX = mbX + mbW * (mVal / 100);
+    ctx.fillStyle = mVal >= 65 ? "#3cd08a" : (mVal < 35 ? "#6e8f7b" : "#28a872");
+    roundRect(ctx, mbX, mbY, Math.max(8, splitX - mbX), mbH, 6); ctx.fill();
+    ctx.fillStyle = eVal >= 65 ? "#e63946" : (eVal < 35 ? "#9c4b52" : "#c8323e");
+    roundRect(ctx, splitX, mbY, Math.max(8, mbX + mbW - splitX), mbH, 6); ctx.fill();
+    ctx.fillStyle = "#ffe66d";
+    ctx.fillRect(splitX - 2, mbY - 2, 4, mbH + 4);
+    ctx.strokeStyle = "rgba(255, 224, 102, 0.72)";
+    ctx.lineWidth = 1.4;
+    roundRect(ctx, mbX - 2, mbY - 2, mbW + 4, mbH + 4, 8); ctx.stroke();
+    ctx.font = "900 10.5px sans-serif";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = "#fffef2";
+    ctx.textAlign = "left";
+    ctx.fillText(`我軍★${allyT} ${mVal}`, mbX + 7, mbY + mbH / 2 + 0.5);
+    ctx.textAlign = "right";
+    ctx.fillText(`${eVal} ★${enemyT}敵軍`, mbX + mbW - 7, mbY + mbH / 2 + 0.5);
+    ctx.textAlign = "center";
+
+    // 🛡️ v9.5 我方「銅牆鐵壁」前排六角光幕特效（開盾牆時一眼看見防禦強化線！）
+    if (state.shieldWallOn || (state.shieldWallTimer || 0) > 0) {
+      const shs = state.towers.filter(u => u.isSoldier && u.heroId === "soldier_shield" && !(u.respawnTimer > 0));
+      const wallY = shs.length ? (shs.reduce((s, u) => s + u.y, 0) / shs.length) : 700;
+      ctx.save();
+      const grad = ctx.createLinearGradient(150, wallY - 38, 150, wallY + 26);
+      grad.addColorStop(0, "rgba(110, 255, 198, 0.0)");
+      grad.addColorStop(0.5, `rgba(110, 255, 198, ${0.26 + pulse * 0.14})`);
+      grad.addColorStop(1, "rgba(110, 255, 198, 0.0)");
+      ctx.fillStyle = grad;
+      roundRect(ctx, 130, wallY - 36, 540, 62, 18); ctx.fill();
+      ctx.strokeStyle = `rgba(142, 255, 202, ${0.72 + pulse * 0.24})`;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.moveTo(145, wallY - 24); ctx.lineTo(655, wallY - 24); ctx.stroke();
+      ctx.strokeStyle = `rgba(255, 224, 102, ${0.58 + pulse * 0.25})`;
+      ctx.lineWidth = 1.6;
+      ctx.setLineDash([12, 8]);
+      ctx.beginPath(); ctx.moveTo(155, wallY - 30); ctx.lineTo(645, wallY - 30); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+    if (state.enemyTacticActive === "shield" && (state.enemyTacticTimer || 0) > 0) {
+      ctx.save();
+      ctx.strokeStyle = `rgba(255, 102, 118, ${0.75 + pulse * 0.22})`;
+      ctx.lineWidth = 3.2;
+      ctx.beginPath(); ctx.moveTo(165, 455); ctx.lineTo(635, 455); ctx.stroke();
+      ctx.fillStyle = "rgba(182, 28, 42, 0.85)";
+      roundRect(ctx, 332, 434, 136, 20, 10); ctx.fill();
+      ctx.fillStyle = "#ffe6e8"; ctx.font = "900 10.5px sans-serif";
+      ctx.fillText("🛡️ 敵軍銅牆鐵壁中", 400, 444);
+      ctx.restore();
+    }
 
     // 2. 右側邊緣「👑 君主督戰帥座」（實裝三國專屬水墨帥椅模型！）
     const mx = f.monarchX, my = f.monarchY;
@@ -2094,6 +2152,20 @@ window.TD_ART = (function () {
     else if (fe && fe.id === "empty_fort") stPill = { bg: "rgba(255, 252, 238, 0.94)", bd: "#22a86e", fg: "#1c241d", txt: "😇裝沒事" };
     if (!stPill && isSoldier && (t.panicTimer || 0) > 0) stPill = { bg: "rgba(182, 42, 34, 0.94)", bd: "#ffe082", fg: "#fffdf2", txt: "😱好可怕!" };
     else if (!stPill && isSoldier && state.rallyOrderTimer > 0) stPill = { bg: "rgba(22, 118, 72, 0.92)", bd: "#ffe46b", fg: "#fff", txt: "📣穩住!" };
+    if (state.gameMode === "B" && isSoldier && t.heroId === "soldier_shield" && (state.shieldWallOn || (state.shieldWallTimer || 0) > 0)) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(142, 255, 202, 0.88)";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(0, -18, 28, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
+    if (state.gameMode === "B" && isSoldier && t.heroId === "soldier_spear" && (state.chargeOrderTimer || 0) > 0) {
+      ctx.save();
+      ctx.strokeStyle = "rgba(255, 138, 62, 0.90)";
+      ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(0, -18, 25, 0, Math.PI * 2); ctx.stroke();
+      ctx.restore();
+    }
     if (stPill) {
       const pw = Math.max(66, stPill.txt.length * 10 + 14);
       ctx.fillStyle = stPill.bg;
@@ -2102,6 +2174,38 @@ window.TD_ART = (function () {
       ctx.fillStyle = stPill.fg; ctx.font = "900 10.5px sans-serif";
       ctx.textAlign = "center"; ctx.textBaseline = "middle";
       ctx.fillText(stPill.txt, 0, badgeY - 26.5);
+    }
+
+    if (state.gameMode === "B" && (state.allyMoraleIndTimer || 0) > 0 && state.allyMoraleDir) {
+      const upM = state.allyMoraleDir > 0;
+      const mBob = Math.sin(time * 9) * 2.2;
+      const mxIco = isSoldier ? 25 : 32;
+      const myIco = badgeY - 12 + mBob;
+      ctx.save();
+      ctx.fillStyle = upM ? "rgba(18, 128, 72, 0.92)" : "rgba(168, 32, 42, 0.92)";
+      ctx.beginPath(); ctx.arc(mxIco, myIco, 8.5, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = upM ? "#9effc8" : "#ffb0b8"; ctx.lineWidth = 1.3; ctx.stroke();
+      ctx.fillStyle = upM ? "#eafff2" : "#ffe6e8";
+      ctx.font = "900 10px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(upM ? "▲" : "▼", mxIco, myIco + 0.5);
+      ctx.restore();
+    }
+
+    if (state.gameMode === "B" && !isSoldier && !t.isSidelineMonarch && (t.gankedTimer || 0) > 0) {
+      const gPulse = 0.5 + 0.5 * Math.sin(time * 12);
+      const gy = badgeY - 58 - gPulse * 4;
+      const gw = 104, gh = 26;
+      ctx.save();
+      ctx.fillStyle = gPulse > 0.5 ? "rgba(208, 22, 38, 0.97)" : "rgba(156, 16, 28, 0.96)";
+      roundRect(ctx, -gw / 2, gy, gw, gh, 10); ctx.fill();
+      ctx.strokeStyle = "#ffe666"; ctx.lineWidth = 2.6; ctx.stroke();
+      ctx.fillStyle = "#ffe666";
+      ctx.beginPath(); ctx.moveTo(-6, gy + gh); ctx.lineTo(6, gy + gh); ctx.lineTo(0, gy + gh + 8); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = "#fffef2";
+      ctx.font = "900 13.5px sans-serif";
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText("⚠️ 被圍毆!", 0, gy + gh / 2 + 0.5);
+      ctx.restore();
     }
 
     if (!isSoldier) {
@@ -2282,10 +2386,59 @@ window.TD_ART = (function () {
     if (e.onSlip) iconStr += "❄️";
     if (e.antiHealTimer > 0) iconStr += "💔";
     if (e.stealth && e.revealed) iconStr += "👁️";
+    if ((e.panicTimer || 0) > 0) iconStr = "😱慌亂!";
     if (e.spawnInvuln > 0) iconStr = "🛡️出陣";
     if (iconStr) {
-      ctx.font = "11.5px sans-serif"; ctx.textAlign = "center";
+      ctx.font = "900 11.5px sans-serif"; ctx.textAlign = "center";
+      ctx.fillStyle = (e.panicTimer || 0) > 0 ? "#ffe680" : "#ffffff";
       ctx.fillText(iconStr, 0, barY - 9);
+    }
+
+    if (state.gameMode === "B") {
+      if ((state.allyMoraleIndTimer || 0) > 0 && state.allyMoraleDir) {
+        const enemyUp = state.allyMoraleDir < 0;
+        const mBob = Math.sin(time * 9 + 1.2) * 2.2;
+        const exIco = barW / 2 + 12;
+        const eyIco = barY + 2 + mBob;
+        ctx.save();
+        ctx.fillStyle = enemyUp ? "rgba(196, 36, 48, 0.94)" : "rgba(72, 82, 92, 0.90)";
+        ctx.beginPath(); ctx.arc(exIco, eyIco, 8, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = enemyUp ? "#ffbe6b" : "#b8c4d0"; ctx.lineWidth = 1.2; ctx.stroke();
+        ctx.fillStyle = enemyUp ? "#fff4cc" : "#dbe4ed";
+        ctx.font = "900 9.5px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(enemyUp ? "▲" : "▼", exIco, eyIco + 0.5);
+        ctx.restore();
+      }
+      if ((state.enemyMoraleTier || 2) >= 3 && !def.boss && !e.isRival) {
+        ctx.fillStyle = "#ffdf78";
+        ctx.font = "900 9.5px sans-serif"; ctx.textAlign = "left";
+        ctx.fillText(`★${state.enemyMoraleTier}`, -barW / 2 - 20, barY + 5);
+      }
+      if ((e.beingGankedTimer || 0) > 0 && (isRival || def.boss)) {
+        const gY = barY - 34;
+        ctx.save();
+        ctx.fillStyle = "rgba(196, 118, 12, 0.94)";
+        roundRect(ctx, -46, gY, 92, 20, 9); ctx.fill();
+        ctx.strokeStyle = "#fff199"; ctx.lineWidth = 1.8; ctx.stroke();
+        ctx.fillStyle = "#fffef2"; ctx.font = "900 11px sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("⚔️ 合擊圍毆!", 0, gY + 10);
+        ctx.restore();
+      }
+      if ((e.musouWindup || 0) > 0) {
+        const wp = 0.5 + 0.5 * Math.sin(time * 14);
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 58, 78, ${0.75 + wp * 0.25})`;
+        ctx.lineWidth = 4.2;
+        ctx.beginPath(); ctx.arc(0, -18, 44 + wp * 10, 0, Math.PI * 2); ctx.stroke();
+        ctx.fillStyle = "rgba(186, 16, 34, 0.96)";
+        roundRect(ctx, -64, barY - 58, 128, 24, 10); ctx.fill();
+        ctx.strokeStyle = "#ffe066"; ctx.lineWidth = 2.2; ctx.stroke();
+        ctx.fillStyle = "#fffef0"; ctx.font = "900 12px sans-serif";
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(`🔥 無雙蓄力 ${e.musouWindup.toFixed(1)}s`, 0, barY - 46);
+        ctx.restore();
+      }
     }
     ctx.restore();
   }
@@ -2917,9 +3070,9 @@ window.TD_ART = (function () {
   // 💬 螢幕空間實景對話氣泡渲染器（清晰 13px 大字・自動換行・絕不裁出畫面邊界！）
   function drawComicBubble(ctx, ax, ay, line1, line2, style, align, viewW) {
     ctx.save();
-    ctx.font = "900 13px sans-serif";
-    const maxW = Math.min(198, viewW - 36);
-    const padX = 9, padY = 6;
+    ctx.font = "900 11.5px sans-serif";
+    const maxW = Math.min(168, viewW - 44);
+    const padX = 7, padY = 5;
     const innerMax = maxW - padX * 2;
     const wrapLine = (txt) => {
       const out = [];
@@ -2999,9 +3152,8 @@ window.TD_ART = (function () {
     // 1. 👑 君主督戰語錄：直接浮在右側帥座君主旁邊（往左展開，絕不遮中路！）
     const sideM = state.towers.find(t => !t.isSoldier && t.isSidelineMonarch && t.speechBubble && t.speechTimer > 0);
     if (sideM) {
-      const pt = w2s(sideM.x - 16, sideM.y - 46);
       const hName = (HEROES[sideM.heroId] || HEROES.liubei).name;
-      drawComicBubble(ctx, pt.x, pt.y, `${hName}：「${sideM.speechBubble}」`, sideM.speechEffect || "", sideM.speechIsBad ? "bad" : "good", "leftOf", viewW);
+      drawComicBubble(ctx, viewW - 6, 118, `${hName}：${sideM.speechBubble}`, sideM.speechEffect || "", sideM.speechIsBad ? "bad" : "good", "leftOf", viewW);
     }
 
     // 2. 🎭 突發搞笑事件（100% 三國史實＋狗梗，對話全浮在當事人頭上！）

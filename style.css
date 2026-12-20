@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.4.1 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v9.5 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -3904,4 +3904,102 @@ body.modeB.bCompactBar .lootToastBox {
   display: inline-block;
   vertical-align: middle;
   filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.45));
+}
+
+/* ---------- v9.5 模式 B 虎符條 ＋ 兵法反制閃爍鈕 ＋ 瘦身不擋場氣泡 ---------- */
+.tacticAlertBar {
+  position: absolute;
+  left: 50%;
+  top: calc(var(--sat) + 46px);
+  transform: translateX(-50%);
+  z-index: 41;
+  padding: 5px 13px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(168, 26, 36, 0.94), rgba(96, 14, 24, 0.96));
+  border: 2px solid #ffe066;
+  color: #fffbe6;
+  font-size: 12.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  max-width: min(94vw, 390px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.55), 0 0 12px rgba(255, 214, 72, 0.45);
+  pointer-events: none;
+  animation: counterPulse 0.85s ease-in-out infinite;
+}
+.tacticAlertBar.hidden { display: none !important; }
+.tacticAlertBar.tShield { background: linear-gradient(135deg, rgba(18, 108, 76, 0.95), rgba(10, 62, 44, 0.96)); border-color: #8effca; }
+.tacticAlertBar.tSpear  { background: linear-gradient(135deg, rgba(164, 58, 18, 0.95), rgba(98, 28, 10, 0.96)); border-color: #ffbe6b; }
+.tacticAlertBar.tVolley { background: linear-gradient(135deg, rgba(24, 82, 134, 0.95), rgba(12, 44, 78, 0.96)); border-color: #8ceeff; }
+
+@keyframes counterPulse {
+  0%, 100% { box-shadow: 0 0 8px rgba(255, 224, 102, 0.55), 0 4px 12px rgba(0,0,0,0.45); transform: translateX(-50%) scale(1); }
+  50% { box-shadow: 0 0 18px rgba(255, 224, 102, 0.95), 0 4px 14px rgba(0,0,0,0.5); transform: translateX(-50%) scale(1.03); }
+}
+
+.actBtn.counterGlow {
+  border-color: #ffe866 !important;
+  box-shadow: 0 0 0 2px rgba(255, 232, 102, 0.85), 0 0 18px rgba(255, 214, 72, 0.92) !important;
+  animation: btnCounterFlash 0.65s ease-in-out infinite !important;
+}
+@keyframes btnCounterFlash {
+  0%, 100% { filter: brightness(1.05); transform: scale(1); }
+  50% { filter: brightness(1.26); transform: scale(1.035); }
+}
+
+.bTigerPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(132, 74, 12, 0.94), rgba(74, 40, 8, 0.96));
+  border: 1.3px solid #ffe066;
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #fff6cf;
+  white-space: nowrap;
+}
+.bTigerDot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 240, 190, 0.22);
+  border: 1px solid rgba(255, 224, 102, 0.55);
+}
+.bTigerDot.full {
+  background: #ffe066;
+  box-shadow: 0 0 6px #ffe066;
+}
+.bTigerDot.half {
+  background: linear-gradient(90deg, #ffe066 50%, rgba(255,240,190,0.2) 50%);
+}
+
+.bTroopBigCard.pureRecruit .bTroopRecruit {
+  width: 100%;
+  flex: 1;
+  padding: 4px 7px;
+}
+.bTroopTierMini {
+  display: inline-block;
+  font-size: 10px;
+  font-weight: 900;
+  color: #ffe478;
+  background: rgba(24, 34, 24, 0.72);
+  border: 1px solid rgba(246, 201, 91, 0.55);
+  border-radius: 5px;
+  padding: 0 4px;
+  margin-left: 3px;
+}
+
+.monarchSpeechBar {
+  left: auto !important;
+  right: calc(var(--sar) + 8px) !important;
+  top: calc(var(--sat) + 82px) !important;
+  transform: none !important;
+  width: min(52vw, 205px) !important;
+  padding: 5px 9px !important;
+  border-radius: 12px !important;
 }

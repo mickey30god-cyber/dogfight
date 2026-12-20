@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.4.1 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
+   犬關羽：墨影塔防 v9.5 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -38,6 +38,14 @@ window.TD_DATA = (function () {
     heroUnlockMight: [0, 0, 0, 0, 0, 0],
     heroSoulLvCostsB: [0, 30, 48, 70, 96],
     modeBUnlockSec: { soldier_shield: 0, soldier_spear: 0, soldier_archer: 0 },
+    tigerMax: 3.0,
+    tigerStart: 1.5,
+    tigerRegenSec: 9.0,
+    tacticAntiSpamCd: 5.0,
+    shieldWallDur: 6.5,
+    spearBreakDur: 5.5,
+    sniperVolleyDur: 4.8,
+    musouWindupSec: 2.8,
     initModeASlots: 3,
     maxModeASlots: 7,
     modeASlotCosts: [0, 0, 0, 90, 135, 185, 240],
@@ -94,6 +102,13 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v9.5", items: [
+      "⚖️ 模式 B 慢節奏拉鋸重構：全場小兵與武將移速放慢約 45%、導入雙輪剛性防重疊碰撞（徹底告別貼圖疊坨），兩軍中線紮實對峙！",
+      "📊 雙邊「士氣拔河」自動升階：頂端新增我軍 vs 敵軍士氣條，雙方小兵皆隨殺敵戰功與士氣自動升階換甲，每次士氣升降全員浮出 ▲／▼ 小圖示",
+      "🐯 兵法鐵三角 × 共用虎符（上限3枚・9秒回1枚・反制成功倒退0.5枚！）：🛡️銅牆鐵壁(歸位排站扛無雙＆剋齊射) ⇄ ⚔️長槍突圍(無視前排切敵弓奶＆破盾牆) ⇄ 🏹弓兵齊射(方向B狙擊殘血＆剋突圍雙倍拉士氣)，敵我通用並提前 2.8s 閃燈提示反制！",
+      "💥 無雙吹飛與慌亂機制：敵將 2.8s 蓄力無雙若未開盾牆將直劈我方武將並嚇慌周圍小兵；及時開盾牆由前排盾兵硬吃並帥氣吹飛退滑！敵方 AI 同套規則且主公會跳出右側迷你氣泡搞笑重整慌亂軍心",
+      "🎯 動態敵將圍毆與免彈窗操作：敵將數量隨我方武將動態調配（武將遭夾殺頭頂超大紅金「⚠️ 被圍毆!」警示）；模式 B 取消繁瑣二選一與大抽屜，底部點武將一鍵升階、銅錢純粹招兵（重盾💰34／長槍💰38／弓兵💰38）！"
+    ]},
     { ver: "v9.4.1", items: [
       "🎨 全新 16 顆手繪水墨小圖示全面實裝：頂欄氣血紅寶心、波次軍旗、模式 B 戰犬盔、五大隨機天氣圖（晴朗／起風／雷雨／烈日／寒霧）全換上水墨風格！",
       "✨ 首頁主選單（出征、練武、關卡、排行、圖鑑、主公）與戰場操作鈕（無雙龍焰、羈絆共鳴環、武將升階箭紋）同步升級水墨徽章，全面告別原生 Emoji 違和感",
@@ -892,7 +907,7 @@ window.TD_DATA = (function () {
     soldier_shield: {
       id: "soldier_shield", name: "重盾犬兵", shortName: "重盾營",
       row: "front", rowLabel: "前排鐵盾", sprite: "soldier_shield",
-      cost: 28, singleCost: 28, pairCost: 45, color: "#c9963a", dmgType: "phys",
+      cost: 34, singleCost: 34, pairCost: 58, color: "#c9963a", dmgType: "phys",
       maxHp: 660, dmgRed: 0.52, thorns: 0.26,
       dmg: 8, range: 120, meleeReach: 56, rate: 0.54, crit: 0.05, splash: 74, maxTargets: 5, block: 6,
       moveSpeed: 174, idealDist: 42, retreatDist: 0,
@@ -909,7 +924,7 @@ window.TD_DATA = (function () {
     soldier_spear: {
       id: "soldier_spear", name: "長槍犬兵", shortName: "長槍營",
       row: "mid", rowLabel: "中距刺殺", sprite: "soldier_spear",
-      cost: 32, singleCost: 32, pairCost: 50, color: "#d65a3a", dmgType: "phys",
+      cost: 38, singleCost: 38, pairCost: 64, color: "#d65a3a", dmgType: "phys",
       maxHp: 225, dmgRed: 0.18, thorns: 0,
       dmg: 40, range: 168, meleeReach: 145, rate: 1.02, crit: 0.18, pierce: 2, block: 0,
       moveSpeed: 178, idealDist: 105, retreatDist: 65,
@@ -926,7 +941,7 @@ window.TD_DATA = (function () {
     soldier_archer: {
       id: "soldier_archer", name: "弓弩犬兵", shortName: "弓弩營",
       row: "back", rowLabel: "遠距齊射", sprite: "soldier_archer",
-      cost: 32, singleCost: 32, pairCost: 50, color: "#3b92c9", dmgType: "phys",
+      cost: 38, singleCost: 38, pairCost: 64, color: "#3b92c9", dmgType: "phys",
       maxHp: 88, dmgRed: 0.02, thorns: 0,
       dmg: 45, range: 475, meleeReach: 450, rate: 0.96, crit: 0.25, multiShot: 1, block: 0,
       moveSpeed: 198, idealDist: 380, retreatDist: 255,
@@ -1624,36 +1639,48 @@ window.TD_DATA = (function () {
   // 👑 君主特殊條件場邊督戰指令（75% 神指令大 Buff / 25% 搞笑瞎指揮短 Debuff）
   const MONARCH_COMMANDS = {
     liubei: {
-      condLabel: "戰中陣亡6兵 或 激戰滿38秒",
+      condLabel: "陣亡8兵 或 激戰88秒",
+      rally: [
+        { say: "哭啥！草鞋掉了再編就好，全體立正！", tag: "📣皇叔重整・解慌亂+10士氣" },
+        { say: "兄弟別慌！撐過這波戰斧大骨吃到飽！", tag: "📣皇叔激勵・解慌亂+10士氣" }
+      ],
       good: [
-        { say: "兄弟撐住！打完加菜啃大骨！", buff: "atk", val: 0.30, healPct: 0.18, dur: 5.5, tag: "💚全軍回血+攻30%" },
-        { say: "仁德感天！全軍怒氣沸騰！",   buff: "rage", val: 22,  healPct: 0.12, dur: 4.5, tag: "💚全軍回血+22%怒" }
+        { say: "兄弟撐住！打完加菜啃大骨！", morale: 10, buff: "atk", val: 0.24, healPct: 0.18, spawnShield: 1, dur: 5.0, tag: "💚士氣+10・回血+贈1重盾" },
+        { say: "仁德感天！全軍士氣拉滿！",   morale: 12, buff: "rage", val: 20, healPct: 0.14, dur: 4.5, tag: "💚士氣+12・全將+20%怒" }
       ],
       bad: [
-        { say: "等等！鼠兵眼神好可憐，輕點打！", debuff: "atk", val: -0.18, healPct: 0.08, dur: 3.8, tag: "😅皇叔心軟：攻-18%(回8%血)" },
-        { say: "先停一下，我草鞋鞋帶鬆了！",     debuff: "spd", val: -0.18, gold: 20,      dur: 3.5, tag: "😅皇叔綁鞋帶：速-18%(+💰20)" }
+        { say: "等等！山豬眼神好無辜，輕點打！", morale: -4, debuff: "atk", val: -0.14, healPct: 0.12, spawnShield: 1, dur: 3.5, tag: "😅皇叔心軟：士氣-4(但補1重盾!)" },
+        { say: "先停一下，我草鞋鞋帶鬆了！",     morale: -3, debuff: "spd", val: -0.14, gold: 34, dur: 3.2, tag: "😅綁鞋帶：士氣-3(撿到💰34)" }
       ]
     },
     caocao: {
-      condLabel: "本場累計擊殺滿 50 敵",
+      condLabel: "累計擊殺滿 65 敵",
+      rally: [
+        { say: "誰敢逃跑晚上沒收罐頭！給我頂回去！", tag: "📣丞相喝斥・解慌亂+10士氣" },
+        { say: "慌什麼！孤在這裡盯著，通通歸隊！",   tag: "📣魏武重整・解慌亂+10士氣" }
+      ],
       good: [
-        { say: "寧教我負天下狗！全軍衝鋒！", buff: "spd", val: 0.35, shieldPct: 0.22, dur: 5.5, tag: "👑全軍厚盾+速35%" },
-        { say: "孤親自督陣，暴擊給我拉滿！", buff: "crit", val: 0.25, shieldPct: 0.18, dur: 5.5, tag: "👑全軍厚盾+暴25%" }
+        { say: "寧教我負天下狗！全軍壓過去！", morale: 12, buff: "spd", val: 0.26, shieldPct: 0.24, dur: 5.0, tag: "👑士氣+12・全軍厚盾+速" },
+        { say: "孤親自督陣，暴擊給我拉滿！",   morale: 10, buff: "crit", val: 0.22, shieldPct: 0.18, dur: 5.0, tag: "👑士氣+10・厚盾+暴22%" }
       ],
       bad: [
-        { say: "孤頭風發作，全部安靜三秒！", debuff: "spd", val: -0.22, rage: 16, dur: 3.5, tag: "😅丞相頭風：速-22%(憋出+16%怒)" },
-        { say: "誰准你砍這麼快？隊形亂了！", debuff: "atk", val: -0.16, shieldPct: 0.15, dur: 3.5, tag: "😅強迫症發作：攻-16%(補盾)" }
+        { say: "孤頭風發作，安靜三秒不准吵！", morale: 6, debuff: "spd", val: -0.16, rage: 18, dur: 3.2, tag: "😅丞相頭風：速-16%(憋出士氣+6＆怒!)" },
+        { say: "隊形歪了！全部退半步重排！",   morale: -4, debuff: "atk", val: -0.14, shieldPct: 0.20, dur: 3.2, tag: "😅強迫症：士氣-4(全軍補20%厚盾)" }
       ]
     },
     sunquan: {
-      condLabel: "戰中點燃25次 或 賺滿💰450",
+      condLabel: "點燃32次 或 賺滿💰520",
+      rally: [
+        { say: "穩住！撐過這波全營發三倍獎金！",   tag: "📣江東撒幣・解慌亂+10士氣" },
+        { say: "不准退！退一步年終獎金直接歸零！", tag: "📣老闆查勤・解慌亂+10士氣" }
+      ],
       good: [
-        { say: "預算無上限！給我往死裡燒！", buff: "burn", val: 0.35, gold: 25, dur: 5.5, tag: "🔥全場點燃+攻35%+💰25" },
-        { say: "江東富二代發獎金啦！衝！",   buff: "spd",  val: 0.32, gold: 35, dur: 5.5, tag: "🔥全軍速32%+💰35" }
+        { say: "預算無上限！給我往死裡燒！", morale: 10, buff: "burn", val: 0.28, gold: 42, dur: 5.0, tag: "🔥士氣+10・全場燒+💰42" },
+        { say: "江東富二代發獎金啦！衝！",   morale: 12, buff: "spd",  val: 0.26, gold: 48, dur: 5.0, tag: "🔥士氣+12・全軍速+💰48" }
       ],
       bad: [
-        { say: "欸報表算錯，先扣一半加班費！", debuff: "spd", val: -0.18, gold: 35, dur: 3.8, tag: "😅砍加班費：速-18%(省下+💰35)" },
-        { say: "油價漲了，火先開小一點！",     debuff: "atk", val: -0.16, gold: 30, dur: 3.8, tag: "😅省火油錢：攻-16%(+💰30)" }
+        { say: "報表算錯，先扣一半加班費！", morale: -5, debuff: "spd", val: -0.14, gold: 60, dur: 3.5, tag: "😅砍加班費：士氣-5(省出💰60狂招兵!)" },
+        { say: "油價漲了，火先開小一點！",   morale: -4, debuff: "atk", val: -0.14, gold: 52, dur: 3.5, tag: "😅省火油錢：士氣-4(省出💰52!)" }
       ]
     }
   };
@@ -2061,9 +2088,9 @@ window.TD_DATA = (function () {
 
   // 👹 v8.4 魔王二階段「紅圈預警大招」（模式 A 移防閃避獎+15%怒｜模式 B 開鐵壁盾牆減傷80%反震！）
   const BOSS_TELEGRAPH_SKILLS = {
-    boss_bear:   { name: "裂地巨錘", icon: "🐻", radius: 132, windup: 2.4, dmgMul: 2.1, stunDur: 1.6, color: "#ff5c38" },
-    boss_tiger:  { name: "白虎撲殺", icon: "🐯", radius: 124, windup: 2.2, dmgMul: 2.3, stunDur: 1.1, color: "#ffaa22" },
-    boss_dragon: { name: "墨焰吐息", icon: "🐉", radius: 152, windup: 2.5, dmgMul: 2.5, stunDur: 1.4, color: "#c84bff", leaveFire: true }
+    boss_bear:   { name: "裂地巨錘", icon: "🐻", radius: 132, windup: 2.8, dmgMul: 2.1, stunDur: 1.6, color: "#ff5c38" },
+    boss_tiger:  { name: "白虎撲殺", icon: "🐯", radius: 124, windup: 2.8, dmgMul: 2.3, stunDur: 1.1, color: "#ffaa22" },
+    boss_dragon: { name: "墨焰吐息", icon: "🐉", radius: 152, windup: 2.8, dmgMul: 2.5, stunDur: 1.4, color: "#c84bff", leaveFire: true }
   };
 
   // 🚩 模式 A 全軍陣法（消耗中後期溢出銅錢升級 Lv.1→Lv.5！）
