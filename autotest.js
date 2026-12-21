@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.5.6 — 獨立自動戰鬥回歸測試引擎 autotest.js
+   犬國無雙 v10.5.7 — 獨立自動戰鬥回歸測試引擎 autotest.js
    ・方案 A：開發者後台一鍵啟動，於沙盒中 500x 速實跑真實 game.js 引擎（零存檔污染）
    ・方案 B 對接：直接暴露 window.TD_AUTOTEST.runHeadlessForCI(mode) 供 GitHub Actions Playwright 呼叫！
    ========================================================= */
@@ -344,16 +344,21 @@ window.TD_AUTOTEST = (function () {
     st.autoUltMode = "auto";
     st._simWin = false;
 
-    // 按各國戰術順序派將：清海 → 碎盾 → 破甲 → 控場/法師 → 遠程收尾 → 主公(站中排吃滿光環!)
+    // 貼近真人佈陣：依單路／雙路幾何特性分配站位，避免法師塞入口搶光後排戲份，雙路則守匯流黃金樞紐！
+    const isDualPath = !!(st.stage.paths && st.stage.paths.length > 1);
     const facOrder = {
       shu: ["guanyu", "zhaoyun", "machao", "zhangfei", "huangzhong", "liubei", "zhuge"],
       wei: ["dianwei", "zhangliao", "xiahoudun", "xuchu", "simayi", "caocao", "guojia"],
-      wu:  ["ganning", "lumeng", "zhouyu", "luxun", "taishici", "sunquan", "sunshangxiang"]
+      wu:  isDualPath
+        ? ["ganning", "lumeng", "zhouyu", "luxun", "taishici", "sunquan", "sunshangxiang"]
+        : ["ganning", "taishici", "lumeng", "zhouyu", "sunshangxiang", "sunquan", "luxun"]
     }[faction] || sim.getPlayableFactionHeroes(faction).map(h => h.id);
 
-    // 貼近真人佈陣：近戰主C站前中、遠程長手站後排收尾、主公站中排中央覆蓋三排光環！
-    const isDualPath = !!(st.stage.paths && st.stage.paths.length > 1);
-    const padOrder = isDualPath ? [0, 2, 3, 5, 7, 4, 6, 8, 1] : [0, 3, 1, 6, 7, 4, 8, 2, 5];
+    const padOrderByStage = {
+      snow_pass:  [1, 3, 0, 5, 6, 4, 7, 2],    // 寒松冰匯：1+3 守中路雙匯、6 號位覆蓋 767px 雙線出口、4 號位放主公
+      maple_fort: [0, 2, 4, 3, 7, 5, 6, 8, 1]  // 秋楓十字：4 號位守 X 字正中央(近戰340px)、7 號位長手全覆蓋
+    };
+    const padOrder = padOrderByStage[stageId] || (isDualPath ? [0, 2, 3, 5, 7, 4, 6, 8, 1] : [0, 3, 1, 6, 7, 4, 8, 2, 5]);
 
     let nanCount = 0;
     let errMsg = "";
@@ -708,7 +713,7 @@ window.TD_AUTOTEST = (function () {
     const warnings = results.filter(r => r.status === "WARN").length;
     const failed = results.filter(r => r.status === "FAIL").length;
     lastReport = {
-      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.5.6",
+      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.5.7",
       mode: mode === "full" ? "full" : "quick",
       elapsedMs,
       total: results.length,
