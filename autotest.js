@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.2.1 — 獨立自動戰鬥回歸測試引擎 autotest.js
+   犬國無雙 v10.2.2 — 獨立自動戰鬥回歸測試引擎 autotest.js
    ・方案 A：開發者後台一鍵啟動，於沙盒中 500x 速實跑真實 game.js 引擎（零存檔污染）
    ・方案 B 對接：直接暴露 window.TD_AUTOTEST.runHeadlessForCI(mode) 供 GitHub Actions Playwright 呼叫！
    ========================================================= */
@@ -229,8 +229,8 @@ window.TD_AUTOTEST = (function () {
       wu:  ["ganning", "taishici", "lumeng", "zhouyu", "sunshangxiang", "luxun", "sunquan"]
     }[faction] || sim.getPlayableFactionHeroes(faction).map(h => h.id);
 
-    // 均勻鋪滿前、中、後三排石座（檢驗後排是否真的打得到怪！）
-    const padOrder = [0, 3, 6, 1, 4, 7, 2, 5, 8];
+    // 貼近真人佈陣：先建前中排主火網、中段補齊後排雙收尾將（檢驗後排是否真的有戲份！）
+    const padOrder = [0, 3, 1, 4, 6, 7, 2, 5, 8];
 
     let nanCount = 0;
     let errMsg = "";
@@ -242,7 +242,7 @@ window.TD_AUTOTEST = (function () {
       const curDep = sim.getModeADeployedCount();
       const curCap = Math.max(sim.ECON.initModeASlots || 3, st.modeASlots || 3);
 
-      // 1) 還有空位優先派新將
+      // 1) 還有空位優先留錢派齊新將（不先亂花掉）
       if (curDep < curCap) {
         const nextHid = facOrder.find(id => !deployedIds.has(id));
         const freePadId = padOrder.find(pid => st.activePads[pid] && !st.towers.some(t => !t.isSoldier && t.padId === pid));
@@ -257,24 +257,38 @@ window.TD_AUTOTEST = (function () {
             sim.syncHeroEscorts(inst);
             return true;
           }
+          return false; // 存錢等派這隻新將
         }
       }
 
-      // 2) 人數滿了，看要先擴位還是先升核心到 Lv.3~5
       const heroes = st.towers.filter(t => !t.isSoldier);
-      const minLv = heroes.reduce((m, h) => Math.min(m, h.level || 1), 5);
-      const wantExpand = curCap < 7 && (curCap <= 4 || minLv >= 2) && (st.waveIdx >= (curCap - 3) * 2);
+      const maxHeroLv = heroes.reduce((m, h) => Math.max(m, h.level || 1), 1);
+
+      // 2) 規劃擴編節奏：W2→4將、W4→5將、W6→6將、W10→7將（存錢擴編，不被 $90 小升級搶花光！）
+      const expandWaveNeed = curCap === 3 ? 1 : (curCap === 4 ? 3 : (curCap === 5 ? 5 : 9));
+      const needCoreLv = curCap >= 6 ? 3 : 1;
+      const wantExpand = curCap < 7 && st.waveIdx >= expandWaveNeed && maxHeroLv >= needCoreLv;
       if (wantExpand) {
         const expCost = sim.getNextPadUnlockCost();
-        if (st.gold >= expCost + 95) {
+        if (st.gold >= expCost) {
           if (sim.tryUnlockPad(-1)) return true;
         }
+        return false; // 專心存錢擴編，避免卡死 5 將！
       }
 
-      // 3) 升級主力武將並點二選一技能樹
+      // 3) 集中養核：優先把前 2 位核心主C衝上 Lv.5 開無雙，再補升其他武將！
       const upgradable = heroes
         .filter(h => h.level < (sim.ECON.maxLevel || 5))
-        .sort((a, b) => (a.level - b.level) || (facOrder.indexOf(a.heroId) - facOrder.indexOf(b.heroId)));
+        .sort((a, b) => {
+          const ia = facOrder.indexOf(a.heroId);
+          const ib = facOrder.indexOf(b.heroId);
+          const aCore = ia >= 0 && ia <= 2 ? 0 : 1;
+          const bCore = ib >= 0 && ib <= 2 ? 0 : 1;
+          if (aCore !== bCore) return aCore - bCore;
+          // 核心內部先把第一隻衝高解鎖無雙
+          if (aCore === 0) return (b.level - a.level) || (ia - ib);
+          return (a.level - b.level) || (ia - ib);
+        });
       for (const u of upgradable) {
         const upCost = sim.getHeroUpgradeCost(u);
         if (st.gold >= upCost) {
@@ -284,6 +298,7 @@ window.TD_AUTOTEST = (function () {
             return true;
           }
         }
+        break; // 存錢給第一順位核心升級
       }
       return false;
     };
@@ -341,7 +356,7 @@ window.TD_AUTOTEST = (function () {
       backPct,
       detail: errMsg
         ? `❌ 報錯: ${errMsg}`
-        : `${win ? "✅通關" : `❌止步W${waveReached}`} · 血${st.hp}/${st.maxHp} · ${heroes.length}將 · 輸出前${frontPct}%/中${midPct}%/後${backPct}%${nanCount ? ` · NaN:${nanCount}` : ""}`
+        : `${win ? "✅通關" : `❌止步W${waveReached}`} · 血${st.hp}/${st.maxHp} · ${heroes.length}將(頂Lv.${heroes.reduce((m,h)=>Math.max(m,h.level||1),1)}) · 輸出前${frontPct}%/中${midPct}%/後${backPct}%${nanCount ? ` · NaN:${nanCount}` : ""}`
     };
   }
 
@@ -371,24 +386,50 @@ window.TD_AUTOTEST = (function () {
       sim.launchWave(false);
 
       for (let guard = 0; guard < 9000 && st.phase !== "over"; guard++) {
-        if (guard % 10 === 0) {
-          // 1) 戰魂夠優先召我方武將（最多 4 位）
-          const aliveH = new Set(st.towers.filter(t => !t.isSoldier).map(t => t.heroId));
+        if (guard % 8 === 0) {
+          // 1) 主公督戰就緒就自動上陣
+          if (sim.summonMonarchSidelineB) sim.summonMonarchSidelineB(true);
+
+          // 2) 戰魂調度：先召出 4 名主力武將 → 再交替升 Lv.2~5 與補滿第 5~6 名武將！
+          const combatHeroes = st.towers.filter(t => !t.isSoldier && !t.isSidelineMonarch && !(t.respawnTimer > 0));
+          const aliveH = new Set(combatHeroes.map(t => t.heroId));
           const nextH = facHeroes.find(hid => !aliveH.has(hid));
-          if (nextH && st.might >= sim.getHeroSoulSummonCostB(nextH)) {
+          if (nextH && combatHeroes.length < 4 && st.might >= sim.getHeroSoulSummonCostB(nextH)) {
             sim.summonHeroB(nextH);
+          } else {
+            const lowH = combatHeroes.filter(h => (h.level || 1) < 5).sort((a, b) => (a.level || 1) - (b.level || 1))[0];
+            if (lowH && sim.upgradeHeroInstantB && st.might >= sim.getHeroSoulUpgradeCostB(lowH)) {
+              sim.upgradeHeroInstantB(lowH);
+            } else if (nextH && st.might >= sim.getHeroSoulSummonCostB(nextH)) {
+              sim.summonHeroB(nextH);
+            }
           }
-          // 2) 補三營犬兵
+
+          // 3) 補三營犬兵 ＋ 有餘錢升兵種階級（T1→T5）＋ 擊鼓鼓舞
           const shCnt = st.towers.filter(t => t.isSoldier && t.heroId === "soldier_shield").length;
           const spCnt = st.towers.filter(t => t.isSoldier && t.heroId === "soldier_spear").length;
           const arCnt = st.towers.filter(t => t.isSoldier && t.heroId === "soldier_archer").length;
-          if (shCnt < 4 && st.gold >= 26) sim.recruitSoldierB("soldier_shield");
-          else if (spCnt < 3 && st.gold >= 30) sim.recruitSoldierB("soldier_spear");
-          else if (arCnt < 3 && st.gold >= 32) sim.recruitSoldierB("soldier_archer");
-          else if (st.gold >= 110 && (st.warDrumCdB || 0) <= 0) sim.triggerWarDrumB();
+          if (shCnt < 5 && st.gold >= 26) sim.recruitSoldierB("soldier_shield");
+          else if (spCnt < 4 && st.gold >= 30) sim.recruitSoldierB("soldier_spear");
+          else if (arCnt < 4 && st.gold >= 32) sim.recruitSoldierB("soldier_archer");
+          else {
+            // 升級兵營階級（盾→槍→弓輪流升）
+            let uppedSol = false;
+            if (sim.upgradeSoldierClass) {
+              const sOrder = ["soldier_shield", "soldier_spear", "soldier_archer"].sort((a, b) => (st.classTiers[a] || 1) - (st.classTiers[b] || 1));
+              for (const sid of sOrder) {
+                const sDef = sim.SOLDIERS[sid];
+                const curLv = st.classTiers[sid] || 1;
+                if (sDef && curLv < sDef.tiers.length && st.gold >= sDef.tiers[curLv].cost) {
+                  if (sim.upgradeSoldierClass(sid)) { uppedSol = true; break; }
+                }
+              }
+            }
+            if (!uppedSol && st.gold >= 100 && (st.warDrumCdB || 0) <= 0) sim.triggerWarDrumB();
+          }
 
-          // 3) 虎符夠用時自動應對敵方兵法
-          if ((st.tigerTokens || 0) >= 1.2) {
+          // 4) 虎符夠用時自動應對敵方兵法
+          if ((st.tigerTokens || 0) >= 1.1) {
             const rec = st._recCounterTactic || "guard";
             if (rec === "guard" && (st.guardOrderCd || 0) <= 0) sim.triggerGuardOrderB();
             else if (rec === "charge" && (st.chargeOrderCd || 0) <= 0) sim.triggerLeftTacticBtn();
@@ -424,7 +465,7 @@ window.TD_AUTOTEST = (function () {
       sec,
       detail: errMsg
         ? `❌ 報錯: ${errMsg}`
-        : `${win ? "✅討伐成功" : `❌陣亡(階${stepNo}/7)`} · ${sec}s · 存活${aliveU}員${expectRule === "hard_rookie" ? (win ? "（⚠️新手過易）" : "（符合：須先過A1養將）") : ""}`
+        : `${win ? "✅討伐成功" : (aliveU > 0 ? `⏱️超時未斬王(階${stepNo}/7)` : `❌團滅(階${stepNo}/7)`)} · ${sec}s · 存活${aliveU}員${expectRule === "hard_rookie" ? (win ? "（⚠️新手過易）" : "（符合：須先過A1養將）") : ""}`
     };
   }
 
@@ -494,7 +535,7 @@ window.TD_AUTOTEST = (function () {
     const warnings = results.filter(r => r.status === "WARN").length;
     const failed = results.filter(r => r.status === "FAIL").length;
     lastReport = {
-      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.2.1",
+      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.2.2",
       mode: mode === "full" ? "full" : "quick",
       elapsedMs,
       total: results.length,

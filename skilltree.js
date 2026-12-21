@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.2.1 — 獨立外圍模組 skilltree.js
+   犬國無雙 v10.2.2 — 獨立外圍模組 skilltree.js
    🌳 犬國天賦技能樹（幽默全開版）
    ・1 起點 ＋ 3 大搞笑流派（拆家狂戰／戲精討吃／戲精求生）＋ 1 終極頂點
    ・全 14 節點（56 級・滿點 33,720 鮮肉防膨脹）＋ 免費一鍵洗點 ＋ 舊科技 100% 自動退肉
@@ -275,7 +275,7 @@ window.TD_SKILLTREE = (function () {
       critAdd: lvNail * 0.018,
       critMAdd: lvNail * 0.06,
       meatMeritAdd: lvTilt * 0.06,
-      // 🌳 v10.2.1 天賦樹專屬擴充數值與搞笑實戰特效！
+      // 🌳 v10.2.2 天賦樹專屬擴充數值與搞笑實戰特效！
       rateAdd: lvRoot * 0.02,
       rangeAdd: lvBall * 0.04,
       armorShieldDmgAdd: lvBite * 0.035,

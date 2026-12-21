@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.2.1";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.2.2";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -5910,6 +5910,7 @@
       showBossAlert(`⚔️宿敵踢館・${def.name}（會攻擊我軍！）`); playSfx("combo");
     }
     else if (def.boss) showBossAlert(def.name);
+    return _newEnemy;
   }
 
   function hasTactic(id) { return state.tactics.includes(id); }
@@ -7366,7 +7367,8 @@
         }
         state.arenaBossKilled = true;
         // 留 1.8 秒看地板光柱掉寶特效再進結算頁！
-        setTimeout(() => { if (state.phase === "battle" && state.gameMode === "B") finishGame(true); }, e.heldEquipId ? 1750 : 750);
+        if (state._simHeadless) { finishGame(true); }
+        else { setTimeout(() => { if (state.phase === "battle" && state.gameMode === "B") finishGame(true); }, e.heldEquipId ? 1750 : 750); }
       }
     }
 
@@ -13073,7 +13075,10 @@
       getModeADeployedCount,
       getPlayableFactionHeroes,
       recruitSoldierB,
+      upgradeSoldierClass,
       summonHeroB,
+      upgradeHeroInstantB,
+      summonMonarchSidelineB,
       getHeroSoulSummonCostB,
       getHeroSoulUpgradeCostB,
       triggerLeftTacticBtn,
