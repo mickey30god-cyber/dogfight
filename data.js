@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.5.4 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
+   犬關羽：墨影塔防 v10.5.5 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -103,6 +103,10 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v10.5.5", items: [
+      "🌳 徹底拆分「🗡️ 練武＆神兵」與「🌳 犬國天賦」兩大獨立入口（不再打開同一視窗或互相覆蓋！）：練武堂頂部凍結分頁精簡為乾淨 4 格（蜀／魏／吳／神兵）；「🌳 犬國天賦」升級為專屬獨立視窗，內建「陣營快篩頁籤＋未分配點數紅點＋從練武堂跳入可一鍵返回」，首頁天賦鈕也會即時亮出全軍待配點數！",
+      "⚖️ 修復模式 B 東吳修羅第 3 階段前排過脆暴斃問題（補齊甘寧／呂蒙／太史慈／周瑜模式 B 坦度對齊蜀魏，不影響模式 A），並修正 X 字雙路圖後排自動測試站位（優先進駐十字中軸 7 號位）！"
+    ]},
     { ver: "v10.5.4", items: [
       "🎁 全服驚喜盲盒【限量・傳說神兵盲盒】限時發放！首頁可直接拆盒，內含全部 26 件傳說神兵轉輪輪播演出，最終將解鎖限定前綴稱號【輸不起的】自動套用在主公名號與排行榜前面（原名 100% 獨立保留，未來更新可一鍵移除秒恢復原名！）",
       "⚖️ 依 v10.5.3 33項回歸報表微調最後 4 格：曹魏補強典韋(68)／張遼(62)／司馬懿(58)，並微調寒松冰匯(1.04)與赤壁十字(1.12)，衝刺全三國×雙模式 33/33 全綠通關！"
@@ -1486,7 +1490,7 @@ window.TD_DATA = (function () {
       id: "zhouyu", faction: "wu",
       name: "周瑜", fullName: "狐狸犬・周瑜",
       row: "back", rowLabel: "🔥 都督・點火", sprite: "zhouyu",
-      maxHp: 480, dmgRed: 0.06, moveSpeed: 176, idealDist: 285, retreatDist: 178,
+      maxHp: 580, dmgRed: 0.10, moveSpeed: 176, idealDist: 285, retreatDist: 178,
       tag: "🔥 赤壁火種・普攻點燃自動傳火", tdTag: "🔥 赤壁火扇・掛強烈燃燒並自動擴散",
       commanderBuff: "率領🏹弓弩營：普攻全附燃燒・燃燒傷+40%",
       ult: { name: "火燒赤壁", stat: "[全場焚燒] 召喚烈焰火海 520%＋全圖掛滿強火" },
@@ -1526,7 +1530,7 @@ window.TD_DATA = (function () {
       id: "lumeng", faction: "wu",
       name: "呂蒙", fullName: "澳牧・呂蒙",
       row: "mid", rowLabel: "👁️ 都督・反隱", sprite: "lumeng",
-      maxHp: 1080, dmgRed: 0.30, moveSpeed: 168, idealDist: 120, retreatDist: 55,
+      maxHp: 1360, dmgRed: 0.38, moveSpeed: 168, idealDist: 120, retreatDist: 55,
       tag: "🗡️ 白衣碎盾斬殺・每3擊破隱脈衝", tdTag: "🗡️ 純單體碎盾斬殺・近身與每3擊破隱",
       commanderBuff: "率領⚔️長槍營：永久👁️反隱・碎盾+70%・斬殺殘血",
       ult: { name: "白衣渡江", stat: "[衝陣突襲] 奇襲切入 540%真傷・碎盾破隱" },
@@ -1546,7 +1550,7 @@ window.TD_DATA = (function () {
       id: "ganning", faction: "wu",
       name: "甘寧", fullName: "比特犬・甘寧",
       row: "front", rowLabel: "⚓ 錦帆・狂斬", sprite: "ganning",
-      maxHp: 1420, dmgRed: 0.40, moveSpeed: 174, idealDist: 52, retreatDist: 0,
+      maxHp: 1680, dmgRed: 0.48, moveSpeed: 174, idealDist: 52, retreatDist: 0,
       tag: "⚓ 錦帆百騎・極速狂刀劫銅錢", tdTag: "⚓ 極速鋸刃橫掃・暴擊附燃燒劫錢",
       commanderBuff: "率領🛡️重盾營：攻速+30%・暴率+15%・殺敵+💰1",
       ult: { name: "百騎劫魏營", stat: "[衝陣清場] 狂刀連斬敵群 500%＋劫💰60" },
@@ -1566,7 +1570,7 @@ window.TD_DATA = (function () {
       id: "taishici", faction: "wu",
       name: "太史慈", fullName: "拉布拉多・太史慈",
       row: "back", rowLabel: "🏹 江東・神射", sprite: "taishici",
-      maxHp: 520, dmgRed: 0.08, moveSpeed: 176, idealDist: 285, retreatDist: 178,
+      maxHp: 660, dmgRed: 0.14, moveSpeed: 176, idealDist: 285, retreatDist: 178,
       tag: "🏹 雙箭齊發・防空打王砲台", tdTag: "🏹 雙連神矢極速連射・對空與打王王牌",
       commanderBuff: "率領🏹弓弩營：額外+1箭・對空+50%・攻速+20%",
       ult: { name: "猿臂天箭雨", stat: "[全場箭雨] 傾瀉 18 支燃燒神箭轟炸敵群" },

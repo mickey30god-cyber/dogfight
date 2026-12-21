@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.5.4 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v10.5.5 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -5022,7 +5022,7 @@ input[type="checkbox"] {
   border-color: rgba(160, 150, 130, 0.4);
 }
 
-/* ---------- v10.5.4 📱 摺疊手機（展開／摺合雙屏）＋ 🍎 iPhone Safari 全面精修 ---------- */
+/* ---------- v10.5.5 📱 摺疊手機（展開／摺合雙屏）＋ 🍎 iPhone Safari 全面精修 ---------- */
 html, body {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -5096,7 +5096,7 @@ html, body {
   }
 }
 
-/* ---------- v10.5.4 測試進度條附帶中止鈕 ---------- */
+/* ---------- v10.5.5 測試進度條附帶中止鈕 ---------- */
 .atProgBox {
   display: flex;
   align-items: center;
@@ -5116,7 +5116,7 @@ html, body {
   cursor: pointer;
 }
 
-/* ---------- v10.5.4 🎁 限量傳說盲盒（惡搞「輸不起的」稱號 × 輪盤轉輪動畫） ---------- */
+/* ---------- v10.5.5 🎁 限量傳說盲盒（惡搞「輸不起的」稱號 × 輪盤轉輪動畫） ---------- */
 .prankGiftBanner {
   width: 100%;
   margin: 5px 0 2px;
@@ -5346,4 +5346,100 @@ html, body {
   min-height: 44px !important;
   font-size: 15px !important;
   margin-top: 2px !important;
+}
+
+/* ---------- v10.5.5 🌳 獨立天賦樹視窗（陣營快篩凍結列＋首頁待點紅點） ---------- */
+.titleCta.skillTreeHomeBtn { position: relative; }
+.stHomeBadge {
+  position: absolute;
+  top: -6px;
+  right: -5px;
+  min-width: 22px;
+  height: 20px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background-color: #d62828;
+  border: 1.6px solid #ffe46e;
+  color: #fffef0;
+  -webkit-text-fill-color: #fffef0;
+  font-size: 10.5px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 7px rgba(0, 0, 0, 0.45);
+}
+.stHomeBadge.hidden { display: none !important; }
+
+.stFacStickyBar {
+  position: -webkit-sticky;
+  position: sticky;
+  top: -10px;
+  z-index: 44;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  background-color: var(--parch);
+  padding: 8px 0 7px;
+  margin: -10px 0 8px;
+  border-bottom: 1.5px solid rgba(176, 138, 66, 0.42);
+  -webkit-transform: translateZ(0);
+  transform: translateZ(0);
+}
+.stFacTabs {
+  flex: 1;
+  display: grid;
+  gap: 5px;
+}
+.stFacTab {
+  position: relative;
+  height: 32px;
+  padding: 0 4px;
+  border-radius: 9px;
+  border: 1.6px solid rgba(156, 124, 62, 0.48);
+  background-color: #f6eed8;
+  color: #2c3329;
+  -webkit-text-fill-color: currentColor;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  white-space: nowrap;
+}
+.stFacTab.active.f-shu { background-color: #1c6b47; border-color: #7df2b8; color: #ffffff; -webkit-text-fill-color: #ffffff; }
+.stFacTab.active.f-wei { background-color: #2157a0; border-color: #88c2ff; color: #ffffff; -webkit-text-fill-color: #ffffff; }
+.stFacTab.active.f-wu  { background-color: #a82822; border-color: #ff9c82; color: #ffffff; -webkit-text-fill-color: #ffffff; }
+.stFacTab.active.f-guest { background-color: #5a2278; border-color: #e4a8ff; color: #ffffff; -webkit-text-fill-color: #ffffff; }
+.stFacDot {
+  font-style: normal;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background-color: #d62828;
+  border: 1.2px solid #ffe46e;
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+  font-size: 9.5px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.stBackBarBtn {
+  height: 32px;
+  padding: 0 9px;
+  border-radius: 9px;
+  border: 1.5px solid #c2963e;
+  background-color: #362a17;
+  color: #ffe899;
+  -webkit-text-fill-color: #ffe899;
+  font-size: 11.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  cursor: pointer;
+  flex-shrink: 0;
 }
