@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.5.2";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.5.3";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -2920,11 +2920,13 @@
       return { mid, def: mDef, active: null, ready: ok, progressTxt: state.soldiersLostB >= 3 ? `💀${Math.min(8, state.soldiersLostB)}/8` : `⏱️${Math.min(88, Math.floor(state.arenaTime))}s` };
     }
     if (mid === "caocao") {
-      const ok = inFight && state.totalKills >= 65;
-      return { mid, def: mDef, active: null, ready: ok, progressTxt: `⚔️${Math.min(65, state.totalKills)}/65` };
+      const timeOk = inFight && state.arenaTime >= 88;
+      const ok = inFight && (state.totalKills >= 48 || timeOk);
+      return { mid, def: mDef, active: null, ready: ok, progressTxt: state.totalKills >= 18 ? `⚔️${Math.min(48, state.totalKills)}/48` : `⏱️${Math.min(88, Math.floor(state.arenaTime))}s` };
     }
-    const ok = inFight && (state.burnsAppliedB >= 32 || state.goldEarnedB >= 520);
-    return { mid, def: mDef, active: null, ready: ok, progressTxt: `💰${Math.min(520, Math.floor(state.goldEarnedB))}/520` };
+    const sqTimeOk = inFight && state.arenaTime >= 88;
+    const ok = inFight && (state.burnsAppliedB >= 24 || state.goldEarnedB >= 420 || sqTimeOk);
+    return { mid, def: mDef, active: null, ready: ok, progressTxt: state.goldEarnedB >= 160 ? `💰${Math.min(420, Math.floor(state.goldEarnedB))}/420` : `⏱️${Math.min(88, Math.floor(state.arenaTime))}s` };
   }
 
   function summonMonarchSidelineB(isAuto) {
@@ -3674,13 +3676,13 @@
     const stay = keepBurn || state.wuThreeViceroys || (owner && owner.heroId === "luxun" && hasSkill(owner, 9, "A"));
     if (!stay) e.burnTimer = 0;
     const rad = (owner && owner.heroId === "luxun" && hasSkill(owner, 3, "A")) ? 140 : 98;
-    const modeAMul = state.gameMode === "A" ? 0.68 : 1.0;
+    const modeAMul = state.gameMode === "A" ? 0.56 : 1.0;
     const dmgMul = (mul || 1.65) * modeAMul * (owner && owner.heroId === "luxun" && hasSkill(owner, 3, "A") ? 1.50 : 1.0) * (hasRelic("r_thunder") ? 1.50 : 1.0);
     const burst = Math.max(owner ? owner.effDmg : 45, e.burnDps || 30) * dmgMul;
     state.skillFx.push({ kind: "fireNova", x: e.x, y: e.y - 20, radius: rad, life: 0.34, maxLife: 0.34 });
     addFloatText(e.x, e.y - 76, "🔥火燒連營!", "#ff8c42", 15, true);
     playSfx("combo");
-    const maxDetHits = state.gameMode === "A" ? 4 : 14;
+    const maxDetHits = state.gameMode === "A" ? 3 : 14;
     let detHits = 0;
     for (const oe of state.enemies) {
       if (detHits >= maxDetHits) break;
@@ -5014,7 +5016,7 @@
     const endlessSpdMul = state.waveIdx >= 5 ? Math.min(1.42, 1 + (state.waveIdx - 4) * 0.022) : 1.0;
     const hpMul = opts.hpMul || 1.0;
     const heldEquipId = opts.heldEquipId || null;
-    const heldMul = heldEquipId ? 1.25 : 1.0;
+    const heldMul = heldEquipId ? ((state.gameMode === "B" && getActiveModeBDiff().id === "normal") ? 1.12 : 1.20) : 1.0;
     const bDiffHp = state.gameMode === "B" ? (getActiveModeBDiff().hpMul || 1.0) : 1.0;
     const maxHp = Math.round(def.hp * waveScale * hpMul * heldMul * bDiffHp * (devCfg.hpMul || 1.0));
     const maxShield = def.shield ? Math.round(def.shield * waveScale * hpMul * heldMul) : 0;
@@ -6463,8 +6465,8 @@
     if (e.burnTimer > 0 && (state.wuRedCliffActive || (e.burnSource && hasEquipFx(e.burnSource, "fire_spread")))) {
       const bRad = state.gameMode === "A" ? 96 : 108;
       state.skillFx.push({ kind: "fireNova", x: e.x, y: e.y - 18, radius: bRad, life: 0.30, maxLife: 0.30 });
-      const bDmg = Math.max(35, (e.burnDps || 30) * (state.gameMode === "A" ? 0.95 : 1.45));
-      const maxBoom = state.gameMode === "A" ? 4 : 12;
+      const bDmg = Math.max(32, (e.burnDps || 30) * (state.gameMode === "A" ? 0.72 : 1.45));
+      const maxBoom = state.gameMode === "A" ? 3 : 12;
       let boomHits = 0;
       for (const oe of state.enemies) {
         if (boomHits >= maxBoom) break;
@@ -8520,7 +8522,7 @@
               if ((e.panicTimer || 0) > 0 || (e.musouWindup || 0) > 0) continue;
               const eMoraleMul = state.gameMode === "B" ? (0.86 + ((state.enemyMoraleTier || 2) - 1) * 0.12) : 1.0;
               const _bHeroAtkM = state.gameMode === "B" ? (1 + Math.max(0, getAliveCombatHeroesB().length - 1) * 0.12) : 1.0;
-              const _enrMul = (state.gameMode === "B" && e.isArenaBoss) ? (1 + (state.arenaBossEnrageLv || 0) * 0.28) : 1.0;
+              const _enrMul = (state.gameMode === "B" && e.isArenaBoss) ? (1 + (state.arenaBossEnrageLv || 0) * 0.34) : 1.0;
               const eDmg = Math.round(rawAtk * (1 + state.stage.index * 0.14) * vsSoldierMul * bDiffDmg * eMoraleMul * _bHeroAtkM * _enrMul);
               let actualVictim = targetUnit;
               if (isRangedEnemy && !isDuelBoss && state.shieldWallOn && ((getUnitDef(targetUnit.heroId) || {}).row !== "front")) {

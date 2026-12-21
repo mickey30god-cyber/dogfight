@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.5.2 — 獨立自動戰鬥回歸測試引擎 autotest.js
+   犬國無雙 v10.5.3 — 獨立自動戰鬥回歸測試引擎 autotest.js
    ・方案 A：開發者後台一鍵啟動，於沙盒中 500x 速實跑真實 game.js 引擎（零存檔污染）
    ・方案 B 對接：直接暴露 window.TD_AUTOTEST.runHeadlessForCI(mode) 供 GitHub Actions Playwright 呼叫！
    ========================================================= */
@@ -61,6 +61,7 @@ window.TD_AUTOTEST = (function () {
     const mages = byCls("mage");
     const m0 = melees[0], m1 = melees[1], m2 = melees[2], m3 = melees[3];
     const r0 = rangeds[0] || mages[0], g0 = mages[0] || rangeds[0];
+    const mageBook = l.faction === "wu" ? "eq_b_firebook" : (l.faction === "wei" ? "eq_b_shadow" : "eq_b_bagua");
 
     if (tierKey === "starter") {
       // 白手起家初始資源（Lv.1 + 系統起手 5 件裝，0 天賦）
@@ -72,9 +73,9 @@ window.TD_AUTOTEST = (function () {
       if (g0 && g0 !== r0) eq[g0] = { weapon: [stdWeapOf(g0, 1), 1] };
       giveAndEquip(eq);
     } else if (tierKey === "post_a1") {
-      // 過 A1 後：拿首通肉＋征途升 Lv.3、起手裝 ★2、各將點 1 點起點天賦
-      setMetaAll(3);
-      fHeroes.forEach(hid => { l.heroTrees[hid] = { root: 1 }; });
+      // 過 A1 後：拿首通肉＋征途1~3步(~240肉)把主力升至 Lv.4、起手裝 ★2、各將點 2 點單線天賦
+      setMetaAll(4);
+      fHeroes.forEach(hid => { l.heroTrees[hid] = { root: 1, l1: 1 }; });
       const eq = {};
       if (m0) eq[m0] = { weapon: ["eq_w_shred", 2], mount: ["eq_m_warhorse", 2], book: ["eq_b_jinfan", 1] };
       if (m1) eq[m1] = { weapon: ["eq_w_blood", 1], mount: ["eq_m_ironhorse", 1] };
@@ -90,7 +91,7 @@ window.TD_AUTOTEST = (function () {
       if (m0)  eq[m0]  = { weapon: ["eq_w_blood", 2], mount: ["eq_m_dilu", 2], book: ["eq_b_mengde", 2] };
       if (m1)  eq[m1]  = { weapon: ["eq_w_shred", 2], mount: ["eq_m_jueying", 2], book: ["eq_b_jinfan", 2] };
       if (r0)  eq[r0]  = { weapon: [stdWeapOf(r0, 2), 2], mount: ["eq_m_zhuafeng", 2] };
-      if (g0 && g0 !== r0) eq[g0] = { weapon: [stdWeapOf(g0, 2), 2], book: ["eq_b_firebook", 2] };
+      if (g0 && g0 !== r0) eq[g0] = { weapon: [stdWeapOf(g0, 2), 2], book: [mageBook, 2] };
       giveAndEquip(eq);
     } else if (tierKey === "post_a3_for_elite") {
       // 過 A3 準備打 B 菁英／A4：Lv.9 ＋ 紫裝 ★2 ＋ 核心本命專武 ＋ 4 點單線天賦
@@ -101,7 +102,7 @@ window.TD_AUTOTEST = (function () {
       if (m0)  eq[m0]  = { weapon: [SIG_WEAP[m0] || "eq_w_blood", 2], mount: ["eq_m_dilu", 2], book: ["eq_b_mengde", 2] };
       if (m1)  eq[m1]  = { weapon: [SIG_WEAP[m1] || "eq_w_shred", 2], mount: ["eq_m_jueying", 2], book: ["eq_b_shadow", 2] };
       if (r0)  eq[r0]  = { weapon: [SIG_WEAP[r0] || stdWeapOf(r0, 2), 2], mount: ["eq_m_zhuafeng", 2] };
-      if (g0 && g0 !== r0) eq[g0] = { weapon: [stdWeapOf(g0, 2), 2], book: ["eq_b_firebook", 2] };
+      if (g0 && g0 !== r0) eq[g0] = { weapon: [stdWeapOf(g0, 2), 2], book: [mageBook, 2] };
       giveAndEquip(eq);
     } else if (tierKey === "post_b_elite") {
       // 刷完 B 菁英（推 A5 與挑戰 B 修羅）：Lv.14 ＋ 全員本命專武 ★3 ＋ 6 點單線含頂點天賦！
@@ -501,6 +502,7 @@ window.TD_AUTOTEST = (function () {
   async function simulateModeBBattle(diffId, bountyId, faction, tierKey, expectRule) {
     const sim = S();
     const l = buildProgressionLord(tierKey, faction);
+    if (tierKey === "starter") { l.equip = {}; l.bag = []; l.heroTrees = {}; } // 裸裝零強化小白直衝模式 B
     l.modeBDiff = diffId;
     l.bountyTargetId = bountyId;
     sim.setSandboxLord(l);
@@ -509,7 +511,12 @@ window.TD_AUTOTEST = (function () {
     st.autoUltMode = "auto";
     st._simWin = false;
 
-    const facHeroes = ((sim.FACTIONS[faction] && sim.FACTIONS[faction].heroes) || []).filter(hid => !(window.TD_BRIDGE.HEROES[hid] && window.TD_BRIDGE.HEROES[hid].isSupport));
+    const modeBOrder = {
+      shu: ["guanyu", "zhangfei", "zhaoyun", "machao", "huangzhong", "zhuge"],
+      wei: ["dianwei", "xuchu", "xiahoudun", "zhangliao", "simayi", "guojia"],
+      wu:  ["ganning", "lumeng", "taishici", "zhouyu", "sunshangxiang", "luxun"]
+    };
+    const facHeroes = modeBOrder[faction] || ((sim.FACTIONS[faction] && sim.FACTIONS[faction].heroes) || []).filter(hid => !(window.TD_BRIDGE.HEROES[hid] && window.TD_BRIDGE.HEROES[hid].isSupport));
     let nanCount = 0;
     let errMsg = "";
     const stepDt = 0.08;
@@ -701,7 +708,7 @@ window.TD_AUTOTEST = (function () {
     const warnings = results.filter(r => r.status === "WARN").length;
     const failed = results.filter(r => r.status === "FAIL").length;
     lastReport = {
-      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.5.2",
+      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.5.3",
       mode: mode === "full" ? "full" : "quick",
       elapsedMs,
       total: results.length,
