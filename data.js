@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.5.2 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
+   犬關羽：墨影塔防 v10.5.3 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -103,6 +103,11 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v10.5.3", items: [
+      "👑 修復模式 B 曹魏／東吳主公遲遲不進場的重大不公：原本只有劉備有 88 秒保底進場，曹操(65殺)與孫權(32火/520金)缺保底導致魏吳在第 3～4 階段直接無主公團滅；現三國主公統一享有 88 秒保底督戰！",
+      "⚖️ 模式 B 普通難度平滑修正：將原本偏高的普通敵攻（1.60x 幾乎追平菁英 1.72x）調順回 1.32x（血 1.40x），並柔化普通持寶魔王血量暴衝（1.25x→1.12x），杜絕純靠抽到持寶與否的運氣翻車！",
+      "🗺️ 模式 A 第 2～5 章雙路倍率與三國最後微調（第一章竹林寬道 100% 不動）：微調短雙路與冰道血量（1.04/0.88/1.12/1.18）、小幅收斂東吳模式 A 連環引爆避免 20/20 碾壓，補齊諸葛／許褚／典韋／關羽實戰手感，衝刺 33/33 全面綠燈！"
+    ]},
     { ver: "v10.5.2", items: [
       "🦅 徹底修補蜀漢對空結構缺口（攻克 W14 飛蝠烏鴉海）：黃忠攻速 0.55→0.70 並獲得「對空雙矢」專精（瞄準飛怪時自動追加 1 支 75% 追空箭，地面打王維持單矢重狙）、諸葛亮補回 +65% 天雷對空剋制！",
       "⚖️ 曹魏赤壁十字平衡精修：放寬第五章「不屈淨化」冷卻（8s→10.5s）、赤壁倍率微調至 1.38、夏侯惇攻速與郭嘉基傷小幅上修，讓蜀魏吳三國×五章全面對齊！",
@@ -1300,7 +1305,7 @@ window.TD_DATA = (function () {
         B: { name: "八陣天牢雷", stat: "[👑打王技] 鎖王 5 連天雷 850%・易傷50%" }
       },
       cost: 120, color: "#228be6", block: 0,
-      dmg: 42, range: 355, rate: 0.64, crit: 0.12, chain: 5, trueSight: true, slow: 0.34, dmgType: "lightning",
+      dmg: 48, range: 355, rate: 0.64, crit: 0.12, chain: 5, trueSight: true, slow: 0.34, dmgType: "lightning",
       skills: {
         3: { A: { name: "九霄天雷",   stat: "連鎖+3・25%機率追加天罰落雷" },     B: { name: "八卦困龍陣", stat: "程+18%・布下八卦緩40%易傷陣" } },
         6: { A: { name: "東風寒潮",   stat: "緩48%・15%麻痺暈(冰道必暈)" },       B: { name: "連環引雷訣", stat: "引雷+90%且不消感電連環炸！" } },
@@ -1363,7 +1368,7 @@ window.TD_DATA = (function () {
         B: { name: "裸衣決鬥錘", stat: "[👑打王技] 單挑頭目 1020%必暴・暈2.4s" }
       },
       cost: 112, color: "#b5742c", block: 7,
-      dmg: 68, range: 190, rate: 0.46, crit: 0.24, splash: 98, maxTargets: 6, stunChance: 0.34, antiHeal: 0.75, dmgType: "phys",
+      dmg: 76, range: 190, rate: 0.46, crit: 0.24, splash: 98, maxTargets: 6, stunChance: 0.34, antiHeal: 0.75, dmgType: "phys",
       skills: {
         3: { A: { name: "裸衣狂錘", stat: "攻+35%・暴傷+50%・碎盾+80%" },        B: { name: "震山鐵印", stat: "暈率45%・砸出裂地緩45%區" } },
         6: { A: { name: "虎嘯撼地", stat: "每3擊全範圍衝擊波擊退35px" },         B: { name: "泰山壓頂", stat: "對暈眩敵傷害直接翻倍！" } },
@@ -1892,7 +1897,7 @@ window.TD_DATA = (function () {
       ]
     },
     caocao: {
-      condLabel: "累計擊殺滿 65 敵",
+      condLabel: "累計擊殺48敵 或 激戰88秒",
       rally: [
         { say: "誰敢逃跑晚上沒收罐頭！給我頂回去！", tag: "📣丞相喝斥・解慌亂+10士氣" },
         { say: "慌什麼！孤在這裡盯著，通通歸隊！",   tag: "📣魏武重整・解慌亂+10士氣" }
@@ -1907,7 +1912,7 @@ window.TD_DATA = (function () {
       ]
     },
     sunquan: {
-      condLabel: "點燃32次 或 賺滿💰520",
+      condLabel: "點燃24次/賺💰420 或 激戰88秒",
       rally: [
         { say: "穩住！撐過這波全營發三倍獎金！",   tag: "📣江東撒幣・解慌亂+10士氣" },
         { say: "不准退！退一步年終獎金直接歸零！", tag: "📣老闆查勤・解慌亂+10士氣" }
@@ -1968,7 +1973,7 @@ window.TD_DATA = (function () {
 
   // 🎯 v7.8 模式 A 專屬平衡射程（與模式 B 寬場風箏脫鉤，防止遠程在塔防打全場！）
   const MODE_A_RANGE = {
-    guanyu: 170, zhangfei: 166, dianwei: 168, xuchu: 164, ganning: 170, lubu: 184, demon_guanyu: 186,
+    guanyu: 178, zhangfei: 168, dianwei: 176, xuchu: 172, ganning: 170, lubu: 184, demon_guanyu: 186,
     zhaoyun: 186, machao: 184, xiahoudun: 182, zhangliao: 186, luxun: 202, lumeng: 196,
     zhuge: 236, simayi: 236, guojia: 232, zhouyu: 234, sunshangxiang: 234,
     huangzhong: 276, taishici: 262,
@@ -2484,7 +2489,7 @@ window.TD_DATA = (function () {
   // 🎯 v7.6 模式 B「指定討伐獵場」＆ 三階難度（普通／菁英／修羅）
   // =========================================================
   const MODE_B_DIFFS = {
-    normal: { id: "normal", name: "普通", badge: "🟢 普通", hpMul: 1.38, dmgMul: 1.60, treasChance: 0.34, pityMax: 3, rivalDrop: 0.04, legEggChance: 0.00, matMul: 1.00, scoreMul: 1.0, desc: "A1後刷藍/紫/狗狗裝＋升等肉・最多3場必出裝" },
+    normal: { id: "normal", name: "普通", badge: "🟢 普通", hpMul: 1.40, dmgMul: 1.32, treasChance: 0.34, pityMax: 3, rivalDrop: 0.04, legEggChance: 0.00, matMul: 1.00, scoreMul: 1.0, desc: "A1後刷藍/紫/狗狗裝＋升等肉・最多3場必出裝" },
     elite:  { id: "elite",  name: "菁英", badge: "🟣 菁英", hpMul: 2.15, dmgMul: 1.72, treasChance: 0.30, pityMax: 4, rivalDrop: 0.06, legEggChance: 1.00, matMul: 1.65, scoreMul: 1.5, desc: "A3後刷史詩＆本命專武・最多4場必出裝" },
     asura:  { id: "asura",  name: "修羅", badge: "🔴 修羅", hpMul: 3.15, dmgMul: 2.05, treasChance: 0.40, pityMax: 3, rivalDrop: 0.08, legEggChance: 1.00, matMul: 2.40, scoreMul: 2.2, desc: "終局100%純傳說神兵＋海量玄鐵・最多3場必出" }
   };
@@ -2531,7 +2536,7 @@ window.TD_DATA = (function () {
     {
       id: "bamboo_coil", index: 2, name: "第二關・盤龍雙匯", shortName: "盤龍雙匯",
       mapSprite: "map_bamboo_arena", unlocked: true, startGold: 230,
-      layoutType: "y_merge", mechanicLabel: "🔱 雙路庭園寬道", initPads: [1, 4, 7], mechanicType: "bamboo", hpScale: 1.12, recPower: 145, enemyTraits: ["sprint_low"],
+      layoutType: "y_merge", mechanicLabel: "🔱 雙路庭園寬道", initPads: [1, 4, 7], mechanicType: "bamboo", hpScale: 1.04, recPower: 145, enemyTraits: ["sprint_low"],
       paths: [
         [
           { x: 156, y: 222 }, { x: 156, y: 515 }, { x: 400, y: 675 },
@@ -2557,7 +2562,7 @@ window.TD_DATA = (function () {
     {
       id: "maple_fort", index: 3, name: "第三關・秋楓十字", shortName: "秋楓十字",
       mapSprite: "map_maple_fort", unlocked: true, startGold: 240,
-      layoutType: "x_cross", mechanicLabel: "⚔️ X字寬道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 1.00, recPower: 205, enemyTraits: ["sprint_low", "ward_shield"],
+      layoutType: "x_cross", mechanicLabel: "⚔️ X字寬道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 0.88, recPower: 205, enemyTraits: ["sprint_low", "ward_shield"],
       paths: [
         [
           { x: 148, y: 222 }, { x: 148, y: 415 }, { x: 305, y: 415 }, { x: 400, y: 665 },
@@ -2583,7 +2588,7 @@ window.TD_DATA = (function () {
     {
       id: "snow_pass", index: 4, name: "第四關・寒松冰匯", shortName: "寒松冰匯",
       mapSprite: "map_snow_pass", unlocked: true, startGold: 250,
-      layoutType: "y_merge", mechanicLabel: "❄️ 冰道雙匯", initPads: [1, 4, 7], mechanicType: "snow", hpScale: 1.30, recPower: 265, enemyTraits: ["sprint_low", "ward_shield", "frost_bite"],
+      layoutType: "y_merge", mechanicLabel: "❄️ 冰道雙匯", initPads: [1, 4, 7], mechanicType: "snow", hpScale: 1.12, recPower: 265, enemyTraits: ["sprint_low", "ward_shield", "frost_bite"],
       paths: [
         [
           { x: 156, y: 222 }, { x: 156, y: 515 }, { x: 400, y: 675 },
@@ -2613,7 +2618,7 @@ window.TD_DATA = (function () {
     {
       id: "red_cliff", index: 5, name: "第五關・赤壁十字", shortName: "赤壁十字",
       mapSprite: "map_maple_fort", unlocked: true, startGold: 260,
-      layoutType: "x_cross", mechanicLabel: "🔥 赤壁火船X道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 1.38, recPower: 340, enemyTraits: ["sprint_low", "ward_shield", "frost_bite", "war_cleanse"],
+      layoutType: "x_cross", mechanicLabel: "🔥 赤壁火船X道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 1.18, recPower: 340, enemyTraits: ["sprint_low", "ward_shield", "frost_bite", "war_cleanse"],
       paths: [
         [
           { x: 148, y: 222 }, { x: 148, y: 415 }, { x: 305, y: 415 }, { x: 400, y: 665 },
