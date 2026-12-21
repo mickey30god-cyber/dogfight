@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.6.1 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
+   犬關羽：墨影塔防 v10.6.2 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -103,6 +103,11 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v10.6.2", items: [
+      "🛡️ 模式 A 前期護盾平滑階梯（W1～W6 0.68x → W7 0.82x → W8 0.90x → W9+ 1.00x 全額，模式 B 不動）：保留硬核職業分化（非碎盾將仍 0.15x 刮痧），同時避免 W5 藍盾初登場就把剛起步的 4～5 人隊伍直接打爆！",
+      "⚖️ 微調第 1～2 章倍率（竹林 0.94→0.89、盤龍 0.96→0.91）配合純武將 0 免費親衛開局，並小幅收斂東吳模式 A 火燒連營／赤壁屍爆（0.56→0.48 / 0.45→0.36，模式 B 維持不變），讓三國通關剩血更接近！",
+      "🤖 優化 autotest.js 前期養將節奏（W3～W5 先把清海主 C 與副核升至 Lv.2 再存錢開第 5 格；防 Lv.1 掛機測試維持全開 7 格 Lv.1 實測），更貼近真人打法！"
+    ]},
     { ver: "v10.6.1", items: [
       "⚖️ 校準 v10.6「純武將塔防＋硬核職責分化」曲線：微調單體打輕怪懲罰（0.58→0.72 / 0.54→0.62）並柔化模式 A 五章倍率（0.94/0.96/0.84/0.94/1.16）配合拔除免費親衛兵後的真實戰力，同時保留【清海 vs 破甲 vs 碎盾】鮮明差距！",
       "⚔️ 微調模式 B 普通（1.32x/1.28x），確保蜀魏吳破 A1 後皆穩過、裸裝小白照舊翻車；修正 autotest.js 碎盾測試門檻對齊新版 17.7x 硬核倍率！"
@@ -2553,7 +2558,7 @@ window.TD_DATA = (function () {
     {
       id: "bamboo_zig", index: 1, name: "第一關・竹林寬道", shortName: "竹林寬道",
       mapSprite: "map_bamboo_arena", unlocked: true, startGold: 225,
-      layoutType: "s_curve", mechanicLabel: "🌀 庭園寬道三折", mechanicType: "bamboo", hpScale: 0.94, recPower: 100, enemyTraits: [],
+      layoutType: "s_curve", mechanicLabel: "🌀 庭園寬道三折", mechanicType: "bamboo", hpScale: 0.89, recPower: 100, enemyTraits: [],
       initPads: [1, 4, 7],
       paths: [[
         { x: 400, y: 222 }, { x: 400, y: 305 }, { x: 156, y: 305 }, { x: 156, y: 565 },
@@ -2576,7 +2581,7 @@ window.TD_DATA = (function () {
     {
       id: "bamboo_coil", index: 2, name: "第二關・盤龍雙匯", shortName: "盤龍雙匯",
       mapSprite: "map_bamboo_arena", unlocked: true, startGold: 230,
-      layoutType: "y_merge", mechanicLabel: "🔱 雙路庭園寬道", initPads: [1, 4, 7], mechanicType: "bamboo", hpScale: 0.96, recPower: 145, enemyTraits: ["sprint_low"],
+      layoutType: "y_merge", mechanicLabel: "🔱 雙路庭園寬道", initPads: [1, 4, 7], mechanicType: "bamboo", hpScale: 0.91, recPower: 145, enemyTraits: ["sprint_low"],
       paths: [
         [
           { x: 156, y: 222 }, { x: 156, y: 515 }, { x: 400, y: 675 },
