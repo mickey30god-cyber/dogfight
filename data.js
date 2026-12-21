@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.5.1 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
+   犬關羽：墨影塔防 v10.5.2 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -103,6 +103,11 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v10.5.2", items: [
+      "🦅 徹底修補蜀漢對空結構缺口（攻克 W14 飛蝠烏鴉海）：黃忠攻速 0.55→0.70 並獲得「對空雙矢」專精（瞄準飛怪時自動追加 1 支 75% 追空箭，地面打王維持單矢重狙）、諸葛亮補回 +65% 天雷對空剋制！",
+      "⚖️ 曹魏赤壁十字平衡精修：放寬第五章「不屈淨化」冷卻（8s→10.5s）、赤壁倍率微調至 1.38、夏侯惇攻速與郭嘉基傷小幅上修，讓蜀魏吳三國×五章全面對齊！",
+      "⚔️ 模式 B 自動回歸測試全面擴編至 33 項：新增 3 項 B 模式核心防線斷言（A見過才解鎖B單向鎖／壓軸魔王分層狂暴／B盾兵不擋王）＋ 補齊「蜀・魏・吳三國全跑普通／菁英／修羅」共 10 場實戰驗收，並修復測試 Bot 裝備職業錯配 Bug！"
+    ]},
     { ver: "v10.5.1", items: [
       "☁️ 方案 B【GitHub Actions 雲端自動回歸測試 CI】正式上線！新增 .github/workflows/autotest.yml 與 tests/run_ci_test.mjs，每次上傳 GitHub 自動啟動無頭 Chromium 跑完全 24 項三國×五章實戰回歸，自動輸出報表摘要並抓 JS 報錯！",
       "⚖️ 依 v10.4.4 報表完成最後一哩三國拉齊：補強蜀漢基礎數值對齊魏吳（關羽 68/0.67、趙雲 50、馬超 94、張飛 56），平滑五章倍率（1.04/1.12/1.00/1.30/1.50），並微調模式 B 普通（1.38x/1.60x）防裸裝小白靠臉偷過！"
@@ -1275,7 +1280,7 @@ window.TD_DATA = (function () {
         B: { name: "定軍斬將矢", stat: "[👑打王技] 狙殺最高血王/宿敵 1150%必暴" }
       },
       cost: 120, color: "#c9972e", block: 0,
-      dmg: 136, range: 445, rate: 0.55, crit: 0.30, dmgType: "phys",
+      dmg: 136, range: 445, rate: 0.70, crit: 0.30, dmgType: "phys",
       skills: {
         3: { A: { name: "老當益壯", stat: "距離越遠越痛（最高+65%）" },          B: { name: "落雁神箭", stat: "對空必暴＋附2連分裂箭" } },
         6: { A: { name: "穿楊破甲", stat: "箭矢直線貫穿3敵並無視50%防" },        B: { name: "烈火龍矢", stat: "命中爆出85px炎環並附燃燒" } },
@@ -1378,7 +1383,7 @@ window.TD_DATA = (function () {
         B: { name: "獨眼滅神刀", stat: "[👑打王技] 重劈王/宿敵 1080%真傷・流血" }
       },
       cost: 115, color: "#3d5a80", block: 4,
-      dmg: 122, range: 215, rate: 0.66, crit: 0.22, splash: 82, maxTargets: 5, armorBreak: 0.65, dmgType: "phys",
+      dmg: 122, range: 215, rate: 0.72, crit: 0.22, splash: 82, maxTargets: 5, armorBreak: 0.65, dmgType: "phys",
       skills: {
         3: { A: { name: "剛烈反斬", stat: "對負面狀態敵傷+40%且流血" },          B: { name: "拔矢啖睛", stat: "每3擊斬出180%貫穿血刃波" } },
         6: { A: { name: "破軍刀勢", stat: "破甲升至85%・敵易傷+30%" },           B: { name: "狂狼嗜血", stat: "暴率+20%・攻速隨連擊疊加" } },
@@ -1438,7 +1443,7 @@ window.TD_DATA = (function () {
         B: { name: "遺計冰棺", stat: "[👑打王技] 冰封頭目降 6 道寒冰槍 860%" }
       },
       cost: 112, color: "#4db8e8", block: 0,
-      dmg: 38, range: 350, rate: 0.69, crit: 0.14, splash: 98, slow: 0.42, dmgType: "lightning",
+      dmg: 44, range: 350, rate: 0.69, crit: 0.14, splash: 98, slow: 0.42, dmgType: "lightning",
       skills: {
         3: { A: { name: "寒冰玉簡", stat: "留4秒寒冰領域・內敵緩50%易傷30%" },  B: { name: "冰晶連爆", stat: "攻擊冰緩敵額外彈射3道冰錐" } },
         6: { A: { name: "極寒凍結", stat: "每3擊強制凍結範圍敵1.1s" },           B: { name: "鬼謀破防", stat: "凍傷附加物防魔抗雙降40%" } },
@@ -2608,7 +2613,7 @@ window.TD_DATA = (function () {
     {
       id: "red_cliff", index: 5, name: "第五關・赤壁十字", shortName: "赤壁十字",
       mapSprite: "map_maple_fort", unlocked: true, startGold: 260,
-      layoutType: "x_cross", mechanicLabel: "🔥 赤壁火船X道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 1.50, recPower: 340, enemyTraits: ["sprint_low", "ward_shield", "frost_bite", "war_cleanse"],
+      layoutType: "x_cross", mechanicLabel: "🔥 赤壁火船X道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 1.38, recPower: 340, enemyTraits: ["sprint_low", "ward_shield", "frost_bite", "war_cleanse"],
       paths: [
         [
           { x: 148, y: 222 }, { x: 148, y: 415 }, { x: 305, y: 415 }, { x: 400, y: 665 },
