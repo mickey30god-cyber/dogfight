@@ -1,5 +1,5 @@
-/* 犬關羽：墨影塔防 PWA Service Worker v10.6 (輕量外殼快取・自動清舊版垃圾) */
-const CACHE_NAME = "dogguanyu-pwa-v106";
+/* 犬關羽：墨影塔防 PWA Service Worker v10.6.1 (輕量外殼快取・自動清舊版垃圾) */
+const CACHE_NAME = "dogguanyu-pwa-v1061";
 
 self.addEventListener("install", (event) => {
   self.skipWaiting();
@@ -19,7 +19,7 @@ self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // 🧹 v10.6 嚴格防垃圾堆積：大型圖片與音檔不寫入 Service Worker Cache（圖片統一交由 art.js 壓縮單份存 IndexedDB！）
+  // 🧹 v10.6.1 嚴格防垃圾堆積：大型圖片與音檔不寫入 Service Worker Cache（圖片統一交由 art.js 壓縮單份存 IndexedDB！）
   const isCode = event.request.mode === "navigate" ||
     /\.(?:html|js|css|json)$/i.test(url.pathname) ||
     url.pathname.endsWith("/");

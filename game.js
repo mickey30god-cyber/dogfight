@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.6";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.6.1";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -5826,19 +5826,19 @@
       const _isLightMob = !(_eDefR.boss || e.isRival || e.isArenaBoss) && (e.armor || 0) <= 0.10 && !(e.shield > 0) && !_eDefR.flying;
       const _isHeavy = (e.armor || 0) >= 0.40 || !!_eDefR.boss || !!e.isRival || !!e.isArenaBoss;
       if (_rArch === "aoe") {
-        if (_isLightMob) dmg *= 1.30;
-        else if (_isHeavy && !(e.armorBrokenTimer > 0)) dmg *= 0.42;
+        if (_isLightMob) dmg *= 1.32;
+        else if (_isHeavy && !(e.armorBrokenTimer > 0)) dmg *= 0.46;
       } else if (_rArch === "shred") {
-        if (_isLightMob) dmg *= 0.58;
-        else if (_isHeavy && !(e.armorBrokenTimer > 0)) dmg *= 0.52;
+        if (_isLightMob) dmg *= 0.72;
+        else if (_isHeavy && !(e.armorBrokenTimer > 0)) dmg *= 0.58;
       } else if (_rArch === "breaker") {
-        if (_isLightMob) dmg *= 0.54;
-        else if (_isHeavy) dmg *= 1.45;
+        if (_isLightMob) dmg *= 0.62;
+        else if (_isHeavy) dmg *= 1.50;
       } else if (_rArch === "ranged") {
-        if (_eDefR.flying) dmg *= 1.20;
-        else if (_isHeavy && !(e.armorBrokenTimer > 0)) dmg *= 0.52;
+        if (_eDefR.flying) dmg *= 1.25;
+        else if (_isHeavy && !(e.armorBrokenTimer > 0)) dmg *= 0.58;
       } else if (_rArch === "cc") {
-        dmg *= 0.72;
+        dmg *= 0.76;
       }
     }
     /* v8.8 模式 A 無陣型 */
