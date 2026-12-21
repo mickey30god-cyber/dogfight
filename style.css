@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.2.2 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v10.3 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -5428,4 +5428,179 @@ input[type="checkbox"] {
   font-weight: 700;
   color: #3f4c40;
   line-height: 1.38;
+}
+
+/* ---------- v10.3 🌳 每將專屬三國幽默天賦樹 ＋ 🎈 節點彈出泡泡 ---------- */
+.barracksRightCol {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex-shrink: 0;
+  align-items: stretch;
+}
+.barracksTreeBtn {
+  min-height: 26px;
+  padding: 2px 7px;
+  border-radius: 8px;
+  border: 1.4px solid #72d6a0;
+  background-color: #1c543c;
+  background-image: linear-gradient(135deg, #246b4c, #153e2c);
+  color: #e9fff2;
+  -webkit-text-fill-color: #e9fff2;
+  font-size: 10.5px;
+  font-weight: 900;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.stHeroStrip {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding: 2px 2px 8px;
+  margin-bottom: 6px;
+  -webkit-overflow-scrolling: touch;
+}
+.stHeroChip {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 58px;
+  padding: 5px 5px 4px;
+  border-radius: 11px;
+  border: 1.6px solid rgba(156, 124, 62, 0.45);
+  background-color: #fcf8ec;
+  color: #1e241d;
+  cursor: pointer;
+}
+.stHeroChip.active {
+  border-color: #f6c95b;
+  background-color: #1d4a36;
+  background-image: linear-gradient(180deg, #245c43, #153628);
+  color: #fff8dc;
+  -webkit-text-fill-color: #fff8dc;
+  box-shadow: 0 3px 10px rgba(24, 88, 60, 0.35);
+}
+.stHeroChip img {
+  width: 34px;
+  height: 34px;
+  border-radius: 8px;
+  object-fit: cover;
+  display: block;
+}
+.stHeroChip span {
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+}
+.stHeroChip em {
+  font-style: normal;
+  font-size: 9.5px;
+  font-weight: 900;
+  opacity: 0.85;
+}
+
+.stTreeCanvas.heroTreeCanvas {
+  position: relative;
+  padding: 10px 8px 14px;
+  overflow: visible;
+}
+.stTreeHint {
+  text-align: center;
+  font-size: 11px;
+  font-weight: 800;
+  color: #d7ebd9;
+  margin-bottom: 8px;
+}
+.stForkWrap.twoWay, .stMergeWrap.twoWay {
+  width: 54%;
+}
+.stBranchesGrid.twoCols {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.stBranchesGrid.twoCols .stNode {
+  max-width: 122px;
+}
+
+/* 🎈 節點浮動彈出泡泡（Popover Bubble） */
+.stPopBubble {
+  position: absolute;
+  z-index: 60;
+  padding: 10px 11px;
+  border-radius: 14px;
+  background-color: #fffdf4;
+  background-image: linear-gradient(180deg, #fffdf4, #f5e9cc);
+  border: 2.2px solid #d99f34;
+  color: #1e241d;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.62), 0 0 0 1px rgba(255, 240, 170, 0.65);
+  animation: toastIn 0.14s ease-out;
+}
+.stPopBubble.hidden { display: none !important; }
+.stPopBubble::before {
+  content: "";
+  position: absolute;
+  left: var(--arrow-x, 50%);
+  width: 12px;
+  height: 12px;
+  background-color: #fffdf4;
+  border-left: 2.2px solid #d99f34;
+  border-top: 2.2px solid #d99f34;
+  transform: translateX(-50%) rotate(45deg);
+}
+.stPopBubble.arrowTop::before {
+  top: -8px;
+}
+.stPopBubble.arrowBottom::before {
+  bottom: -8px;
+  background-color: #f5e9cc;
+  transform: translateX(-50%) rotate(225deg);
+}
+.stBubbleHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 6px;
+}
+.stBubbleTitle {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.stBubbleIco {
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  background-color: #213c2e;
+  border: 1.5px solid #f6c95b;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+.stBubbleTitle b {
+  display: block;
+  font-size: 13.5px;
+  color: #1c2820;
+  line-height: 1.22;
+}
+.stBubbleClose {
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  border: 1.4px solid #bfa065;
+  background-color: #efe3c4;
+  color: #5a441e;
+  -webkit-text-fill-color: #5a441e;
+  font-size: 13px;
+  font-weight: 900;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+.stBubbleFoot {
+  margin-top: 8px;
 }

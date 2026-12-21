@@ -1,215 +1,369 @@
 /* =========================================================
-   犬國無雙 v10.2.2 — 獨立外圍模組 skilltree.js
-   🌳 犬國天賦技能樹（幽默全開版）
-   ・1 起點 ＋ 3 大搞笑流派（拆家狂戰／戲精討吃／戲精求生）＋ 1 終極頂點
-   ・全 14 節點（56 級・滿點 33,720 鮮肉防膨脹）＋ 免費一鍵洗點 ＋ 舊科技 100% 自動退肉
+   犬國無雙 v10.3 — 獨立外圍模組 skilltree.js
+   🌳 23 位武將專屬「三國幽默天賦樹」× 🎈 節點彈出泡泡介面
+   ・每位武將皆有專屬 6 節點 Y 型天賦樹（1起點 → 左右雙分支各2招 → 1終極頂點，滿點 17 級）
+   ・138 招全數融入三國典故＋犬國惡搞梗，零重複！
+   ・點擊任何技能節點即於節點旁彈出泡泡顯示說明與一鍵升級，介面乾淨清爽！
+   ・自動 100% 退還舊版科技／舊全域天賦鮮肉 ＋ 支援單將免費洗點！
    ========================================================= */
 window.TD_SKILLTREE = (function () {
-  let selectedNodeId = "st_root";
+  let activeHeroId = "guanyu";
+  let openBubbleNodeId = null;
 
   function B() { return window.TD_BRIDGE || null; }
 
-  const BRANCHES = [
-    { id: "wreck", name: "🔴 拆家狂戰", sub: "暴擊・破防・沙發爆炸", cls: "br-wreck" },
-    { id: "beg",   name: "🟢 戲精討吃", sub: "鮮肉・偷錢・和牛自助", cls: "br-beg" },
-    { id: "drama", name: "🔵 戲精求生", sub: "拒獸醫・裝死・半夜空吠", cls: "br-drama" }
-  ];
+  // 6 格標準幾何與花費曲線（單將滿 17 級共 2,260 鮮肉；破 A1 後即可立刻點出 2~3 招！）
+  const SLOT_META = {
+    root: { tier: 0, maxLv: 3, baseCost: 40,  stepCost: 30,  req: null },
+    l1:   { tier: 1, maxLv: 3, baseCost: 55,  stepCost: 40,  req: { slot: "root", lv: 1 } },
+    r1:   { tier: 1, maxLv: 3, baseCost: 55,  stepCost: 40,  req: { slot: "root", lv: 1 } },
+    l2:   { tier: 2, maxLv: 3, baseCost: 90,  stepCost: 60,  req: { slot: "l1",   lv: 2 } },
+    r2:   { tier: 2, maxLv: 3, baseCost: 90,  stepCost: 60,  req: { slot: "r1",   lv: 2 } },
+    apex: { tier: 3, maxLv: 2, baseCost: 220, stepCost: 140, reqTotal: 6 }
+  };
 
-  // 🌳 14 個犬國天賦節點定義（嚴格前置鎖定 ＋ 實戰搞笑觸發特效！）
-  const NODES = [
-    {
-      id: "st_root", branch: "root", tier: 0, maxLv: 5, baseCost: 80, stepCost: 80,
-      icon: "🐾", shortName: "開罐聲", name: "聽到開罐聲",
-      flavor: "「不管是裝死、翻肚還是躲床底，拉環『喀』一聲 0.2 秒全體瞬移到位！」",
-      reqText: "基礎核心（點 Lv.1 立即解封三大流派！）",
-      statFmt: (lv) => `全軍攻速 +${lv * 2}% · 開局銅錢 +💰${lv * 12}`,
-      nextFmt: (lv) => `每級：全軍攻速 +2% · 開局銅錢 +💰12`
-    },
-    // 🔴 左路：拆家狂戰系
-    {
-      id: "st_bite", branch: "wreck", tier: 1, maxLv: 5, baseCost: 110, stepCost: 110,
-      req: { id: "st_root", lv: 1 },
-      icon: "🛋️", shortName: "咬沙發", name: "咬爛沙發學",
-      flavor: "「趁主人出門把沙發海綿掏成下雪現場，這種手藝拿來拆重甲剛剛好。」",
-      reqText: "需【🐾 聽到開罐聲】Lv.1",
-      statFmt: (lv) => `全軍攻擊 +${(lv * 3.5).toFixed(1)}% · 對重甲/藍盾傷 +${(lv * 3.5).toFixed(1)}%`,
-      nextFmt: () => `每級：全軍攻擊 +3.5% · 重甲/藍盾額外傷 +3.5%`
-    },
-    {
-      id: "st_nail", branch: "wreck", tier: 2, maxLv: 5, baseCost: 160, stepCost: 155,
-      req: { id: "st_bite", lv: 2 },
-      icon: "✂️", shortName: "拒剪甲", name: "拒剪指甲暴走",
-      flavor: "「平常乖得像天使，一掏出指甲剪瞬間化身十隻哈士奇扯都扯不住！」",
-      reqText: "需【🛋️ 咬爛沙發學】Lv.2",
-      statFmt: (lv) => `全軍暴率 +${(lv * 1.8).toFixed(1)}% · 暴傷 +${lv * 6}%`,
-      nextFmt: () => `每級：全軍暴率 +1.8% · 暴傷 +6%`
-    },
-    {
-      id: "st_doorbell", branch: "wreck", tier: 3, maxLv: 3, baseCost: 340, stepCost: 300,
-      req: { id: "st_nail", lv: 2 },
-      icon: "🔔", shortName: "門鈴吠", name: "門鈴一響全棟警報",
-      flavor: "「外送員車還沒熄火，三百公尺外就開大狂吠幫整棟鄰居提神醒腦。」",
-      reqText: "需【✂️ 拒剪指甲暴走】Lv.2",
-      statFmt: (lv) => `集怒 +${lv * 8}% · 開波/進階段全軍狂吠白嫖 +${lv * 6}% 怒氣`,
-      nextFmt: () => `每級：集怒 +8% · 每次開波全軍開吠 +6% 怒`
-    },
-    {
-      id: "st_sofa_ult", branch: "wreck", tier: 4, maxLv: 3, baseCost: 560, stepCost: 480,
-      req: { id: "st_doorbell", lv: 1 },
-      icon: "🌪️", shortName: "沙發爆", name: "不是我弄的・沙發自爆",
-      flavor: "「『我只是路過，沙發自己就炸開了！』把敵人當抱枕甩到滿天海綿！」",
-      reqText: "需【🔔 門鈴一響全棟警報】Lv.1",
-      statFmt: (lv) => `全軍暴擊有 ${lv * 10}% 機率觸發【🛋️沙發自爆】額外 80% 真傷！`,
-      nextFmt: () => `每級：暴擊觸發沙發自爆真傷機率 +10%`
-    },
-
-    // 🟢 中路：戲精討吃系
-    {
-      id: "st_tilt", branch: "beg", tier: 1, maxLv: 5, baseCost: 110, stepCost: 110,
-      req: { id: "st_root", lv: 1 },
-      icon: "🥺", shortName: "歪頭殺", name: "歪頭殺討肉泥",
-      flavor: "「頭歪 35 度水汪汪盯著看，連對面拿大刀的小兵都忍不住偷塞零用錢。」",
-      reqText: "需【🐾 聽到開罐聲】Lv.1",
-      statFmt: (lv) => `鮮肉與戰功 +${lv * 6}% · 擊殺 ${(lv * 3.5).toFixed(1)}% 機率多賺 💰2`,
-      nextFmt: () => `每級：鮮肉/戰功 +6% · 殺敵討肉泥多賺 💰2 機率 +3.5%`
-    },
-    {
-      id: "st_chicken", branch: "beg", tier: 2, maxLv: 5, baseCost: 160, stepCost: 155,
-      req: { id: "st_tilt", lv: 2 },
-      icon: "🍗", shortName: "叼炸雞", name: "偷叼桌上炸雞",
-      flavor: "「轉身倒杯水才三秒，整支雞腿連骨頭不見了——眼神還裝作一臉無辜。」",
-      reqText: "需【🥺 歪頭殺討肉泥】Lv.2",
-      statFmt: (lv) => `開局銅錢 +💰${lv * 20} · 每波/每階段偷來 +💰${lv * 10}`,
-      nextFmt: () => `每級：開局銅錢 +💰20 · 每波/階段再偷 +💰10`
-    },
-    {
-      id: "st_fake_ball", branch: "beg", tier: 3, maxLv: 3, baseCost: 340, stepCost: 300,
-      req: { id: "st_chicken", lv: 2 },
-      icon: "🎾", shortName: "拒假球", name: "假丟球免疫學",
-      flavor: "「少來這套！上次空手揮兩下害我衝去撞牆，這次我鷹眼鎖死絕不上當！」",
-      reqText: "需【🍗 偷叼桌上炸雞】Lv.2",
-      statFmt: (lv) => `全軍射程 +${lv * 4}% · 反隱距離 +${lv * 45}px · 對潛行傷 +${lv * 18}%`,
-      nextFmt: () => `每級：射程 +4% · 反隱 +45px · 對潛行傷 +18%`
-    },
-    {
-      id: "st_treat_ult", branch: "beg", tier: 4, maxLv: 3, baseCost: 560, stepCost: 480,
-      req: { id: "st_fake_ball", lv: 1 },
-      icon: "🥩", shortName: "和牛吧", name: "頂級和牛自助吧",
-      flavor: "「開戰前塞兩塊肉乾，連平常看到王就逃跑的親衛都敢衝上去咬魔王小腿！」",
-      reqText: "需【🎾 假丟球免疫學】Lv.1",
-      statFmt: (lv) => `親衛攻耐 +${lv * 22}%（復活-${lv * 2}s）· B士兵 +${lv * 15}% · 每17s空投肉乾(速+30%)`,
-      nextFmt: () => `每級：強化親衛與士兵，並定時空投和牛乾給主力狂飆攻速！`
-    },
-
-    // 🔵 右路：戲精求生系
-    {
-      id: "st_vet", branch: "drama", tier: 1, maxLv: 5, baseCost: 110, stepCost: 110,
-      req: { id: "st_root", lv: 1 },
-      icon: "💉", shortName: "拒獸醫", name: "拒絕去獸醫院",
-      flavor: "「車子一往獸醫院路口左轉，四隻腳瞬間焊死在地板上，十頭牛都拉不走！」",
-      reqText: "需【🐾 聽到開罐聲】Lv.1",
-      statFmt: (lv) => `全軍血量 +${lv * 5}% · 全傷害減免 +${(lv * 1.4).toFixed(1)}%`,
-      nextFmt: () => `每級：全軍血量 +5% · 全傷害減免 +1.4%`
-    },
-    {
-      id: "st_pee", branch: "drama", tier: 2, maxLv: 5, baseCost: 160, stepCost: 155,
-      req: { id: "st_vet", lv: 2 },
-      icon: "💦", shortName: "佔地盤", name: "佔地盤神聖記號",
-      flavor: "「這根電線桿我蓋過章了！踏進地盤的敵軍全都腳滑原地劈腿！」",
-      reqText: "需【💉 拒絕去獸醫院】Lv.2",
-      statFmt: (lv) => `全軍暈/緩時間 +${lv * 8}% · 敵軍 ${lv * 5}% 機率踩水漬打滑緩速 2.2s`,
-      nextFmt: () => `每級：暈緩時長 +8% · 敵軍踩地盤滑倒機率 +5%`
-    },
-    {
-      id: "st_playdead", branch: "drama", tier: 3, maxLv: 3, baseCost: 340, stepCost: 300,
-      req: { id: "st_pee", lv: 2 },
-      icon: "🎭", shortName: "躲洗澡", name: "裝死躲洗澡",
-      flavor: "「聽到『洗澡』兩個字當場翻肚四腳朝天停止呼吸，完美躲過致命一擊！」",
-      reqText: "需【💦 佔地盤神聖記號】Lv.2",
-      statFmt: (lv) => `A防線氣血 +${lv * 2} · B武將每場 1 次瀕死鎖血無敵 ${(1.5 + lv * 0.5).toFixed(1)}s 並回 ${lv * 18}% 血！`,
-      nextFmt: () => `每級：A氣血 +2 · B武將瀕死裝死無敵更久、回血更多！`
-    },
-    {
-      id: "st_bark_ult", branch: "drama", tier: 4, maxLv: 3, baseCost: 560, stepCost: 480,
-      req: { id: "st_playdead", lv: 1 },
-      icon: "👻", shortName: "三點吠", name: "凌晨三點空吠神功",
-      flavor: "「對著根本沒人的黑暗牆角狂吠十分鐘，連大魔王都被毛到起雞皮疙瘩降防！」",
-      reqText: "需【🎭 裝死躲洗澡】Lv.1",
-      statFmt: (lv) => `每 15s 空吠震波！最多 ${lv * 3} 敵陷入【👻牆角有東西!?】雙防-22%且定身 0.7s`,
-      nextFmt: () => `每級：凌晨三點靈異空吠波影響敵人數 +3 名！`
-    },
-
-    // 👑 終極頂點
-    {
-      id: "st_apex", branch: "apex", tier: 5, maxLv: 3, baseCost: 950, stepCost: 850,
-      reqTotal: 20,
-      icon: "👑", shortName: "這家我最大", name: "皇上御駕親征・這家我最大",
-      flavor: "「鏟屎官只是負責付房貸跟買罐罐的，這張床、這張沙發、這座江山——全都是本犬的！」",
-      reqText: "需全天賦樹累計投入 ≥ 20 級",
-      statFmt: (lv) => `全軍攻 +${lv * 6}% · 無雙傷 +${lv * 12}% · 放無雙再轟【👑本犬說了算!】${lv * 120}% 真傷波！`,
-      nextFmt: () => `每級：全軍攻 +6% · 無雙傷 +12% · 額外金骨震波 +120% 真傷！`
-    }
-  ];
-
-  const NODE_MAP = {};
-  NODES.forEach(n => { NODE_MAP[n.id] = n; });
-
-  function getTreeObj(lord) {
-    if (!lord) return {};
-    if (!lord.skillTree || typeof lord.skillTree !== "object") lord.skillTree = {};
-    return lord.skillTree;
+  // 23 位武將專屬三國犬梗天賦表（每將 6 招：[icon, shortName, fullName, flavor, fxPerLv, statDescFn]）
+  // 輔助建構子讓 138 招清晰好維護
+  function mk(icon, shortName, name, flavor, fx, descFn) {
+    return { icon, shortName, name, flavor, fx, descFn };
   }
 
-  function getLv(lord, nodeId) {
-    const tr = getTreeObj(lord);
-    const n = NODE_MAP[nodeId];
-    if (!n) return 0;
-    return Math.max(0, Math.min(n.maxLv, Math.floor(Number(tr[nodeId] || 0))));
+  const HERO_TREE_DEFS = {
+    // ================= 🟢 蜀漢 7 將 =================
+    liubei: {
+      lBranch: "🍑 桃園仁德", rBranch: "💰 織席致富",
+      nodes: {
+        root: mk("👟", "販履罐罐", "織席販履賣罐罐", "「皇叔白手起家靠編草鞋換高級肉泥，全軍開局先塞點心！」", { startGold: 15, auraAdd: 0.05 }, lv => `開局銅錢 +💰${lv*15} · 光環範圍 +${lv*5}%`),
+        l1:   mk("🍑", "桃園分肉", "桃園三結義分肉乾", "「不求同年同月生，但求同時開罐罐！光環內兄弟集怒狂飆。」", { rageAdd: 0.08, auraAtk: 0.03 }, lv => `光環內全軍攻 +${lv*3}% · 集怒 +${lv*8}%`),
+        l2:   mk("😭", "哭討加菜", "哭倒長城討加菜", "「眼眶泛淚看著鏟屎官就能把江山哭到手，殺敵還能偷掉鮮肉！」", { meatMerit: 0.06, waveGold: 6 }, lv => `鮮肉戰功 +${lv*6}% · 每波/階段加菜 +💰${lv*6}`),
+        r1:   mk("🏃", "三顧飛盤", "三顧茅廬追飛盤", "「為了請諸葛亮出山連跑三趟，全軍腿力跟攻速都練出來了。」", { rateAdd: 0.04, auraSpd: 0.03 }, lv => `自身施法 +${lv*4}% · 光環攻速 +${lv*3}%`),
+        r2:   mk("🛡️", "仁德護駕", "攜民渡江護親衛", "「就算逃難也要帶上全村小狗！御前重盾親衛更硬更耐扛。」", { escortBoost: 0.18, hpAdd: 0.06 }, lv => `親衛攻耐 +${lv*18}% · 主公血量 +${lv*6}%`),
+        apex: mk("👑", "漢室狗王", "漢室宗親・仁德狗王", "「全區公園的狗看到皇叔都要搖尾巴！開局再加防線氣血並強護全軍。」", { modeAHp: 2, auraAtk: 0.05, ultDmg: 0.12 }, lv => `A氣血 +${lv*2} · 光環攻再 +${lv*5}% · 無雙 +${lv*12}%`)
+      }
+    },
+    guanyu: {
+      lBranch: "🐉 武聖刀威", rBranch: "🦴 刮骨傲骨",
+      nodes: {
+        root: mk("🍷", "溫酒清碗", "溫酒未涼先清碗", "「曹操那杯肉湯還沒涼，關二爺三口就把整盆怪海掃得一乾二淨！」", { dmgAdd: 0.04, rateAdd: 0.03 }, lv => `關羽攻 +${lv*4}% · 攻速 +${lv*3}%`),
+        l1:   mk("🌊", "水淹水窪", "水淹七軍踩水窪", "「下雨天死都要往最大攤泥水踩下去，揮刀濺得敵軍全滑倒！」", { splashAdd: 0.06, ccDur: 0.08 }, lv => `刀氣範圍 +${lv*6}% · 控場緩速時長 +${lv*8}%`),
+        l2:   mk("🐉", "過關拆沙", "過五關拆六沙發", "「一路劈開五座門欄六張沙發，暴擊時順手引爆沙發海綿真傷！」", { critAdd: 0.03, sofaCrit: 0.08 }, lv => `暴率 +${lv*3}% · 暴擊 ${lv*8}% 觸發【🛋️沙發自爆】`),
+        r1:   mk("🦴", "刮骨拒甲", "刮骨療毒拒剪指甲", "「下棋刮骨眉頭都不皺，但看到指甲剪瞬間爆氣血防飆升！」", { hpAdd: 0.07, redAdd: 0.025 }, lv => `血量 +${lv*7}% · 減傷 +${(lv*2.5).toFixed(1)}%`),
+        r2:   mk("🐎", "單刀佔床", "單刀赴會獨佔大床", "「自己一隻狗橫躺雙人床正中央，誰敢靠近就吃無雙重斬！」", { critMAdd: 0.09, rageAdd: 0.08 }, lv => `暴傷 +${lv*9}% · 集怒速度 +${lv*8}%`),
+        apex: mk("👑", "武聖罩家", "武聖駕到・這家我罩的", "「青龍偃月刀一插客廳中央：這張床跟整櫃罐頭全歸關二爺管！」", { dmgAdd: 0.08, ultDmg: 0.16, apexWave: 1 }, lv => `攻 +${lv*8}% · 無雙 +${lv*16}% · 放無雙轟【👑武聖說了算!】真傷波`)
+      }
+    },
+    zhangfei: {
+      lBranch: "📣 長坂咆哮", rBranch: "🍷 燕人悍勇",
+      nodes: {
+        root: mk("📣", "吼破門鈴", "長坂坡吼破門鈴", "「外送員還沒按鈴，張飛先在門內一聲怒吼嚇得全棟鄰居彈起來！」", { ccDur: 0.09, rageAdd: 0.07 }, lv => `暈緩時長 +${lv*9}% · 集怒 +${lv*7}%`),
+        l1:   mk("💥", "喝斷橋墩", "喝斷當陽橋嚇退敵", "「嗓門大到把橋都吼裂，震地波範圍更寬、敵人定更久！」", { splashAdd: 0.07, dmgAdd: 0.04 }, lv => `震地範圍 +${lv*7}% · 攻 +${lv*4}%`),
+        l2:   mk("👻", "三點怒吼", "當陽夜半空吠神功", "「半夜三點對著走廊陰影狂吼，連對面大王都被嚇到雙防下降！」", { barkWave: 1, critAdd: 0.03 }, lv => `每 15s 觸發【👻牆角有東西!?】降防定身 · 暴率 +${lv*3}%`),
+        r1:   mk("🍷", "醉翻垃圾", "醉打督郵翻垃圾桶", "「喝完肉湯把客廳垃圾桶整桶翻倒，順便搜出主子藏的私房錢！」", { killGold: 0.05, hpAdd: 0.07 }, lv => `血量 +${lv*7}% · 殺敵 ${lv*5}% 翻出 +💰2`),
+        r2:   mk("🛡️", "燕人焊地", "燕人張翼德拒去獸醫", "「四隻小短腿死死吸在磁磚上，模式 B 瀕死還能裝死鎖血一次！」", { redAdd: 0.03, playdead: 1 }, lv => `減傷 +${lv*3}% · B模式每場 1 次【🎭裝死拒看醫】免死回血`),
+        apex: mk("👑", "萬人拆家", "萬人敵・拆遍三國沙發", "「大哥二哥別攔我！開無雙直接炸出全場震懾真傷波！」", { ccDur: 0.12, ultDmg: 0.16, apexWave: 1 }, lv => `控場再 +${lv*12}% · 無雙 +${lv*16}% · 無雙附金震波`)
+      }
+    },
+    zhaoyun: {
+      lBranch: "⚡ 七進碎盾", rBranch: "🎾 常勝身法",
+      nodes: {
+        root: mk("⚡", "七進飛盤", "七進七出撿飛盤", "「在百萬曹軍裡面回頭咬住飛盤連一滴口水都沒滴，攻速拉滿！」", { rateAdd: 0.05, critAdd: 0.02 }, lv => `攻速 +${lv*5}% · 暴率 +${lv*2}%`),
+        l1:   mk("💎", "長坂破盾", "長坂救主咬破藍盾", "「什麼鐵龜能量罩，在龍膽槍下就跟塑膠包裝袋一樣一撕就破！」", { shieldDmg: 0.18, dmgAdd: 0.04 }, lv => `對藍盾傷 +${lv*18}% · 攻 +${lv*4}%`),
+        l2:   mk("🌪️", "銀槍連突", "單騎救主連環突刺", "「進進出出七趟越跑越嗨，暴擊傷害與碎盾爆發全面升級！」", { critMAdd: 0.11, sofaCrit: 0.08 }, lv => `暴傷 +${lv*11}% · 暴擊 ${lv*8}% 觸發額外真傷`),
+        r1:   mk("🎾", "拒接假球", "常山子龍拒吃假丟球", "「上次空手假裝丟球害我衝去撞門，現在鷹眼全開專破潛行！」", { rangeAdd: 0.05, stealthDmg: 0.18 }, lv => `射程 +${lv*5}% · 對潛行傷 +${lv*18}%`),
+        r2:   mk("🌀", "渾身是膽", "渾身是膽不暈車", "「坐車兜風全程把頭伸出窗外吹風，血量與減傷穩如泰山！」", { hpAdd: 0.06, redAdd: 0.025, rageAdd: 0.07 }, lv => `血 +${lv*6}% · 減傷 +${(lv*2.5).toFixed(1)}% · 集怒 +${lv*7}%`),
+        apex: mk("👑", "常勝飛盤", "常勝將軍・飛盤不落地", "「這輩子沒漏接過一塊飛盤！放無雙追加白龍穿盾真傷衝擊！」", { rateAdd: 0.07, shieldDmg: 0.25, apexWave: 1 }, lv => `攻速 +${lv*7}% · 碎盾再 +${lv*25}% · 無雙附真傷波`)
+      }
+    },
+    machao: {
+      lBranch: "🛡️ 西涼碎甲", rBranch: "🐺 哈士奇魂",
+      nodes: {
+        root: mk("🐺", "錦毛拒洗", "西涼錦毛拒洗澡", "「這身西涼帥毛洗完就不蓬了！一身反骨全部灌成純粹物攻！」", { dmgAdd: 0.05, penAdd: 0.06 }, lv => `攻 +${lv*5}% · 無視物防 +${lv*6}%`),
+        l1:   mk("✂️", "割鬚棄袍", "殺得曹操割鬚棄袍", "「把對面重甲剝得比曹操的鬍子還乾淨，專門針對高防王！」", { penAdd: 0.08, bossDmg: 0.08 }, lv => `無視物防 +${lv*8}% · 對王傷 +${lv*8}%`),
+        l2:   mk("⚔️", "潼關拆箱", "潼關拆甲像拆快遞", "「鏟屎官包裹還沒簽收就先被馬超咬開！暴擊傷害大幅飆升。」", { critAdd: 0.035, critMAdd: 0.11 }, lv => `暴率 +${(lv*3.5).toFixed(1)}% · 暴傷 +${lv*11}%`),
+        r1:   mk("💨", "撒手沒飆", "西涼鐵騎・撒手沒", "「牽繩一鬆開直接從桃園衝到長安，攻速跟集怒快到叫不回來！」", { rateAdd: 0.05, rageAdd: 0.08 }, lv => `攻速 +${lv*5}% · 集怒 +${lv*8}%`),
+        r2:   mk("🩸", "鐵騎踩泥", "踏破曹營踩泥坑", "「故意往最髒的泥巴滾三圈，血越厚越耐打、順手嚇滑敵軍！」", { hpAdd: 0.07, redAdd: 0.025 }, lv => `血量 +${lv*7}% · 減傷 +${(lv*2.5).toFixed(1)}%`),
+        apex: mk("👑", "神威拆牆", "神威天將・哈士奇拆牆", "「別說重甲了，連客廳石膏牆都擋不住！無雙轟出碎甲真傷！」", { bossDmg: 0.14, ultDmg: 0.16, apexWave: 1 }, lv => `對王 +${lv*14}% · 無雙 +${lv*16}% · 無雙附真傷波`)
+      }
+    },
+    huangzhong: {
+      lBranch: "🏹 定軍狙王", rBranch: "🦅 老當益壯",
+      nodes: {
+        root: mk("🏹", "百步接肉", "定軍山百步接肉乾", "「十公尺外丟過來的牛肉乾從不落地，射程與單矢威力同步起飛！」", { rangeAdd: 0.05, dmgAdd: 0.04 }, lv => `射程 +${lv*5}% · 攻 +${lv*4}%`),
+        l1:   mk("🦅", "老將打蚊", "老當益壯專打飛怪", "「耳朵有點背但蚊子飛過一箭就射下來！對空與狙王痛到哭。」", { bossDmg: 0.08, critAdd: 0.03 }, lv => `對王傷 +${lv*8}% · 暴率 +${lv*3}%`),
+        l2:   mk("💥", "穿楊射罐", "神弓穿楊射開罐頭", "「不用開罐器，三百步外一箭精準掀蓋！暴擊爆出超高暴傷。」", { critMAdd: 0.13, penAdd: 0.07 }, lv => `暴傷 +${lv*13}% · 無視物防 +${lv*7}%`),
+        r1:   mk("👀", "老花看吃", "老花眼唯獨看得清零食", "「叫名字聽不見，廚房偷撕餅乾袋隔兩道牆都看穿潛行！」", { stealthDmg: 0.20, rateAdd: 0.04 }, lv => `對潛行傷 +${lv*20}% · 攻速 +${lv*4}%`),
+        r2:   mk("🎯", "鎖定外送", "千里鎖定外送員", "「外送員還在樓下停車就被狙擊雷達鎖定，集怒速度飛快！」", { rageAdd: 0.09, rangeAdd: 0.05 }, lv => `集怒 +${lv*9}% · 射程再 +${lv*5}%`),
+        apex: mk("👑", "定軍終箭", "老驥伏櫪・最後一口歸我", "「寶刀未老、狗牙更利！開無雙額外降下定軍山真傷貫穿波！」", { bossDmg: 0.14, critMAdd: 0.15, apexWave: 1 }, lv => `對王 +${lv*14}% · 暴傷 +${lv*15}% · 無雙附真傷波`)
+      }
+    },
+    zhuge: {
+      lBranch: "⚡ 借風喚雷", rBranch: "🎭 空城戲精",
+      nodes: {
+        root: mk("🪶", "草船借泥", "草船借箭順便借肉泥", "「開三艘紙箱船霧裡繞一圈，敵軍自動把鮮肉跟戰功送上門！」", { meatMerit: 0.06, rangeAdd: 0.05 }, lv => `鮮肉戰功 +${lv*6}% · 射程 +${lv*5}%`),
+        l1:   mk("⚡", "東風吹毛", "借東風吹乾蓬鬆毛", "「洗完澡拒進烘箱，直接站在陽台借東風！連環感電加速狂劈。」", { rateAdd: 0.05, dmgAdd: 0.04 }, lv => `攻速 +${lv*5}% · 雷傷 +${lv*4}%`),
+        l2:   mk("🌩️", "七星嚇貓", "七星壇召雷專嚇隔壁貓", "「披星戴月唸咒語，異常控場延長並讓敵軍踩到八卦水漬滑倒！」", { ccDur: 0.11, peeSlip: 0.05 }, lv => `控場時長 +${lv*11}% · 敵軍機率踩八卦滑倒`),
+        r1:   mk("🎭", "空城躲醫", "空城計裝死躲看獸醫", "「坐在大門口淡定彈古琴裝沒事，司馬懿跟獸醫都被騙退！」", { playdead: 1, hpAdd: 0.06 }, lv => `血 +${lv*6}% · B模式每場 1 次【🎭空城裝死】免死`),
+        r2:   mk("📜", "八卦畫圈", "八卦陣佔地盤畫圈", "「繞著客廳地毯轉三圈蓋章完畢，敵軍進陣全露潛行還加速集怒！」", { stealthDmg: 0.20, rageAdd: 0.09 }, lv => `對潛行 +${lv*20}% · 集怒 +${lv*9}%`),
+        apex: mk("👑", "臥龍碾壓", "臥龍出山・智商碾壓人類", "「邊牧智商排犬界第一！放無雙順便召出天雷八卦真傷震波！」", { ccDur: 0.12, ultDmg: 0.16, apexWave: 1 }, lv => `控場 +${lv*12}% · 無雙 +${lv*16}% · 無雙附真傷波`)
+      }
+    },
+
+    // ================= 🔵 曹魏 7 將 =================
+    caocao: {
+      lBranch: "👑 魏武霸業", rBranch: "💰 屯田囤肉",
+      nodes: {
+        root: mk("👑", "寧拆天下", "寧教我拆天下沙發", "「休教天下沙發負我！主公霸氣加持光環範圍與開局軍餉。」", { startGold: 15, auraAdd: 0.05 }, lv => `開局銅錢 +💰${lv*15} · 光環半徑 +${lv*5}%`),
+        l1:   mk("⚡", "挾令罐罐", "挾天子以令罐罐", "「拿著空碗盯著飯廳高喊奉旨開飯，光環內全軍暴率暴傷齊飛！」", { auraAtk: 0.035, critMAdd: 0.08 }, lv => `光環全軍攻 +${(lv*3.5).toFixed(1)}% · 暴傷 +${lv*8}%`),
+        l2:   mk("🎯", "揮鞭催飯", "魏武揮鞭準時催飯", "「下午五點零一分還沒倒飼料就開咬褲腳，全軍集怒加速！」", { rageAdd: 0.09, auraSpd: 0.03 }, lv => `集怒 +${lv*9}% · 光環攻速 +${lv*3}%`),
+        r1:   mk("🎭", "夢中踢腿", "夢中好殺人・睡覺狂踢", "「睡著做夢追松鼠腳一直在空中狂蹬，不小心把敵人踹醒加血防！」", { hpAdd: 0.07, escortBoost: 0.18 }, lv => `主公血 +${lv*7}% · 御前親衛攻耐 +${lv*18}%`),
+        r2:   mk("💰", "屯田肉庫", "屯田囤積頂級肉乾庫", "「沙發縫底下藏了二十根骨頭當戰備糧，每波偷領軍餉兼增肉！」", { waveGold: 7, meatMerit: 0.06 }, lv => `每波/階段 +💰${lv*7} · 鮮肉戰功 +${lv*6}%`),
+        apex: mk("👑", "亂世拆王", "治世能犬・亂世拆家王", "「對酒當歌、肉碗幾何！氣血上限提升並讓魏軍光環全面爆發！」", { modeAHp: 2, auraAtk: 0.05, ultDmg: 0.14 }, lv => `A氣血 +${lv*2} · 光環攻再 +${lv*5}% · 無雙 +${lv*14}%`)
+      }
+    },
+    dianwei: {
+      lBranch: "🪓 惡來狂掃", rBranch: "🛡️ 宛城護食",
+      nodes: {
+        root: mk("🪓", "惡來咬門", "古之惡來啃爛門框", "「大門木框跟兩把重戟一樣輕鬆啃成木屑，清怪海基礎攻速齊升！」", { dmgAdd: 0.04, rateAdd: 0.03 }, lv => `攻 +${lv*4}% · 攻速 +${lv*3}%`),
+        l1:   mk("🌪️", "雙戟碎紙", "雙戟狂掃人形碎紙機", "「把桌上考卷帳單三秒撕成雪花片，橫掃範圍大幅擴張！」", { splashAdd: 0.07, critAdd: 0.03 }, lv => `揮砍範圍 +${lv*7}% · 暴率 +${lv*3}%`),
+        l2:   mk("💥", "門鈴狂劈", "宛城門鈴一響開大劈", "「敢半夜來偷襲曹操帳篷？門鈴剛響就滿腔怒火炸出沙發自爆！」", { doorbell: 1, sofaCrit: 0.08 }, lv => `開波白嫖怒氣 · 暴擊 ${lv*8}% 觸發【🛋️沙發自爆】`),
+        r1:   mk("🛡️", "宛城護食", "宛城死戰誓死護食盆", "「兵器被偷了照樣抓著飯盆硬扛千軍，血量與減傷硬到離譜！」", { hpAdd: 0.08, redAdd: 0.025 }, lv => `血量 +${lv*8}% · 減傷 +${(lv*2.5).toFixed(1)}%`),
+        r2:   mk("💢", "怒瞪郵差", "怒目圓睜嚇跑郵差", "「隔著落地窗無聲死盯外面，連敵軍都被煞氣逼退集怒狂飆！」", { critMAdd: 0.09, rageAdd: 0.08 }, lv => `暴傷 +${lv*9}% · 集怒 +${lv*8}%`),
+        apex: mk("👑", "惡來降世", "惡來降世・肉碗絕不退讓", "「一步不退的忠犬戰神！開無雙額外震出雙戟真傷風暴！」", { dmgAdd: 0.08, ultDmg: 0.16, apexWave: 1 }, lv => `攻 +${lv*8}% · 無雙 +${lv*16}% · 無雙附真傷波`)
+      }
+    },
+    xuchu: {
+      lBranch: "🔨 虎癡重控", rBranch: "🍖 裸衣飯桶",
+      nodes: {
+        root: mk("🔨", "甩脫背帶", "裸衣鬥馬超甩脫胸背帶", "「嫌牽繩胸背帶太卡直接原地金蟬脫殼！控場暈眩時間更長。」", { ccDur: 0.10, hpAdd: 0.06 }, lv => `控場時長 +${lv*10}% · 血量 +${lv*6}%`),
+        l1:   mk("💫", "震翻飯碗", "虎癡重錘震翻不鏽鋼碗", "「飯碗沒滿就用腳踩碗邊『框啷』抗議，震暈範圍大幅擴大！」", { splashAdd: 0.07, dmgAdd: 0.04 }, lv => `震地範圍 +${lv*7}% · 攻 +${lv*4}%`),
+        l2:   mk("🚫", "封療搶菜", "怒吼封療順手搶點心", "「敵方奶媽敢在虎癡面前補血？直接一錘敲暈還加集怒！」", { rageAdd: 0.09, critAdd: 0.03 }, lv => `集怒 +${lv*9}% · 暴率 +${lv*3}%`),
+        r1:   mk("🍖", "一頓三碗", "一頓三碗飯桶虎侯", "「力氣全靠吃出來的！血防雙雙暴漲，打不死還越吃越壯。」", { hpAdd: 0.08, redAdd: 0.03 }, lv => `血量 +${lv*8}% · 減傷 +${lv*3}%`),
+        r2:   mk("🎭", "焊地拒籠", "四腳焊地拒進運輸籠", "「要塞我進籠子門都沒有！模式 B 瀕死觸發裝死無敵回血！」", { playdead: 1, ccDur: 0.08 }, lv => `控場 +${lv*8}% · B模式 1 次【🎭拒進籠裝死】免死`),
+        apex: mk("👑", "虎侯天威", "虎侯天威・誰碰碗就震暈", "「曹操的專屬貼身大法鬥！無雙附帶超大重錘真傷震波！」", { hpAdd: 0.10, ultDmg: 0.16, apexWave: 1 }, lv => `血 +${lv*10}% · 無雙 +${lv*16}% · 無雙附真傷波`)
+      }
+    },
+    xiahoudun: {
+      lBranch: "👁️ 拔矢剛烈", rBranch: "⚔️ 獨眼破甲",
+      nodes: {
+        root: mk("👁️", "照啃骨頭", "拔矢啖睛照樣啃大骨", "「少一隻眼又怎樣？照樣把最硬的牛膝骨咬成碎粉，破甲直衝！」", { dmgAdd: 0.05, penAdd: 0.06 }, lv => `攻 +${lv*5}% · 無視物防 +${lv*6}%`),
+        l1:   mk("🛡️", "剛烈拆箱", "剛烈破甲徒嘴拆紙箱", "「對面山豬鐵龜防再厚都當瓦楞紙撕，破防斬王傷害暴增！」", { penAdd: 0.08, bossDmg: 0.08 }, lv => `無視物防 +${lv*8}% · 對王傷 +${lv*8}%`),
+        l2:   mk("💥", "聞香斬王", "盲夏侯不盲・聞香斬王", "「靠鼻子鎖定肉味最濃的大魔王，暴擊與暴傷直接砍穿天際！」", { critAdd: 0.035, critMAdd: 0.12 }, lv => `暴率 +${(lv*3.5).toFixed(1)}% · 暴傷 +${lv*12}%`),
+        r1:   mk("🩸", "越傷越兇", "越咬越兇護地盤", "「被蚊子叮一口都要把整隻拖鞋咬爛洩憤，血防厚到像城牆！」", { hpAdd: 0.08, redAdd: 0.025 }, lv => `血 +${lv*8}% · 減傷 +${(lv*2.5).toFixed(1)}%`),
+        r2:   mk("⚡", "獨眼快劈", "獨眼鎖定偷吃零食賊", "「雖然只有一隻眼但攻速跟集怒完全沒打折，一刀接一刀！」", { rateAdd: 0.05, rageAdd: 0.08 }, lv => `攻速 +${lv*5}% · 集怒 +${lv*8}%`),
+        apex: mk("👑", "元讓一刀", "元讓之怒・一刀劈開罐頭", "「曹魏第一剛烈猛犬！開無雙再轟獨眼重劈真傷震波！」", { bossDmg: 0.14, penAdd: 0.10, apexWave: 1 }, lv => `對王 +${lv*14}% · 穿甲 +${lv*10}% · 無雙附真傷波`)
+      }
+    },
+    zhangliao: {
+      lBranch: "🐺 逍遙碎盾", rBranch: "💨 合肥突襲",
+      nodes: {
+        root: mk("🐺", "止兒夜啼", "威震逍遙津・止小兒夜啼", "「張遼名字一喊出口，別說東吳小孩，連敵軍護盾都先裂一條縫！」", { rateAdd: 0.05, shieldDmg: 0.15 }, lv => `攻速 +${lv*5}% · 碎盾傷 +${lv*15}%`),
+        l1:   mk("💎", "八百破十", "八百破十萬・極速爆盾", "「憑一犬之力高速連斬把藍盾切得稀巴爛，攻與碎盾雙飆！」", { shieldDmg: 0.18, dmgAdd: 0.04 }, lv => `碎盾再 +${lv*18}% · 攻 +${lv*4}%`),
+        l2:   mk("⚡", "合肥搶香", "合肥突襲搶頭香開門", "「外送員手剛碰到門把，張遼已衝刺到門口搶先開大暴擊！」", { critAdd: 0.04, critMAdd: 0.11 }, lv => `暴率 +${lv*4}% · 暴傷 +${lv*11}%`),
+        r1:   mk("💨", "追掃地機", "鬼神速度狂追掃地機", "「跟掃地機器人對決三百回合練出神級攻速與集怒效率！」", { rateAdd: 0.05, rageAdd: 0.09 }, lv => `攻速 +${lv*5}% · 集怒 +${lv*9}%`),
+        r2:   mk("🍗", "突陣叼雞", "突入吳營順手叼走炸雞", "「砍完人還順手從孫權餐桌叼走一支雞腿，殺敵加賺銅錢！」", { killGold: 0.05, hpAdd: 0.06 }, lv => `血 +${lv*6}% · 殺敵 ${lv*5}% 順手偷 +💰2`),
+        apex: mk("👑", "文遠神速", "文遠神速・外送未到先開門", "「全魏國最快的男人！無雙附帶逍遙津疾影真傷刀浪！」", { rateAdd: 0.08, shieldDmg: 0.22, apexWave: 1 }, lv => `攻速 +${lv*8}% · 碎盾 +${lv*22}% · 無雙附真傷波`)
+      }
+    },
+    simayi: {
+      lBranch: "🌑 狼顧暗算", rBranch: "👻 裝病熬王",
+      nodes: {
+        root: mk("🌑", "狼顧偷吃", "狼顧之相・回頭偷看零食櫃", "「頭轉 180 度盯著櫃頂肉乾罐不眨眼，遠距真傷與射程同步擴大！」", { dmgAdd: 0.045, rangeAdd: 0.05 }, lv => `暗影傷 +${(lv*4.5).toFixed(1)}% · 射程 +${lv*5}%`),
+        l1:   mk("🦅", "高平防空", "高平陵政變・反空暗狙", "「平常低調裝乖，空軍飛過頭頂直接冷箭擊落順便破隱！」", { stealthDmg: 0.20, bossDmg: 0.07 }, lv => `對潛行 +${lv*20}% · 對王傷 +${lv*7}%`),
+        l2:   mk("☠️", "熬死三代", "熬死三代對手・越拖越痛", "「我不急，等你們全老了罐罐自然是我的！控場延長兼爆傷。」", { ccDur: 0.11, critMAdd: 0.10 }, lv => `異常控場 +${lv*11}% · 暴傷 +${lv*10}%`),
+        r1:   mk("👻", "裝病騙醫", "裝病騙曹爽・裝死躲洗澡", "「聽見放洗澡水就原地抽搐吐舌頭，模式 B 瀕死免死一次！」", { playdead: 1, hpAdd: 0.06 }, lv => `血 +${lv*6}% · B模式 1 次【🎭裝病躲洗澡】免死`),
+        r2:   mk("🔮", "冢虎蓄勢", "隱忍十年只為一擊集怒", "「表面乖巧坐下，背地裡怒氣條偷偷滿出來準備掀桌！」", { rageAdd: 0.10, rateAdd: 0.04 }, lv => `集怒 +${lv*10}% · 攻速 +${lv*4}%`),
+        apex: mk("👑", "冢虎登基", "冢虎登基・最後罐頭歸我", "「笑到最後的才是贏家！開無雙追加暗影真傷全場收割！」", { dmgAdd: 0.08, ultDmg: 0.16, apexWave: 1 }, lv => `攻 +${lv*8}% · 無雙 +${lv*16}% · 無雙附真傷波`)
+      }
+    },
+    guojia: {
+      lBranch: "❄️ 遺計冰封", rBranch: "📜 鬼才算計",
+      nodes: {
+        root: mk("❄️", "十種討吃", "十勝十敗・十種討吃法", "「歪頭、握手、翻肚、裝可憐輪流上場，冰霜緩速與攻速全面起飛！」", { ccDur: 0.09, rateAdd: 0.04 }, lv => `冰緩定身 +${lv*9}% · 攻速 +${lv*4}%`),
+        l1:   mk("🧊", "遺計冰凍", "遺計定遼東・冰凍全場", "「留個錦囊就能把整條路凍成滑冰場，敵軍踩到直接打滑！」", { peeSlip: 0.05, rangeAdd: 0.05 }, lv => `射程 +${lv*5}% · 敵軍機率踩冰滑倒緩速`),
+        l2:   mk("🦅", "奇佐防空", "奇佐防空・專治吵死人飛蝠", "「鬼才最討厭睡午覺時頭頂有飛蟲嗡嗡叫，對空與異常傷暴增！」", { dmgAdd: 0.06, critAdd: 0.035 }, lv => `寒冰傷 +${lv*6}% · 暴率 +${(lv*3.5).toFixed(1)}%`),
+        r1:   mk("👁️", "識破假球", "算無遺策・一眼看穿假丟球", "「主子手腕沒動早就猜到球還在口袋裡！鷹眼反隱精準打臉。」", { stealthDmg: 0.22, rangeAdd: 0.04 }, lv => `對潛行 +${lv*22}% · 射程再 +${lv*4}%`),
+        r2:   mk("📜", "精準等掉", "十算全中・蹲在餐桌下等掉肉", "「精算筷子夾不穩的黃金角度，每波與殺敵穩定多收鮮肉戰功！」", { meatMerit: 0.07, rageAdd: 0.08 }, lv => `鮮肉戰功 +${lv*7}% · 集怒 +${lv*8}%`),
+        apex: mk("👑", "鬼才奉孝", "鬼才奉孝・鏟屎官全在算計中", "「你以為你在遛狗？其實是狗在遛你！無雙追加寒冰真傷震波！」", { ccDur: 0.14, ultDmg: 0.16, apexWave: 1 }, lv => `冰控 +${lv*14}% · 無雙 +${lv*16}% · 無雙附真傷波`)
+      }
+    },
+
+    // ================= 🔴 東吳 7 將 =================
+    sunquan: {
+      lBranch: "👑 江東制衡", rBranch: "🔥 吳帝撒嬌",
+      nodes: {
+        root: mk("👑", "碧眼柴王", "生子當如孫仲謀・碧眼柴王", "「連曹操都稱讚的江東柴犬王！開局多帶私房錢兼擴光環。」", { startGold: 15, auraAdd: 0.05 }, lv => `開局銅錢 +💰${lv*15} · 光環半徑 +${lv*5}%`),
+        l1:   mk("🔥", "左右討吃", "制衡江東・左右兩手討零食", "「左手握手右手換手兩邊都賺，光環內全軍攻速與集怒飆升！」", { auraSpd: 0.035, rageAdd: 0.08 }, lv => `光環攻速 +${(lv*3.5).toFixed(1)}% · 集怒 +${lv*8}%`),
+        l2:   mk("💰", "江東首富", "江東首富・頂級罐罐無限續", "「東吳有錢就是任性！每波自動加發軍餉、全軍鮮肉戰功上漲。」", { waveGold: 7, meatMerit: 0.06 }, lv => `每波/階段 +💰${lv*7} · 鮮肉戰功 +${lv*6}%`),
+        r1:   mk("🛡️", "坐斷東南", "坐斷東南・沙發絕不讓位", "「柴犬的倔強全三國第一！主公血量與御前親衛大幅強化。」", { hpAdd: 0.07, escortBoost: 0.18 }, lv => `血 +${lv*7}% · 御前親衛攻耐 +${lv*18}%`),
+        r2:   mk("🥩", "江東和牛", "江東頂級和牛自助吧", "「每 17 秒幫江東主力空投一塊肉乾，吃了攻速立刻暴衝 +30%！」", { treatBuff: 1, auraAtk: 0.03 }, lv => `光環攻 +${lv*3}% · 定時空投【🥩和牛乾】飆速`),
+        apex: mk("👑", "最會撒嬌", "吳大帝・三國最會撒嬌主公", "「歪頭吐舌柴犬笑直接融化全場！防線加血並讓江東光環起飛！」", { modeAHp: 2, auraSpd: 0.05, ultDmg: 0.14 }, lv => `A氣血 +${lv*2} · 光環速再 +${lv*5}% · 無雙 +${lv*14}%`)
+      }
+    },
+    zhouyu: {
+      lBranch: "🔥 赤壁烤肉", rBranch: "🎵 周郎聽袋",
+      nodes: {
+        root: mk("🔥", "赤壁烤牛", "火燒赤壁順便烤和牛", "「都督點火從不浪費炭火，順手把對面重甲山豬烤成焦香豬排！」", { dmgAdd: 0.045, rangeAdd: 0.04 }, lv => `火焰傷 +${(lv*4.5).toFixed(1)}% · 射程 +${lv*4}%`),
+        l1:   mk("💥", "火船燒甲", "連環火船烤穿鐵甲", "「鐵鍊鎖在一起剛好一串全烤熟！對高防與王的灼燒更痛。」", { bossDmg: 0.07, splashAdd: 0.06 }, lv => `對王傷 +${lv*7}% · 火環範圍 +${lv*6}%`),
+        l2:   mk("🦅", "仰天烤蝠", "美周郎仰天烤落飛蝠", "「天上飛過來的直接變炭烤雞翅，暴擊與暴傷全開！」", { critAdd: 0.035, critMAdd: 0.10 }, lv => `暴率 +${(lv*3.5).toFixed(1)}% · 暴傷 +${lv*10}%`),
+        r1:   mk("🎵", "開袋回頭", "曲有誤周郎顧・開袋即回頭", "「琴彈錯一個音會回頭，零食袋輕輕一響 0.1 秒瞬間盯死你！」", { rateAdd: 0.05, rageAdd: 0.08 }, lv => `攻速 +${lv*5}% · 集怒 +${lv*8}%`),
+        r2:   mk("💨", "既生瑜貓", "既生瑜何生貓・暴躁燃燒", "「最討厭別人家貓比我優雅！異常灼燒與控場時間大幅延長。」", { ccDur: 0.10, hpAdd: 0.06 }, lv => `異常時長 +${lv*10}% · 血 +${lv*6}%`),
+        apex: mk("👑", "全場烤肉", "大都督・今晚赤壁烤肉我請客", "「羽扇一揮萬頃火海！開無雙再炸出赤壁烈焰真傷震波！」", { dmgAdd: 0.08, ultDmg: 0.16, apexWave: 1 }, lv => `攻 +${lv*8}% · 無雙 +${lv*16}% · 無雙附真傷波`)
+      }
+    },
+    luxun: {
+      lBranch: "🔥 夷陵連爆", rBranch: "📜 儒將拆箱",
+      nodes: {
+        root: mk("🔥", "七百紙箱", "火燒連營七百里・拆光紙箱", "「看起來文質彬彬其實拆紙箱最狠，引爆火種傷害與攻速齊漲！」", { dmgAdd: 0.045, rateAdd: 0.04 }, lv => `火爆傷 +${(lv*4.5).toFixed(1)}% · 攻速 +${lv*4}%`),
+        l1:   mk("💥", "夷陵就炸", "夷陵引爆・點火瞬間自爆", "「只要敵人身上有一絲火星就引爆，暴擊時再加沙發自爆真傷！」", { critAdd: 0.035, sofaCrit: 0.08 }, lv => `暴率 +${(lv*3.5).toFixed(1)}% · 暴擊 ${lv*8}% 觸發額外真傷`),
+        l2:   mk("☠️", "連環融防", "連環燒烤・防禦全融化", "「燒到連鎧甲都融成鐵水，對高防與大魔王打出誇張暴傷！」", { critMAdd: 0.11, bossDmg: 0.07 }, lv => `暴傷 +${lv*11}% · 對王傷 +${lv*7}%`),
+        r1:   mk("📜", "書生拆魂", "書生拜將・斯文外表拆家魂", "「平常乖乖坐書房，主人一上班立刻變身火燒連營拆家總帥！」", { rangeAdd: 0.05, rageAdd: 0.08 }, lv => `射程 +${lv*5}% · 集怒 +${lv*8}%`),
+        r2:   mk("🧠", "謙遜歪頭", "謙遜歪頭殺・敵軍全中計", "「裝得一臉無辜讓敵軍卸下防備，控場延長還多賺鮮肉！」", { ccDur: 0.10, meatMerit: 0.06 }, lv => `異常時長 +${lv*10}% · 鮮肉戰功 +${lv*6}%`),
+        apex: mk("👑", "笑著燒完", "江東儒將・笑著把你家燒完", "「禮貌微笑、精準爆破！無雙附帶連營爆炎真傷震波！」", { dmgAdd: 0.08, ultDmg: 0.16, apexWave: 1 }, lv => `攻 +${lv*8}% · 無雙 +${lv*16}% · 無雙附真傷波`)
+      }
+    },
+    lumeng: {
+      lBranch: "🦊 白衣背刺", rBranch: "👁️ 吳下覺醒",
+      nodes: {
+        root: mk("🦊", "白衣進廚", "白衣渡江・偷摸潛進廚房", "「腳步比貓還輕，轉眼已經咬著廚房肉排溜出來！破甲直衝。」", { dmgAdd: 0.05, penAdd: 0.06 }, lv => `攻 +${lv*5}% · 無視物防 +${lv*6}%`),
+        l1:   mk("🚫", "刮目封療", "士別三日・刮目相看封療", "「現在讀過書了專懂解剖弱點，對頭目與重甲斬擊更致命！」", { bossDmg: 0.09, penAdd: 0.08 }, lv => `對王傷 +${lv*9}% · 穿甲 +${lv*8}%`),
+        l2:   mk("💀", "冷血叼走", "襲取荊州・殘血直接叼走", "「趁你病要你命，殘血敵將瞬間暴擊收頭完全不囉嗦！」", { critAdd: 0.04, critMAdd: 0.12 }, lv => `暴率 +${lv*4}% · 暴傷 +${lv*12}%`),
+        r1:   mk("👁️", "阿蒙鷹眼", "吳下阿蒙已覺醒・鷹眼破隱", "「別再用老眼光看我！方圓百步內任何潛行刺客一秒揪出來。」", { stealthDmg: 0.22, rangeAdd: 0.05 }, lv => `對潛行 +${lv*22}% · 射程 +${lv*5}%`),
+        r2:   mk("⚡", "無聲快斬", "白衣奇襲・快刀集怒", "「悄無聲息連砍三刀，攻速與集怒速度飛快成長！」", { rateAdd: 0.05, rageAdd: 0.08 }, lv => `攻速 +${lv*5}% · 集怒 +${lv*8}%`),
+        apex: mk("👑", "清空餐桌", "白衣神將・無聲清空整桌菜", "「等你回頭餐桌已經像剛擦過一樣亮！無雙附斬首真傷波！」", { bossDmg: 0.14, penAdd: 0.10, apexWave: 1 }, lv => `對王 +${lv*14}% · 穿甲 +${lv*10}% · 無雙附真傷波`)
+      }
+    },
+    ganning: {
+      lBranch: "⚓ 錦帆狂掃", rBranch: "🔔 劫營發財",
+      nodes: {
+        root: mk("🔔", "錦帆鈴響", "錦帆鈴響・門鈴一響全棟醒", "「脖子上掛著鈴鐺還沒進門就『叮叮噹噹』全軍士氣大振！」", { rateAdd: 0.04, rageAdd: 0.07 }, lv => `攻速 +${lv*4}% · 集怒 +${lv*7}%`),
+        l1:   mk("⚓", "百騎震暈", "百騎劫魏營・鐵錨震暈", "「只帶一百隻狗就把曹營鬧翻天，揮刀範圍與暈控雙雙強化！」", { splashAdd: 0.07, ccDur: 0.09 }, lv => `揮砍範圍 +${lv*7}% · 震暈時長 +${lv*9}%`),
+        l2:   mk("🌊", "江東狂犬", "鈴響人到・瘋狂掃怪海", "「人稱江東最瘋狂錦帆犬！暴擊連斬把脆皮怪海切得片甲不留。」", { dmgAdd: 0.05, critAdd: 0.035 }, lv => `攻 +${lv*5}% · 暴率 +${(lv*3.5).toFixed(1)}%`),
+        r1:   mk("🍗", "劫營摸雞", "劫營順手摸走桌邊炸雞", "「來都來了不順手帶點戰利品怎麼行？殺敵與每波偷錢！」", { killGold: 0.05, waveGold: 6 }, lv => `殺敵 ${lv*5}% 摸 +💰2 · 每波/階段 +💰${lv*6}`),
+        r2:   mk("🛡️", "狂徒硬骨", "錦帆豪傑皮糙肉厚", "「打架從不穿雨衣也不怕淋濕，血量與減傷硬氣十足！」", { hpAdd: 0.07, redAdd: 0.025 }, lv => `血 +${lv*7}% · 減傷 +${(lv*2.5).toFixed(1)}%`),
+        apex: mk("👑", "錦帆大盜", "錦帆大盜・今晚這碗肉歸我", "「聽見鈴聲就該把肉交出來！無雙附帶鐵錨狂瀾真傷震波！」", { rateAdd: 0.07, ultDmg: 0.16, apexWave: 1 }, lv => `攻速 +${lv*7}% · 無雙 +${lv*16}% · 無雙附真傷波`)
+      }
+    },
+    taishici: {
+      lBranch: "💎 神亭雙矢", rBranch: "🦅 北海信義",
+      nodes: {
+        root: mk("🏹", "雙手接食", "神亭嶺雙連射・左右接零食", "「一次丟兩塊肉乾也能空中雙殺全接住，攻速與碎盾直接飆升！」", { rateAdd: 0.05, shieldDmg: 0.16 }, lv => `攻速 +${lv*5}% · 碎盾傷 +${lv*16}%`),
+        l1:   mk("💎", "破盾連矢", "雙矢齊發・藍盾一秒爆", "「兩支重箭專挑能量罩弱點釘下去，碎盾爆發全東吳最狠！」", { shieldDmg: 0.20, dmgAdd: 0.04 }, lv => `碎盾再 +${lv*20}% · 攻 +${lv*4}%`),
+        l2:   mk("🦅", "信義防空", "猿臂善射・專打空中飛怪", "「天上飛的蝙蝠烏鴉通通別想過境，暴率暴傷一箭穿心！」", { critAdd: 0.035, critMAdd: 0.12 }, lv => `暴率 +${(lv*3.5).toFixed(1)}% · 暴傷 +${lv*12}%`),
+        r1:   mk("🎯", "北海趕飯", "北海救孔融・千里趕飯點", "「再遠都能準時衝回廚房報到，超遠射程與反隱同步強化！」", { rangeAdd: 0.05, stealthDmg: 0.18 }, lv => `射程 +${lv*5}% · 對潛行 +${lv*18}%`),
+        r2:   mk("⚡", "弦無虛發", "信義神將・怒氣不間斷", "「講信用說開大就開大，連射集怒速度如機關槍！」", { rageAdd: 0.09, hpAdd: 0.06 }, lv => `集怒 +${lv*9}% · 血 +${lv*6}%`),
+        apex: mk("👑", "東萊神射", "東萊神射・雙箭絕不空碗", "「大丈夫生於亂世當帶三尺弓搶第一口肉！無雙附雙矢真傷波！」", { shieldDmg: 0.24, rateAdd: 0.07, apexWave: 1 }, lv => `碎盾 +${lv*24}% · 攻速 +${lv*7}% · 無雙附真傷波`)
+      }
+    },
+    sunshangxiang: {
+      lBranch: "🔥 弓腰彈射", rBranch: "💃 藏兵玩具",
+      nodes: {
+        root: mk("🔥", "火輪追球", "弓腰姬・火輪彈射追球球", "「丟一顆發光球出去直接彈過四面牆壁，攻速與射程齊升！」", { rateAdd: 0.05, rangeAdd: 0.04 }, lv => `攻速 +${lv*5}% · 射程 +${lv*4}%`),
+        l1:   mk("🦅", "梟姬擊飛", "梟姬防空・飛盤全數擊落", "「不管空中飛蝠還是飛盤全數火輪打落，攻擊與暴率齊升！」", { dmgAdd: 0.045, critAdd: 0.035 }, lv => `攻 +${(lv*4.5).toFixed(1)}% · 暴率 +${(lv*3.5).toFixed(1)}%`),
+        l2:   mk("💥", "連環點火", "一輪彈四隻・順手全烤焦", "「火輪一路彈跳引爆暴擊暴傷，連沙發抱枕都一起炸開！」", { critMAdd: 0.11, sofaCrit: 0.08 }, lv => `暴傷 +${lv*11}% · 暴擊 ${lv*8}% 觸發額外真傷`),
+        r1:   mk("💃", "床底藏寶", "洞房藏兵器・床底藏滿玩具", "「掀開床單底下藏了 38 顆網球跟 12 隻尖叫雞，殺敵順手賺錢！」", { killGold: 0.05, rageAdd: 0.08 }, lv => `殺敵 ${lv*5}% 撿 +💰2 · 集怒 +${lv*8}%`),
+        r2:   mk("⚡", "霸王小妹", "江東小霸王妹・暴躁連射", "「繼承老哥孫策的火爆脾氣，對王與空中目標絕不客氣！」", { bossDmg: 0.08, hpAdd: 0.06 }, lv => `對王傷 +${lv*8}% · 血 +${lv*6}%`),
+        apex: mk("👑", "梟姬霸主", "江東梟姬・誰敢搶我娃娃", "「誰動我尖叫雞就吃全場日月火輪！無雙附灼炎真傷震波！」", { rateAdd: 0.07, ultDmg: 0.16, apexWave: 1 }, lv => `攻速 +${lv*7}% · 無雙 +${lv*16}% · 無雙附真傷波`)
+      }
+    },
+
+    // ================= 👹 傳奇隱藏客卿 2 將 =================
+    lubu: {
+      lBranch: "👹 虎牢鬼神", rBranch: "🐎 赤兔拆家",
+      nodes: {
+        root: mk("👹", "狗中拆王", "馬中赤兔・狗中拆家王", "「全三國戰力天花板柯基！腿雖短但拆沙發跟橫掃千軍無人能敵。」", { dmgAdd: 0.05, rateAdd: 0.04 }, lv => `攻 +${lv*5}% · 攻速 +${lv*4}%`),
+        l1:   mk("🪓", "方天爆沙", "方天畫戟・沙發原地自爆", "「一戟劈下去客廳直接下雪！暴率提升兼觸發沙發自爆真傷。」", { critAdd: 0.04, sofaCrit: 0.10 }, lv => `暴率 +${lv*4}% · 暴擊 ${lv*10}% 炸【🛋️沙發自爆】`),
+        l2:   mk("💀", "三姓喊爸", "三姓家奴・誰給肉就喊爸", "「認賊作父？不，只要手上有和牛乾我就認你當義父！斬王暴傷。」", { bossDmg: 0.10, critMAdd: 0.12 }, lv => `對王 +${lv*10}% · 暴傷 +${lv*12}%`),
+        r1:   mk("👁️", "虎牢空吠", "虎牢關威壓・凌晨三點空吠", "「半夜三點對牆角使出鬼神震懾，定時把敵軍嚇到雙防下降！」", { barkWave: 1, penAdd: 0.08 }, lv => `定時靈異空吠降防 · 穿甲 +${lv*8}%`),
+        r2:   mk("🐎", "扯斷牽繩", "赤兔奔雷・散步扯斷牽繩", "「連防爆衝胸背帶都扯成兩截！血防與無雙集怒全面飆升。」", { hpAdd: 0.08, rageAdd: 0.09 }, lv => `血 +${lv*8}% · 集怒 +${lv*9}%`),
+        apex: mk("👑", "最兇柯基", "人中呂布・全宇宙最兇柯基", "「天下英雄誰配與本柯基搶床位？開無雙炸出修羅滅世真傷波！」", { dmgAdd: 0.10, ultDmg: 0.18, apexWave: 1 }, lv => `攻 +${lv*10}% · 無雙 +${lv*18}% · 無雙附真傷波`)
+      }
+    },
+    demon_guanyu: {
+      lBranch: "🩸 血月魔煞", rBranch: "🔥 黑火狂戰",
+      nodes: {
+        root: mk("🩸", "黑化剪甲", "血月入魔・拒剪指甲終極版", "「你竟然拿指甲剪碰本聖的腳掌？巧克力灰貴賓當場黑化覺醒！」", { dmgAdd: 0.05, critMAdd: 0.09 }, lv => `魔刀攻 +${lv*5}% · 暴傷 +${lv*9}%`),
+        l1:   mk("💀", "叼回逃敵", "麥城逆轉・逃跑照樣叼回來", "「敢走到後半段想偷家？血月魔刀對王與重甲處決傷害拉爆！」", { bossDmg: 0.10, penAdd: 0.08 }, lv => `對王 +${lv*10}% · 穿甲 +${lv*8}%`),
+        l2:   mk("🔥", "黑火瘴爆", "黑火瘴氣・誰碰我碗就自爆", "「周身黑火紫瘴全開！暴擊率大漲並高率觸發黑焰真傷爆破。」", { critAdd: 0.04, sofaCrit: 0.10 }, lv => `暴率 +${lv*4}% · 暴擊 ${lv*10}% 炸黑焰真傷`),
+        r1:   mk("🧛", "燃血狂吸", "刮骨入魔・越咬越補血", "「痛感化作狂暴攻速與血防，模式 B 燃血入魔撐更久吸更兇！」", { rateAdd: 0.05, hpAdd: 0.08, redAdd: 0.025 }, lv => `攻速 +${lv*5}% · 血 +${lv*8}% · 減傷 +${(lv*2.5).toFixed(1)}%`),
+        r2:   mk("☯️", "雙聖拆家", "正邪武聖・兩隻Rocky雙倍拆家", "「一隻正統關羽清前場、一隻魔關羽守後場，集怒快到停不下來！」", { rageAdd: 0.10, playdead: 1 }, lv => `集怒 +${lv*10}% · B模式 1 次【🎭魔軀鎖血】免死`),
+        apex: mk("👑", "深淵魔龍", "深淵魔龍・這棟大樓我說了算", "「魔龍血月偃月刀一出，連管委會都要讓路！無雙轟出血月真傷！」", { dmgAdd: 0.10, ultDmg: 0.18, apexWave: 1 }, lv => `攻 +${lv*10}% · 無雙 +${lv*18}% · 無雙附真傷波`)
+      }
+    }
+  };
+
+  function getHeroTreesRoot(lord) {
+    if (!lord) return {};
+    if (!lord.heroTrees || typeof lord.heroTrees !== "object") lord.heroTrees = {};
+    return lord.heroTrees;
+  }
+
+  function getHeroTreeObj(lord, heroId) {
+    const root = getHeroTreesRoot(lord);
+    if (!root[heroId] || typeof root[heroId] !== "object") root[heroId] = {};
+    return root[heroId];
+  }
+
+  function getLv(lord, heroId, slot) {
+    const sm = SLOT_META[slot];
+    if (!lord || !sm) return 0;
+    const ht = getHeroTreeObj(lord, heroId);
+    return Math.max(0, Math.min(sm.maxLv, Math.floor(Number(ht[slot] || 0))));
+  }
+
+  function getHeroTotalPoints(lord, heroId) {
+    let sum = 0;
+    for (const sl of Object.keys(SLOT_META)) sum += getLv(lord, heroId, sl);
+    return sum;
+  }
+
+  function getHeroMaxPoints() {
+    let sum = 0;
+    for (const sm of Object.values(SLOT_META)) sum += sm.maxLv;
+    return sum; // 17
   }
 
   function getTotalPoints(lord) {
+    if (!lord) return 0;
+    const root = getHeroTreesRoot(lord);
     let sum = 0;
-    for (const n of NODES) sum += getLv(lord, n.id);
-    return sum;
-  }
-
-  function getMaxPoints() {
-    let sum = 0;
-    for (const n of NODES) sum += n.maxLv;
-    return sum;
-  }
-
-  function getNextCost(node, curLv) {
-    return node.baseCost + curLv * node.stepCost;
-  }
-
-  function getSpentMeatOnNode(node, curLv) {
-    let s = 0;
-    for (let i = 0; i < curLv; i++) s += getNextCost(node, i);
-    return s;
-  }
-
-  function getTotalSpentMeat(lord) {
-    let s = 0;
-    for (const n of NODES) s += getSpentMeatOnNode(n, getLv(lord, n.id));
-    return s;
-  }
-
-  function isNodeUnlocked(lord, node) {
-    if (!node) return false;
-    if (node.req) {
-      if (getLv(lord, node.req.id) < node.req.lv) return false;
+    for (const hid of Object.keys(HERO_TREE_DEFS)) {
+      if (root[hid]) sum += getHeroTotalPoints(lord, hid);
     }
-    if (node.reqTotal) {
-      if (getTotalPoints(lord) < node.reqTotal) return false;
+    return sum;
+  }
+
+  function getNextCost(slot, curLv) {
+    const sm = SLOT_META[slot];
+    return sm.baseCost + curLv * sm.stepCost;
+  }
+
+  function getHeroSpentMeat(lord, heroId) {
+    let s = 0;
+    for (const sl of Object.keys(SLOT_META)) {
+      const lv = getLv(lord, heroId, sl);
+      for (let i = 0; i < lv; i++) s += getNextCost(sl, i);
+    }
+    return s;
+  }
+
+  function isSlotUnlocked(lord, heroId, slot) {
+    const sm = SLOT_META[slot];
+    if (!sm) return false;
+    if (sm.req) {
+      if (getLv(lord, heroId, sm.req.slot) < sm.req.lv) return false;
+    }
+    if (sm.reqTotal) {
+      if (getHeroTotalPoints(lord, heroId) < sm.reqTotal) return false;
     }
     return true;
   }
 
-  // 🔄 自動把舊版 6 項平庸軍政科技 100% 全額退還鮮肉（零損失無痛升級！）
+  // 🔄 100% 無痛退肉遷移：自動把舊版 6 項科技與 v10.1 舊全域天賦花掉的鮮肉全額退回！
   function migrateOldTechs(lord, silent) {
-    if (!lord || lord.oldTechMigrated) return 0;
-    const oldDefs = [
+    if (!lord || lord.heroTreeMigrated) return 0;
+    let refund = 0;
+    // 1) 舊版 6 項軍政科技
+    const oldTechDefs = [
       { id: "tech_atk",  baseCost: 140, stepCost: 130 },
       { id: "tech_hp",   baseCost: 130, stepCost: 120 },
       { id: "tech_gold", baseCost: 160, stepCost: 150 },
@@ -217,105 +371,227 @@ window.TD_SKILLTREE = (function () {
       { id: "tech_crit", baseCost: 150, stepCost: 145 },
       { id: "tech_meat", baseCost: 140, stepCost: 135 }
     ];
-    let refund = 0;
     if (lord.techs && typeof lord.techs === "object") {
-      for (const od of oldDefs) {
+      for (const od of oldTechDefs) {
         const lv = Math.max(0, Math.min(10, Math.floor(Number(lord.techs[od.id] || 0))));
         for (let i = 0; i < lv; i++) refund += od.baseCost + i * od.stepCost;
         if (lv > 0) lord.techs[od.id] = 0;
       }
     }
+    // 2) v10.1 舊版全域 14 節點天賦樹
+    const oldGlobalDefs = {
+      st_root: [80, 80], st_bite: [110, 110], st_nail: [160, 155], st_doorbell: [340, 300], st_sofa_ult: [560, 480],
+      st_tilt: [110, 110], st_chicken: [160, 155], st_fake_ball: [340, 300], st_treat_ult: [560, 480],
+      st_vet: [110, 110], st_pee: [160, 155], st_playdead: [340, 300], st_bark_ult: [560, 480], st_apex: [950, 850]
+    };
+    if (lord.skillTree && typeof lord.skillTree === "object") {
+      for (const [nid, [bc, sc]] of Object.entries(oldGlobalDefs)) {
+        const lv = Math.max(0, Math.min(5, Math.floor(Number(lord.skillTree[nid] || 0))));
+        for (let i = 0; i < lv; i++) refund += bc + i * sc;
+        if (lv > 0) lord.skillTree[nid] = 0;
+      }
+    }
     lord.oldTechMigrated = true;
+    lord.heroTreeMigrated = true;
     if (refund > 0) {
       lord.meat = Math.floor((lord.meat || 0) + refund);
       const br = B();
       if (!silent && br) {
-        br.showToast(`🌳 舊科技升級改版！已全額退還 🍖${refund.toLocaleString()} 鮮肉，快來點【犬國天賦樹】！`, "cardDrop", true);
+        br.showToast(`🌳 全新【每將專屬三國天賦樹】上線！已全額退還舊點數 🍖${refund.toLocaleString()} 鮮肉！`, "cardDrop", true);
       }
     }
     return refund;
   }
 
-  // 📊 統一回傳給戰鬥核心的所有加成數值（完全相容 getTechBonuses 並擴充搞笑特技！）
-  function computeBonuses(lord) {
-    if (!lord) {
-      return {
-        atkAdd: 0, hpAdd: 0, redAdd: 0, startGoldAdd: 0, rageAdd: 0, critAdd: 0, critMAdd: 0, meatMeritAdd: 0,
-        rateAdd: 0, rangeAdd: 0, armorShieldDmgAdd: 0, doorbellLv: 0, sofaCritChance: 0,
-        tiltGoldChance: 0, waveStealGold: 0, stealthDetectAdd: 0, stealthDmgAdd: 0,
-        escortBoostPct: 0, escortReviveCut: 0, modeBSolBoostPct: 0, treatBuffLv: 0,
-        ccDurAdd: 0, peeSlipChance: 0, modeAHpAdd: 0, playdeadLv: 0, barkUltLv: 0,
-        ultDmgAdd: 0, apexLv: 0, totalPts: 0
-      };
-    }
-    if (!lord.oldTechMigrated) migrateOldTechs(lord, true);
-    const lv = (id) => getLv(lord, id);
-    const lvRoot = lv("st_root");
-    const lvBite = lv("st_bite");
-    const lvNail = lv("st_nail");
-    const lvDoor = lv("st_doorbell");
-    const lvSofa = lv("st_sofa_ult");
-    const lvTilt = lv("st_tilt");
-    const lvChik = lv("st_chicken");
-    const lvBall = lv("st_fake_ball");
-    const lvTret = lv("st_treat_ult");
-    const lvVet  = lv("st_vet");
-    const lvPee  = lv("st_pee");
-    const lvDead = lv("st_playdead");
-    const lvBark = lv("st_bark_ult");
-    const lvApex = lv("st_apex");
-
-    return {
-      // 基礎常駐數值（完全取代並承接舊科技）
-      atkAdd: lvBite * 0.035 + lvApex * 0.06,
-      hpAdd: lvVet * 0.05,
-      redAdd: lvVet * 0.014,
-      startGoldAdd: lvRoot * 12 + lvChik * 20,
-      rageAdd: lvDoor * 0.08,
-      critAdd: lvNail * 0.018,
-      critMAdd: lvNail * 0.06,
-      meatMeritAdd: lvTilt * 0.06,
-      // 🌳 v10.2.2 天賦樹專屬擴充數值與搞笑實戰特效！
-      rateAdd: lvRoot * 0.02,
-      rangeAdd: lvBall * 0.04,
-      armorShieldDmgAdd: lvBite * 0.035,
-      doorbellLv: lvDoor,
-      sofaCritChance: lvSofa * 0.10,
-      tiltGoldChance: lvTilt * 0.035,
-      waveStealGold: lvChik * 10,
-      stealthDetectAdd: lvBall * 45,
-      stealthDmgAdd: lvBall * 0.18,
-      escortBoostPct: lvTret * 0.22,
-      escortReviveCut: lvTret * 2.0,
-      modeBSolBoostPct: lvTret * 0.15,
-      treatBuffLv: lvTret,
-      ccDurAdd: lvPee * 0.08,
-      peeSlipChance: lvPee * 0.05,
-      modeAHpAdd: lvDead * 2,
-      playdeadLv: lvDead,
-      barkUltLv: lvBark,
-      ultDmgAdd: lvApex * 0.12,
-      apexLv: lvApex,
-      totalPts: getTotalPoints(lord)
+  // 📊 計算「單一武將」的專屬天賦加成（直接套用在該武將實戰屬性與特技上！）
+  function computeHeroBonuses(lord, heroId) {
+    const res = {
+      dmgAdd: 0, rateAdd: 0, critAdd: 0, critMAdd: 0, hpAdd: 0, redAdd: 0,
+      rangeAdd: 0, penAdd: 0, shieldDmg: 0, bossDmg: 0, splashAdd: 0,
+      ccDur: 0, rageAdd: 0, auraAdd: 0, auraAtk: 0, auraSpd: 0,
+      ultDmg: 0, escortBoost: 0, stealthDmg: 0,
+      sofaCrit: 0, killGold: 0, playdeadLv: 0, apexWave: 0,
+      barkWave: 0, treatBuff: 0, peeSlip: 0, doorbell: 0,
+      startGold: 0, waveGold: 0, meatMerit: 0, modeAHp: 0, pts: 0
     };
+    if (!lord || !heroId || !HERO_TREE_DEFS[heroId]) return res;
+    if (!lord.heroTreeMigrated) migrateOldTechs(lord, true);
+    const def = HERO_TREE_DEFS[heroId];
+    for (const sl of Object.keys(SLOT_META)) {
+      const lv = getLv(lord, heroId, sl);
+      if (lv <= 0) continue;
+      res.pts += lv;
+      const fx = def.nodes[sl].fx || {};
+      for (const [k, v] of Object.entries(fx)) {
+        if (k === "playdead") res.playdeadLv += lv;
+        else if (k === "apexWave") res.apexWave += lv;
+        else if (k === "barkWave") res.barkWave += lv;
+        else if (k === "treatBuff") res.treatBuff += lv;
+        else if (k === "doorbell") res.doorbell += lv;
+        else if (typeof res[k] === "number") res[k] += v * lv;
+      }
+    }
+    return res;
   }
 
-  function renderNodeBtn(lord, node, meatNow) {
-    const lv = getLv(lord, node.id);
-    const unl = isNodeUnlocked(lord, node);
-    const isMax = lv >= node.maxLv;
-    const cost = getNextCost(node, lv);
+  // 📊 彙總全軍共用經濟／趣味環境效果（防膨脹上限鎖定，相容舊 getTechBonuses 介面！）
+  function computeBonuses(lord) {
+    const agg = {
+      atkAdd: 0, hpAdd: 0, redAdd: 0, startGoldAdd: 0, rageAdd: 0, critAdd: 0, critMAdd: 0, meatMeritAdd: 0,
+      rateAdd: 0, rangeAdd: 0, armorShieldDmgAdd: 0, doorbellLv: 0, sofaCritChance: 0,
+      tiltGoldChance: 0, waveStealGold: 0, stealthDetectAdd: 0, stealthDmgAdd: 0,
+      escortBoostPct: 0, escortReviveCut: 0, modeBSolBoostPct: 0, treatBuffLv: 0,
+      ccDurAdd: 0, peeSlipChance: 0, modeAHpAdd: 0, playdeadLv: 0, barkUltLv: 0,
+      ultDmgAdd: 0, apexLv: 0, totalPts: 0
+    };
+    if (!lord) return agg;
+    if (!lord.heroTreeMigrated) migrateOldTechs(lord, true);
+    for (const hid of Object.keys(HERO_TREE_DEFS)) {
+      const hb = computeHeroBonuses(lord, hid);
+      if (hb.pts <= 0) continue;
+      agg.totalPts += hb.pts;
+      agg.startGoldAdd += hb.startGold;
+      agg.waveStealGold += hb.waveGold;
+      agg.meatMeritAdd += hb.meatMerit;
+      agg.modeAHpAdd += hb.modeAHp;
+      agg.doorbellLv = Math.max(agg.doorbellLv, hb.doorbell);
+      agg.treatBuffLv = Math.max(agg.treatBuffLv, hb.treatBuff);
+      agg.barkUltLv = Math.max(agg.barkUltLv, hb.barkWave);
+      agg.peeSlipChance = Math.max(agg.peeSlipChance, hb.peeSlip);
+      agg.escortBoostPct = Math.max(agg.escortBoostPct, hb.escortBoost);
+      if (hb.stealthDmg > 0) agg.stealthDetectAdd = Math.max(agg.stealthDetectAdd, Math.round(hb.stealthDmg * 220));
+    }
+    // 嚴格防膨脹封頂（避免 23 將疊爆全場經濟！）
+    agg.startGoldAdd = Math.min(90, agg.startGoldAdd);
+    agg.waveStealGold = Math.min(30, agg.waveStealGold);
+    agg.meatMeritAdd = Math.min(0.36, agg.meatMeritAdd);
+    agg.modeAHpAdd = Math.min(6, agg.modeAHpAdd);
+    agg.escortReviveCut = agg.escortBoostPct > 0 ? Math.min(5, Math.round(agg.escortBoostPct * 10)) : 0;
+    return agg;
+  }
+
+  function getPlayableHeroListForTree(br) {
+    const list = [];
+    const seen = new Set();
+    const pushH = (h) => {
+      if (!h || seen.has(h.id) || !HERO_TREE_DEFS[h.id]) return;
+      seen.add(h.id);
+      list.push(h);
+    };
+    const facs = ["shu", "wei", "wu"];
+    for (const fid of facs) {
+      const unlocked = !br.isFactionUnlocked || br.isFactionUnlocked(fid);
+      if (!unlocked) continue;
+      const arr = br.getPlayableFactionHeroes ? br.getPlayableFactionHeroes(fid) : [];
+      arr.forEach(pushH);
+    }
+    if (!list.length && br.HEROES && br.HEROES.guanyu) pushH(br.HEROES.guanyu);
+    return list;
+  }
+
+  function openHeroTree(heroId) {
+    const br = B();
+    if (!br) return;
+    if (heroId && HERO_TREE_DEFS[heroId]) activeHeroId = heroId;
+    openBubbleNodeId = null;
+    if (br.setBarracksTab) br.setBarracksTab("tech");
+    br.openBarracksModal();
+  }
+
+  function renderNodeBtn(lord, heroId, slot, nodeDef, meatNow) {
+    const sm = SLOT_META[slot];
+    const lv = getLv(lord, heroId, slot);
+    const unl = isSlotUnlocked(lord, heroId, slot);
+    const isMax = lv >= sm.maxLv;
+    const cost = getNextCost(slot, lv);
     const canBuy = unl && !isMax && meatNow >= cost;
-    const isSel = selectedNodeId === node.id;
+    const isSel = openBubbleNodeId === slot;
     const stateCls = isMax ? "stMax" : (lv > 0 ? "stLit" : (unl ? "stOpen" : "stLock"));
     return `
-      <button type="button" class="stNode ${stateCls} ${canBuy ? "stCanBuy" : ""} ${isSel ? "stSel" : ""} ${node.branch === "apex" ? "stApex" : ""}" data-st-pick="${node.id}">
-        <span class="stNodeIco">${node.icon}</span>
-        <span class="stNodeName">${node.shortName}</span>
-        <span class="stNodeLv">${isMax ? "MAX" : `${lv}/${node.maxLv}`}</span>
+      <button type="button" class="stNode ${stateCls} ${canBuy ? "stCanBuy" : ""} ${isSel ? "stSel" : ""} ${slot === "apex" ? "stApex" : ""}" data-st-slot="${slot}">
+        <span class="stNodeIco">${nodeDef.icon}</span>
+        <span class="stNodeName">${nodeDef.shortName}</span>
+        <span class="stNodeLv">${isMax ? "MAX" : `${lv}/${sm.maxLv}`}</span>
         ${canBuy ? `<span class="stBuyDot">+</span>` : ""}
       </button>
     `;
+  }
+
+  function buildBubbleHtml(lord, heroId, slot, meatNow) {
+    const treeDef = HERO_TREE_DEFS[heroId];
+    if (!treeDef || !treeDef.nodes[slot]) return "";
+    const n = treeDef.nodes[slot];
+    const sm = SLOT_META[slot];
+    const lv = getLv(lord, heroId, slot);
+    const unl = isSlotUnlocked(lord, heroId, slot);
+    const isMax = lv >= sm.maxLv;
+    const cost = getNextCost(slot, lv);
+    const canBuy = unl && !isMax && meatNow >= cost;
+
+    let reqText = "";
+    if (!unl) {
+      if (sm.req) {
+        const pNode = treeDef.nodes[sm.req.slot];
+        reqText = `🔒 需先點【${pNode.icon}${pNode.name}】至 Lv.${sm.req.lv}`;
+      } else if (sm.reqTotal) {
+        reqText = `🔒 需本武將天賦累計滿 ${sm.reqTotal} 級（目前 ${getHeroTotalPoints(lord, heroId)}/${sm.reqTotal}）`;
+      }
+    }
+
+    return `
+      <div class="stBubbleHead">
+        <div class="stBubbleTitle">
+          <span class="stBubbleIco">${n.icon}</span>
+          <div>
+            <b>${n.name}</b>
+            <span class="stDetLvPill">Lv.${lv} / ${sm.maxLv}</span>
+          </div>
+        </div>
+        <button type="button" id="btnCloseStBubble" class="stBubbleClose" aria-label="關閉">✕</button>
+      </div>
+      <div class="stFlavor">${n.flavor}</div>
+      <div class="stEffBox">
+        <div><b>${lv > 0 ? "目前效果" : "點亮效果"}：</b>${n.descFn(Math.max(1, lv))}</div>
+        ${!isMax && lv > 0 ? `<div class="stNextLine"><b>下一級 (Lv.${lv + 1})：</b>${n.descFn(lv + 1)}</div>` : ""}
+        ${reqText ? `<div class="stReqWarn">${reqText}</div>` : ""}
+      </div>
+      <div class="stBubbleFoot">
+        <button type="button" id="btnStBubbleUpgrade" class="stUpBtn ${canBuy ? "ready" : ""}" style="width:100%" ${canBuy ? "" : "disabled"}>
+          ${isMax ? "👑 已修練滿級" : (!unl ? "🔒 尚未達成前置條件" : (meatNow < cost ? `🍖 鮮肉不足（需 ${cost}）` : `🍖 消耗 ${cost} 鮮肉升級`))}
+        </button>
+      </div>
+    `;
+  }
+
+  function positionBubbleNearNode(treeWrap, bubbleEl, anchorBtn) {
+    if (!treeWrap || !bubbleEl || !anchorBtn) return;
+    const wrapRect = treeWrap.getBoundingClientRect();
+    const btnRect = anchorBtn.getBoundingClientRect();
+    const bubW = Math.min(286, Math.max(220, wrapRect.width - 16));
+    bubbleEl.style.width = bubW + "px";
+    bubbleEl.classList.remove("hidden");
+
+    const btnCenterX = (btnRect.left - wrapRect.left) + btnRect.width / 2;
+    const btnTop = btnRect.top - wrapRect.top;
+    const btnBot = btnRect.bottom - wrapRect.top;
+    const bubH = bubbleEl.offsetHeight || 170;
+
+    // 上下自動避讓：下半部節點（l2/r2/apex）優先往上彈，上半部節點（root/l1/r1）優先往下彈
+    const preferAbove = (btnTop > bubH + 14) && (anchorBtn.dataset.stSlot === "apex" || anchorBtn.dataset.stSlot === "l2" || anchorBtn.dataset.stSlot === "r2");
+    let topPos = preferAbove ? (btnTop - bubH - 10) : (btnBot + 10);
+    if (topPos < 6) topPos = btnBot + 10;
+    if (topPos + bubH > treeWrap.scrollHeight + 8 && btnTop > bubH + 10) {
+      topPos = btnTop - bubH - 10;
+    }
+
+    const leftPos = Math.max(8, Math.min(wrapRect.width - bubW - 8, btnCenterX - bubW / 2));
+    const arrowX = Math.max(18, Math.min(bubW - 18, btnCenterX - leftPos));
+
+    bubbleEl.style.left = leftPos + "px";
+    bubbleEl.style.top = Math.max(4, topPos) + "px";
+    bubbleEl.style.setProperty("--arrow-x", arrowX + "px");
+    bubbleEl.classList.toggle("arrowBottom", topPos < btnTop);
+    bubbleEl.classList.toggle("arrowTop", topPos >= btnTop);
   }
 
   function renderIntoBarracks(container, tabsHtml, onRefresh) {
@@ -330,153 +606,213 @@ window.TD_SKILLTREE = (function () {
       br.updateTitleScreenUI();
     }
 
+    const playable = getPlayableHeroListForTree(br);
+    if (!playable.some(h => h.id === activeHeroId)) {
+      activeHeroId = (playable[0] && playable[0].id) || "guanyu";
+      openBubbleNodeId = null;
+    }
+
+    const hero = br.HEROES[activeHeroId] || playable[0];
+    const treeDef = HERO_TREE_DEFS[activeHeroId] || HERO_TREE_DEFS.guanyu;
     const meatNow = Math.floor(lord.meat || 0);
-    const totPts = getTotalPoints(lord);
-    const maxPts = getMaxPoints();
-    const spentMeat = getTotalSpentMeat(lord);
-    const sel = NODE_MAP[selectedNodeId] || NODE_MAP.st_root;
-    const selLv = getLv(lord, sel.id);
-    const selUnl = isNodeUnlocked(lord, sel);
-    const selMax = selLv >= sel.maxLv;
-    const selCost = getNextCost(sel, selLv);
-    const selCanBuy = selUnl && !selMax && meatNow >= selCost;
+    const hPts = getHeroTotalPoints(lord, activeHeroId);
+    const hMax = getHeroMaxPoints();
+    const spentOnHero = getHeroSpentMeat(lord, activeHeroId);
 
-    const colHtml = (branchObj) => {
-      const bNodes = NODES.filter(n => n.branch === branchObj.id).sort((a, b) => a.tier - b.tier);
+    const rootLit = getLv(lord, activeHeroId, "root") >= 1;
+    const l2Unl = isSlotUnlocked(lord, activeHeroId, "l2");
+    const r2Unl = isSlotUnlocked(lord, activeHeroId, "r2");
+    const apexUnl = isSlotUnlocked(lord, activeHeroId, "apex");
+
+    const heroStripHtml = playable.map(h => {
+      const pts = getHeroTotalPoints(lord, h.id);
+      const isAct = h.id === activeHeroId;
+      const spKey = br.getHeroDisplaySprite ? br.getHeroDisplaySprite(h.id) : h.id;
+      const thumb = (window.TD_ART && window.TD_ART.getPortrait) ? window.TD_ART.getPortrait(spKey, "hero", 3) : "";
       return `
-        <div class="stBranchCol ${branchObj.cls}">
-          <div class="stBranchHead">
-            <b>${branchObj.name}</b>
-            <span>${branchObj.sub}</span>
-          </div>
-          ${bNodes.map((n, idx) => {
-            const unl = isNodeUnlocked(lord, n);
-            const conn = idx > 0 ? `<div class="stVLine ${unl ? "lit" : ""}"></div>` : "";
-            return conn + renderNodeBtn(lord, n, meatNow);
-          }).join("")}
-        </div>
+        <button type="button" class="stHeroChip ${isAct ? "active" : ""}" data-st-hero="${h.id}">
+          ${thumb ? `<img src="${thumb}" alt="${h.name}">` : ""}
+          <span>${h.name}</span>
+          <em>${pts}/${hMax}</em>
+        </button>
       `;
-    };
-
-    const rootLit = getLv(lord, "st_root") >= 1;
-    const apexUnl = isNodeUnlocked(lord, NODE_MAP.st_apex);
+    }).join("");
 
     container.innerHTML = `
       ${tabsHtml}
+      <div class="stHeroStrip" id="stHeroStrip">${heroStripHtml}</div>
+
       <div class="stTopBar">
         <div class="stTopStats">
-          <span>🌳 天賦點數 <b>${totPts}/${maxPts}</b></span>
-          <span>🍖 現有鮮肉 <b>${meatNow.toLocaleString()}</b></span>
+          <span>🌳 <b>${hero.name}</b> 天賦 <b>${hPts}/${hMax}</b></span>
+          <span>🍖 鮮肉 <b>${meatNow.toLocaleString()}</b></span>
         </div>
-        <button type="button" id="btnStReset" class="stResetBtn" ${spentMeat > 0 ? "" : "disabled"}>🔄 免費洗點</button>
+        <button type="button" id="btnStResetHero" class="stResetBtn" ${spentOnHero > 0 ? "" : "disabled"}>🔄 洗點</button>
       </div>
 
-      <div class="stDetailCard">
-        <div class="stDetHead">
-          <div class="stDetTitle">
-            <span class="stDetIco">${sel.icon}</span>
-            <div>
-              <b>${sel.name}</b>
-              <span class="stDetLvPill">Lv.${selLv} / ${sel.maxLv}</span>
-            </div>
-          </div>
-          <button type="button" id="btnStUpgrade" class="stUpBtn ${selCanBuy ? "ready" : ""}" ${selCanBuy ? "" : "disabled"}>
-            ${selMax ? "👑 已滿級" : (!selUnl ? "🔒 未解鎖" : `🍖 ${selCost}`)}
-          </button>
-        </div>
-        <div class="stFlavor">${sel.flavor}</div>
-        <div class="stEffBox">
-          <div><b>${selLv > 0 ? "目前效果" : "點亮效果"}：</b>${sel.statFmt(Math.max(1, selLv))}</div>
-          ${!selMax ? `<div class="stNextLine"><b>升級預覽：</b>${sel.nextFmt(selLv)}</div>` : ""}
-          ${!selUnl ? `<div class="stReqWarn">🔒 ${sel.reqText}</div>` : ""}
-        </div>
-      </div>
+      <div class="stTreeCanvas heroTreeCanvas" id="stTreeCanvas">
+        <div class="stTreeHint">💡 點擊任一技能節點，即於旁邊彈出泡泡查看與升級！</div>
 
-      <div class="stTreeCanvas">
         <div class="stRootRow">
-          ${renderNodeBtn(lord, NODE_MAP.st_root, meatNow)}
+          ${renderNodeBtn(lord, activeHeroId, "root", treeDef.nodes.root, meatNow)}
         </div>
-        <div class="stForkWrap ${rootLit ? "lit" : ""}">
+        <div class="stForkWrap twoWay ${rootLit ? "lit" : ""}">
           <div class="stForkStem"></div>
           <div class="stForkBar"></div>
-          <div class="stForkLegs"><span></span><span></span><span></span></div>
+          <div class="stForkLegs"><span></span><span></span></div>
         </div>
-        <div class="stBranchesGrid">
-          ${BRANCHES.map(colHtml).join("")}
+
+        <div class="stBranchesGrid twoCols">
+          <div class="stBranchCol br-wreck">
+            <div class="stBranchHead"><b>${treeDef.lBranch}</b></div>
+            ${renderNodeBtn(lord, activeHeroId, "l1", treeDef.nodes.l1, meatNow)}
+            <div class="stVLine ${l2Unl ? "lit" : ""}"></div>
+            ${renderNodeBtn(lord, activeHeroId, "l2", treeDef.nodes.l2, meatNow)}
+          </div>
+          <div class="stBranchCol br-drama">
+            <div class="stBranchHead"><b>${treeDef.rBranch}</b></div>
+            ${renderNodeBtn(lord, activeHeroId, "r1", treeDef.nodes.r1, meatNow)}
+            <div class="stVLine ${r2Unl ? "lit" : ""}"></div>
+            ${renderNodeBtn(lord, activeHeroId, "r2", treeDef.nodes.r2, meatNow)}
+          </div>
         </div>
-        <div class="stMergeWrap ${apexUnl ? "lit" : ""}">
-          <div class="stForkLegs"><span></span><span></span><span></span></div>
+
+        <div class="stMergeWrap twoWay ${apexUnl ? "lit" : ""}">
+          <div class="stForkLegs"><span></span><span></span></div>
           <div class="stForkBar"></div>
           <div class="stForkStem"></div>
         </div>
         <div class="stApexRow">
-          ${renderNodeBtn(lord, NODE_MAP.st_apex, meatNow)}
-          <div class="stApexHint">${apexUnl ? "✨ 已達 20 級門檻・可覺醒終極犬皇天賦！" : `🔒 總點數滿 20 級解鎖（目前 ${totPts}/20）`}</div>
+          ${renderNodeBtn(lord, activeHeroId, "apex", treeDef.nodes.apex, meatNow)}
+          <div class="stApexHint">${apexUnl ? "✨ 已達 6 級門檻・可覺醒武將終極犬皇天賦！" : `🔒 本將累計滿 6 級解鎖（目前 ${hPts}/6）`}</div>
         </div>
+
+        <div id="stPopBubble" class="stPopBubble hidden" role="dialog" aria-label="技能詳情泡泡"></div>
       </div>
     `;
 
-    // Bind node selection
-    container.querySelectorAll("[data-st-pick]").forEach(btn => {
+    const treeCanvas = container.querySelector("#stTreeCanvas");
+    const bubbleEl = container.querySelector("#stPopBubble");
+
+    const showBubbleFor = (slot) => {
+      openBubbleNodeId = slot;
+      const anchor = treeCanvas && treeCanvas.querySelector(`[data-st-slot="${slot}"]`);
+      if (!bubbleEl || !anchor) return;
+      container.querySelectorAll("[data-st-slot]").forEach(el => el.classList.toggle("stSel", el.dataset.stSlot === slot));
+      bubbleEl.innerHTML = buildBubbleHtml(lord, activeHeroId, slot, Math.floor(lord.meat || 0));
+      positionBubbleNearNode(treeCanvas, bubbleEl, anchor);
+
+      const bClose = bubbleEl.querySelector("#btnCloseStBubble");
+      if (bClose) {
+        bClose.onclick = (ev) => {
+          ev.stopPropagation();
+          openBubbleNodeId = null;
+          bubbleEl.classList.add("hidden");
+          container.querySelectorAll("[data-st-slot]").forEach(el => el.classList.remove("stSel"));
+        };
+      }
+      const bUp = bubbleEl.querySelector("#btnStBubbleUpgrade");
+      if (bUp) {
+        bUp.onclick = (ev) => {
+          ev.stopPropagation();
+          const curLv = getLv(lord, activeHeroId, slot);
+          const sm = SLOT_META[slot];
+          const cost = getNextCost(slot, curLv);
+          if (!isSlotUnlocked(lord, activeHeroId, slot) || curLv >= sm.maxLv || (lord.meat || 0) < cost) return;
+          lord.meat = Math.floor(lord.meat - cost);
+          const ht = getHeroTreeObj(lord, activeHeroId);
+          ht[slot] = curLv + 1;
+          lord.updatedAt = Date.now();
+          br.persistLordsLocal();
+          br.recalcBondsAndStats();
+          br.playSfx("meat");
+          br.updateHud();
+          br.updateTitleScreenUI();
+          if (window.TD_META) window.TD_META.onProgressChanged(true);
+          const nDef = treeDef.nodes[slot];
+          br.showToast(`${nDef.icon} ${hero.name}【${nDef.name}】升至 Lv.${curLv + 1}！`, "cardDrop", true);
+          if (typeof onRefresh === "function") onRefresh();
+        };
+      }
+    };
+
+    // 切換武將頭像
+    container.querySelectorAll("[data-st-hero]").forEach(btn => {
       btn.onclick = () => {
-        selectedNodeId = btn.dataset.stPick;
+        activeHeroId = btn.dataset.stHero;
+        openBubbleNodeId = null;
         br.playSfx("coin");
         if (typeof onRefresh === "function") onRefresh();
       };
     });
 
-    // Bind Upgrade
-    const bUp = container.querySelector("#btnStUpgrade");
-    if (bUp) {
-      bUp.onclick = () => {
-        const curLv = getLv(lord, sel.id);
-        const cost = getNextCost(sel, curLv);
-        if (!isNodeUnlocked(lord, sel) || curLv >= sel.maxLv || (lord.meat || 0) < cost) return;
-        lord.meat = Math.floor(lord.meat - cost);
-        const tr = getTreeObj(lord);
-        tr[sel.id] = curLv + 1;
-        lord.updatedAt = Date.now();
-        br.persistLordsLocal();
-        br.recalcBondsAndStats();
-        br.playSfx("meat");
-        br.updateHud();
-        br.updateTitleScreenUI();
-        if (window.TD_META) window.TD_META.onProgressChanged(true);
-        br.showToast(`${sel.icon} 【${sel.name}】升至 Lv.${curLv + 1}！雙模式永久生效！`, "cardDrop", true);
-        if (typeof onRefresh === "function") onRefresh();
+    // 點擊節點彈出泡泡（再點同一顆則收起）
+    container.querySelectorAll("[data-st-slot]").forEach(btn => {
+      btn.onclick = (ev) => {
+        ev.stopPropagation();
+        const sl = btn.dataset.stSlot;
+        br.playSfx("coin");
+        if (openBubbleNodeId === sl && bubbleEl && !bubbleEl.classList.contains("hidden")) {
+          openBubbleNodeId = null;
+          bubbleEl.classList.add("hidden");
+          btn.classList.remove("stSel");
+        } else {
+          showBubbleFor(sl);
+        }
       };
+    });
+
+    // 點泡泡外部空白收起泡泡
+    if (treeCanvas && bubbleEl) {
+      treeCanvas.onclick = (ev) => {
+        if (!bubbleEl.classList.contains("hidden") && !bubbleEl.contains(ev.target)) {
+          openBubbleNodeId = null;
+          bubbleEl.classList.add("hidden");
+          container.querySelectorAll("[data-st-slot]").forEach(el => el.classList.remove("stSel"));
+        }
+      };
+      bubbleEl.onclick = (ev) => ev.stopPropagation();
     }
 
-    // Bind Free Respec (100% Meat Refund!)
-    const bRes = container.querySelector("#btnStReset");
-    if (bRes) {
-      bRes.onclick = () => {
-        const ref = getTotalSpentMeat(lord);
+    // 免費洗點（僅洗當前武將，100% 退還鮮肉）
+    const bReset = container.querySelector("#btnStResetHero");
+    if (bReset) {
+      bReset.onclick = () => {
+        const ref = getHeroSpentMeat(lord, activeHeroId);
         if (ref <= 0) return;
-        if (!confirm(`確定要免費洗點嗎？將清空所有天賦並 100% 退還 🍖${ref.toLocaleString()} 鮮肉！`)) return;
-        lord.skillTree = {};
+        if (!confirm(`確定要免費洗點【${hero.name}】的天賦樹嗎？將 100% 退還 🍖${ref.toLocaleString()} 鮮肉！`)) return;
+        const root = getHeroTreesRoot(lord);
+        root[activeHeroId] = {};
         lord.meat = Math.floor((lord.meat || 0) + ref);
         lord.updatedAt = Date.now();
+        openBubbleNodeId = null;
         br.persistLordsLocal();
         br.recalcBondsAndStats();
         br.playSfx("coin");
         br.updateHud();
         br.updateTitleScreenUI();
-        br.showToast(`🔄 洗點完成！已全額退還 🍖${ref.toLocaleString()} 鮮肉，重新配一套更鬧的流派吧！`, "cardDrop", true);
+        br.showToast(`🔄 【${hero.name}】天賦已洗點，退還 🍖${ref.toLocaleString()} 鮮肉！`, "cardDrop", true);
         if (typeof onRefresh === "function") onRefresh();
       };
+    }
+
+    // 若剛升級完重繪，自動保持該節點的泡泡開著方便連點升級！
+    if (openBubbleNodeId && treeDef.nodes[openBubbleNodeId]) {
+      setTimeout(() => showBubbleFor(openBubbleNodeId), 0);
     }
   }
 
   return {
-    BRANCHES,
-    NODES,
-    NODE_MAP,
+    HERO_TREE_DEFS,
+    SLOT_META,
     getLv,
+    getHeroTotalPoints,
+    getHeroMaxPoints,
     getTotalPoints,
-    getMaxPoints,
     migrateOldTechs,
+    computeHeroBonuses,
     computeBonuses,
+    openHeroTree,
     renderIntoBarracks
   };
 })();

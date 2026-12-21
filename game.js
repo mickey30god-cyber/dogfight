@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.2.2";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.3";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -195,7 +195,8 @@
     if (typeof l.syncPin !== "string") l.syncPin = "";
     if (typeof l.autoCloudSync !== "boolean") l.autoCloudSync = true;
     if (!l.skillTree || typeof l.skillTree !== "object") l.skillTree = {};
-    if (window.TD_SKILLTREE && !l.oldTechMigrated) window.TD_SKILLTREE.migrateOldTechs(l, true);
+    if (!l.heroTrees || typeof l.heroTrees !== "object") l.heroTrees = {};
+    if (window.TD_SKILLTREE && !l.heroTreeMigrated) window.TD_SKILLTREE.migrateOldTechs(l, true);
     if (!l.demonGuanyuTrialCleared && !devCfg.forceUnlockAll && l.equip && l.equip.demon_guanyu) {
       l.equip.demon_guanyu = { weapon: null, mount: null, book: null };
     }
@@ -4023,7 +4024,7 @@
       return;
     }
     if (unit.hp <= 0) {
-      const _pdLv = (!unit.isSoldier && state.gameMode === "B" && !unit.playdeadUsed) ? (getTechBonuses().playdeadLv || 0) : 0;
+      const _pdLv = (!unit.isSoldier && state.gameMode === "B" && !unit.playdeadUsed) ? Math.max(getTechBonuses().playdeadLv || 0, (unit.heroTreeFx && unit.heroTreeFx.playdeadLv) || 0) : 0;
       if (_pdLv > 0) {
         unit.playdeadUsed = true;
         unit.playdeadInvuln = 1.5 + _pdLv * 0.5;
@@ -4588,7 +4589,8 @@
     if (!h) return;
     const _origDmg = t.effDmg;
     const _tbUlt = getTechBonuses();
-    t.effDmg = _origDmg * 1.35 * (getMeritRank(t.merit || 0).ultMul || 1.0) * (1 + (_tbUlt.ultDmgAdd || 0));
+    const _htUlt = (t && !t.isSoldier && t.heroTreeFx) ? t.heroTreeFx : null;
+    t.effDmg = _origDmg * 1.35 * (getMeritRank(t.merit || 0).ultMul || 1.0) * (1 + (_tbUlt.ultDmgAdd || 0) + ((_htUlt && _htUlt.ultDmg) || 0));
     try {
     const alive = state.enemies.filter(e => !e.dead && e.spawnInvuln <= 0);
     if (state.gameMode === "B" && !h.isSupport && alive.length > 0) {
@@ -5133,7 +5135,8 @@
         }
       }
     }
-    if ((_tbUlt.apexLv || 0) > 0 && alive.length > 0 && !h.isSupport) {
+    const _effApexLv = Math.max(_tbUlt.apexLv || 0, (_htUlt && _htUlt.apexWave) || 0);
+    if (_effApexLv > 0 && alive.length > 0 && !h.isSupport) {
       const ax = bx || t.x, ay = by || t.y;
       addRing(ax, ay, 195, "#ffe46e", 5.5);
       addFloatText(ax, ay - 96, "👑本犬說了算!", "#fff080", 18, true);
@@ -5141,7 +5144,7 @@
       for (const ae of alive) {
         if (ae.dead || aHits >= 12) continue;
         if (Math.hypot(ae.x - ax, ae.y - ay) <= 215) {
-          damageEnemy(ae, _origDmg * (1.20 * _tbUlt.apexLv), "true", t, true, { silent: aHits > 0, noCombo: true });
+          damageEnemy(ae, _origDmg * (1.20 * _effApexLv), "true", t, true, { silent: aHits > 0, noCombo: true });
           aHits++;
         }
       }
@@ -5373,6 +5376,10 @@
 
       const metaLv = getHeroMetaLv(t.heroId);
       const mb = getMetaStatBonus(metaLv);
+      const _ht = (window.TD_SKILLTREE && window.TD_SKILLTREE.computeHeroBonuses)
+        ? window.TD_SKILLTREE.computeHeroBonuses(getActiveLord(), t.heroId)
+        : null;
+      t.heroTreeFx = _ht;
       t.useMaxSkin = isHeroUsingMaxSkin(t.heroId) || (t.heroId === "demon_guanyu" && (t.level || 1) >= (ECON.maxLevel || 5));
       const rkObj = getMeritRank(t.merit || 0); t.meritRank = rkObj.rank;
       // ⚖️ v7.7 新老平衡：+12% 新手基礎保底 ＋ 練武堂對數遞減成長，壓縮新老倍率差至 ~2.8x！
@@ -5381,18 +5388,18 @@
       const spG = (HERO_SPECIALTY_GROWTH && HERO_SPECIALTY_GROWTH[t.heroId]) || { dmgAdd: 0.10 };
       // ⚖️ v10.0.2 收斂局內升級與技能樹數值膨脹（約降 22%），杜絕前 3 隻滿級就清空全場讓後排沒事做！
       const _upScale = state.gameMode === "A" ? 0.82 : 0.90;
-      let dmgAdd = 0.08 + mb.dmgAdd + lvSteps * (spG.dmgAdd || 0.06) * 0.72 + (upB.dmgAdd || 0) * _upScale + (rkObj.dmgMul - 1) + trAtk + (_tb.atkAdd || 0);
-      let rateAdd = mb.rateAdd + (_tb.rateAdd || 0) + ((t.treatBuffTimer || 0) > 0 ? 0.30 : 0) + lvSteps * (spG.rateAdd || 0.015) * 0.75 + (upB.rateAdd || 0) * _upScale + rkObj.spdAdd + trSpd + (hasRelic("r_haste") ? 0.22 : 0);
-      let rangeAdd = (_tb.rangeAdd || 0) + lvSteps * (spG.rangeAdd || 0.01) + (upB.rangeAdd || 0) * 0.85 + rkObj.rangeAdd + (hasTactic("tc_reach") ? 0.15 : 0);
-      let crit = (u.crit || 0) + lvSteps * (spG.critAdd || 0.01) * 0.75 + (upB.critAdd || 0) * _upScale + rkObj.critAdd + mb.critAdd + trCrit + (_tb.critAdd || 0) + (hasRelic("r_crit") ? 0.12 : 0);
-      let critMult = 1.80 + lvSteps * (spG.critMAdd || 0) * 0.75 + (upB.critMAdd || 0) * _upScale + trCritM + (_tb.critMAdd || 0) + (hasRelic("r_crit") ? 0.35 : 0);
+      let dmgAdd = 0.08 + mb.dmgAdd + ((_ht && _ht.dmgAdd) || 0) + lvSteps * (spG.dmgAdd || 0.06) * 0.72 + (upB.dmgAdd || 0) * _upScale + (rkObj.dmgMul - 1) + trAtk + (_tb.atkAdd || 0);
+      let rateAdd = mb.rateAdd + ((_ht && _ht.rateAdd) || 0) + (_tb.rateAdd || 0) + ((t.treatBuffTimer || 0) > 0 ? 0.30 : 0) + lvSteps * (spG.rateAdd || 0.015) * 0.75 + (upB.rateAdd || 0) * _upScale + rkObj.spdAdd + trSpd + (hasRelic("r_haste") ? 0.22 : 0);
+      let rangeAdd = ((_ht && _ht.rangeAdd) || 0) + (_tb.rangeAdd || 0) + lvSteps * (spG.rangeAdd || 0.01) + (upB.rangeAdd || 0) * 0.85 + rkObj.rangeAdd + (hasTactic("tc_reach") ? 0.15 : 0);
+      let crit = (u.crit || 0) + ((_ht && _ht.critAdd) || 0) + lvSteps * (spG.critAdd || 0.01) * 0.75 + (upB.critAdd || 0) * _upScale + rkObj.critAdd + mb.critAdd + trCrit + (_tb.critAdd || 0) + (hasRelic("r_crit") ? 0.12 : 0);
+      let critMult = 1.80 + ((_ht && _ht.critMAdd) || 0) + lvSteps * (spG.critMAdd || 0) * 0.75 + (upB.critMAdd || 0) * _upScale + trCritM + (_tb.critMAdd || 0) + (hasRelic("r_crit") ? 0.35 : 0);
       let armorBreak = u.armorBreak || 0;
       let magBreak = u.magBreak || 0;
-      let armorPen = trPen + lvSteps * (spG.penAdd || 0) + (upB.penAdd || 0) + rkObj.penAdd + (hasRelic("r_pen") ? 0.24 : 0);
-      t.upBossDmgAdd = lvSteps * (spG.bossDmgAdd || 0) + (upB.bossDmgAdd || 0);
-      t.specHpAdd = lvSteps * (spG.hpAdd || 0) + (upB.hpAdd || 0);
-      t.specRedAdd = lvSteps * (spG.redAdd || 0) + (upB.redAdd || 0);
-      t.specAuraAdd = lvSteps * (spG.auraAdd || 0) + (upB.auraAdd || 0);
+      let armorPen = trPen + ((_ht && _ht.penAdd) || 0) + lvSteps * (spG.penAdd || 0) + (upB.penAdd || 0) + rkObj.penAdd + (hasRelic("r_pen") ? 0.24 : 0);
+      t.upBossDmgAdd = lvSteps * (spG.bossDmgAdd || 0) + (upB.bossDmgAdd || 0) + ((_ht && _ht.bossDmg) || 0);
+      t.specHpAdd = lvSteps * (spG.hpAdd || 0) + (upB.hpAdd || 0) + ((_ht && _ht.hpAdd) || 0);
+      t.specRedAdd = lvSteps * (spG.redAdd || 0) + (upB.redAdd || 0) + ((_ht && _ht.redAdd) || 0);
+      t.specAuraAdd = lvSteps * (spG.auraAdd || 0) + (upB.auraAdd || 0) + ((_ht && _ht.auraAdd) || 0);
       t.specHealAdd = lvSteps * (spG.healAdd || 0) + (upB.healAdd || 0);
       // ⚔️ v8.8 嚴格職責分化：單體強爆發、範圍降單下威力、法師降直傷改打核心 Debuff！
       const _hRoleT = (HERO_ROLES[t.heroId] && HERO_ROLES[t.heroId].type) || "single";
@@ -5801,7 +5808,7 @@
     const isTrashMob = (type === "rat" || type === "wolf" || type === "snake" || type === "cat" || type === "bat");
     const _bStepArr = [1.00, 1.18, 1.44, 1.80, 2.22, 2.70, 3.20];
     const _bAliveH = state.gameMode === "B" ? getAliveCombatHeroesB().length : 0;
-    const _bHeroScaleHp = state.gameMode === "B" ? (1 + Math.max(0, _bAliveH - 1) * 0.24) : 1.0;
+    const _bHeroScaleHp = state.gameMode === "B" ? (1 + Math.max(0, _bAliveH - 1) * 0.15) : 1.0;
     const stepHpMul = (_bStepArr[Math.min(6, state.arenaStep || 0)] || 1.0) * _bHeroScaleHp;
     const _dynA = state.gameMode === "A" ? getModeADynamicScale(state.stage).mul : 1.0;
     const modeScale = state.gameMode === "B"
@@ -6719,9 +6726,12 @@
     }
     if (tower && (tower.upBossDmgAdd || 0) > 0 && ((getEnemyDef(e.type) || {}).boss || e.isRival)) dmg *= (1 + tower.upBossDmgAdd);
     const _tbDe = getTechBonuses();
+    const _htDe = (tower && !tower.isSoldier && tower.heroTreeFx) ? tower.heroTreeFx : null;
     if (_tbDe.armorShieldDmgAdd && (e.shield > 0 || (e.armor || 0) >= 0.30)) dmg *= (1 + _tbDe.armorShieldDmgAdd);
-    if (_tbDe.stealthDmgAdd && (e.stealth || e.revealed)) dmg *= (1 + _tbDe.stealthDmgAdd);
-    if (isCrit && tower && !opts.noCombo && _tbDe.sofaCritChance && Math.random() < _tbDe.sofaCritChance) {
+    const _stStealthAdd = (_tbDe.stealthDmgAdd || 0) + ((_htDe && _htDe.stealthDmg) || 0);
+    if (_stStealthAdd && (e.stealth || e.revealed)) dmg *= (1 + _stStealthAdd);
+    const _sofaP = (_tbDe.sofaCritChance || 0) + ((_htDe && _htDe.sofaCrit) || 0);
+    if (isCrit && tower && !opts.noCombo && _sofaP > 0 && Math.random() < _sofaP) {
       addRing(e.x, e.y - 22, 48, "#ff9944", 3.4);
       addFloatText(e.x, e.y - 68, "🛋️沙發自爆!", "#ffbe6b", 13.5, true);
       damageEnemy(e, Math.max(20, dmg * 0.80), "true", tower, false, { silent: true, noCombo: true });
@@ -7533,7 +7543,8 @@
 
     // 💰 銅錢入帳
     if (state.gameMode === "B") goldReward = Math.max(2, Math.round(goldReward * 0.70));
-    const _tiltP = getTechBonuses().tiltGoldChance || 0;
+    const _kHt = (killer && !killer.isSoldier && killer.heroTreeFx) ? killer.heroTreeFx : null;
+    const _tiltP = (getTechBonuses().tiltGoldChance || 0) + ((_kHt && _kHt.killGold) || 0);
     if (_tiltP > 0 && Math.random() < _tiltP) {
       goldReward += 2;
       if (Math.random() < 0.25) addFloatText(e.x, e.y - 54, "🥺歪頭討錢+💰2", "#ffe478", 12, false);
@@ -8541,7 +8552,7 @@
           ["rat", "wolf", "snake", "cat", "bat", "boar", "turtle", "fox"],                  // ④ 先鋒名將階段
           ["wolf", "snake", "cat", "bat", "boar", "turtle", "raccoon", "fox", "crow"],      // ⑤ 中軍會戰
           ["wolf", "cat", "bat", "boar", "turtle", "raccoon", "fox", "crow"],               // ⑥ 雙將圍攻
-          ["wolf", "cat", "bat", "boar", "turtle", "raccoon", "fox", "crow"]                // ⑦ 魔王決戰
+          ["wolf", "cat", "bat", "boar", "turtle", "raccoon"]                               // ⑦ 魔王決戰（移除無限奶媽洗版）
         ];
         const pool = stagePools[curStepIdx] || stagePools[3];
         for (let k = 0; k < packSz; k++) {
@@ -9272,7 +9283,11 @@
           for (const ally of state.enemies) {
             if (ally.dead || ally.hp >= ally.maxHp) continue;
             if (Math.hypot(ally.x - e.x, ally.y - e.y) <= 175) {
-              const rawHeal = ally.maxHp * 0.20;
+              // ⚖️ v10.3 修復奶媽對頭目回 20% 最大血（+37,000血/2.6s 無限拖時 Bug！）：對王/宿敵嚴格封頂 4%
+              const _isBigAlly = !!((getEnemyDef(ally.type) || {}).boss || ally.isRival || ally.isArenaBoss);
+              const rawHeal = _isBigAlly
+                ? Math.min(ally.maxHp * 0.04, state.gameMode === "B" ? 2400 : 1200)
+                : (ally.maxHp * 0.18);
               const antiP = ally.antiHealTimer > 0 ? ally.antiHealPct : 0;
               const amt = rawHeal * Math.max(0, 1 - antiP);
               if (antiP >= 0.99 && ally.reverseHealSource && !ally.dead) {
@@ -11849,9 +11864,14 @@
                 <span>💪${attrs.str} 🧠${attrs.int} 👑${attrs.ldr} · ${CLASS_LABELS[attrs.cls]}</span>
                 <div style="display:flex;flex-wrap:wrap;gap:3px;margin-top:4px">${eqMini}</div>
               </div>
-              <button class="barracksUpBtn" data-meta-hid="${h.id}" ${maxed || (lord.meat || 0) < cost ? "disabled" : ""}>
-                ${maxed ? "👑滿級" : `🍖${cost}<br>升級`}
-              </button>
+              <div class="barracksRightCol">
+                <button type="button" class="barracksUpBtn" data-meta-hid="${h.id}" ${maxed || (lord.meat || 0) < cost ? "disabled" : ""}>
+                  ${maxed ? "👑滿級" : `🍖${cost}<br>升級`}
+                </button>
+                <button type="button" class="barracksTreeBtn" data-hero-tree="${h.id}">
+                  🌳天賦 ${window.TD_SKILLTREE ? `${window.TD_SKILLTREE.getHeroTotalPoints(lord, h.id)}/${window.TD_SKILLTREE.getHeroMaxPoints()}` : ""}
+                </button>
+              </div>
             </div>
           `;
         }).join("")}
@@ -11885,6 +11905,12 @@
         btn.onclick = () => {
           const [hid, sid] = btn.dataset.barEq.split("|");
           openHeroEquipPickerModal(hid, sid, false);
+        };
+      });
+      modalBody.querySelectorAll("[data-hero-tree]").forEach(btn => {
+        btn.onclick = () => {
+          playSfx("coin");
+          if (window.TD_SKILLTREE) window.TD_SKILLTREE.openHeroTree(btn.dataset.heroTree);
         };
       });
       modalBody.querySelectorAll("[data-meta-hid]").forEach(btn => {
@@ -13022,6 +13048,10 @@
     setGameMode,
     openBarracksModal,
     openStageModal,
+    isFactionUnlocked,
+    getPlayableFactionHeroes,
+    getHeroDisplaySprite,
+    setBarracksTab: (tab) => { state.barracksTab = tab; },
     openModalCustom: (title, html, onBind) => {
       setModalChoiceLock(false);
       modalTitle.textContent = title;

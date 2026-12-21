@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.2.2 — 獨立自動戰鬥回歸測試引擎 autotest.js
+   犬國無雙 v10.3 — 獨立自動戰鬥回歸測試引擎 autotest.js
    ・方案 A：開發者後台一鍵啟動，於沙盒中 500x 速實跑真實 game.js 引擎（零存檔污染）
    ・方案 B 對接：直接暴露 window.TD_AUTOTEST.runHeadlessForCI(mode) 供 GitHub Actions Playwright 呼叫！
    ========================================================= */
@@ -15,7 +15,7 @@ window.TD_AUTOTEST = (function () {
     const l = sim.makeFreshLord("__autotest__");
     l.faction = faction || "shu";
     l.clearedFactions = ["shu", "wei", "wu"];
-    l.oldTechMigrated = true;
+    l.oldTechMigrated = true; l.heroTreeMigrated = true; l.heroTrees = {};
     const fHeroes = (sim.FACTIONS[l.faction] && sim.FACTIONS[l.faction].heroes) || [];
     const setMetaAll = (lv) => { fHeroes.forEach(hid => { l.heroMetaLv[hid] = lv; }); };
     const giveAndEquip = (itemsByHero) => {
@@ -49,7 +49,7 @@ window.TD_AUTOTEST = (function () {
     } else if (tierKey === "post_a1") {
       // 過 A1 後：拿首通肉＋征途把主力升到 Lv.3、起手裝精煉 ★2、點開罐聲 Lv.1
       setMetaAll(3);
-      l.skillTree = { st_root: 1, st_bite: 1, st_vet: 1 };
+      l.heroTrees = { [fHeroes[1]]: { root: 1, l1: 1 }, [fHeroes[3]]: { root: 1 } };
       giveAndEquip({
         [fHeroes[1]]: { weapon: ["eq_w_shred", 2], mount: ["eq_m_warhorse", 2], book: ["eq_b_jinfan", 1] },
         [fHeroes[2]]: { weapon: ["eq_w_blood", 1], mount: ["eq_m_ironhorse", 1] },
@@ -59,7 +59,7 @@ window.TD_AUTOTEST = (function () {
     } else if (tierKey === "post_b_norm") {
       // 刷 3~4 場 B 普通後（用於推 A2~A3）：Lv.5~6 ＋ 藍/紫裝 ★2 ＋ 天賦 6 點
       setMetaAll(6);
-      l.skillTree = { st_root: 2, st_bite: 2, st_nail: 1, st_vet: 2, st_tilt: 1 };
+      l.heroTrees = { [fHeroes[0]]: { root: 1, l1: 1 }, [fHeroes[1]]: { root: 2, l1: 2, r1: 1 }, [fHeroes[3]]: { root: 2, l1: 2 } };
       giveAndEquip({
         [fHeroes[0]]: { weapon: ["eq_w_jade", 2], book: ["eq_b_taiping", 2] },
         [fHeroes[1]]: { weapon: ["eq_w_blood", 2], mount: ["eq_m_dilu", 2], book: ["eq_b_mengde", 2] },
@@ -70,7 +70,7 @@ window.TD_AUTOTEST = (function () {
     } else if (tierKey === "post_a3_for_elite") {
       // 過 A3 準備打 B 菁英／A4：Lv.9 ＋ 滿紫裝 ★2 ＋ 1 把專武 ＋ 天賦 12 點
       setMetaAll(9);
-      l.skillTree = { st_root: 3, st_bite: 3, st_nail: 2, st_doorbell: 1, st_vet: 3, st_pee: 2, st_playdead: 1 };
+      l.heroTrees = { [fHeroes[0]]: { root: 2, l1: 2, r1: 1 }, [fHeroes[1]]: { root: 3, l1: 3, l2: 2, r1: 2, apex: 1 }, [fHeroes[3]]: { root: 2, l1: 2, l2: 1 }, [fHeroes[4]]: { root: 2, l1: 2 } };
       giveAndEquip({
         [fHeroes[0]]: { weapon: ["eq_w_jade", 2], book: ["eq_b_taiping", 2] },
         [fHeroes[1]]: { weapon: [sigMap[0] || "eq_w_blood", 2], mount: ["eq_m_dilu", 2], book: ["eq_b_mengde", 2] },
@@ -81,10 +81,8 @@ window.TD_AUTOTEST = (function () {
     } else if (tierKey === "post_b_elite") {
       // 刷完 B 菁英（推 A5 與挑戰 B 修羅）：Lv.14 ＋ 4 把傳說專武 ★3 ＋ 天賦 22 點（解鎖頂點！）
       setMetaAll(14);
-      l.skillTree = {
-        st_root: 4, st_bite: 4, st_nail: 3, st_doorbell: 2, st_sofa_ult: 1,
-        st_vet: 4, st_pee: 2, st_playdead: 2, st_bark_ult: 1, st_apex: 1
-      };
+      l.heroTrees = {};
+      fHeroes.forEach(hid => { l.heroTrees[hid] = { root: 3, l1: 3, l2: 2, r1: 2, r2: 2, apex: 1 }; });
       giveAndEquip({
         [fHeroes[0]]: { weapon: ["eq_w_jade", 3], book: ["eq_b_taiping", 3] },
         [fHeroes[1]]: { weapon: [sigMap[0] || "eq_w_dragonwave", 3], mount: ["eq_m_chitu", 2], book: ["eq_b_sunzi", 2] },
@@ -107,7 +105,8 @@ window.TD_AUTOTEST = (function () {
 
     // 斷言 1：關羽(AOE)打藍盾刮痧 vs 趙雲(Shred)高倍碎盾
     try {
-      const l = buildProgressionLord("starter", "shu");
+      const l = sim.makeFreshLord("__autotest__");
+      l.equip = {}; l.bag = []; l.heroTrees = {}; l.heroTreeMigrated = true;
       sim.setSandboxLord(l);
       sim.startStage("bamboo_zig", true, "A", "shu");
       const st = sim.getState();
@@ -143,16 +142,16 @@ window.TD_AUTOTEST = (function () {
       sim.startStage("bamboo_zig", true, "A", "shu");
       const st = sim.getState();
       st.phase = "battle";
-      const lb = sim.createUnitInstance(st.activePads[0], "liubei");
+      const lb = sim.createUnitInstance(st.activePads[4], "liubei");
       st.towers.push(lb);
       sim.recalcBondsAndStats();
       sim.syncHeroEscorts(lb);
       const escort = st.towers.find(u => u.isEscort && u.heroId === "soldier_shield");
       let bossBlocked = false, mobBlocked = false;
       if (escort) {
-        escort.x = 400; escort.y = 565;
-        const boss = sim.spawnEnemy("boss_bear", {}); boss.spawnInvuln = 0; boss.x = 400; boss.y = 565;
-        const rat = sim.spawnEnemy("rat", {}); rat.spawnInvuln = 0; rat.x = 400; rat.y = 565;
+        for (let k = 0; k < 25; k++) sim.updateSimulation(0.08); // 讓重盾親衛站定位於路中央
+        const boss = sim.spawnEnemy("boss_bear", {}); boss.spawnInvuln = 0; boss.x = escort.x; boss.y = escort.y;
+        const rat = sim.spawnEnemy("rat", {}); rat.spawnInvuln = 0; rat.x = escort.x; rat.y = escort.y;
         sim.updateSimulation(0.05);
         bossBlocked = !!boss.blockedById;
         mobBlocked = !!rat.blockedById;
@@ -192,17 +191,18 @@ window.TD_AUTOTEST = (function () {
       out.push({ id: "mech_tiered_drops", name: "🎁 機制：分階掉寶", status: "FAIL", detail: String(err) });
     }
 
-    // 斷言 4：犬國天賦樹退肉與計算完整性
+    // 斷言 4：23 位武將專屬三國犬梗天賦樹完整性
     try {
-      const okTree = !!(window.TD_SKILLTREE && window.TD_SKILLTREE.NODES.length === 14);
+      const heroCnt = window.TD_SKILLTREE ? Object.keys(window.TD_SKILLTREE.HERO_TREE_DEFS || {}).length : 0;
       const l = buildProgressionLord("post_b_elite", "shu");
-      const b = okTree ? window.TD_SKILLTREE.computeBonuses(l) : null;
-      const pass = okTree && b && b.atkAdd > 0 && b.playdeadLv >= 1 && b.apexLv >= 1 && !isNaN(b.atkAdd);
+      const hbGy = window.TD_SKILLTREE ? window.TD_SKILLTREE.computeHeroBonuses(l, "guanyu") : null;
+      const hbDg = window.TD_SKILLTREE ? window.TD_SKILLTREE.computeHeroBonuses(l, "demon_guanyu") : null;
+      const pass = heroCnt === 23 && hbGy && hbGy.pts >= 10 && hbGy.dmgAdd > 0 && hbGy.apexWave >= 1 && hbDg && !isNaN(hbGy.dmgAdd);
       out.push({
         id: "mech_skilltree",
-        name: "🌳 機制：犬國搞笑天賦樹 14 節點數值完整",
+        name: "🌳 機制：23將專屬三國幽默天賦樹（138招）完整",
         status: pass ? "PASS" : "FAIL",
-        detail: b ? `總點數=${b.totalPts} · 攻+${Math.round(b.atkAdd*100)}% · 裝死Lv.${b.playdeadLv} · 頂點Lv.${b.apexLv}` : "TD_SKILLTREE 未載入"
+        detail: hbGy ? `涵蓋=${heroCnt}/23將 · 關羽點數=${hbGy.pts} · 攻+${Math.round(hbGy.dmgAdd*100)}% · 頂點Lv.${hbGy.apexWave}` : "TD_SKILLTREE 未載入"
       });
     } catch (err) {
       out.push({ id: "mech_skilltree", name: "🌳 機制：天賦樹", status: "FAIL", detail: String(err) });
@@ -293,8 +293,8 @@ window.TD_AUTOTEST = (function () {
         const upCost = sim.getHeroUpgradeCost(u);
         if (st.gold >= upCost) {
           const pack = sim.getHeroUpgradeOptions(u);
-          if (pack && pack.opts && pack.opts.length) {
-            sim.applyHeroUpgradeChoice(u, pack.opts[0].key);
+          if (pack && pack.options && pack.options.length) {
+            sim.applyHeroUpgradeChoice(u, pack.options[0].key);
             return true;
           }
         }
@@ -535,7 +535,7 @@ window.TD_AUTOTEST = (function () {
     const warnings = results.filter(r => r.status === "WARN").length;
     const failed = results.filter(r => r.status === "FAIL").length;
     lastReport = {
-      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.2.2",
+      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.3",
       mode: mode === "full" ? "full" : "quick",
       elapsedMs,
       total: results.length,
