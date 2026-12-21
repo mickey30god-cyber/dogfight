@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.4.4";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.5.1";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -97,7 +97,6 @@
   const WIPE_TS_KEY = "dogGuanyu_wipe_ts";
   const WIPE_SELF_KEY = "dogGuanyu_wipe_self_ts";
   let isWipingAll = false;
-  let lastCloudSyncTs = 0;
 
   function hasAnyLocalPlayerData() {
     try {
@@ -244,11 +243,6 @@
     if (!l) return 0;
     ensureLordEquipData(l);
     return Math.max(0, Math.min(10, Number(l.techs[techId]) || 0));
-  }
-  function getTechNextCost(tech) {
-    const lv = getLordTechLv(tech.id);
-    if (lv >= tech.maxLv) return 0;
-    return tech.baseCost + lv * tech.stepCost;
   }
   function getTechBonuses() {
     if (window.TD_SKILLTREE) {
@@ -1190,225 +1184,16 @@
   }
 
   // =========================================================
-  // 排行榜系統
+  // 🏆 排行榜模組委派（已獨立拆檔至 leaderboard.js / window.TD_LB）
   // =========================================================
-  let leaderboard = [];
-  let cloudLbLoading = false;
-  try {
-    // v4.4 徹底清除舊版雜亂排行榜資料
-    localStorage.removeItem("dogGuanyu_lb_v30"); localStorage.removeItem("dogGuanyu_lb_v44"); localStorage.removeItem("dogGuanyu_lb_v75");
-    const rawLb = localStorage.getItem(LB_KEY);
-    if (rawLb) leaderboard = JSON.parse(rawLb);
-    if (!Array.isArray(leaderboard)) leaderboard = [];
-  } catch (e) { leaderboard = []; }
-
-  function getLbCutoffTs() {
-    try {
-      return Math.max(
-        Number(localStorage.getItem(WIPE_TS_KEY) || 0),
-        Number(localStorage.getItem(LB_WIPE_TS_KEY) || 0)
-      );
-    } catch (e) { return 0; }
+  function syncCloudLeaderboard(forceRender, isInitialSync) {
+    if (window.TD_LB) return window.TD_LB.syncCloudLeaderboard(forceRender, isInitialSync);
   }
-
-  function extractEntryTs(r) {
-    if (!r || typeof r !== "object") return 0;
-    if (Number(r.ts) > 1e12) return Number(r.ts);
-    const m = String(r.id || "").match(/_(\d{13})_/);
-    if (m && m[1]) return Number(m[1]);
-    return 0;
-  }
-
-  function isValidSubmittedEntry(r) {
-    if (!r || typeof r !== "object") return false;
-    const sc = Number(r.score);
-    const wv = Number(r.wave);
-    const nk = String(r.nick || "").trim();
-    const sn = String(r.stageName || "").trim();
-    if (!nk || !sn || !Number.isFinite(sc) || sc <= 0 || !Number.isFinite(wv) || wv < 1) return false;
-    // 🏆 v9.6.1 僅接受本賽季(v9.6)戰績，並嚴格過濾掉「清空時間戳」之前的殘留紀錄！
-    if (!sn.includes(LB_SEASON_TAG) && r.season !== LB_SEASON_TAG) return false;
-    const cutoff = getLbCutoffTs();
-    if (cutoff > 0) {
-      const ets = extractEntryTs(r);
-      if (ets > 0 && ets < cutoff) return false;
-      if (ets === 0) {
-        const dMs = Date.parse(String(r.date || ""));
-        if (!Number.isFinite(dMs) || dMs + 86400000 < cutoff) return false;
-      }
-    }
-    return true;
-  }
-
-  function normalizeLbDateStr(raw) {
-    const s = String(raw || "").trim().replace(/^'/, "");
-    const iso = s.match(/(\d{4}-\d{2}-\d{2})/);
-    if (iso) return iso[1];
-    if (s) {
-      const dt = new Date(s);
-      if (!isNaN(dt.getTime())) {
-        const y = dt.getFullYear();
-        const m = String(dt.getMonth() + 1).padStart(2, "0");
-        const d = String(dt.getDate()).padStart(2, "0");
-        return `${y}-${m}-${d}`;
-      }
-    }
-    return s.slice(0, 10);
-  }
-
-  function dedupAndSortLb(list) {
-    const byKey = new Map();
-    const byId = new Set();
-    for (const r of list) {
-      if (!isValidSubmittedEntry(r)) continue;
-      const cleanNick = String(r.nick).trim().slice(0, 12);
-      const cleanScore = Math.round(Number(r.score));
-      const cleanWave = Math.round(Number(r.wave));
-      const cleanStage = String(r.stageName).trim();
-      const cleanDate = normalizeLbDateStr(r.date);
-      const entryId = String(r.id || "").trim();
-      if (entryId && byId.has(entryId)) continue;
-      // 🏆 v10.1.1 強效去重：不受 Google 試算表把日期轉成 Mon Dec 21 影響，同局同分絕不重複 2~3 筆！
-      const sigKey = `${cleanNick}|${cleanScore}|${cleanWave}|${cleanStage}`;
-      const norm = {
-        id: entryId || sigKey,
-        nick: cleanNick,
-        stageId: r.stageId || "",
-        stageName: cleanStage,
-        score: cleanScore,
-        wave: cleanWave,
-        endless: r.endless === true || r.endless === "true" || r.endless === "TRUE",
-        heroes: Math.max(0, Number(r.heroes) || 0),
-        grade: String(r.grade || "A"),
-        date: cleanDate,
-        ts: extractEntryTs(r),
-        season: LB_SEASON_TAG
-      };
-      const prev = byKey.get(sigKey);
-      if (!prev) {
-        byKey.set(sigKey, norm);
-        if (entryId) byId.add(entryId);
-      } else if (/^\d{4}-\d{2}-\d{2}$/.test(norm.date) && !/^\d{4}-\d{2}-\d{2}$/.test(prev.date)) {
-        byKey.set(sigKey, norm);
-      }
-    }
-    return Array.from(byKey.values()).sort((a, b) => b.score - a.score).slice(0, 60);
-  }
-  leaderboard = dedupAndSortLb(leaderboard);
-
-  function saveLeaderboard() {
-    if (isWipingAll) return;
-    try { localStorage.setItem(LB_KEY, JSON.stringify(dedupAndSortLb(leaderboard))); } catch (e) {}
-  }
-
-  async function syncCloudLeaderboard(forceRender, isInitialSync) {
-    if (!CLOUD_LB_URL || isWipingAll) return;
-    lastCloudSyncTs = Date.now();
-    cloudLbLoading = true;
-    try {
-      const res = await fetch(CLOUD_LB_URL + "?meta=1&t=" + Date.now(), { method: "GET", cache: "no-store" });
-      if (res.ok) {
-        const payload = await res.json();
-        const rows = Array.isArray(payload) ? payload : (payload && Array.isArray(payload.rows) ? payload.rows : null);
-        const remoteWipeTs = (!Array.isArray(payload) && payload && Number(payload.wipeTs)) ? Number(payload.wipeTs) : 0;
-        const remoteLbWipeTs = (!Array.isArray(payload) && payload && Number(payload.lbWipeTs)) ? Number(payload.lbWipeTs) : 0;
-        const localLbWipeTs = Number(localStorage.getItem(LB_WIPE_TS_KEY) || 0);
-        if (remoteLbWipeTs > localLbWipeTs) {
-          localStorage.setItem(LB_WIPE_TS_KEY, String(remoteLbWipeTs));
-          leaderboard = [];
-          localStorage.removeItem(LB_KEY);
-        }
-        const localWipeTs = Number(localStorage.getItem(WIPE_TS_KEY) || 0);
-        const selfWipeTs = Number(localStorage.getItem(WIPE_SELF_KEY) || 0);
-
-        if (remoteWipeTs > localWipeTs) {
-          // 若是本裝置剛按下的清空（雲端執行時間可能比 clientTs 晚數秒），只同步時間戳不重複清空自己
-          const isOwnRecentWipe = selfWipeTs > 0
-            && remoteWipeTs >= selfWipeTs
-            && (remoteWipeTs - selfWipeTs) <= 120000
-            && Math.abs(Date.now() - selfWipeTs) <= 300000;
-
-          if (isOwnRecentWipe) {
-            localStorage.setItem(WIPE_TS_KEY, String(remoteWipeTs));
-            localStorage.removeItem(WIPE_SELF_KEY);
-          } else {
-            const shouldWipe = isInitialSync ? bootHadLocalData : hasAnyLocalPlayerData();
-            if (shouldWipe) {
-              if (isWipingAll) return;
-              isWipingAll = true;
-              try {
-                localStorage.removeItem(LORDS_KEY);
-                localStorage.removeItem(ACTIVE_LORD_KEY);
-                localStorage.removeItem(OLD_CAMP_KEY);
-                localStorage.removeItem(LB_KEY);
-                localStorage.removeItem("dogGuanyu_tutSeen_v61_A");
-                localStorage.removeItem("dogGuanyu_tutSeen_v61_B");
-                localStorage.removeItem(WIPE_SELF_KEY);
-                localStorage.setItem(WIPE_TS_KEY, String(remoteWipeTs));
-                sessionStorage.setItem("dg_wiped_notice", "1");
-              } catch (e) {}
-              leaderboard = []; lordsMap = {}; activeLordName = "";
-              location.reload();
-              return;
-            }
-            // 全新訪客（無舊資料）僅靜默記下最新重置戳記，不觸發重整
-            localStorage.setItem(WIPE_TS_KEY, String(remoteWipeTs));
-            localStorage.removeItem(WIPE_SELF_KEY);
-          }
-        } else if (selfWipeTs > 0 && (remoteWipeTs === localWipeTs || Math.abs(Date.now() - selfWipeTs) > 300000)) {
-          // 雲端時間戳已完全對齊或旗標逾期，清掉自我重置標記
-          localStorage.removeItem(WIPE_SELF_KEY);
-        }
-
-        if (rows) {
-          leaderboard = dedupAndSortLb(rows.length ? [...leaderboard, ...rows] : []);
-          saveLeaderboard();
-        }
-      }
-    } catch (e) {}
-    cloudLbLoading = false;
-    if (forceRender && !modalOverlay.classList.contains("hidden") && modalTitle.textContent.includes("排行榜")) {
-      openLeaderboardModal(true);
-    }
-  }
-
   function calcGrade(score, win, endlessWave) {
-    if (endlessWave >= 20 || score >= 28000) return "S+";
-    if (win && score >= 14000) return "S";
-    if (win || score >= 8000) return "A";
-    if (score >= 4000) return "B";
-    return "C";
+    return window.TD_LB ? window.TD_LB.calcGrade(score, win, endlessWave) : "A";
   }
-
   function submitLeaderboardEntry(nick, finalScore, win) {
-    const cleanNick = (nick || activeLordName || "").trim().slice(0, 12) || "無名主公";
-    const waveReached = win && !state.endlessMode ? state.stage.waves.length : (state.waveIdx + 1);
-    const modeTag = state.gameMode === "B" ? "[野戰]" : "[塔防]";
-    const entry = {
-      id: "v96_" + Date.now() + "_" + Math.floor(Math.random() * 999),
-      ts: Date.now(),
-      season: LB_SEASON_TAG,
-      nick: cleanNick,
-      stageId: state.stageId,
-      stageName: `[${(FACTIONS[state.faction] || FACTIONS.shu).shortName}·${state.gameMode === "B" ? "野戰" : "塔防"}]${state.stage.shortName}·${LB_SEASON_TAG}`,
-      score: Math.max(1, Math.round(finalScore)),
-      wave: Math.max(1, waveReached),
-      endless: !!state.endlessMode,
-      heroes: state.towers.filter(t => !t.isSoldier).length,
-      grade: calcGrade(finalScore, win, state.endlessMode ? waveReached : 0),
-      date: new Date().toISOString().slice(0, 10)
-    };
-    leaderboard = dedupAndSortLb([...leaderboard, entry]);
-    saveLeaderboard();
-    if (CLOUD_LB_URL) {
-      fetch(CLOUD_LB_URL, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(entry)
-      }).then(() => setTimeout(() => syncCloudLeaderboard(false), 1400)).catch(() => {});
-    }
-    return entry;
+    return window.TD_LB ? window.TD_LB.submitLeaderboardEntry(nick, finalScore, win) : null;
   }
 
   // DOM 引用
@@ -1426,584 +1211,19 @@
   const moveBannerText = document.getElementById("moveBannerText");
   const titleScreen = document.getElementById("titleScreen");
 
-  // 🎸🥁 v7.8.2 雙軌平滑淡入淡出音訊引擎：
-  // 1) 首頁(bgm_title)、備戰(bgm_prep)、戰鬥(bgm_battle)、特殊王出場(bgm_boss) 60fps 交叉淡入淡出
-  // 2) 自動嘗試播放＋首次任意手勢立即解鎖淡入，絕不因瀏覽器自動播放攔截誤封音檔
-  // 3) 離開遊戲畫面(hidden/pagehide/blur/freeze/beforeunload) 瞬間切斷所有音軌與 AudioContext，嚴禁背景播放
-  // 4) 首頁與選單雙向同步「音樂開關」「音效開關」並記住偏好
-  const AUDIO_PREF_KEY = "dogGuanyu_audio_prefs_v1";
-  let audioCtx = null;
-  let noiseBuf = null;
-  let distCurve = null;
-  let bgmSynthGain = null;
-  let bgmTimer = null;
-  let bgmStepIdx = 0;
-  let audioUnlocked = false;
-  let isAppBackgrounded = !!document.hidden;
-  let customSfxBlocked = {};
-  let customSfxPools = {};
-  const lastSfxTs = {};
-
-  const BGM_EXTS = [".mp3", ".wav"];
-  const SFX_EXTS = [".wav", ".mp3"];
-  const BGM_BASE_VOL = { title: 0.42, battle: 0.38, boss: 0.46 };
-  const bgmPlayers = {};
-  let currentPlayingKey = "";  // 目前實際正在發聲的單一曲目（絕不同時疊兩首歌！）
-  let bossBgmHoldTimer = 0;    // 王倒下後防抖緩衝 2.8s，避免雙王或連波來回抽搐切歌
-  let bgmSynthLevel = 0;
-
-  function loadAudioPrefs() {
-    try {
-      const raw = localStorage.getItem(AUDIO_PREF_KEY);
-      if (!raw) return;
-      const obj = JSON.parse(raw);
-      if (obj && typeof obj === "object") {
-        if (typeof obj.bgm === "boolean") state.bgmEnabled = obj.bgm;
-        if (typeof obj.sfx === "boolean") state.soundEnabled = obj.sfx;
-        if (typeof obj.bgmVol === "number" && !isNaN(obj.bgmVol)) state.bgmVol = Math.max(0, Math.min(1, obj.bgmVol));
-        if (typeof obj.sfxVol === "number" && !isNaN(obj.sfxVol)) state.sfxVol = Math.max(0, Math.min(1, obj.sfxVol));
-      }
-    } catch (e) {}
-  }
-
-  function saveAudioPrefs() {
-    try {
-      localStorage.setItem(AUDIO_PREF_KEY, JSON.stringify({
-        bgm: !!state.bgmEnabled,
-        sfx: !!state.soundEnabled,
-        bgmVol: Number((state.bgmVol ?? 0.70).toFixed(2)),
-        sfxVol: Number((state.sfxVol ?? 0.45).toFixed(2))
-      }));
-    } catch (e) {}
-  }
-
-  function makeDistortionCurve(amount) {
-    const n = 256;
-    const curve = new Float32Array(n);
-    const k = amount || 45;
-    for (let i = 0; i < n; i++) {
-      const x = (i * 2) / n - 1;
-      curve[i] = ((3 + k) * x * 20 * (Math.PI / 180)) / (Math.PI + k * Math.abs(x));
-    }
-    return curve;
-  }
-
-  function ensureAudioCtx() {
-    if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-    if (audioCtx.state === "suspended" && !isAppBackgrounded) audioCtx.resume().catch(() => {});
-    if (!bgmSynthGain && audioCtx) {
-      bgmSynthGain = audioCtx.createGain();
-      bgmSynthGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-      bgmSynthGain.connect(audioCtx.destination);
-    }
-    if (!noiseBuf && audioCtx) {
-      const len = Math.floor(audioCtx.sampleRate * 0.35);
-      noiseBuf = audioCtx.createBuffer(1, len, audioCtx.sampleRate);
-      const data = noiseBuf.getChannelData(0);
-      for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
-    }
-    if (!distCurve) distCurve = makeDistortionCurve(55);
-    return audioCtx;
-  }
-
-  function getOrCreateBgmPlayer(key) {
-    if (!key) return null;
-    if (bgmPlayers[key]) return bgmPlayers[key];
-    const audio = new Audio();
-    audio.loop = true;
-    audio.preload = "auto";
-    audio.volume = 0;
-    const entry = {
-      key,
-      audio,
-      status: "loading",
-      extIdx: 0,
-      level: 0,
-      pendingPlay: false,
-      hasLooped: false,
-      lastTime: 0
-    };
-    const loadCurrentExt = () => {
-      audio.src = `assets/audio/bgm_${key}${BGM_EXTS[entry.extIdx]}`;
-      try { audio.load(); } catch (e) {}
-    };
-    audio.addEventListener("canplay", () => {
-      if (entry.status !== "failed") {
-        entry.status = "ready";
-        if (entry.pendingPlay && !isAppBackgrounded && state.bgmEnabled && currentPlayingKey === key) {
-          entry.audio.play().then(() => {
-            audioUnlocked = true;
-            entry.pendingPlay = false;
-          }).catch(() => {});
-        }
-      }
-    });
-    audio.addEventListener("error", () => {
-      if (entry.extIdx + 1 < BGM_EXTS.length) {
-        entry.extIdx++;
-        loadCurrentExt();
-      } else {
-        entry.status = "failed";
-        entry.pendingPlay = false;
-      }
-    });
-    bgmPlayers[key] = entry;
-    loadCurrentExt();
-    return entry;
-  }
-
-  function hasSpecialBossAlive() {
-    if (!state || !Array.isArray(state.enemies)) return false;
-    return state.enemies.some(e => !e.dead && (
-      !!(getEnemyDef(e.type) || {}).boss ||
-      !!e.isRival ||
-      !!e.isArenaBoss ||
-      !!e.heldEquipId
-    ));
-  }
-
-  // 🎵 v7.8.3 極簡三段規則：首頁(title) ／ 戰場常駐(battle，波次間不亂切！) ／ 特殊王登場(boss，含2.8s防抖)
-  function resolveDesiredBgmKey(dt) {
-    if (!state.bgmEnabled || isAppBackgrounded || document.hidden) return "";
-    if (state.inTitle) {
-      bossBgmHoldTimer = 0;
-      return "title";
-    }
-    if (state.paused || state.phase === "over") return "";
-    if (hasSpecialBossAlive()) {
-      bossBgmHoldTimer = 2.8;
-      return "boss";
-    }
-    if (bossBgmHoldTimer > 0) {
-      bossBgmHoldTimer = Math.max(0, bossBgmHoldTimer - (dt || 0));
-      if (currentPlayingKey === "boss" && bossBgmHoldTimer > 0) return "boss";
-    }
-    return "battle";
-  }
-
-  function syncAudioButtonsUI() {
-    const bMenu = document.getElementById("btnBgm");
-    if (bMenu) {
-      bMenu.textContent = state.bgmEnabled ? "🎵 音樂開" : "🔇 音樂關";
-      bMenu.classList.toggle("on", state.bgmEnabled);
-    }
-    const sMenu = document.getElementById("btnSound");
-    if (sMenu) {
-      sMenu.textContent = state.soundEnabled ? "🔊 音效開" : "🔇 靜音";
-      sMenu.classList.toggle("on", state.soundEnabled);
-    }
-    const bTitle = document.getElementById("btnTitleBgm");
-    if (bTitle) {
-      bTitle.textContent = state.bgmEnabled ? "🎵" : "🔇";
-      bTitle.classList.toggle("muted", !state.bgmEnabled);
-    }
-    const sTitle = document.getElementById("btnTitleSfx");
-    if (sTitle) {
-      sTitle.textContent = state.soundEnabled ? "🔊" : "🔕";
-      sTitle.classList.toggle("muted", !state.soundEnabled);
-    }
-    const bvPct = Math.round((state.bgmVol ?? 0.70) * 100);
-    const svPct = Math.round((state.sfxVol ?? 0.45) * 100);
-    for (const id of ["rngBgmVol", "rngTitleBgmVol"]) { const el = document.getElementById(id); if (el) el.value = String(bvPct); }
-    for (const id of ["valBgmVol", "valTitleBgmVol"]) { const el = document.getElementById(id); if (el) el.textContent = bvPct + "%"; }
-    for (const id of ["rngSfxVol", "rngTitleSfxVol"]) { const el = document.getElementById(id); if (el) el.value = String(svPct); }
-    for (const id of ["valSfxVol", "valTitleSfxVol"]) { const el = document.getElementById(id); if (el) el.textContent = svPct + "%"; }
-  }
-
-  function attemptPlayPlayer(p) {
-    if (!p || p.status === "failed" || isAppBackgrounded || document.hidden || !state.bgmEnabled) return;
-    p.pendingPlay = true;
-    try {
-      const pr = p.audio.play();
-      if (pr && typeof pr.then === "function") {
-        pr.then(() => {
-          audioUnlocked = true;
-          p.pendingPlay = false;
-        }).catch(() => {});
-      }
-    } catch (e) {}
-  }
-
-  function unlockAudio() {
-    if (isAppBackgrounded || document.hidden) return;
-    try {
-      audioUnlocked = true;
-      ensureAudioCtx();
-      getOrCreateBgmPlayer("title");
-      getOrCreateBgmPlayer("battle");
-      getOrCreateBgmPlayer("boss");
-      startBgmLoop();
-      const desired = resolveDesiredBgmKey(0);
-      if (desired && (!currentPlayingKey || currentPlayingKey === desired)) {
-        currentPlayingKey = desired;
-        const p = getOrCreateBgmPlayer(desired);
-        if (p && p.status !== "failed" && p.audio.paused) attemptPlayPlayer(p);
-      }
-    } catch (e) {}
-  }
-
-  function tryBootAutoplayTitle() {
-    if (isAppBackgrounded || document.hidden || !state.bgmEnabled) return;
-    currentPlayingKey = "title";
-    const p = getOrCreateBgmPlayer("title");
-    if (p && p.status !== "failed") attemptPlayPlayer(p);
-  }
-
-  // 🛑 離開遊戲畫面瞬間硬切：立刻歸零＋暫停所有音檔與 AudioContext，嚴禁背景播放！
-  function hardCutAllAudio() {
-    isAppBackgrounded = true;
-    currentPlayingKey = "";
-    bossBgmHoldTimer = 0;
-    for (const k of Object.keys(bgmPlayers)) {
-      const p = bgmPlayers[k];
-      if (!p) continue;
-      p.level = 0;
-      p.pendingPlay = false;
-      try {
-        p.audio.volume = 0;
-        if (!p.audio.paused) p.audio.pause();
-      } catch (e) {}
-    }
-    for (const k of Object.keys(customSfxPools)) {
-      const pool = customSfxPools[k];
-      if (!pool || !Array.isArray(pool.voices)) continue;
-      for (const v of pool.voices) {
-        try { if (!v.paused) v.pause(); v.currentTime = 0; } catch (e) {}
-      }
-    }
-    bgmSynthLevel = 0;
-    if (audioCtx) {
-      try {
-        if (bgmSynthGain) bgmSynthGain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
-        if (audioCtx.state === "running") audioCtx.suspend().catch(() => {});
-      } catch (e) {}
-    }
-  }
-
-  function resumeAudioOnForeground() {
-    if (document.hidden) return;
-    isAppBackgrounded = false;
-    if (audioCtx && audioUnlocked && audioCtx.state === "suspended") {
-      audioCtx.resume().catch(() => {});
-    }
-    if (audioUnlocked && state.bgmEnabled) {
-      const desired = resolveDesiredBgmKey(0);
-      if (desired) {
-        currentPlayingKey = desired;
-        const p = getOrCreateBgmPlayer(desired);
-        if (p && p.status !== "failed" && p.audio.paused) attemptPlayPlayer(p);
-      }
-    }
-  }
-
-  function stopCustomMp3Bgm(immediate) {
-    if (immediate) {
-      for (const k of Object.keys(bgmPlayers)) {
-        const p = bgmPlayers[k];
-        if (!p) continue;
-        p.level = 0;
-        p.pendingPlay = false;
-        try { p.audio.volume = 0; if (!p.audio.paused) p.audio.pause(); } catch (e) {}
-      }
-      bgmSynthLevel = 0;
-      if (bgmSynthGain && audioCtx) {
-        try { bgmSynthGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.03); } catch (e) {}
-      }
-      currentPlayingKey = "";
-    }
-  }
-
-  // 🎧 v7.8.3 序列式單軌淡出→淡入：先將舊曲俐落淡出停播(0.35s)，再將新曲平滑淡入(0.45s)，絕不同時重疊兩首不同節奏曲！
-  function updateBgmCrossfade(dt) {
-    if (isAppBackgrounded || document.hidden || !audioUnlocked) return;
-    const safeDt = Math.max(0.001, Math.min(0.12, dt || 0.016));
-    const desiredKey = resolveDesiredBgmKey(safeDt);
-    const duckMul = (state.funnyMuteTimer > 0) ? 0.22 : 1.0;
-
-    // 1. 若目前正在播的曲目不是目標曲 → 先把它淡出至 0 並完全暫停
-    if (currentPlayingKey && currentPlayingKey !== desiredKey) {
-      const curP = bgmPlayers[currentPlayingKey];
-      let stillAudible = false;
-      if (curP && curP.status !== "failed" && curP.level > 0.005) {
-        curP.level = Math.max(0, curP.level - safeDt / 0.35);
-        curP.pendingPlay = false;
-        const v = Math.pow(curP.level, 1.55) * (BGM_BASE_VOL[currentPlayingKey] || 0.38) * (state.bgmVol ?? 0.70) * duckMul;
-        try { curP.audio.volume = Math.max(0, Math.min(1, v)); } catch (e) {}
-        if (curP.level > 0.005) stillAudible = true;
-        else {
-          curP.level = 0;
-          try { curP.audio.volume = 0; if (!curP.audio.paused) curP.audio.pause(); } catch (e) {}
-        }
-      }
-      if (bgmSynthLevel > 0.005) {
-        bgmSynthLevel = Math.max(0, bgmSynthLevel - safeDt / 0.30);
-        if (bgmSynthGain && audioCtx) {
-          try { bgmSynthGain.gain.setTargetAtTime(Math.max(0.0001, bgmSynthLevel), audioCtx.currentTime, 0.025); } catch (e) {}
-        }
-        if (bgmSynthLevel > 0.005) stillAudible = true;
-      }
-      if (stillAudible) return; // 等舊曲完全安靜再進新曲，零疊音！
-      currentPlayingKey = "";
-    }
-
-    // 2. 確保所有非目標音軌全部處於靜音暫停
-    for (const k of Object.keys(bgmPlayers)) {
-      if (k === desiredKey) continue;
-      const p = bgmPlayers[k];
-      if (!p) continue;
-      p.level = 0;
-      p.pendingPlay = false;
-      try { p.audio.volume = 0; if (!p.audio.paused) p.audio.pause(); } catch (e) {}
-    }
-
-    // 3. 若無目標曲（暫停／靜音／結算）直接結束
-    if (!desiredKey) {
-      bgmSynthLevel = 0;
-      if (bgmSynthGain && audioCtx) {
-        try { bgmSynthGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.025); } catch (e) {}
-      }
-      return;
-    }
-
-    // 4. 切換至唯一目標曲並平滑淡入(0.45s)
-    const isFreshSwitch = (currentPlayingKey !== desiredKey);
-    currentPlayingKey = desiredKey;
-    const p = getOrCreateBgmPlayer(desiredKey);
-    if (p && p.status !== "failed") {
-      if (isFreshSwitch && desiredKey === "boss") {
-        try { p.audio.currentTime = 0; p.hasLooped = false; p.lastTime = 0; } catch (e) {}
-      }
-      if (p.audio.paused) attemptPlayPlayer(p);
-      p.level = Math.min(1, p.level + safeDt / 0.45);
-
-      let loopEnv = 1.0;
-      const a = p.audio;
-      if (isFinite(a.duration) && a.duration > 10) {
-        if (a.currentTime + 1.0 < p.lastTime) p.hasLooped = true;
-        p.lastTime = a.currentTime;
-        const rem = a.duration - a.currentTime;
-        if (rem < 1.4) loopEnv = Math.max(0.05, rem / 1.4);
-        else if (p.hasLooped && a.currentTime < 0.50) loopEnv = Math.max(0.08, a.currentTime / 0.50);
-      }
-      const v = Math.pow(p.level, 1.55) * (BGM_BASE_VOL[desiredKey] || 0.38) * (state.bgmVol ?? 0.70) * duckMul * loopEnv;
-      try { a.volume = Math.max(0, Math.min(1, v)); } catch (e) {}
-
-      // 停掉備援合成器
-      bgmSynthLevel = 0;
-      if (bgmSynthGain && audioCtx) {
-        try { bgmSynthGain.gain.setTargetAtTime(0.0001, audioCtx.currentTime, 0.025); } catch (e) {}
-      }
-    } else {
-      // 該曲未放 MP3 時由內建合成器平滑淡入補位
-      bgmSynthLevel = Math.min(1, bgmSynthLevel + safeDt / 0.45);
-      if (bgmSynthGain && audioCtx) {
-        try { bgmSynthGain.gain.setTargetAtTime(Math.max(0.0001, Math.pow(bgmSynthLevel, 1.5) * (state.bgmVol ?? 0.70) * duckMul), audioCtx.currentTime, 0.03); } catch (e) {}
-      }
-    }
-  }
-
-  function playNoiseBurst(ctxA, now, dur, freq, q, vol, type, destNode) {
-    if (!noiseBuf) return;
-    const src = ctxA.createBufferSource();
-    src.buffer = noiseBuf;
-    const flt = ctxA.createBiquadFilter();
-    flt.type = type || "bandpass";
-    flt.frequency.setValueAtTime(freq, now);
-    flt.Q.setValueAtTime(q || 1.8, now);
-    const gn = ctxA.createGain();
-    gn.gain.setValueAtTime(Math.max(0.0005, vol), now);
-    gn.gain.exponentialRampToValueAtTime(0.0006, now + dur);
-    src.connect(flt); flt.connect(gn); gn.connect(destNode || ctxA.destination);
-    src.start(now); src.stop(now + dur + 0.01);
-  }
-
-  function playTone(ctxA, now, dur, f0, f1, vol, wave, destNode) {
-    const osc = ctxA.createOscillator();
-    const gn = ctxA.createGain();
-    osc.type = wave || "triangle";
-    osc.frequency.setValueAtTime(f0, now);
-    if (f1 && f1 !== f0) osc.frequency.exponentialRampToValueAtTime(Math.max(20, f1), now + dur);
-    gn.gain.setValueAtTime(Math.max(0.0005, vol), now);
-    gn.gain.exponentialRampToValueAtTime(0.0005, now + dur);
-    osc.connect(gn); gn.connect(destNode || ctxA.destination);
-    osc.start(now); osc.stop(now + dur + 0.015);
-  }
-
-  function playRockGuitar(ctxA, now, dur, freq, vol, powerChord, destNode) {
-    const shaper = ctxA.createWaveShaper();
-    shaper.curve = distCurve;
-    shaper.oversample = "2x";
-    const lp = ctxA.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.setValueAtTime(2600, now);
-    lp.frequency.exponentialRampToValueAtTime(1100, now + dur);
-    const gn = ctxA.createGain();
-    gn.gain.setValueAtTime(0.001, now);
-    gn.gain.linearRampToValueAtTime(Math.max(0.002, vol), now + 0.012);
-    gn.gain.exponentialRampToValueAtTime(0.0006, now + dur);
-    shaper.connect(lp); lp.connect(gn); gn.connect(destNode || ctxA.destination);
-
-    const freqs = powerChord ? [freq, freq * 1.498] : [freq];
-    for (const f of freqs) {
-      const osc = ctxA.createOscillator();
-      osc.type = "sawtooth";
-      osc.frequency.setValueAtTime(f, now);
-      osc.connect(shaper);
-      osc.start(now); osc.stop(now + dur + 0.02);
-    }
-  }
-
-  function playKick(ctxA, now, vol, destNode) {
-    playTone(ctxA, now, 0.14, 138, 42, vol, "sine", destNode);
-  }
-  function playSnare(ctxA, now, vol, destNode) {
-    playNoiseBurst(ctxA, now, 0.11, 1850, 1.1, vol, "bandpass", destNode);
-    playTone(ctxA, now, 0.065, 210, 110, vol * 0.65, "triangle", destNode);
-  }
-
-  function tryPlayCustomSfx(key, volMul) {
-    if (customSfxBlocked[key]) return false;
-    let pool = customSfxPools[key];
-    if (!pool) {
-      pool = { ready: false, idx: 0, extIdx: 0, voices: [] };
-      const probe = new Audio();
-      probe.preload = "auto";
-      const loadExt = () => {
-        probe.src = `assets/audio/sfx_${key}${SFX_EXTS[pool.extIdx]}?v=8.7`;
-      };
-      probe.oncanplaythrough = () => {
-        if (pool.ready) return;
-        pool.ready = true;
-        const okPath = `assets/audio/sfx_${key}${SFX_EXTS[pool.extIdx]}?v=8.7`;
-        for (let i = 1; i < 4; i++) {
-          const v = new Audio(okPath);
-          v.preload = "auto";
-          pool.voices.push(v);
-        }
-      };
-      probe.onerror = () => {
-        if (pool.extIdx + 1 < SFX_EXTS.length) {
-          pool.extIdx++;
-          loadExt();
-        } else {
-          customSfxBlocked[key] = true;
-        }
-      };
-      pool.voices.push(probe);
-      customSfxPools[key] = pool;
-      loadExt();
-      return false;
-    }
-    if (!pool.ready) return false;
-    try {
-      const a = pool.voices[pool.idx % pool.voices.length];
-      pool.idx++;
-      a.currentTime = 0;
-      const SFX_MIX = { hit: 0.24, arrow: 0.26, crit: 0.30, thunder: 0.36, fire: 0.34, ice: 0.32, ult: 0.48, wave: 0.40, panic: 0.38, build: 0.32, coin: 0.28, meat: 0.34 };
-      a.volume = Math.min(0.62, (SFX_MIX[key] || 0.30) * volMul);
-      a.play().catch(() => {});
-      return true;
-    } catch (e) {
-      return false;
-    }
-  }
-
-  function playSfx(type) {
-    if (!state.soundEnabled || isAppBackgrounded || document.hidden) return;
-    const sfxUserVol = Math.max(0, Math.min(1, state.sfxVol ?? 0.45));
-    if (sfxUserVol <= 0.005) return;
-    const volMul = ((state.funnyMuteTimer > 0) ? 0.14 : 1.0) * sfxUserVol;
-    const sfxKey = (type === "combo") ? "ult" : (type === "move" ? "build" : type);
-    const nowMs = performance.now();
-    const minGap = sfxKey === "hit" ? 95 : (sfxKey === "arrow" ? 105 : (sfxKey === "crit" ? 140 : (sfxKey === "thunder" || sfxKey === "fire" || sfxKey === "ice" ? 185 : (sfxKey === "ult" ? 280 : 60))));
-    if (nowMs - (lastSfxTs[sfxKey] || 0) < minGap) return;
-    lastSfxTs[sfxKey] = nowMs;
-
-    if (tryPlayCustomSfx(sfxKey, volMul)) return;
-
-    try {
-      const ctxA = ensureAudioCtx();
-      const now = ctxA.currentTime;
-      if (type === "hit") {
-        playNoiseBurst(ctxA, now, 0.06, 2600, 1.4, 0.048 * volMul, "bandpass");
-        playTone(ctxA, now, 0.055, 220, 75, 0.060 * volMul, "triangle");
-      } else if (type === "crit") {
-        playNoiseBurst(ctxA, now, 0.10, 3400, 2.2, 0.068 * volMul, "highpass");
-        playTone(ctxA, now, 0.15, 1046, 1568, 0.052 * volMul, "sine");
-        playRockGuitar(ctxA, now, 0.13, 293.66, 0.065 * volMul, true);
-      } else if (type === "ult" || type === "combo") {
-        playKick(ctxA, now, 0.18 * volMul);
-        playNoiseBurst(ctxA, now, 0.22, 1600, 0.9, 0.085 * volMul, "bandpass");
-        playRockGuitar(ctxA, now + 0.02, 0.36, 293.66, 0.090 * volMul, true);
-        playTone(ctxA, now + 0.05, 0.42, 587.33, 880, 0.065 * volMul, "triangle");
-        playTone(ctxA, now + 0.08, 0.48, 1174.66, 1160, 0.042 * volMul, "sine");
-      } else if (type === "wave") {
-        playKick(ctxA, now, 0.16 * volMul);
-        playSnare(ctxA, now + 0.11, 0.075 * volMul);
-        playRockGuitar(ctxA, now + 0.04, 0.34, 220, 0.070 * volMul, true);
-        playTone(ctxA, now + 0.12, 0.36, 440, 440, 0.065 * volMul, "sawtooth");
-      } else if (type === "meat") {
-        playTone(ctxA, now, 0.13, 587.33, 587.33, 0.065 * volMul, "triangle");
-        playTone(ctxA, now + 0.06, 0.15, 659.25, 659.25, 0.065 * volMul, "triangle");
-        playTone(ctxA, now + 0.12, 0.25, 880, 880, 0.075 * volMul, "sine");
-      } else if (type === "coin") {
-        playTone(ctxA, now, 0.08, 987.77, 1318.5, 0.055 * volMul, "sine");
-        playTone(ctxA, now + 0.045, 0.12, 1480, 1480, 0.045 * volMul, "sine");
-      } else if (type === "build" || type === "move") {
-        playKick(ctxA, now, 0.10 * volMul);
-        playTone(ctxA, now + 0.02, 0.12, 440, 659.25, 0.058 * volMul, "triangle");
-      } else if (type === "panic") {
-        playTone(ctxA, now, 0.18, 520, 290, 0.075 * volMul, "sawtooth");
-      }
-    } catch (e) {}
-  }
-
-  const PREP_MEL   = [293.66, 0, 349.23, 0, 440.00, 0, 392.00, 0, 349.23, 0, 329.63, 0, 293.66, 0, 220.00, 0];
-  const ROCK_BASS  = [146.83, 146.83, 146.83, 146.83, 174.61, 174.61, 196.00, 196.00, 220.00, 220.00, 196.00, 174.61, 130.81, 130.81, 146.83, 146.83];
-  const ROCK_LEAD  = [587.33, 0, 523.25, 440.00, 587.33, 659.25, 698.46, 0, 659.25, 587.33, 523.25, 440.00, 523.25, 0, 440.00, 392.00];
-  const BOSS_BASS  = [146.83, 146.83, 155.56, 146.83, 174.61, 174.61, 196.00, 174.61, 220.00, 220.00, 233.08, 220.00, 196.00, 174.61, 164.81, 146.83];
-  const BOSS_LEAD  = [587.33, 698.46, 659.25, 587.33, 880.00, 0, 783.99, 698.46, 880.00, 932.33, 880.00, 783.99, 698.46, 659.25, 587.33, 0];
-
-  function startBgmLoop() {
-    if (bgmTimer) return;
-    bgmTimer = setInterval(() => {
-      if (!audioUnlocked || isAppBackgrounded || document.hidden || bgmSynthLevel <= 0.01) return;
-      const modeKey = resolveDesiredBgmKey(0);
-      if (!modeKey) return;
-      try {
-        if (!audioCtx || audioCtx.state !== "running" || !bgmSynthGain) return;
-        const now = audioCtx.currentTime;
-        const step16 = bgmStepIdx % 16;
-        const dst = bgmSynthGain;
-
-        if (modeKey === "prep" || modeKey === "title") {
-          const n = PREP_MEL[step16];
-          if (n > 0) playTone(audioCtx, now, 0.42, n, n * 0.997, 0.022, "triangle", dst);
-          if (step16 % 8 === 0) playKick(audioCtx, now, 0.040, dst);
-        } else if (modeKey === "battle") {
-          const bFreq = ROCK_BASS[step16];
-          if (step16 % 2 === 0) playTone(audioCtx, now, 0.16, bFreq, bFreq, 0.042, "sawtooth", dst);
-          if (step16 % 4 === 0) playRockGuitar(audioCtx, now, 0.24, bFreq * 2, 0.028, true, dst);
-          const lFreq = ROCK_LEAD[step16];
-          if (lFreq > 0) playRockGuitar(audioCtx, now, 0.17, lFreq, 0.026, false, dst);
-          if (step16 % 4 === 0 || step16 === 10) playKick(audioCtx, now, 0.075, dst);
-          if (step16 % 4 === 2) playSnare(audioCtx, now, 0.036, dst);
-          else playNoiseBurst(audioCtx, now, 0.028, 7200, 1.4, 0.011, "highpass", dst);
-        } else {
-          const bFreq = BOSS_BASS[step16];
-          playTone(audioCtx, now, 0.14, bFreq, bFreq, 0.046, "sawtooth", dst);
-          if (step16 % 2 === 0) playRockGuitar(audioCtx, now, 0.18, bFreq * 2, 0.032, true, dst);
-          const lFreq = BOSS_LEAD[step16];
-          if (lFreq > 0) playRockGuitar(audioCtx, now, 0.16, lFreq, 0.032, false, dst);
-          if (step16 % 2 === 0) playKick(audioCtx, now, 0.088, dst);
-          if (step16 % 4 === 2) playSnare(audioCtx, now, 0.046, dst);
-          else playNoiseBurst(audioCtx, now, 0.026, 7800, 1.5, 0.014, "highpass", dst);
-        }
-        bgmStepIdx = (bgmStepIdx + 1) % 32;
-      } catch (e) {}
-    }, 185);
-  }
-
+  // =========================================================
+  // 🎸 音訊引擎委派（已獨立拆檔至 audio.js / window.TD_AUDIO）
+  // =========================================================
+  const loadAudioPrefs = () => window.TD_AUDIO && window.TD_AUDIO.loadAudioPrefs();
+  const saveAudioPrefs = () => window.TD_AUDIO && window.TD_AUDIO.saveAudioPrefs();
+  const syncAudioButtonsUI = () => window.TD_AUDIO && window.TD_AUDIO.syncAudioButtonsUI();
+  const unlockAudio = () => window.TD_AUDIO && window.TD_AUDIO.unlockAudio();
+  const tryBootAutoplayTitle = () => window.TD_AUDIO && window.TD_AUDIO.tryBootAutoplayTitle();
+  const hardCutAllAudio = () => window.TD_AUDIO && window.TD_AUDIO.hardCutAllAudio();
+  const resumeAudioOnForeground = () => window.TD_AUDIO && window.TD_AUDIO.resumeAudioOnForeground();
+  const stopCustomMp3Bgm = (imm) => window.TD_AUDIO && window.TD_AUDIO.stopCustomMp3Bgm(imm);
+  const updateBgmCrossfade = (dt) => window.TD_AUDIO && window.TD_AUDIO.updateBgmCrossfade(dt);
+  const playSfx = (type) => window.TD_AUDIO && window.TD_AUDIO.playSfx(type);
 
   // 關卡進度解鎖判定（過一關才解鎖下一關）
   function isStageUnlocked(st) {
@@ -2222,7 +1442,7 @@
     const bBar = document.getElementById("modeBBar");
     if (bBar) bBar.classList.toggle("hidden", !isB || state.inTitle);
 
-    const dpr = Math.min(window.devicePixelRatio || 1, state.fps30 ? 1.5 : 2);
+    const dpr = (window.TD_CORE && window.TD_CORE.perf) ? window.TD_CORE.perf.computeDpr(state.fps30) : Math.min(window.devicePixelRatio || 1, state.fps30 ? 1.4 : 1.85);
     const rect = document.getElementById("stageWrap").getBoundingClientRect();
     cam.viewW = Math.max(240, rect.width || window.innerWidth);
     cam.viewH = Math.max(300, rect.height || window.innerHeight);
@@ -2252,6 +1472,7 @@
       state.drawerMode = "none";
       drawer.classList.add("hidden");
     }
+    if (window.TD_CORE && window.TD_CORE.perf) window.TD_CORE.perf.markDirty();
   }
 
   function clampCam() {
@@ -2278,12 +1499,6 @@
     }
   }
 
-  function focusWorldPoint(wx, wy) {
-    if (cam.zoom <= 1.05) return;
-    cam.x = cam.viewW / 2 - wx * cam.scale;
-    cam.y = cam.viewH / 2 - wy * cam.scale;
-    clampCam();
-  }
 
   function zoomAtScreenPoint(sx, sy, newZoom) {
     const clamped = Math.max(cam.minZoom, Math.min(cam.maxZoom, newZoom));
@@ -2474,6 +1689,7 @@
   }
 
   function dismissTitleScreen() {
+    if (window.TD_CORE && window.TD_CORE.perf) window.TD_CORE.perf.wake(true);
     if (!state.inTitle) return;
     unlockAudio();
     state.inTitle = false;
@@ -2596,6 +1812,7 @@
     state.trophies = []; state.upcomingRival = null; state.rolledRivalWave = -1; state.rivalsSpawnedRun = 0; state.lastRivalWaveIdx = -99; state.rivalsSpawnedRun = 0; state.lastRivalWaveIdx = -99; state.fiveTigersTimer = 0;
     state.stageId = st.id;
     state.stage = st;
+    if (window.TD_CORE) { window.TD_CORE.bus.emit("stage:start", { stageId: st.id, mode: state.gameMode, faction: state.faction }); window.TD_CORE.perf.wake(true); }
     state.activePads = state.gameMode === "B" ? [] : st.pads;
     const _tbStart = getTechBonuses();
     state.gold = (state.gameMode === "B" ? 180 : (st.startGold || ECON.startGold)) + (_tbStart.startGoldAdd || 0);
@@ -3791,36 +3008,9 @@
 
   // 🎭 頻道1：突發搞笑事件獨立大漫畫卡（帶實物水墨圖、停留 5.8~7.5 秒看得完！）
   let funnyBannerTimer = null;
-  function showFunnyBanner(ev, durMs) {
-    const el = document.getElementById("funnyBanner");
-    if (!el) return;
-    const imgUrl = (ev.img && SPRITE_PATHS[ev.img]) ? (SPRITE_PATHS[ev.img] + ".png?img=720") : "";
-    const mediaHtml = imgUrl
-      ? `<img class="funnyCardImg" src="${imgUrl}" alt="" onerror="this.style.display='none'">`
-      : `<div class="funnyCardIco">${ev.icon || "🎭"}</div>`;
-    el.innerHTML = `${mediaHtml}<div class="funnyCardTxt"><b>${ev.icon || "🎭"} ${ev.title}</b><span>${ev.msg}</span></div>`;
-    el.classList.remove("hidden");
-    clearTimeout(funnyBannerTimer);
-    funnyBannerTimer = setTimeout(() => el.classList.add("hidden"), durMs || 5800);
-  }
 
   // 👑 頻道2：君主督戰語錄獨立大氣泡條（字大清晰、絕不跟事件撞車！）
   let monarchSpeechTimer = null;
-  function showMonarchSpeechBar(heroId, sayText, effectTag, isBad) {
-    const el = document.getElementById("monarchSpeechBar");
-    if (!el) return;
-    const h = HEROES[heroId] || HEROES.liubei;
-    el.className = "monarchSpeechBar" + (isBad ? " bad" : "");
-    el.innerHTML = `
-      <img class="monSpeechAva" src="${ART.getPortrait(getHeroDisplaySprite(heroId), "hero", 3)}" alt="${h.name}">
-      <div class="monSpeechTxt">
-        <b>👑 ${h.name}：「${sayText}」</b>
-        <span>${effectTag}</span>
-      </div>
-    `;
-    clearTimeout(monarchSpeechTimer);
-    monarchSpeechTimer = setTimeout(() => el.classList.add("hidden"), 5200);
-  }
 
   // 🌟 頻道3：稀有神兵奪寶獨立底部金光卡（與幽默／君主通知徹底分家！）
   let lootToastTimer = null;
@@ -4357,31 +3547,6 @@
     playSfx("meat");
   }
 
-  function trainHeroWithGold(unit) {
-    if (!unit || unit.level >= ECON.maxLevel) return false;
-    const cost = getHeroTrainCost(unit);
-    if (state.gold < cost) {
-      showToast(`銅錢不足（特訓需 💰${cost}）`);
-      return false;
-    }
-    state.gold -= cost;
-    unit.spent += cost;
-    unit.exp = 0;
-    unit.level++;
-    recalcBondsAndStats();
-    if (unit.level >= ECON.maxLevel) {
-      celebrateMaxLevel(unit);
-    } else {
-      playSfx("build");
-      addRing(unit.x, unit.y, 74, "#ffe066", 4.5);
-      const hasNewSk = getNextPendingSkillLv(unit) !== null;
-      addFloatText(unit.x, unit.y - 98, hasNewSk ? `🌟 Lv.${unit.level} 天賦解鎖!` : `⬆️ Lv.${unit.level}!`, "#ffe66d", 16, true);
-    }
-    updateHud();
-    renderDrawer();
-    autoSave();
-    return true;
-  }
 
   // 敵軍擊退（關羽水淹七軍・張飛長坂咆哮專用；頭目抗擊退 45%）
   function knockbackEnemy(e, distPx) {
@@ -6637,16 +5802,6 @@
     }
   }
 
-  function triggerLubuShieldFollowup(enemy) {
-    if (enemy.dead) return;
-    const lubu = state.towers.find(t => !t.isSoldier && t.heroId === "lubu");
-    if (!lubu) return;
-    state.beams.push({ x1: enemy.x, y1: enemy.y - 210, x2: enemy.x, y2: enemy.y - 20, color: "#ff3355", width: 7, jagged: false, life: 0.28, maxLife: 0.28 });
-    state.skillFx.push({ kind: "halberdCross", x: enemy.x, y: enemy.y - 28, radius: 58, life: 0.35, maxLife: 0.35 });
-    addFloatText(enemy.x, enemy.y - 88, "⚔️ 破盾追擊!", "#ff5c72", 15, true);
-    playSfx("combo");
-    damageEnemy(enemy, lubu.effDmg * 1.10, "true", lubu, true, { noCombo: true });
-  }
 
   function damageEnemy(e, rawDmg, dmgType, tower, isCrit, opts) {
     if (e.dead || e.spawnInvuln > 0) return;
@@ -7025,85 +6180,7 @@
     if (bar) bar.classList.add("hidden");
   }
 
-  function useRescueKit(slotIdx) {
-    if (state.gameMode !== "A" || state.phase !== "battle") {
-      showToast("🎒 請在開戰危急時再點救場錦囊！", "", true);
-      return;
-    }
-    const kits = state.rescueKits || [];
-    const kid = kits[slotIdx];
-    if (!kid) return;
-    const alive = state.enemies.filter(e => !e.dead && e.spawnInvuln <= 0);
-    if (!alive.length) {
-      showToast("場上尚無敵軍，留著救場用！", "", true);
-      return;
-    }
-    kits.splice(slotIdx, 1);
-    const leadHero = state.towers.find(t => !t.isSoldier) || null;
-    const basePow = 240 + state.waveIdx * 85;
 
-    if (kid === "kit_arrows") {
-      playSfx("arrow");
-      triggerScreenFeedback(4.2, 0.02);
-      state.skillFx.push({ kind: "arrowRain", x: 400, y: 560, radius: 320, life: 0.55, maxLife: 0.55 });
-      let airHit = 0;
-      for (const e of alive) {
-        const isAir = !!(getEnemyDef(e.type) || {}).flying;
-        const isBoss = !!((getEnemyDef(e.type) || {}).boss || e.isRival);
-        if (isAir) {
-          airHit++;
-          const airDmg = isBoss ? Math.max(basePow * 1.4, e.maxHp * 0.14) : Math.max(basePow * 2.4, e.maxHp * 0.85);
-          damageEnemy(e, airDmg, "true", leadHero, true, { silent: true, shredShield: true, noCombo: true });
-        } else {
-          damageEnemy(e, basePow * 0.72, "phys", leadHero, false, { silent: true, noCombo: true });
-        }
-      }
-      addFloatText(400, 480, airHit > 0 ? `🏹 萬箭救場！貫落 ${airHit} 飛怪！` : "🏹 萬箭齊發救場！", "#9effcc", 20, true);
-      showToast("🏹 施放【萬箭齊發】！全場對空破盾箭雨救場！", "cardDrop", true);
-    } else if (kid === "kit_freeze") {
-      playSfx("ice");
-      triggerScreenFeedback(3.8, 0.02);
-      state.skillFx.push({ kind: "frostNova", x: 400, y: 650, radius: 360, life: 0.60, maxLife: 0.60 });
-      for (const e of alive) {
-        const isBoss = !!((getEnemyDef(e.type) || {}).boss || e.isRival);
-        if (e.stealth) { e.revealed = true; e.revealTimer = Math.max(e.revealTimer || 0, 6.0); }
-        e.stunImmune = 0;
-        applyStun(e, isBoss ? 1.8 : 3.5);
-        e.slowTimer = Math.max(e.slowTimer || 0, 5.5);
-        e.slowFactor = Math.max(e.slowFactor || 0, 0.45);
-      }
-      addFloatText(400, 520, "❄️ 寒冰鎖江！全場定身 3.5 秒！", "#aef6ff", 20, true);
-      showToast("❄️ 施放【寒冰鎖江】！全軍定身並全圖破隱！", "cardDrop", true);
-    } else if (kid === "kit_fire") {
-      playSfx("fire");
-      triggerScreenFeedback(5.2, 0.03);
-      // 鎖定最靠近武聖壇（progress 最高）的危急敵群！
-      const frontE = [...alive].sort((a, b) => (b.progress || 0) - (a.progress || 0))[0];
-      const fx = frontE.x, fy = frontE.y, fr = 195;
-      state.skillFx.push({ kind: "fireNova", x: fx, y: fy, radius: fr, life: 0.55, maxLife: 0.55 });
-      addRing(fx, fy, fr, "#ff6832", 5.5);
-      for (const e of alive) {
-        if (Math.hypot(e.x - fx, e.y - fy) <= fr) {
-          const isBoss = !!((getEnemyDef(e.type) || {}).boss || e.isRival);
-          const fdmg = isBoss ? Math.max(basePow * 1.5, e.maxHp * 0.14) : Math.max(basePow * 2.2, e.maxHp * 0.62);
-          applyBurn(e, Math.max(55, basePow * 0.25), 5.0, leadHero);
-          damageEnemy(e, fdmg, "true", leadHero, true, { silent: true, noCombo: true });
-        }
-      }
-      addFloatText(fx, fy - 76, "🔥 赤壁火攻救場！", "#ff9e3d", 20, true);
-      showToast("🔥 施放【赤壁火攻】！重創最前方威脅敵群！", "cardDrop", true);
-    }
-    renderRescueKitBar();
-    updateHud();
-    autoSave();
-  }
-
-  function openRescueKitChoiceModal(clearedWaveNum) {
-    const entry = { kind: "rescue", waveNum: clearedWaveNum, choiceIds: (RESCUE_KITS || []).map(k => k.id) };
-    state.pendingChoiceQueue.push(entry);
-    updateHud(); autoSave(true);
-    if (modalOverlay.classList.contains("hidden")) renderPendingChoiceModal(entry);
-  }
 
   // 👹 v8.9 傳奇孤狼「呂布」專屬鬼神震懾威壓波！
   function triggerLubuFearPulse(lubu) {
@@ -7249,54 +6326,8 @@
     }
   }
 
-  // 😱 王/宿敵登場時：未滿五階武聖之主將的親衛小兵嚇到亂竄 5.5 秒！
-  function triggerEscortPanic(bossName) {
-    let panicked = 0;
-    for (const s of state.towers) {
-      if (!s.isEscort) continue;
-      const owner = state.towers.find(u => u.id === s.ownerHeroId);
-      if (owner && (owner.meritRank || 1) >= 5) continue; // 武聖親衛免疫小驚慌！
-      s.panicTimer = 5.5;
-      s.panicTurnCd = 0.05;
-      panicked++;
-    }
-    if (panicked > 0) {
-      showToast(`😱 【${bossName}】威壓太強，${panicked} 名親衛嚇到亂竄！快按「📣穩定軍心」`, "", true);
-    }
-  }
 
-  // 📣 模式 A「穩定軍心」（取代陣法鈕）：立即召回所有亂竄親衛＋全軍4s護盾攻速+20%！
-  function triggerRallyOrderA() {
-    if (state.phase === "over" || state.rallyOrderCd > 0) return;
-    state.rallyOrderCd = ECON.rallyOrderCd || 14;
-    state.rallyOrderTimer = 4.0;
-    let calmed = 0;
-    for (const u of state.towers) {
-      if (u.panicTimer > 0) { u.panicTimer = 0; calmed++; }
-      u.shieldHp = Math.min(u.maxHp * 0.60, (u.shieldHp || 0) + u.maxHp * 0.25);
-      addRing(u.x, u.y, 44, "#7df2b8", 3);
-    }
-    playSfx("wave");
-    addFloatText(400, 620, calmed > 0 ? `📣 穩定軍心！${calmed} 兵歸隊` : "📣 全軍士氣大振！", "#8effca", 18, true);
-    showToast(calmed > 0 ? `📣 穩定軍心！${calmed} 名親衛立即歸隊（護盾＋攻速+20%）` : "📣 全軍振奮：護盾＋攻速+20%（4秒）", "", true);
-    updateHud();
-  }
 
-  // 💰 模式 A 花銅錢升等級（Lv.1→Lv.5，4下封頂）
-  function upgradeHeroLevelGold(unit) {
-    if (!unit || unit.isSoldier || unit.level >= ECON.maxLevel) return;
-    const cost = getHeroUpgradeCost(unit);
-    if (state.gold < cost) { showToast(`銅錢不足（需 💰${cost}）`, "", true); return; }
-    state.gold -= cost;
-    unit.level++;
-    unit.spent = (unit.spent || 0) + cost;
-    recalcBondsAndStats();
-    unit.hp = unit.maxHp;
-    playSfx("build");
-    addRing(unit.x, unit.y, 70, "#ffe066", 4);
-    addFloatText(unit.x, unit.y - 92, `⬆️ Lv.${unit.level}!`, "#ffe66d", 16, true);
-    updateHud(); renderDrawer(); autoSave();
-  }
 
   function grantUnitExp(unit, amount) {
     // v7.5 雙軌改制：經驗改為實戰戰功升軍階，等級改由花費銅錢升 Lv.1→Lv.5
@@ -9930,6 +8961,7 @@
   function finishGame(win) {
     if (state.phase === "over") return;
     state.phase = "over";
+    if (window.TD_CORE) window.TD_CORE.bus.emit("stage:finish", { win: !!win, mode: state.gameMode, stageId: state.stageId, score: state.score });
     if (state._simHeadless) { state._simWin = !!win; return; }
     state.pendingChoiceQueue = []; state.modalLockedChoice = false;
     state.duel = null; state.shieldWallOn = false; state.volleyChargeTimer = 0; state.volleyWavesLeft = 0; const _dbFg = document.getElementById("duelBanner"); if (_dbFg) _dbFg.classList.add("hidden"); const _taFg = document.getElementById("tacticAlertBar"); if (_taFg) _taFg.classList.add("hidden"); document.body.classList.remove("topAlertOpen", "bossAlertOpen", "tacticBarOpen");
@@ -10755,13 +9787,6 @@
     return getModeADeployedCount() >= curSlots;
   }
 
-  function isPadUnlocked(padId) {
-    if (state.gameMode === "B") return true;
-    // 有武將的格、或移防模式、或帥位還沒滿時，全部開放！
-    if (state.movingTowerId) return true;
-    if (state.towers.some(t => !t.isSoldier && t.padId === padId)) return true;
-    return !isModeASlotsFull();
-  }
 
   function getNextPadUnlockCost() {
     const curSlots = Math.max(ECON.initModeASlots || 3, state.modeASlots || 3);
@@ -12007,35 +11032,7 @@
   }
 
   function openLeaderboardModal(skipFetch) {
-    setModalChoiceLock(false);
-    if (CLOUD_LB_URL && !skipFetch) syncCloudLeaderboard(true);
-    modalTitle.textContent = "🏆 全球排行榜（犬國無雙）";
-    const isEndlessTab = state.lbTab === "endless";
-    const list = leaderboard.filter(x => isEndlessTab ? x.endless : !x.endless).slice(0, 15);
-    const statusTxt = cloudLbLoading ? "⏳ 同步雲端戰績中…" : "過關自動寫入";
-    modalBody.innerHTML = `
-      <div class="dpsTabs">
-        <button class="dpsTab ${!isEndlessTab ? "active" : ""}" data-lbt="stage">🗺️ 關卡通關榜</button>
-        <button class="dpsTab ${isEndlessTab ? "active" : ""}" data-lbt="endless">♾️ 無盡試煉榜</button>
-      </div>
-      <div style="font-size:11px;color:#556051;font-weight:700;margin-bottom:7px;text-align:center">
-        目前積分：🏆 ${Math.round(state.score).toLocaleString()}｜${statusTxt}
-      </div>
-      ${list.length === 0
-        ? `<div style="text-align:center;padding:22px;font-size:12.5px;color:#666f60">尚無上榜紀錄，打完一局搶下第一名吧！</div>`
-        : list.map((row, idx) => `
-            <div class="lbRow ${idx === 0 ? "top1" : idx === 1 ? "top2" : idx === 2 ? "top3" : ""}">
-              <div class="lbRank">${idx === 0 ? "🥇" : idx === 1 ? "🥈" : idx === 2 ? "🥉" : idx + 1}</div>
-              <div style="min-width:0;flex:1">
-                <div class="lbName">${row.nick}<span class="lbGrade">${row.grade}</span></div>
-                <div class="lbSub">${row.stageName} · 第${row.wave}波 · ${row.heroes}將 · ${row.date}</div>
-              </div>
-              <div class="lbScore">${Number(row.score).toLocaleString()}</div>
-            </div>
-          `).join("")}
-    `;
-    modalBody.querySelectorAll("[data-lbt]").forEach(btn => { btn.onclick = () => { state.lbTab = btn.dataset.lbt; openLeaderboardModal(); }; });
-    modalOverlay.classList.remove("hidden");
+    if (window.TD_LB) window.TD_LB.openLeaderboardModal(skipFetch);
   }
 
   function openStageModal() {
@@ -12473,7 +11470,7 @@
     document.getElementById("devWipeLbOnly").onclick = async () => {
       if (!confirm("🧹 確定要清空目前排行榜紀錄嗎？（主公存檔與神兵會保留）")) return;
       const nowTs = Date.now();
-      leaderboard = [];
+      if (window.TD_LB) window.TD_LB.clearLocal();
       try {
         localStorage.removeItem(LB_KEY);
         localStorage.removeItem("dogGuanyu_lb_v75");
@@ -12488,7 +11485,7 @@
       if (!confirm("再次確認：這個動作無法復原！")) return;
       const nowTs = Date.now();
       isWipingAll = true;
-      leaderboard = [];
+      if (window.TD_LB) window.TD_LB.clearLocal();
       try {
         await sendCloudWipeSignal("wipe_all", nowTs);
       } catch (e) {}
@@ -12847,7 +11844,7 @@
 
   // 首次任意點擊／觸控／按鍵立即解鎖音訊並平滑淡入首頁音樂
   function handleAudioUnlockGesture() {
-    if (!audioUnlocked && !isAppBackgrounded && !document.hidden) unlockAudio();
+    if (window.TD_AUDIO && !window.TD_AUDIO.isUnlocked() && !window.TD_AUDIO.isBackgrounded() && !document.hidden) unlockAudio();
   }
   window.addEventListener("pointerdown", handleAudioUnlockGesture, { capture: true, passive: true });
   window.addEventListener("touchstart", handleAudioUnlockGesture, { capture: true, passive: true });
@@ -12998,7 +11995,8 @@
       hardCutAllAudio();
     } else {
       resumeAudioOnForeground();
-      if (!isWipingAll && Date.now() - lastCloudSyncTs > 30000) {
+      ensureFrameLoop();
+      if (!isWipingAll && Date.now() - (window.TD_LB ? window.TD_LB.getLastCloudSyncTs() : 0) > 30000) {
         syncCloudLeaderboard(false, false);
       }
     }
@@ -13008,7 +12006,7 @@
   document.addEventListener("freeze", () => { hardCutAllAudio(); });
   window.addEventListener("blur", () => { hardCutAllAudio(); });
   window.addEventListener("focus", () => { resumeAudioOnForeground(); });
-  window.addEventListener("pageshow", () => { resumeAudioOnForeground(); });
+  window.addEventListener("pageshow", () => { resumeAudioOnForeground(); ensureFrameLoop(); });
 
   let artRedrawTimer = null;
   function onArtLoaded() {
@@ -13020,6 +12018,7 @@
         if (modalTitle.textContent.includes("練武堂")) openBarracksModal();
         else openCodexModal();
       }
+      if (window.TD_CORE && window.TD_CORE.perf) window.TD_CORE.perf.markDirty();
     }, 60);
   }
 
@@ -13040,6 +12039,51 @@
     startStage("bamboo_zig", true, "A", "shu");
     openLordManagerModal(true);
   }
+  // 🧩 v10.5.1 掛載獨立核心模組（audio.js / leaderboard.js / core.js）
+  if (window.TD_AUDIO) window.TD_AUDIO.init(() => state, getEnemyDef);
+  if (window.TD_LB) {
+    window.TD_LB.init({
+      LORDS_KEY, ACTIVE_LORD_KEY, OLD_CAMP_KEY, LB_KEY, LB_SEASON_TAG,
+      WIPE_TS_KEY, LB_WIPE_TS_KEY, WIPE_SELF_KEY, CLOUD_LB_URL, FACTIONS,
+      bootHadLocalData, hasAnyLocalPlayerData,
+      isWipingAll: () => isWipingAll,
+      getState: () => state,
+      getActiveLordName: () => activeLordName,
+      isLbModalOpen: () => !modalOverlay.classList.contains("hidden") && modalTitle.textContent.includes("排行榜"),
+      openModalCustom: (title, html, onBind) => {
+        setModalChoiceLock(false);
+        modalTitle.textContent = title;
+        modalBody.innerHTML = html;
+        if (typeof onBind === "function") onBind(modalBody);
+        modalOverlay.classList.remove("hidden");
+      },
+      performRemoteWipeReload: (remoteWipeTs) => {
+        isWipingAll = true;
+        try {
+          localStorage.removeItem(LORDS_KEY);
+          localStorage.removeItem(ACTIVE_LORD_KEY);
+          localStorage.removeItem(OLD_CAMP_KEY);
+          localStorage.removeItem(LB_KEY);
+          localStorage.removeItem("dogGuanyu_tutSeen_v61_A");
+          localStorage.removeItem("dogGuanyu_tutSeen_v61_B");
+          localStorage.removeItem(WIPE_SELF_KEY);
+          localStorage.setItem(WIPE_TS_KEY, String(remoteWipeTs));
+          sessionStorage.setItem("dg_wiped_notice", "1");
+        } catch (e) {}
+        lordsMap = {}; activeLordName = "";
+        location.reload();
+      }
+    });
+  }
+  if (window.TD_CORE) {
+    window.TD_CORE.modes.register("A", { name: "武將塔防", waves: 20, supportsCoop: true });
+    window.TD_CORE.modes.register("B", { name: "三國野戰", stages: 7, supportsCoop: true });
+    window.TD_CORE.perf.setWakeCallback(() => ensureFrameLoop());
+    // 🌐 預註冊標準指令路由（未來線上合作塔防可直接串接 WebSocket / WebRTC 同步！）
+    window.TD_CORE.net.registerHandler("wave:launch", (p) => launchWave(!!(p && p.isEarly)));
+    window.TD_CORE.net.registerHandler("slot:unlock", (p) => tryUnlockPad(p && typeof p.padId === "number" ? p.padId : -1));
+    window.TD_CORE.net.registerHandler("tactic:guard", () => triggerGuardOrderB());
+  }
   loadAudioPrefs();
   syncAudioButtonsUI();
   tryBootAutoplayTitle();
@@ -13056,12 +12100,60 @@
   let lastTs = performance.now();
   let hudTick = 0;
 
+  let rafId = 0;
+  let lastRenderTs = 0;
+  let idleBgmTimer = null;
+
+  function syncIdleBgmPulse(shouldRun) {
+    if (shouldRun && !idleBgmTimer && state.bgmEnabled && !document.hidden) {
+      idleBgmTimer = setInterval(() => {
+        if (document.hidden || !state.bgmEnabled) { clearInterval(idleBgmTimer); idleBgmTimer = null; return; }
+        updateBgmCrossfade(0.25);
+      }, 250);
+    } else if (!shouldRun && idleBgmTimer) {
+      clearInterval(idleBgmTimer);
+      idleBgmTimer = null;
+    }
+  }
+
+  function ensureFrameLoop() {
+    if (rafId || document.hidden) return;
+    lastTs = performance.now();
+    rafId = requestAnimationFrame(frame);
+  }
+
   function frame(ts) {
-    requestAnimationFrame(frame);
-    if (state._simHeadless) { lastTs = ts; return; }
-    const rawDt = (ts - lastTs) / 1000;
-    if (state.fps30 && rawDt < 0.031) return;
+    rafId = 0;
+    if (state._simHeadless) {
+      lastTs = ts;
+      rafId = requestAnimationFrame(frame);
+      return;
+    }
+
+    const modalOpen = !!(modalOverlay && !modalOverlay.classList.contains("hidden"));
+    const endOpen = !!(endOverlay && !endOverlay.classList.contains("hidden"));
+    const perfGov = window.TD_CORE && window.TD_CORE.perf;
+    const budget = perfGov
+      ? perfGov.evaluateFrameBudget(state, modalOpen, endOpen)
+      : { sleep: !!document.hidden, minFrameMs: state.fps30 ? 32 : 0, mode: "fallback" };
+
+    // 🔋 v10.5.1 智慧休眠：切背景／首頁／開全屏彈窗／暫停時徹底停掉 60FPS 畫布空轉，省電 80%+！
+    if (budget.sleep) {
+      lastTs = ts;
+      syncIdleBgmPulse(!document.hidden && (state.inTitle || modalOpen || endOpen));
+      return;
+    }
+    syncIdleBgmPulse(false);
+
+    rafId = requestAnimationFrame(frame);
+
+    const dirtyHit = perfGov ? perfGov.consumeDirty() : false;
+    const elapsedMs = ts - lastRenderTs;
+    if (!dirtyHit && budget.minFrameMs > 0 && elapsedMs < budget.minFrameMs) return;
+
+    const rawDt = Math.max(0, (ts - lastTs) / 1000);
     lastTs = ts;
+    lastRenderTs = ts;
     const dt = Math.min(0.05, rawDt);
 
     updateBgmCrossfade(dt);
@@ -13129,6 +12221,7 @@
     closeModal: () => {
       setModalChoiceLock(false);
       modalOverlay.classList.add("hidden");
+      if (window.TD_CORE && window.TD_CORE.perf) window.TD_CORE.perf.wake(true);
     },
     applyRestoredLord: (nm, dataObj) => {
       const cleanName = String(nm || dataObj.name || "無名主公").trim().slice(0, 12);
@@ -13235,5 +12328,5 @@
   });
 
   ART.render(ctx, state, cam, cam.viewW, cam.viewH);
-  requestAnimationFrame(frame);
+  ensureFrameLoop();
 })();

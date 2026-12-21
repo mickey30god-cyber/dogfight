@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.4.4 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v10.5.1 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -134,7 +134,7 @@ window.TD_ART = (function () {
     const out = document.createElement("canvas");
     out.width = rw; out.height = rh;
     out.getContext("2d").drawImage(c, rx, ry, rw, rh, 0, 0, rw, rh);
-    // 📱 v10.4.4 立刻釋放暫存畫布，避免 iOS Safari GPU 記憶體溢位清空貼圖！
+    // 📱 v10.5.1 立刻釋放暫存畫布，避免 iOS Safari GPU 記憶體溢位清空貼圖！
     c.width = 0; c.height = 0;
     return out;
   }
@@ -169,7 +169,7 @@ window.TD_ART = (function () {
   const downloadQueue = [];
   let activeDownloads = 0;
 
-  // 🧹 v10.4.4 自動清理手機 IndexedDB 裡殘留的舊版圖片垃圾（v780_ / v1002_ 等過期孤兒快取，避免越積越肥！）
+  // 🧹 v10.5.1 自動清理手機 IndexedDB 裡殘留的舊版圖片垃圾（v780_ / v1002_ 等過期孤兒快取，避免越積越肥！）
   function pruneStaleIdbBlobs(db) {
     if (!db || idbPrunedOnce) return;
     idbPrunedOnce = true;
@@ -284,7 +284,7 @@ window.TD_ART = (function () {
       } else {
         c.width = iw; c.height = ih;
         c.getContext("2d").drawImage(processedCanvasOrImg, 0, 0, iw, ih);
-        // 📱 v10.4.4 iOS 相容：角色貼圖一律存標準 PNG，停用會導致 iPhone 變空白的 WebP！
+        // 📱 v10.5.1 iOS 相容：角色貼圖一律存標準 PNG，停用會導致 iPhone 變空白的 WebP！
         c.toBlob((b) => {
           if (b && b.size > 0) idbPut(cacheKey, b);
           try { c.width = 0; c.height = 0; } catch (e) {}
@@ -420,7 +420,7 @@ window.TD_ART = (function () {
       return;
     }
 
-    // 📱 v10.4.4 換新快取鍵自動跳過舊版在 iPhone 存壞的 WebP 貼圖！
+    // 📱 v10.5.1 換新快取鍵自動跳過舊版在 iPhone 存壞的 WebP 貼圖！
     const cacheKey = `${ACTIVE_IDB_PREFIX}${key}`;
     spriteCache[key] = { img: null, rawSrc: null, ready: false, failed: false, isMap: !!isMap, priority: prio };
 
@@ -2122,17 +2122,24 @@ window.TD_ART = (function () {
       const iw = sp.img.naturalWidth || sp.img.width || 100, ih = sp.img.naturalHeight || sp.img.height || 100;
       const sc = baseSize / Math.max(iw, ih);
       const dw = iw * sc, dh = ih * sc;
+      // 🔋 v10.5.1 徹底拔除極耗電的每幀濾鏡通道，改用預渲染柔光與輕量高光疊加！
       if (!isSoldier && (t.downTimer || 0) > 0) {
-        ctx.globalAlpha = 0.45;
-        ctx.filter = "grayscale(0.75) brightness(0.85)";
-      } else if (t.hitFlash > 0) {
-        ctx.filter = "brightness(1.85) sepia(0.35)";
-      } else if (isMaxHero) {
-        const shimmer = 1.10 + 0.08 * Math.sin(time * 5.2 + t.id);
-        ctx.filter = `brightness(${shimmer.toFixed(2)}) drop-shadow(0 0 8px rgba(255, 224, 96, 0.92))`;
+        ctx.globalAlpha = 0.42;
+        ctx.drawImage(sp.img, -dw / 2, -dh + 12, dw, dh);
+      } else {
+        if (isMaxHero) {
+          const glowR = Math.max(dw, dh) * (0.64 + 0.05 * Math.sin(time * 5.2 + t.id));
+          drawGlow(ctx, 0, -dh * 0.44 + 10, glowR, "gold", 0.34);
+        }
+        ctx.drawImage(sp.img, -dw / 2, -dh + 12, dw, dh);
+        if (t.hitFlash > 0) {
+          ctx.save();
+          ctx.globalCompositeOperation = "lighter";
+          ctx.globalAlpha = 0.42;
+          ctx.drawImage(sp.img, -dw / 2, -dh + 12, dw, dh);
+          ctx.restore();
+        }
       }
-      ctx.drawImage(sp.img, -dw / 2, -dh + 12, dw, dh);
-      ctx.filter = "none";
     } else {
       drawFallbackHero(ctx, t.heroId, 0, 0, baseSize * 0.7);
     }
@@ -2502,9 +2509,15 @@ window.TD_ART = (function () {
       const iw = sp.img.naturalWidth || sp.img.width || 100, ih = sp.img.naturalHeight || sp.img.height || 100;
       const sc = baseSize / Math.max(iw, ih);
       const dw = iw * sc, dh = ih * sc;
-      if (e.hitFlash > 0) ctx.filter = "brightness(2.1) contrast(1.1)";
       ctx.drawImage(sp.img, -dw / 2, -dh + 10, dw, dh);
-      ctx.filter = "none";
+      if (e.hitFlash > 0) {
+        // 🔋 v10.5.1 零濾鏡受擊閃白（省去每隻怪的離屏濾鏡通道，怪海團戰不卡頓不發燙！）
+        ctx.save();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.globalAlpha = 0.48;
+        ctx.drawImage(sp.img, -dw / 2, -dh + 10, dw, dh);
+        ctx.restore();
+      }
     } else {
       drawFallbackEnemy(ctx, def.sprite, 0, 0, baseSize * 0.72);
     }
