@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v9.8";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.0.1";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -189,6 +189,10 @@
       l.bountyTargetId = "boss_bear";
     }
     if (typeof l.demonGuanyuTrialCleared !== "boolean") l.demonGuanyuTrialCleared = false;
+    if (!Array.isArray(l.journeyClaimed)) l.journeyClaimed = [];
+    if (!l.modeBClears || typeof l.modeBClears !== "object") l.modeBClears = { normal: 0, elite: 0, asura: 0 };
+    if (typeof l.syncPin !== "string") l.syncPin = "";
+    if (typeof l.autoCloudSync !== "boolean") l.autoCloudSync = true;
     if (!l.demonGuanyuTrialCleared && !devCfg.forceUnlockAll && l.equip && l.equip.demon_guanyu) {
       l.equip.demon_guanyu = { weapon: null, mount: null, book: null };
     }
@@ -258,7 +262,7 @@
     const meta = Math.round((sumLv / Math.max(1, facHeroes.length)) * 5);
 
     // 2. 神兵裝備品質與星等分（計算本國已穿戴裝備）
-    const rPts = { common: 5, rare: 9, epic: 14, legend: 20 };
+    const rPts = { common: 2, rare: 4, epic: 7, legend: 11 };
     let equip = 0;
     for (const h of facHeroes) {
       const eqMap = l.equip && l.equip[h.id];
@@ -268,7 +272,7 @@
         if (!eid) continue;
         const def = getEquipDef(eid);
         const bagIt = l.bag.find(b => b.id === eid);
-        if (def && bagIt) equip += (rPts[def.rarity] || 5) + Math.max(0, (bagIt.star || 1) - 1) * 3;
+        if (def && bagIt) equip += (rPts[def.rarity] || 2) + Math.round(Math.max(0, (bagIt.star || 1) - 1) * 1.5);
       }
     }
 
@@ -288,15 +292,21 @@
     return { total: 100 + meta + equip + tech + roster + stars, meta, equip, tech, roster, stars };
   }
 
-  // ⛰️ 超出該關建議戰力時啟動「40% 軟性動態加壓」（純挑戰維持趣味，模式 A 絕對不給掉寶加成！）
+  // ⛰️ v10.0.1 修正動態難度陷阱：
+  // 1) 尚未通關的關卡「100% 鎖定固定難度 (1.00x)」，出去練等／換裝回來保證實打實變強、絕不倒扣！
+  // 2) 已通關關卡回頭複習時，超出建議戰力 1.35 倍以上才啟動極溫和動態加壓 (0.22x，上限 1.80x)！
   function getModeADynamicScale(stageObj) {
     const st = stageObj || state.stage;
     if (!st) return { mul: 1.0, curP: 100, recP: 100, overPct: 0 };
     const p = calcArmyPowerScore();
     const recP = st.recPower || 100;
-    if (p.total <= recP) return { mul: 1.0, curP: p.total, recP, overPct: 0 };
-    const overRatio = (p.total - recP) / recP;
-    const mul = Math.min(3.20, 1 + overRatio * 0.60);
+    const l = getActiveLord();
+    const clearedBefore = !!(l && l.stars && (l.stars[st.id] || 0) >= 1);
+    if (!clearedBefore) return { mul: 1.0, curP: p.total, recP, overPct: 0 };
+    const safeThresh = Math.round(recP * 1.35);
+    if (p.total <= safeThresh) return { mul: 1.0, curP: p.total, recP, overPct: 0 };
+    const overRatio = (p.total - safeThresh) / recP;
+    const mul = Math.min(1.80, 1 + overRatio * 0.22);
     return { mul, curP: p.total, recP, overPct: Math.round((mul - 1) * 100) };
   }
 
@@ -2377,6 +2387,7 @@
       }
       if (stagesBtn) stagesBtn.innerHTML = `${renderUiIconImg("ico_menu_map", "🗺️", "menuIcoImg")} ${unlockedCnt}/${STAGES.length}`;
     }
+      if (window.TD_META) window.TD_META.syncJourneyBadges();
   }
 
   function dismissTitleScreen() {
@@ -3994,8 +4005,12 @@
 
     const allies = state.towers.filter(a => a.id !== t.id && !(a.respawnTimer > 0) && (isGlobal || Math.hypot(a.x - t.x, a.y - t.y) <= r));
     if (!allies.length) {
-      t.hp = Math.min(t.maxHp, t.hp + t.effHeal * 0.6);
-      t.shieldHp = Math.min(t.maxHp * 0.55, (t.shieldHp || 0) + t.effShield * 0.6);
+      if (state.gameMode === "A" && state.phase === "battle" && state.enemies.length > 0) {
+        grantMerit(t, 3.0);
+      } else {
+        t.hp = Math.min(t.maxHp, t.hp + t.effHeal * 0.6);
+        t.shieldHp = Math.min(t.maxHp * 0.55, (t.shieldHp || 0) + t.effShield * 0.6);
+      }
       return;
     }
 
@@ -4060,7 +4075,7 @@
         state.gold += 3;
       }
       t.rage = Math.min(100, (t.rage || 0) + 4.0 * (hasRelic("r_rage") ? 1.45 : 1.0));
-      grantMerit(t, 2.5);
+      grantMerit(t, 4.5);
       state.skillFx.push({ kind: "healWave", x: t.x, y: t.y, radius: Math.min(240, r * 0.65), color: beamCol, life: 0.42, maxLife: 0.42 });
       return;
     }
@@ -5818,11 +5833,10 @@
       return;
     }
     // 找出第一個空石座開啟防誤觸擴編小卡（省去四處找鎖點！）
-    const emptyPad = (state.activePads || []).find(p => !state.towers.some(t => !t.isSoldier && t.padId === p.id));
-    if (emptyPad) {
-      if (tryUnlockPad(emptyPad.id)) { closePadQuickCard(); openPadDrawer(emptyPad.id); }
-    } else {
-      tryUnlockPad(0);
+    // ⚡ v10.0.1 擴編帥位只解鎖名額、點亮全圖綠色「+」，絕不自動打開第一格點將台！
+    if (tryUnlockPad(-1)) {
+      closePadQuickCard();
+      closeDrawer(true);
     }
   }
 
@@ -6962,7 +6976,9 @@
     if (!hero || hero.isSoldier || state.gameMode !== "A") return;
     const rk = getMeritRank(hero.merit || 0);
     hero.meritRank = rk.rank;
-    const wantCnt = rk.guards || 0;
+    const hDefSc = HEROES[hero.heroId];
+    // 👑 v10.0.1 主公不親自攻擊，上場即自帶 1 名御前重盾親衛護駕（軍階晉升後再擴至 2 名→鐵甲→金甲！）
+    const wantCnt = Math.max((hDefSc && hDefSc.isSupport) ? 1 : 0, rk.guards || 0);
     const wantTier = rk.guardTier || 1;
     const sType = getEscortTypeForHero(hero.heroId);
 
@@ -7317,8 +7333,17 @@
       const killerHeroId = killer ? (killer.isEscort ? killer.ownerHeroId : (!killer.isSoldier ? killer.id : null)) : null;
       const heroes = state.towers.filter(u => !u.isSoldier);
       const shareM = (baseMerit * 0.15) / Math.max(1, heroes.length);
+      const killerUnitObj = killerHeroId ? heroes.find(x => x.id === killerHeroId) : null;
       for (const h of heroes) {
+        const isSupM = !!(HEROES[h.heroId] && HEROES[h.heroId].isSupport);
+        const supAssisted = isSupM && killerUnitObj && (
+          hasEquipFx(h, "global_aura") ||
+          (h.treeFx && h.treeFx.auraGlobal) ||
+          Math.hypot(h.x - killerUnitObj.x, h.y - killerUnitObj.y) <= (h.effAuraRange || h.effRange || 260) ||
+          (killerUnitObj.monCritTimer || 0) > 0 || (killerUnitObj.monFireTimer || 0) > 0
+        );
         if (killerHeroId && h.id === killerHeroId) grantMerit(h, baseMerit * 1.0);
+        else if (supAssisted) grantMerit(h, baseMerit * 0.60);
         else if (e.hitByIds && e.hitByIds.has(h.id)) grantMerit(h, baseMerit * 0.50);
         else grantMerit(h, shareM);
       }
@@ -9600,16 +9625,17 @@
       const bMatM = state.gameMode === "B" ? (getActiveModeBDiff().matMul || 1.0) : 1.0;
       const _lPreWin = getActiveLord();
       const _isFirstClearA = (state.gameMode === "A" && _lPreWin && !(_lPreWin.stars && _lPreWin.stars[state.stageId] >= 1));
-      const firstClearMeatA = _isFirstClearA ? (95 + state.stage.index * 15) : 0;
-      const firstClearIronA = _isFirstClearA ? (10 + state.stage.index * 2) : 0;
+      // ⚖️ v10.0 防膨脹經濟校準：部分首通鮮肉／玄鐵移入【主公征途】，雙軌合計維持黃金節奏不提前封頂！
+      const firstClearMeatA = _isFirstClearA ? (55 + state.stage.index * 10) : 0;
+      const firstClearIronA = _isFirstClearA ? (5 + state.stage.index * 1) : 0;
       const mWin = state.gameMode === "B"
-        ? Math.round((26 + state.stage.index * 6) * bMatM)
-        : (16 + state.stage.index * 6 + firstClearMeatA);
-      const shWin = state.gameMode === "B" ? Math.max(1, Math.round(2 * bMatM)) : (_isFirstClearA ? 4 : 0);
+        ? Math.round((22 + state.stage.index * 5) * bMatM)
+        : (14 + state.stage.index * 5 + firstClearMeatA);
+      const shWin = state.gameMode === "B" ? Math.max(1, Math.round(2 * bMatM)) : (_isFirstClearA ? 2 : 0);
       const irWin = state.gameMode === "B" ? Math.max(2, Math.round(4 * bMatM)) : (2 + firstClearIronA);
       addLordMeat(mWin); if (shWin > 0) addLordShards(shWin); if (irWin > 0) addLordIron(irWin);
       if (_isFirstClearA) {
-        showToast(`🎉 首通里程碑大獎！+🍖${firstClearMeatA}鮮肉 · +🔩${firstClearIronA}玄鐵 · +🧩4殘片（快去練武堂養將再戰模式 B！）`, "cardDrop", true);
+        showToast(`🎉 首通獎勵！+🍖${firstClearMeatA}鮮肉 · +🔩${firstClearIronA}玄鐵 · +🧩2殘片（別忘了去【📜征途】領里程碑！）`, "cardDrop", true);
       }
       if (activeLordName && lordsMap[activeLordName]) {
         const lObj = lordsMap[activeLordName];
@@ -9624,8 +9650,13 @@
           const nextFac = state.faction === "shu" ? "🔵 曹魏" : (state.faction === "wei" ? "🔴 東吳" : "");
           if (nextFac) showToast(`🔓 解鎖新陣營【${nextFac}】！`, "cardDrop", true);
         }
+        if (state.gameMode === "B") {
+          const dId = getActiveModeBDiff().id || "normal";
+          lObj.modeBClears[dId] = (lObj.modeBClears[dId] || 0) + 1;
+        }
         persistLordsLocal();
         if (newUnl > 0) showToast(`🔓 已解鎖 ${newUnl} 件神兵進 B 模式刷寶池！`, "cardDrop", true);
+        if (window.TD_META) window.TD_META.onProgressChanged(true);
       }
       showToast(state.gameMode === "A" ? `🏆 破關成功！+🍖${mWin} · +🔩${irWin}玄鐵（刷寶請進模式 B！）` : `🏆 討伐大豐收：+🍖${mWin} · +🧩${shWin}殘片 · +🔩${irWin}玄鐵`, "cardDrop", true);
     }
@@ -10400,7 +10431,7 @@
     const pad = state.activePads.find(p => p.id === padId);
     if (pad) addRing(pad.x, pad.y, 92, "#ffe066", 4.8);
     playSfx("build");
-    showToast(`🔓 帥位擴編成功（${state.modeASlots}/${maxSlots} 將）！可直接於此部署新武將`, "cardDrop", true);
+    showToast(`🔓 帥位擴編成功（${state.modeASlots}/${maxSlots} 將）！請點擊地圖任一綠色「+」位置派將`, "cardDrop", true);
     updateHud(); autoSave();
     return true;
   }
@@ -10841,6 +10872,7 @@
           inst.spent = dynCost;
           state.towers.push(inst);
           recalcBondsAndStats();
+          if (state.gameMode === "A") syncHeroEscorts(inst);
           playSfx("build");
           addRing(pad.x, pad.y, 88, u.color || "#ffe066", 4.5);
           if (uid === "lubu" && state.phase === "battle") triggerLubuFearPulse(inst);
@@ -11107,6 +11139,7 @@
         <button id="btnRenameLord" class="primaryBtn" style="width:auto;margin-top:0;padding:0 12px;min-height:38px;background:#26785b">✏️ 改名</button>
       </div>` : ""}
       
+      <button type="button" id="btnOpenCloudFromLord" class="primaryBtn moveBtn" style="margin-top:0;margin-bottom:9px;min-height:38px">☁️ Google 雲端存檔與跨裝置還原</button>
       ${names.length > 0 ? `<div class="secLabel"><span>📂 本機已記錄主公（點選切換）</span><span>${names.length} 位</span></div>` : ""}
       ${names.map(nm => {
         const l = lordsMap[nm];
@@ -11184,6 +11217,8 @@
         openLordManagerModal(false);
       };
     }
+    const _bCfl = document.getElementById("btnOpenCloudFromLord");
+    if (_bCfl) _bCfl.onclick = () => { if (window.TD_META) window.TD_META.openCloudSaveModal(); };
     modalBody.querySelectorAll("[data-sw-lord]").forEach(btn => {
       btn.onclick = () => activateLord(btn.dataset.swLord, false);
     });
@@ -11785,7 +11820,7 @@
           <span>陣營 +${pwr.roster}</span>
           <span>星數 +${pwr.stars}</span>
         </div>
-        <div class="powerNote">模式 A 專注推關解鎖（掉寶極低・刷寶請進模式 B）；超過建議戰力將啟動 60% 動態強度加壓維持挑戰感</div>
+        <div class="powerNote">未通關關卡維持 100% 固定難度（出去練將穿裝回來保證變強！）；已通關關卡回訪超標 35% 才會溫和加壓維持趣味</div>
       </div>
       ${STAGES.map(st => {
         const unlocked = isStageUnlocked(st);
@@ -12227,10 +12262,10 @@
       if (occ) {
         openPadQuickCard(best.id, "actions");
       } else if (isModeASlotsFull()) {
-        // ⚡ v9.7 點擊鎖定點位免二次確認，錢夠直接擴編並立刻打開點將台！
+        // ⚡ v10.0.1 點擊鎖定點位直接解鎖名額、亮起全部「+」石座，由主公自由挑格子再點將！
         if (tryUnlockPad(best.id)) {
           closePadQuickCard();
-          openPadDrawer(best.id);
+          closeDrawer(true);
         }
       } else {
         closePadQuickCard();
@@ -12489,7 +12524,7 @@
   document.getElementById("btnModeA").onclick = () => setGameMode("A");
   document.getElementById("btnModeB").onclick = () => setGameMode("B");
   document.getElementById("btnTitleLord").onclick = () => { unlockAudio(); openLordManagerModal(false); };
-  document.getElementById("btnTitleLordMgr").onclick = () => { unlockAudio(); openLordManagerModal(false); };
+  const _bLordMgr = document.getElementById("btnTitleLordMgr"); if (_bLordMgr) _bLordMgr.onclick = () => { unlockAudio(); openLordManagerModal(false); };
   document.getElementById("btnTitleBarracks").onclick = () => { unlockAudio(); openBarracksModal(); };
   document.getElementById("btnTitleStages").onclick = () => { unlockAudio(); openStageModal(); };
   let _verTaps = 0, _verTapTimer = null;
@@ -12678,6 +12713,59 @@
       }
     }
   }
+
+  // 🧩 v10.0 獨立外圍模組橋接介面（供 meta.js 及未來 v10.1 遠征模組安全存取，零耦合！）
+  window.TD_BRIDGE = {
+    APP_VERSION,
+    CLOUD_LB_URL,
+    DEV_PW,
+    STAGES,
+    HEROES,
+    EQUIPMENTS,
+    getActiveLord,
+    getActiveLordName: () => activeLordName,
+    getLordsMap: () => lordsMap,
+    ensureLordEquipData,
+    persistLordsLocal,
+    recalcBondsAndStats,
+    updateHud,
+    updateTitleScreenUI,
+    showToast,
+    playSfx,
+    unlockAudio,
+    closePopovers,
+    setGameMode,
+    openBarracksModal,
+    openStageModal,
+    openModalCustom: (title, html, onBind) => {
+      setModalChoiceLock(false);
+      modalTitle.textContent = title;
+      modalBody.innerHTML = html;
+      if (typeof onBind === "function") onBind(modalBody);
+      modalOverlay.classList.remove("hidden");
+    },
+    closeModal: () => {
+      setModalChoiceLock(false);
+      modalOverlay.classList.add("hidden");
+    },
+    applyRestoredLord: (nm, dataObj) => {
+      const cleanName = String(nm || dataObj.name || "無名主公").trim().slice(0, 12);
+      const merged = { ...makeFreshLord(cleanName), ...dataObj, name: cleanName, run: null };
+      ensureLordEquipData(merged);
+      lordsMap[cleanName] = merged;
+      activeLordName = cleanName;
+      persistLordsLocal();
+      state.faction = (merged.faction && FACTIONS[merged.faction]) ? merged.faction : "shu";
+      state.gameMode = merged.mode === "B" ? "B" : "A";
+      startStage("bamboo_zig", true, state.gameMode, state.faction);
+      updateTitleScreenUI();
+      updateHud();
+    }
+  };
+  if (window.TD_META && typeof window.TD_META.init === "function") window.TD_META.init();
+  window.addEventListener("DOMContentLoaded", () => {
+    if (window.TD_META && typeof window.TD_META.init === "function") window.TD_META.init();
+  });
 
   ART.render(ctx, state, cam, cam.viewW, cam.viewH);
   requestAnimationFrame(frame);

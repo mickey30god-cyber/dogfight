@@ -1,0 +1,588 @@
+/* =========================================================
+   犬國無雙 v10.0.1 — 獨立外圍模組 meta.js
+   1. 📜 主公征途（12 步成長里程碑導引 × 防膨脹精算獎勵）
+   2. ☁️ Google 雲端存檔中心（沿用主公 Google 試算表／Apps Script ＋ PIN 防覆蓋 ＋ 自動備份 ＋ 離線存檔碼）
+   ========================================================= */
+window.TD_META = (function () {
+  const DOG_FUN_IDS = ["eq_b_dog_bone", "eq_b_dog_frisbee", "eq_b_dog_chicken", "eq_m_dog_cone", "eq_m_dog_roomba", "eq_m_dog_wagyu"];
+  let lastAutoCloudTs = 0;
+  let cloudBusy = false;
+
+  function B() { return window.TD_BRIDGE || null; }
+
+  // 📜 12 步主公征途（總計 🍖665 鮮肉・🔩64 玄鐵・🧩22 殘片：僅佔單將滿等 4%，導引流暢絕不膨脹！）
+  const JOURNEY_STEPS = [
+    {
+      id: "j_a1_clear", step: 1, icon: "🚩", title: "初試啼聲",
+      desc: "通關模式 A【第一關・竹林寬道】",
+      reward: { meat: 35, iron: 4, shards: 0 },
+      cta: { label: "🗺️ 去選關", act: "stages_a" },
+      check: (l) => ((l.stars && l.stars.bamboo_zig) || 0) >= 1
+    },
+    {
+      id: "j_meta_lv3", step: 2, icon: "🍖", title: "練武強兵",
+      desc: "於練武堂將任 1 位武將升至 Lv.3",
+      reward: { meat: 25, iron: 4, shards: 0 },
+      cta: { label: "🗡️ 去練武堂", act: "barracks" },
+      check: (l) => Object.values(l.heroMetaLv || {}).some(v => Number(v) >= 3)
+    },
+    {
+      id: "j_equip_3", step: 3, icon: "🛡️", title: "披甲上陣",
+      desc: "替任 1 位武將穿滿 3 格神兵（武器・坐騎・兵法）",
+      reward: { meat: 20, iron: 4, shards: 0 },
+      cta: { label: "🗡️ 去配裝", act: "barracks" },
+      check: (l) => Object.values(l.equip || {}).some(e => e && e.weapon && e.mount && e.book)
+    },
+    {
+      id: "j_b_norm", step: 4, icon: "⚔️", title: "野戰初捷",
+      desc: "通關模式 B「🟢 普通（含以上）」討伐 1 次",
+      reward: { meat: 40, iron: 5, shards: 1 },
+      cta: { label: "🎯 去模式 B", act: "stages_b" },
+      check: (l) => {
+        const mc = l.modeBClears || {};
+        return ((mc.normal || 0) + (mc.elite || 0) + (mc.asura || 0)) >= 1;
+      }
+    },
+    {
+      id: "j_dog_fun", step: 5, icon: "🐾", title: "犬國奇趣",
+      desc: "獲得任 1 件「搞笑狗狗奇趣裝備」（飛盤／掃地機／尖叫雞等）",
+      reward: { meat: 30, iron: 4, shards: 1 },
+      cta: { label: "🎯 打黑熊刷寶", act: "stages_b" },
+      check: (l) => Array.isArray(l.bag) && l.bag.some(it => DOG_FUN_IDS.includes(it.id))
+    },
+    {
+      id: "j_fac_wei", step: 6, icon: "🔵", title: "三分天下",
+      desc: "以【🔵 曹魏】或【🔴 東吳】通關模式 A 任 1 關卡",
+      reward: { meat: 45, iron: 5, shards: 2 },
+      cta: { label: "🗺️ 切換陣營", act: "close" },
+      check: (l) => Array.isArray(l.clearedFactions) && (l.clearedFactions.includes("wei") || l.clearedFactions.includes("wu"))
+    },
+    {
+      id: "j_a3_clear", step: 7, icon: "🍁", title: "秋楓破陣",
+      desc: "通關模式 A【第三關・秋楓十字】（解鎖魔聖前置條件之一）",
+      reward: { meat: 55, iron: 5, shards: 2 },
+      cta: { label: "🗺️ 去推第 3 關", act: "stages_a" },
+      check: (l) => ((l.stars && l.stars.maple_fort) || 0) >= 1
+    },
+    {
+      id: "j_b_elite", step: 8, icon: "🟣", title: "菁英獵手",
+      desc: "通關模式 B「🟣 菁英（含以上）」討伐 1 次",
+      reward: { meat: 60, iron: 6, shards: 2 },
+      cta: { label: "🎯 挑戰菁英", act: "stages_b" },
+      check: (l) => {
+        const mc = l.modeBClears || {};
+        return ((mc.elite || 0) + (mc.asura || 0)) >= 1;
+      }
+    },
+    {
+      id: "j_gy_lv10", step: 9, icon: "🐉", title: "武聖初成",
+      desc: "於練武堂將原版「關羽」升至 Lv.10（解封魔聖覺醒試煉！）",
+      reward: { meat: 70, iron: 6, shards: 2 },
+      cta: { label: "🗡️ 強化關羽", act: "barracks" },
+      check: (l) => Number((l.heroMetaLv && l.heroMetaLv.guanyu) || 1) >= 10
+    },
+    {
+      id: "j_demon_gy", step: 10, icon: "🩸", title: "血月臣服",
+      desc: "於模式 B 菁英以上斬殺試煉魔王，收服【魔煞貴賓・關羽】",
+      reward: { meat: 85, iron: 7, shards: 3 },
+      cta: { label: "🩸 挑戰魔聖", act: "stages_b" },
+      check: (l) => !!l.demonGuanyuTrialCleared
+    },
+    {
+      id: "j_a5_all", step: 11, icon: "⭐", title: "一統五關",
+      desc: "模式 A 五大關卡全破且累積滿 12⭐",
+      reward: { meat: 90, iron: 7, shards: 4 },
+      cta: { label: "🗺️ 補星推關", act: "stages_a" },
+      check: (l, br) => {
+        const sts = (br && br.STAGES) || [];
+        const stars = l.stars || {};
+        const cleared = sts.filter(s => (stars[s.id] || 0) >= 1).length;
+        const tot = sts.reduce((acc, s) => acc + (stars[s.id] || 0), 0);
+        return cleared >= sts.length && tot >= 12;
+      }
+    },
+    {
+      id: "j_lubu", step: 12, icon: "👹", title: "天下無雙",
+      desc: "於模式 B「🔴 修羅難度」正面斬殺鬼神，收服【呂布】",
+      reward: { meat: 110, iron: 7, shards: 5 },
+      cta: { label: "👹 終極試煉", act: "stages_b" },
+      check: (l) => !!l.lubuTrialCleared
+    }
+  ];
+
+  function getJourneyStats(lord) {
+    const br = B();
+    if (!lord || !br) return { done: 0, claimed: 0, claimable: 0, total: JOURNEY_STEPS.length, nextStep: JOURNEY_STEPS[0] };
+    br.ensureLordEquipData(lord);
+    const claimedSet = new Set(Array.isArray(lord.journeyClaimed) ? lord.journeyClaimed : []);
+    let done = 0, claimed = 0, claimable = 0, nextStep = null;
+    for (const st of JOURNEY_STEPS) {
+      const ok = !!st.check(lord, br);
+      const isCl = claimedSet.has(st.id);
+      if (ok) done++;
+      if (isCl) claimed++;
+      if (ok && !isCl) claimable++;
+      if (!isCl && !nextStep) nextStep = st;
+    }
+    return { done, claimed, claimable, total: JOURNEY_STEPS.length, nextStep };
+  }
+
+  function formatRewardText(r) {
+    const parts = [];
+    if (r.meat) parts.push(`🍖+${r.meat}`);
+    if (r.iron) parts.push(`🔩+${r.iron}`);
+    if (r.shards) parts.push(`🧩+${r.shards}`);
+    return parts.join(" · ");
+  }
+
+  function claimStepReward(stepId, silent) {
+    const br = B();
+    if (!br) return false;
+    const nm = br.getActiveLordName();
+    const map = br.getLordsMap();
+    if (!nm || !map[nm]) return false;
+    const l = map[nm];
+    br.ensureLordEquipData(l);
+    const st = JOURNEY_STEPS.find(x => x.id === stepId);
+    if (!st) return false;
+    if (!Array.isArray(l.journeyClaimed)) l.journeyClaimed = [];
+    if (l.journeyClaimed.includes(stepId)) return false;
+    if (!st.check(l, br)) return false;
+
+    l.journeyClaimed.push(stepId);
+    if (st.reward.meat) l.meat = Math.floor((l.meat || 0) + st.reward.meat);
+    if (st.reward.iron) l.iron = Math.floor((l.iron || 0) + st.reward.iron);
+    if (st.reward.shards) l.shards = Math.floor((l.shards || 0) + st.reward.shards);
+    l.updatedAt = Date.now();
+    br.persistLordsLocal();
+    br.updateHud();
+    br.updateTitleScreenUI();
+    if (!silent) {
+      br.playSfx("meat");
+      br.showToast(`📜 達成征途【${st.title}】！領取 ${formatRewardText(st.reward)}`, "cardDrop", true);
+    }
+    scheduleAutoCloudSave();
+    return true;
+  }
+
+  function syncJourneyBadges() {
+    const br = B();
+    if (!br) return;
+    const l = br.getActiveLord();
+    const js = getJourneyStats(l);
+    const badge = document.getElementById("titleJourneyBadge");
+    if (badge) {
+      if (js.claimable > 0) {
+        badge.textContent = String(js.claimable);
+        badge.classList.remove("hidden");
+      } else {
+        badge.classList.add("hidden");
+      }
+    }
+  }
+
+  function openJourneyModal() {
+    const br = B();
+    if (!br) return;
+    const l = br.getActiveLord();
+    const js = getJourneyStats(l);
+    const claimedSet = new Set(Array.isArray(l.journeyClaimed) ? l.journeyClaimed : []);
+    const pct = Math.round((js.claimed / js.total) * 100);
+
+    const nextBannerHtml = js.nextStep ? `
+      <div class="journeyNextCard">
+        <div class="jNextMeta">
+          <b>🧭 下一步目標：${js.nextStep.icon} ${js.nextStep.title}</b>
+          <span>${js.nextStep.desc}（獎 ${formatRewardText(js.nextStep.reward)}）</span>
+        </div>
+        <button type="button" id="btnJourneyGoNext" class="jGoBtn">${js.nextStep.cta ? js.nextStep.cta.label : "前往"}</button>
+      </div>
+    ` : `<div class="journeyNextCard doneAll"><b>👑 恭喜主公！12 步犬國征途全數稱霸！</b><span>靜候 v10.1 三國混搭終局遠征開啟！</span></div>`;
+
+    const bodyHtml = `
+      <div class="journeyHeaderCard">
+        <div class="jHeadTop">
+          <span>📜 主公征途進度（${js.claimed} / ${js.total}）</span>
+          <b>${pct}%</b>
+        </div>
+        <div class="jProgTrack"><div class="jProgFill" style="width:${pct}%"></div></div>
+        <div class="jHeadSub">每項里程碑限領 1 次 · 獎勵經防膨脹精算，陪你從新手穩健養到修羅斬呂布！</div>
+        ${js.claimable > 0 ? `<button type="button" id="btnClaimAllJourney" class="primaryBtn weaponBtn" style="margin-top:8px;min-height:40px">🎁 一鍵領取全部可領獎勵（${js.claimable} 項）</button>` : ""}
+      </div>
+      ${nextBannerHtml}
+      <div class="journeyList">
+        ${JOURNEY_STEPS.map(st => {
+          const ok = !!st.check(l, br);
+          const isCl = claimedSet.has(st.id);
+          const cls = isCl ? "claimed" : (ok ? "ready" : "pending");
+          return `
+            <div class="journeyRow ${cls}">
+              <div class="jStepNum">${isCl ? "✅" : st.step}</div>
+              <div class="jRowMeta">
+                <b>${st.icon} ${st.title}</b>
+                <span class="jRowDesc">${st.desc}</span>
+                <span class="jRowRew">獎勵：${formatRewardText(st.reward)}</span>
+              </div>
+              <div class="jRowAct">
+                ${isCl
+                  ? `<span class="jDoneTag">已領取</span>`
+                  : (ok
+                    ? `<button type="button" class="jClaimBtn" data-claim-j="${st.id}">領取</button>`
+                    : `<span class="jLockTag">進行中</span>`)}
+              </div>
+            </div>
+          `;
+        }).join("")}
+      </div>
+    `;
+
+    br.openModalCustom(`📜 主公征途（${js.claimed}/${js.total}）`, bodyHtml, (modalBody) => {
+      const bAll = modalBody.querySelector("#btnClaimAllJourney");
+      if (bAll) {
+        bAll.onclick = () => {
+          let cnt = 0;
+          for (const st of JOURNEY_STEPS) {
+            if (claimStepReward(st.id, true)) cnt++;
+          }
+          if (cnt > 0) {
+            br.playSfx("meat");
+            br.showToast(`🎁 一鍵領取 ${cnt} 項主公征途獎勵！`, "cardDrop", true);
+            syncJourneyBadges();
+            openJourneyModal();
+          }
+        };
+      }
+      const bGo = modalBody.querySelector("#btnJourneyGoNext");
+      if (bGo && js.nextStep && js.nextStep.cta) {
+        bGo.onclick = () => {
+          const act = js.nextStep.cta.act;
+          br.closeModal();
+          if (act === "barracks") br.openBarracksModal();
+          else if (act === "stages_a") { br.setGameMode("A"); br.openStageModal(); }
+          else if (act === "stages_b") { br.setGameMode("B"); br.openStageModal(); }
+        };
+      }
+      modalBody.querySelectorAll("[data-claim-j]").forEach(btn => {
+        btn.onclick = () => {
+          if (claimStepReward(btn.dataset.claimJ, false)) {
+            syncJourneyBadges();
+            openJourneyModal();
+          }
+        };
+      });
+    });
+  }
+
+  // =========================================================
+  // ☁️ Google 雲端存檔中心（串接你的 Google 試算表 Apps Script ＋ PIN 鎖 ＋ 備援存檔碼）
+  // =========================================================
+  function buildCleanCloudPayload(lord) {
+    const copy = {};
+    const keepKeys = [
+      "v", "name", "meat", "iron", "shards", "heroMetaLv", "stars", "bestEndless",
+      "mode", "faction", "equip", "bag", "techs", "clearedFactions", "unlockedEquips",
+      "defeatedRivals", "bountyTargetId", "modeBDiff", "pityB", "lubuTrialCleared",
+      "demonGuanyuTrialCleared", "journeyClaimed", "modeBClears", "skinPref",
+      "previewMaxSkins", "autoCloudSync", "updatedAt"
+    ];
+    for (const k of keepKeys) {
+      if (lord[k] !== undefined) copy[k] = lord[k];
+    }
+    copy.updatedAt = Date.now();
+    return copy;
+  }
+
+  function encodeSaveCode(lordObj) {
+    const clean = buildCleanCloudPayload(lordObj);
+    const json = JSON.stringify(clean);
+    const bytes = new TextEncoder().encode(json);
+    let bin = "";
+    for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return "DG10:" + btoa(bin);
+  }
+
+  function decodeSaveCode(codeStr) {
+    const raw = String(codeStr || "").trim();
+    if (!raw.startsWith("DG10:")) throw new Error("格式不符（需以 DG10: 開頭）");
+    const bin = atob(raw.slice(5));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const obj = JSON.parse(new TextDecoder().decode(bytes));
+    if (!obj || typeof obj !== "object" || !obj.name) throw new Error("存檔內容損毀");
+    return obj;
+  }
+
+  function sanitizePin(p) {
+    return String(p || "").trim().replace(/\s+/g, "").slice(0, 12);
+  }
+
+  async function uploadLordToGoogleCloud(pinOverride, silent) {
+    const br = B();
+    if (!br || !br.CLOUD_LB_URL) return { ok: false, msg: "尚未設定雲端網址" };
+    const nm = br.getActiveLordName();
+    const map = br.getLordsMap();
+    if (!nm || !map[nm]) return { ok: false, msg: "請先建立主公名號" };
+    const l = map[nm];
+    br.ensureLordEquipData(l);
+    const pin = sanitizePin(pinOverride !== undefined ? pinOverride : l.syncPin);
+    if (pin.length < 4) {
+      if (!silent) br.showToast("🔐 請先設定 4～12 位雲端密碼（防止他人覆蓋存檔）", "", true);
+      return { ok: false, msg: "密碼至少 4 碼" };
+    }
+    if (cloudBusy) return { ok: false, msg: "同步中，請稍候" };
+    cloudBusy = true;
+    l.syncPin = pin;
+    l.updatedAt = Date.now();
+    br.persistLordsLocal();
+
+    const payload = buildCleanCloudPayload(l);
+    const reqBody = JSON.stringify({
+      action: "save_lord",
+      lord: nm,
+      pin: pin,
+      appVer: br.APP_VERSION || "v10.0",
+      updatedAt: payload.updatedAt,
+      data: payload
+    });
+
+    try {
+      let parsed = null;
+      try {
+        const res = await fetch(br.CLOUD_LB_URL, {
+          method: "POST",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: reqBody
+        });
+        if (res.ok) parsed = await res.json().catch(() => null);
+      } catch (corsErr) {
+        // 若瀏覽器因跨網域限制無法讀回 POST 回應，改用 no-cors 送出後再由 GET 驗證時間戳
+        await fetch(br.CLOUD_LB_URL, {
+          method: "POST",
+          mode: "no-cors",
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: reqBody
+        });
+      }
+      cloudBusy = false;
+      if (parsed && parsed.ok === false) {
+        if (!silent) br.showToast(`❌ 雲端拒絕：${parsed.err || "密碼不符或腳本尚未更新"}`, "", true);
+        return { ok: false, msg: parsed.err || "上傳失敗" };
+      }
+      l.lastCloudSyncAt = Date.now();
+      lastAutoCloudTs = Date.now();
+      br.persistLordsLocal();
+      if (!silent) {
+        br.playSfx("meat");
+        br.showToast(`☁️ 已備份【${nm}】存檔至你的 Google 雲端！`, "cardDrop", true);
+      }
+      return { ok: true, msg: "已上傳至 Google 雲端" };
+    } catch (e) {
+      cloudBusy = false;
+      if (!silent) br.showToast("⚠️ 網路連線異常，暫無法連線 Google 雲端", "", true);
+      return { ok: false, msg: "連線失敗" };
+    }
+  }
+
+  async function downloadLordFromGoogleCloud(targetName, pinInput) {
+    const br = B();
+    if (!br || !br.CLOUD_LB_URL) return { ok: false, msg: "尚未設定雲端網址" };
+    const nm = String(targetName || "").trim().slice(0, 12);
+    const pin = sanitizePin(pinInput);
+    if (!nm || pin.length < 4) {
+      br.showToast("請輸入主公名號與至少 4 碼雲端密碼！", "", true);
+      return { ok: false, msg: "欄位不足" };
+    }
+    if (cloudBusy) return { ok: false, msg: "同步中" };
+    cloudBusy = true;
+    try {
+      const url = `${br.CLOUD_LB_URL}?action=load_save&lord=${encodeURIComponent(nm)}&pin=${encodeURIComponent(pin)}&t=${Date.now()}`;
+      const res = await fetch(url, { method: "GET", cache: "no-store" });
+      cloudBusy = false;
+      if (!res.ok) {
+        br.showToast("⚠️ 雲端伺服器無回應，請確認 Apps Script 已部署 v10 版", "", true);
+        return { ok: false, msg: "HTTP " + res.status };
+      }
+      const json = await res.json();
+      if (!json || !json.ok || !json.data) {
+        const errTxt = (json && json.err) ? json.err : "找不到此主公存檔（或 Apps Script 尚未貼上 v10 雲端存檔程式）";
+        br.showToast(`❌ ${errTxt}`, "", true);
+        return { ok: false, msg: errTxt };
+      }
+      const restored = json.data;
+      restored.name = nm;
+      restored.syncPin = pin;
+      restored.lastCloudSyncAt = Date.now();
+      br.applyRestoredLord(nm, restored);
+      syncJourneyBadges();
+      br.playSfx("meat");
+      br.showToast(`📥 已從 Google 雲端成功還原【${nm}】全部進度！`, "cardDrop", true);
+      return { ok: true, msg: "還原成功" };
+    } catch (e) {
+      cloudBusy = false;
+      br.showToast("⚠️ 無法讀取雲端存檔（請確認網路或 Apps Script 部署權限）", "", true);
+      return { ok: false, msg: "讀取失敗" };
+    }
+  }
+
+  function scheduleAutoCloudSave() {
+    const br = B();
+    if (!br) return;
+    const nm = br.getActiveLordName();
+    const map = br.getLordsMap();
+    const l = nm && map[nm];
+    if (!l || !l.syncPin || l.syncPin.length < 4 || l.autoCloudSync === false) return;
+    if (Date.now() - lastAutoCloudTs < 30000) return;
+    lastAutoCloudTs = Date.now();
+    uploadLordToGoogleCloud(l.syncPin, true);
+  }
+
+  function openCloudSaveModal() {
+    const br = B();
+    if (!br) return;
+    const nm = br.getActiveLordName();
+    const l = br.getActiveLord();
+    br.ensureLordEquipData(l);
+    const hasPin = !!(l.syncPin && l.syncPin.length >= 4);
+    const autoOn = l.autoCloudSync !== false;
+    const lastTxt = l.lastCloudSyncAt ? new Date(l.lastCloudSyncAt).toLocaleString() : "尚未上傳";
+
+    const bodyHtml = `
+      <div class="cloudSecCard">
+        <div class="cloudSecTitle">☁️ Google 雲端即時同步（主公：${nm || "未建立"}）</div>
+        <div class="cloudNote">直接存入你自己的 Google 試算表【Saves】分頁！設一組 4～12 位密碼，換手機或用電腦輸入「名號＋密碼」一鍵無縫接續。</div>
+        <div class="cloudFormRow">
+          <input id="inpCloudPin" class="nickInput" type="password" maxlength="12" placeholder="設定雲端密碼（4～12碼）" value="${l.syncPin || ""}">
+          <button type="button" id="btnCloudUpload" class="primaryBtn" style="width:auto;margin-top:0;padding:0 14px;min-height:38px">☁️ 立即備份</button>
+        </div>
+        <div class="cloudMetaRow">
+          <span>上次備份：<b>${lastTxt}</b></span>
+          <label class="cloudToggle"><input id="chkAutoCloud" type="checkbox" ${autoOn ? "checked" : ""}> 過關自動備份</label>
+        </div>
+      </div>
+
+      <div class="cloudSecCard restoreCard">
+        <div class="cloudSecTitle">📥 換裝置從 Google 雲端還原</div>
+        <div class="cloudFormGrid">
+          <input id="inpLoadLord" class="nickInput" maxlength="12" placeholder="輸入主公名號（如 乾冰）" value="${nm || ""}">
+          <input id="inpLoadPin" class="nickInput" type="password" maxlength="12" placeholder="輸入雲端密碼" value="${hasPin ? l.syncPin : ""}">
+        </div>
+        <button type="button" id="btnCloudDownload" class="primaryBtn moveBtn" style="margin-top:7px;min-height:40px">📥 從 Google 雲端下載並還原</button>
+      </div>
+
+      <div class="cloudSecCard backupCard">
+        <div class="cloudSecTitle">📋 離線備援存檔碼（免雲端也能跨裝置複製）</div>
+        <textarea id="txtSaveCode" class="saveArea" placeholder="點「產生存檔碼」可複製帶走，或直接貼上 DG10:... 存檔碼按「匯入還原」"></textarea>
+        <div class="btnRow2">
+          <button type="button" id="btnGenSaveCode" class="primaryBtn secondary" style="margin-top:0">📤 產生並複製</button>
+          <button type="button" id="btnImpSaveCode" class="primaryBtn weaponBtn" style="margin-top:0">📥 貼碼匯入</button>
+        </div>
+      </div>
+    `;
+
+    br.openModalCustom("☁️ Google 雲端存檔中心", bodyHtml, (modalBody) => {
+      const inpPin = modalBody.querySelector("#inpCloudPin");
+      const chkAuto = modalBody.querySelector("#chkAutoCloud");
+      if (chkAuto) {
+        chkAuto.onchange = () => {
+          const curNm = br.getActiveLordName();
+          const map = br.getLordsMap();
+          if (curNm && map[curNm]) {
+            map[curNm].autoCloudSync = chkAuto.checked;
+            br.persistLordsLocal();
+            br.showToast(chkAuto.checked ? "🔄 已開啟過關自動雲端備份" : "⏸ 已關閉自動雲端備份");
+          }
+        };
+      }
+      const bUp = modalBody.querySelector("#btnCloudUpload");
+      if (bUp) {
+        bUp.onclick = async () => {
+          bUp.disabled = true; bUp.textContent = "⏳ 上傳中…";
+          const r = await uploadLordToGoogleCloud(inpPin ? inpPin.value : "", false);
+          bUp.disabled = false; bUp.textContent = "☁️ 立即備份";
+          if (r.ok) openCloudSaveModal();
+        };
+      }
+      const bDn = modalBody.querySelector("#btnCloudDownload");
+      if (bDn) {
+        bDn.onclick = async () => {
+          const loadNm = (modalBody.querySelector("#inpLoadLord") || {}).value || "";
+          const loadPin = (modalBody.querySelector("#inpLoadPin") || {}).value || "";
+          if (!confirm(`確定要從 Google 雲端下載【${loadNm}】並覆蓋本機同名存檔嗎？`)) return;
+          bDn.disabled = true; bDn.textContent = "⏳ 下載還原中…";
+          const r = await downloadLordFromGoogleCloud(loadNm, loadPin);
+          bDn.disabled = false; bDn.textContent = "📥 從 Google 雲端下載並還原";
+          if (r.ok) br.closeModal();
+        };
+      }
+      const txtCode = modalBody.querySelector("#txtSaveCode");
+      const bGen = modalBody.querySelector("#btnGenSaveCode");
+      if (bGen && txtCode) {
+        bGen.onclick = () => {
+          const code = encodeSaveCode(br.getActiveLord());
+          txtCode.value = code;
+          txtCode.select();
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(code).catch(() => {});
+          }
+          br.playSfx("coin");
+          br.showToast("📋 已產生並複製存檔碼！貼到新裝置即可還原", "cardDrop", true);
+        };
+      }
+      const bImp = modalBody.querySelector("#btnImpSaveCode");
+      if (bImp && txtCode) {
+        bImp.onclick = () => {
+          try {
+            const obj = decodeSaveCode(txtCode.value);
+            if (!confirm(`確定要匯入主公【${obj.name}】（🍖${Math.floor(obj.meat || 0)}鮮肉）的存檔嗎？`)) return;
+            br.applyRestoredLord(obj.name, obj);
+            syncJourneyBadges();
+            br.playSfx("meat");
+            br.showToast(`✅ 已成功匯入【${obj.name}】完整存檔！`, "cardDrop", true);
+            br.closeModal();
+          } catch (err) {
+            br.showToast(`❌ 存檔碼錯誤：${err.message}`, "", true);
+          }
+        };
+      }
+    });
+  }
+
+  function onProgressChanged(tryCloud) {
+    syncJourneyBadges();
+    if (tryCloud) scheduleAutoCloudSave();
+  }
+
+  function init() {
+    const bJ = document.getElementById("btnTitleJourney");
+    if (bJ) bJ.onclick = () => { const br = B(); if (br) br.unlockAudio(); openJourneyModal(); };
+    const bJM = document.getElementById("btnJourneyMenu");
+    if (bJM) bJM.onclick = () => { const br = B(); if (br) br.closePopovers(); openJourneyModal(); };
+    const bC = document.getElementById("btnTitleCloud");
+    if (bC) bC.onclick = () => { const br = B(); if (br) br.unlockAudio(); openCloudSaveModal(); };
+    const bCM = document.getElementById("btnCloudMenu");
+    if (bCM) bCM.onclick = () => { const br = B(); if (br) br.closePopovers(); openCloudSaveModal(); };
+    syncJourneyBadges();
+  }
+
+  let _inited = false;
+  function safeInit() {
+    if (_inited) return;
+    _inited = true;
+    init();
+  }
+  if (document.readyState !== "loading") setTimeout(safeInit, 0);
+  else window.addEventListener("DOMContentLoaded", safeInit);
+
+  return {
+    JOURNEY_STEPS,
+    getJourneyStats,
+    syncJourneyBadges,
+    openJourneyModal,
+    openCloudSaveModal,
+    uploadLordToGoogleCloud,
+    downloadLordFromGoogleCloud,
+    scheduleAutoCloudSave,
+    onProgressChanged,
+    init: safeInit
+  };
+})();

@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.8 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v10.0.1 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -4580,4 +4580,238 @@ body.modeB .monarchSpeechBar {
   border-color: #c92242 !important;
   background: linear-gradient(135deg, #fff0f4, #fad1dc) !important;
   box-shadow: 0 0 14px rgba(201, 34, 66, 0.28);
+}
+
+/* ---------- v10.0 主公征途 ＋ Google 雲端存檔中心 ＋ 四欄精簡副選單 ---------- */
+.titleSubRow.sub4 {
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+.titleSubRow.sub4 .titleMiniBtn {
+  position: relative;
+  font-size: 12px;
+  padding: 0 3px;
+}
+.titleMiniBtn.journeyBtn {
+  border-color: rgba(246, 201, 91, 0.72);
+  background: linear-gradient(135deg, rgba(64, 48, 20, 0.90), rgba(34, 26, 12, 0.92));
+  color: #ffe899;
+}
+.titleMiniBtn.cloudBtn {
+  border-color: rgba(124, 212, 255, 0.65);
+  background: linear-gradient(135deg, rgba(22, 54, 78, 0.90), rgba(14, 34, 52, 0.92));
+  color: #d8f4ff;
+}
+.jBadgeDot {
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #e63946, #b81d28);
+  border: 1.5px solid #ffe480;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.55);
+}
+.jBadgeDot.hidden { display: none !important; }
+
+/* 主公征途彈窗卡片 */
+.journeyHeaderCard {
+  padding: 10px 12px;
+  border-radius: 13px;
+  background: linear-gradient(135deg, #21362a, #14221a);
+  border: 1.8px solid #f6c95b;
+  color: #fff6dc;
+  margin-bottom: 9px;
+}
+.jHeadTop {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 14px;
+  font-weight: 900;
+}
+.jHeadTop b { color: #ffe478; font-size: 16px; }
+.jProgTrack {
+  height: 9px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  margin: 6px 0;
+  border: 1px solid rgba(246, 201, 91, 0.40);
+}
+.jProgFill {
+  height: 100%;
+  background: linear-gradient(90deg, #2ecc71, #ffe066);
+  transition: width 0.25s ease-out;
+}
+.jHeadSub {
+  font-size: 11.5px;
+  color: #c2dcc9;
+  font-weight: 700;
+}
+.journeyNextCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 11px;
+  margin-bottom: 10px;
+  border-radius: 12px;
+  background: linear-gradient(135deg, #fff8df, #f5e2ad);
+  border: 1.8px solid #d99d2b;
+}
+.journeyNextCard.doneAll {
+  display: block;
+  text-align: center;
+  background: linear-gradient(135deg, #e7fbf0, #c8f0da);
+  border-color: #289e68;
+}
+.jNextMeta { flex: 1; min-width: 0; }
+.jNextMeta b { display: block; font-size: 13.5px; color: #5c3604; }
+.jNextMeta span { display: block; font-size: 11.5px; font-weight: 800; color: #2b4a3a; margin-top: 2px; }
+.jGoBtn {
+  min-height: 36px;
+  padding: 0 11px;
+  border-radius: 9px;
+  border: 1.5px solid #ffe066;
+  background: linear-gradient(135deg, #277d5e, #18503c);
+  color: #fffdf4;
+  font-size: 12px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.journeyList {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.journeyRow {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 10px;
+  border-radius: 11px;
+  background: var(--parch-card);
+  border: 1.6px solid rgba(158, 124, 62, 0.38);
+}
+.journeyRow.ready {
+  border-color: #e69d18;
+  background: linear-gradient(135deg, #fffbe8, #fce8b2);
+  box-shadow: 0 0 10px rgba(246, 188, 52, 0.35);
+}
+.journeyRow.claimed {
+  opacity: 0.62;
+  background: #ece5d2;
+}
+.jStepNum {
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #234234;
+  border: 1.4px solid #f6c95b;
+  color: #ffe899;
+  font-size: 12.5px;
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.journeyRow.claimed .jStepNum {
+  background: #277d5e;
+  border-color: #8effca;
+}
+.jRowMeta { flex: 1; min-width: 0; }
+.jRowMeta b { display: block; font-size: 13.5px; color: var(--ink); }
+.jRowDesc { display: block; font-size: 11.5px; font-weight: 700; color: #445042; margin-top: 1px; }
+.jRowRew { display: block; font-size: 11.5px; font-weight: 900; color: #9c5608; margin-top: 2px; }
+.jRowAct { flex-shrink: 0; }
+.jClaimBtn {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 9px;
+  border: 1.6px solid #fff099;
+  background: linear-gradient(135deg, #d97a16, #964408);
+  color: #fffef4;
+  font-size: 12.5px;
+  font-weight: 900;
+  cursor: pointer;
+}
+.jDoneTag {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #1c7c54;
+}
+.jLockTag {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #7c7462;
+}
+
+/* Google 雲端存檔中心樣式 */
+.cloudSecCard {
+  padding: 10px 12px;
+  margin-bottom: 9px;
+  border-radius: 13px;
+  background: var(--parch-card);
+  border: 1.8px solid #c99d42;
+}
+.cloudSecCard.restoreCard {
+  border-color: #4690c9;
+  background: #f0f8ff;
+}
+.cloudSecCard.backupCard {
+  border-color: #8c7b5c;
+  background: #f7f2e4;
+}
+.cloudSecTitle {
+  font-size: 14px;
+  font-weight: 900;
+  color: #1d2b22;
+  margin-bottom: 5px;
+}
+.cloudNote {
+  font-size: 11.8px;
+  font-weight: 700;
+  color: #425246;
+  line-height: 1.42;
+  margin-bottom: 8px;
+}
+.cloudFormRow {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+.cloudFormGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+.cloudMetaRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 7px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: #4f5c50;
+}
+.cloudToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 900;
+  color: #1b6848;
+  cursor: pointer;
 }
