@@ -1,10 +1,11 @@
 /* =========================================================
-   犬國無雙 v10.4.2 — 獨立自動戰鬥回歸測試引擎 autotest.js
+   犬國無雙 v10.4.3 — 獨立自動戰鬥回歸測試引擎 autotest.js
    ・方案 A：開發者後台一鍵啟動，於沙盒中 500x 速實跑真實 game.js 引擎（零存檔污染）
    ・方案 B 對接：直接暴露 window.TD_AUTOTEST.runHeadlessForCI(mode) 供 GitHub Actions Playwright 呼叫！
    ========================================================= */
 window.TD_AUTOTEST = (function () {
   let running = false;
+  let abortRequested = false;
   let lastReport = null;
 
   function S() { return (window.TD_BRIDGE && window.TD_BRIDGE.sim) || null; }
@@ -220,7 +221,7 @@ window.TD_AUTOTEST = (function () {
   // =========================================================
   // 2) 模式 A 高速實戰 Bot（依真實經濟佈陣、擴編、升級二選一、開波、測前後排佔比！）
   // =========================================================
-  function simulateModeABattle(stageId, faction, tierKey, expectRule, extraOpts) {
+  async function simulateModeABattle(stageId, faction, tierKey, expectRule, extraOpts) {
     extraOpts = extraOpts || {};
     const sim = S();
     const l = buildProgressionLord(tierKey, faction);
@@ -229,6 +230,7 @@ window.TD_AUTOTEST = (function () {
     sim.startStage(stageId, true, "A", faction);
     const st = sim.getState();
     st.autoUltMode = "auto";
+    st._simWin = false;
 
     // 按各國戰術順序派將：清海 → 碎盾 → 破甲 → 控場/法師 → 遠程收尾 → 主公(站中排吃滿光環!)
     const facOrder = {
@@ -312,10 +314,16 @@ window.TD_AUTOTEST = (function () {
       return false;
     };
 
+    let timedOutA = false;
+    const tBattleStart = performance.now();
     try {
-      let timedOutA = false;
-      for (let guard = 0; guard < 32000 && st.phase !== "over"; guard++) {
-        if (guard === 31999) timedOutA = true;
+      for (let guard = 0; guard < 26000 && st.phase !== "over"; guard++) {
+        if (abortRequested) { errMsg = "已手動中止"; break; }
+        if (guard > 0 && guard % 1200 === 0) {
+          if (performance.now() - tBattleStart > 4500) { timedOutA = true; break; }
+          await new Promise(r => setTimeout(r, 0));
+        }
+        if (guard === 25999) timedOutA = true;
         if (guard % 8 === 0) {
           let loops = 0;
           while (loops < 4 && botManageEconomy()) loops++;
@@ -324,7 +332,7 @@ window.TD_AUTOTEST = (function () {
           sim.launchWave(false);
         }
         sim.updateSimulation(stepDt);
-        if (guard % 50 === 0) {
+        if (guard % 60 === 0) {
           for (const e of st.enemies) if (isNaN(e.hp) || isNaN(e.x)) nanCount++;
           for (const t of st.towers) if (isNaN(t.effDmg) || isNaN(t.hp)) nanCount++;
         }
@@ -375,7 +383,7 @@ window.TD_AUTOTEST = (function () {
   // =========================================================
   // 3) 模式 B 高速實戰 Bot（自動招兵、召武將、兵法反制、鼓舞、開大！）
   // =========================================================
-  function simulateModeBBattle(diffId, bountyId, faction, tierKey, expectRule) {
+  async function simulateModeBBattle(diffId, bountyId, faction, tierKey, expectRule) {
     const sim = S();
     const l = buildProgressionLord(tierKey, faction);
     l.modeBDiff = diffId;
@@ -384,6 +392,7 @@ window.TD_AUTOTEST = (function () {
     sim.startStage("bamboo_zig", true, "B", faction);
     const st = sim.getState();
     st.autoUltMode = "auto";
+    st._simWin = false;
 
     const facHeroes = ((sim.FACTIONS[faction] && sim.FACTIONS[faction].heroes) || []).filter(hid => !(window.TD_BRIDGE.HEROES[hid] && window.TD_BRIDGE.HEROES[hid].isSupport));
     let nanCount = 0;
@@ -397,7 +406,13 @@ window.TD_AUTOTEST = (function () {
       for (let i = 0; i < 2; i++) sim.recruitSoldierB("soldier_archer");
       sim.launchWave(false);
 
+      const tBattleStartB = performance.now();
       for (let guard = 0; guard < 9000 && st.phase !== "over"; guard++) {
+        if (abortRequested) { errMsg = "已手動中止"; break; }
+        if (guard > 0 && guard % 1200 === 0) {
+          if (performance.now() - tBattleStartB > 4500) break;
+          await new Promise(r => setTimeout(r, 0));
+        }
         if (guard % 8 === 0) {
           // 1) 主公督戰就緒就自動上陣
           if (sim.summonMonarchSidelineB) sim.summonMonarchSidelineB(true);
@@ -520,6 +535,7 @@ window.TD_AUTOTEST = (function () {
     if (!sim) throw new Error("TD_BRIDGE.sim 尚未就緒");
     if (running) return lastReport;
     running = true;
+    abortRequested = false;
     const t0 = performance.now();
     const snap = sim.enterSandbox();
     const results = [];
@@ -527,18 +543,19 @@ window.TD_AUTOTEST = (function () {
 
     try {
       for (let i = 0; i < jobs.length; i++) {
+        if (abortRequested) break;
         const j = jobs[i];
-        if (typeof onProgress === "function") onProgress(i + 1, jobs.length, j);
-        await new Promise(r => setTimeout(r, 0));
+        if (typeof onProgress === "function") onProgress(i + 1, jobs.length, j, Math.round(performance.now() - t0));
+        await new Promise(r => setTimeout(r, 16));
         if (j.kind === "mech") {
           results.push(...runMechanismChecks());
         } else if (j.kind === "modeA") {
-          results.push(simulateModeABattle(j.stageId, j.faction, j.tierKey, j.expect));
+          results.push(await simulateModeABattle(j.stageId, j.faction, j.tierKey, j.expect));
         } else if (j.kind === "modeB") {
-          results.push(simulateModeBBattle(j.diffId, j.bountyId, j.faction, j.tierKey, j.expect));
+          results.push(await simulateModeBBattle(j.diffId, j.bountyId, j.faction, j.tierKey, j.expect));
         } else if (j.kind === "tree_ab") {
-          const noTree = simulateModeABattle("snow_pass", "shu", "post_b_elite", "any", { zeroTree: true });
-          const withTree = simulateModeABattle("snow_pass", "shu", "post_b_elite", "any", { zeroTree: false });
+          const noTree = await simulateModeABattle("snow_pass", "shu", "post_b_elite", "any", { zeroTree: true });
+          const withTree = await simulateModeABattle("snow_pass", "shu", "post_b_elite", "any", { zeroTree: false });
           const hpGain = (withTree.hp || 0) - (noTree.hp || 0);
           const waveGain = (withTree.waveReached || 0) - (noTree.waveReached || 0);
           const dmgPct = Math.round(((withTree.totalTeamDmg - noTree.totalTeamDmg) / Math.max(1, noTree.totalTeamDmg)) * 100);
@@ -561,7 +578,7 @@ window.TD_AUTOTEST = (function () {
     const warnings = results.filter(r => r.status === "WARN").length;
     const failed = results.filter(r => r.status === "FAIL").length;
     lastReport = {
-      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.4.2",
+      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.4.3",
       mode: mode === "full" ? "full" : "quick",
       elapsedMs,
       total: results.length,
@@ -617,26 +634,38 @@ window.TD_AUTOTEST = (function () {
         <button type="button" id="btnAtQuick" class="primaryBtn" style="margin-top:0;min-height:42px">⚡ 快速體檢（約 2 秒）</button>
         <button type="button" id="btnAtFull" class="primaryBtn moveBtn" style="margin-top:0;min-height:42px">🔥 三國×五章全檢（約 5 秒）</button>
       </div>
-      <div id="atProgBox" class="atProgBox hidden">⏳ 測試中…</div>
+      <div id="atProgBox" class="atProgBox hidden"><span id="atProgTxt">⏳ 測試中…</span><button type="button" id="btnAtAbort" class="atAbortBtn">🛑 中止</button></div>
       ${summaryHtml}
     `;
 
     br.openModalCustom("🤖 自動戰鬥回歸測試（方案 A）", html, (modalBody) => {
       const progBox = modalBody.querySelector("#atProgBox");
+      const progTxt = modalBody.querySelector("#atProgTxt");
+      const bAbort = modalBody.querySelector("#btnAtAbort");
+      if (bAbort) {
+        bAbort.onclick = () => {
+          abortRequested = true;
+          if (progTxt) progTxt.textContent = "🛑 正在安全中止並還原存檔…";
+        };
+      }
       const startRun = async (mode) => {
         if (running) return;
         const bQ = modalBody.querySelector("#btnAtQuick");
         const bF = modalBody.querySelector("#btnAtFull");
         if (bQ) bQ.disabled = true;
         if (bF) bF.disabled = true;
-        if (progBox) { progBox.classList.remove("hidden"); progBox.textContent = "⏳ 正在沙盒啟動高速實戰引擎…"; }
+        if (progBox) progBox.classList.remove("hidden");
+        if (progTxt) progTxt.textContent = "⏳ 正在無渲染高速沙盒啟動引擎…";
         try {
-          await runSuite(mode, (cur, tot, job) => {
-            if (progBox) progBox.textContent = `⏳ 執行中 (${cur}/${tot})：${job.kind === "mech" ? "關鍵機制斷言" : (job.stageId || job.diffId)}…`;
+          await runSuite(mode, (cur, tot, job, ms) => {
+            const lbl = job.kind === "mech" ? "4項機制斷言"
+              : (job.kind === "tree_ab" ? "天賦A/B實戰對照"
+              : (job.kind === "modeA" ? `A·${job.faction}·${job.stageId}` : `B·${job.diffId}`));
+            if (progTxt) progTxt.textContent = `⏳ (${cur}/${tot}) ${lbl} · ${(ms / 1000).toFixed(1)}s`;
           });
           openModal();
         } catch (err) {
-          if (progBox) progBox.textContent = "❌ 測試引擎異常：" + String(err);
+          if (progTxt) progTxt.textContent = "❌ 測試引擎異常：" + String(err);
           if (bQ) bQ.disabled = false;
           if (bF) bF.disabled = false;
         }

@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.4.2";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.4.3";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -2613,11 +2613,13 @@
     state.beams = []; state.skillFx = []; state.groundZones = []; state.cutIn = null; state.particles = [];
     state.floatTexts = []; state.spawnQueue = [];
     state.waveSnapshot = null; state.totalKills = 0; state.meatEarnedRun = 0;
-    state.score = 0; state.scoreSubmitted = false;
+    state.score = 0; state.scoreSubmitted = false; state._simWin = false;
 
-    closeDrawer();
-    endOverlay.classList.add("hidden");
-    modalOverlay.classList.add("hidden");
+    if (!state._simHeadless) {
+      closeDrawer();
+      endOverlay.classList.add("hidden");
+      modalOverlay.classList.add("hidden");
+    }
     state.chargeOrderCd = 0; state.chargeOrderTimer = 0;
     state.volleyOrderCd = 0; state.volleyOrderTimer = 0; state.volleyChargeTimer = 0; state.volleyWavesLeft = 0; state.volleyWaveTimer = 0;
     state.guardOrderCd = 0; state.guardOrderTimer = 0; state.shieldWallOn = false; state.enemyFrenzyTimer = 0;
@@ -2664,12 +2666,14 @@
     }
     recalcBondsAndStats();
     for (const u of state.towers) u.hp = u.maxHp;
-    resizeCanvas(true);
-    updateHud();
-    autoSave();
-    if (ART.ensureStageMap) ART.ensureStageMap(state.stage);
-    if (ART.preloadStageCore) ART.preloadStageCore(state.stage, onArtLoaded, null, 0, state.faction);
-    if (ART.ensureWaveEnemies) ART.ensureWaveEnemies(state.stage, 0);
+    if (!state._simHeadless) {
+      resizeCanvas(true);
+      updateHud();
+      autoSave();
+      if (ART.ensureStageMap) ART.ensureStageMap(state.stage);
+      if (ART.preloadStageCore) ART.preloadStageCore(state.stage, onArtLoaded, null, 0, state.faction);
+      if (ART.ensureWaveEnemies) ART.ensureWaveEnemies(state.stage, 0);
+    }
     if (!silent) {
       const trNames = (state.gameMode === "A" && Array.isArray(st.enemyTraits) && st.enemyTraits.length)
         ? "｜敵特質：" + st.enemyTraits.map(tid => (STAGE_ENEMY_TRAITS[tid] ? STAGE_ENEMY_TRAITS[tid].icon + STAGE_ENEMY_TRAITS[tid].name : "")).join(" ")
@@ -6599,6 +6603,7 @@
   // 戰鬥傷害、雙幣掉落與 55% 全圖均分經驗
   // =========================================================
   function addFloatText(x, y, text, color, size, big) {
+    if (state && state._simHeadless) return;
     if (state.floatTexts.length >= (big ? 28 : 15)) return; // 精簡跳字不擋戰場視線
     state.floatTexts.push({
       x: Math.max(58, Math.min(MAP_W - 58, x + (Math.random() - 0.5) * 22)), y: Math.max(150, y),
@@ -6608,9 +6613,11 @@
     });
   }
   function addRing(x, y, r, color, lineWidth) {
+    if (state && state._simHeadless) return;
     state.particles.push({ x, y, r, color, lineWidth: lineWidth || 3, ring: true, life: 0.34, maxLife: 0.34 });
   }
   function addSparks(x, y, color, count) {
+    if (state && state._simHeadless) return;
     if (state.particles.length > 90) return;
     for (let i = 0; i < count; i++) {
       const ang = Math.random() * Math.PI * 2, spd = 40 + Math.random() * 95;
@@ -8444,6 +8451,15 @@
   // =========================================================
   function updateSimulation(dt) {
     if (state.inTitle || state.paused || state.phase === "over") return;
+    if (state._simHeadless) {
+      if (state.beams.length) state.beams.length = 0;
+      if (state.skillFx.length) state.skillFx.length = 0;
+      if (state.particles.length) state.particles.length = 0;
+      if (state.floatTexts.length) state.floatTexts.length = 0;
+      if (state.cutIn) state.cutIn = null;
+      if (state.comboUltFx) state.comboUltFx = null;
+      state.hitstopTimer = 0;
+    }
     if (state.screenShake > 0) state.screenShake = Math.max(0, state.screenShake - dt * 18);
     if (state.comboUltFx) { state.comboUltFx.life -= dt; if (state.comboUltFx.life <= 0) state.comboUltFx = null; }
     if (state.hitstopTimer > 0) { state.hitstopTimer = Math.max(0, state.hitstopTimer - dt); return; }
@@ -13030,6 +13046,7 @@
 
   function frame(ts) {
     requestAnimationFrame(frame);
+    if (state._simHeadless) { lastTs = ts; return; }
     const rawDt = (ts - lastTs) / 1000;
     if (state.fps30 && rawDt < 0.031) return;
     lastTs = ts;
@@ -13179,7 +13196,6 @@
         activeLordName = nm;
       },
       exitSandbox: (snap) => {
-        state._simHeadless = false;
         delete lordsMap["__autotest__"];
         if (snap) {
           Object.keys(lordsMap).forEach(k => delete lordsMap[k]);
@@ -13187,11 +13203,15 @@
           activeLordName = snap.activeLordName || "";
           state.gameMode = snap.gameMode || "A";
           state.faction = snap.faction || "shu";
+          // 保持 _simHeadless=true 跑完還原 startStage，避免把正在看報表的 modalOverlay 關閉！
+          state._simHeadless = true;
           startStage(snap.stageId || "bamboo_zig", true, state.gameMode, state.faction);
           state.inTitle = !!snap.inTitle;
           if (state.inTitle) titleScreen.classList.remove("hidden");
         }
+        state._simHeadless = false;
         recalcBondsAndStats();
+        resizeCanvas(true);
         updateHud();
         updateTitleScreenUI();
       }

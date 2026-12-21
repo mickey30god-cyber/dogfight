@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.4.2 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v10.4.3 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -5660,7 +5660,7 @@ input[type="checkbox"] {
   border-color: rgba(160, 150, 130, 0.4);
 }
 
-/* ---------- v10.4.2 📱 摺疊手機（展開／摺合雙屏）＋ 🍎 iPhone Safari 全面精修 ---------- */
+/* ---------- v10.4.3 📱 摺疊手機（展開／摺合雙屏）＋ 🍎 iPhone Safari 全面精修 ---------- */
 html, body {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -5732,4 +5732,24 @@ html, body {
     width: min(92vw, 560px) !important;
     max-height: 86dvh !important;
   }
+}
+
+/* ---------- v10.4.3 測試進度條附帶中止鈕 ---------- */
+.atProgBox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.atAbortBtn {
+  padding: 3px 9px;
+  border-radius: 7px;
+  border: 1.2px solid #ff9eb0;
+  background-color: #9e222e;
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+  font-size: 11px;
+  font-weight: 900;
+  white-space: nowrap;
+  cursor: pointer;
 }
