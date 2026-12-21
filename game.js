@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.5.1";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.5.2";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -5816,8 +5816,9 @@
       if (tower.heroId === "soldier_archer") dmg *= 1.65;
       else if (!tower.isSoldier) {
         const _airAdd = (tower.treeFx && tower.treeFx.airDmgAdd) || 0;
-        if ((HERO_ATTRS[tower.heroId] || {}).cls === "ranged") dmg *= (1.50 + _airAdd);
+        if ((HERO_ATTRS[tower.heroId] || {}).cls === "ranged") dmg *= (1.65 + _airAdd);
         else if (tower.heroId === "guojia" || tower.heroId === "simayi") dmg *= (1.80 + _airAdd); // 🔵 曹魏雙法師專責防空！
+        else if (tower.heroId === "zhuge") dmg *= (1.65 + _airAdd); // 🟢 諸葛天雷專剋空中飛怪！
         else if (_airAdd > 0) dmg *= (1 + _airAdd);
       }
     }
@@ -7122,9 +7123,12 @@
       const forceCrit = (hasSkill(t, 3, "B") && (getEnemyDef(target.type) || {}).flying) || (hasSkill(t, 9, "A") && ((getEnemyDef(target.type) || {}).boss || target.isRival));
       const effC = forceCrit || isCrit;
       const shotDmg = t.effDmg * (effC ? t.effCritMult : 1) * farMul;
-      const shots = (hasSkill(t, 9, "B") && t.atkCount % 3 === 0) ? 4 : (hasSkill(t, 3, "B") ? 2 : 1);
+      const tgtIsFlying = !!((getEnemyDef(target.type) || {}).flying);
+      const shots = (hasSkill(t, 9, "B") && t.atkCount % 3 === 0) ? 4 : ((hasSkill(t, 3, "B") || tgtIsFlying) ? 2 : 1);
       const pool = shots > 1
-        ? state.enemies.filter(e => !e.dead && e.spawnInvuln <= 0 && (!e.stealth || e.revealed || t.canSeeStealth) && Math.hypot(e.x - t.x, e.y - t.y) <= t.effRange).sort((a, b) => b.progress - a.progress).slice(0, shots)
+        ? state.enemies.filter(e => !e.dead && e.spawnInvuln <= 0 && (!e.stealth || e.revealed || t.canSeeStealth) && Math.hypot(e.x - t.x, e.y - t.y) <= t.effRange)
+            .sort((a, b) => (tgtIsFlying ? ((((getEnemyDef(b.type) || {}).flying ? 1 : 0) - ((getEnemyDef(a.type) || {}).flying ? 1 : 0))) : 0) || (b.progress - a.progress))
+            .slice(0, shots)
         : [target];
       for (let i = 0; i < pool.length; i++) {
         const tgt = pool[i];
@@ -8420,7 +8424,7 @@
         if (_isHeavyOrElite && stageHasEnemyTrait("war_cleanse")) {
           e._cleanseCd = (typeof e._cleanseCd === "number" ? e._cleanseCd : 5.0) - step;
           if (e._cleanseCd <= 0) {
-            e._cleanseCd = 8.0;
+            e._cleanseCd = 10.5;
             e.slowTimer = 0; e.slowFactor = 0; e.vulnTimer = 0; e.vulnMult = 1;
             e.armorBrokenTimer = 0; e.armorBreakVal = 0; e.magBrokenTimer = 0; e.magBreakVal = 0;
             e.stunTimer = 0; e.ccImmuneTimer = 1.5;
@@ -12250,6 +12254,8 @@
       getEnemyDef,
       getEquipDef,
       getModeBTieredDropPool,
+      isRivalUnlockedForModeB,
+      getUnlockedModeBRivalPool,
       startStage,
       launchWave,
       updateSimulation,

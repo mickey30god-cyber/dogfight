@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.5.1 — 獨立自動戰鬥回歸測試引擎 autotest.js
+   犬國無雙 v10.5.2 — 獨立自動戰鬥回歸測試引擎 autotest.js
    ・方案 A：開發者後台一鍵啟動，於沙盒中 500x 速實跑真實 game.js 引擎（零存檔污染）
    ・方案 B 對接：直接暴露 window.TD_AUTOTEST.runHeadlessForCI(mode) 供 GitHub Actions Playwright 呼叫！
    ========================================================= */
@@ -22,6 +22,7 @@ window.TD_AUTOTEST = (function () {
     const giveAndEquip = (itemsByHero) => {
       l.bag = [];
       Object.entries(itemsByHero).forEach(([hid, slots]) => {
+        if (!hid || !slots) return;
         if (!l.equip[hid]) l.equip[hid] = { weapon: null, mount: null, book: null };
         for (const [sl, spec] of Object.entries(slots)) {
           if (!spec) continue;
@@ -32,67 +33,91 @@ window.TD_AUTOTEST = (function () {
       });
     };
 
-    const sigMap = {
-      shu: ["eq_w_dragonwave", "eq_w_zhaoyun", "eq_w_machao", "eq_w_pierce", "eq_w_feather", "eq_w_serpent"],
-      wei: ["eq_w_dianwei", "eq_w_zhangliao", "eq_w_xiahoudun", "eq_w_simayi", "eq_w_frost", "eq_w_xuchu"],
-      wu:  ["eq_w_ganning", "eq_w_taishici", "eq_w_lumeng", "eq_w_firefan", "eq_w_ssx", "eq_w_luxun"]
-    }[l.faction] || [];
+    // 精準依武將 ID 對照本命傳說專武（杜絕近戰拿弓／弓手拿扇的測試配裝錯位！）
+    const SIG_WEAP = {
+      liubei: "eq_w_liubei", guanyu: "eq_w_dragonwave", zhangfei: "eq_w_serpent", zhaoyun: "eq_w_zhaoyun",
+      machao: "eq_w_machao", huangzhong: "eq_w_pierce", zhuge: "eq_w_feather",
+      caocao: "eq_w_caocao", dianwei: "eq_w_dianwei", xuchu: "eq_w_xuchu", xiahoudun: "eq_w_xiahoudun",
+      zhangliao: "eq_w_zhangliao", simayi: "eq_w_simayi", guojia: "eq_w_frost",
+      sunquan: "eq_w_sunquan", zhouyu: "eq_w_firefan", luxun: "eq_w_luxun", lumeng: "eq_w_lumeng",
+      ganning: "eq_w_ganning", taishici: "eq_w_taishici", sunshangxiang: "eq_w_ssx"
+    };
+    const CLS_MAP = {
+      liubei: "monarch", caocao: "monarch", sunquan: "monarch",
+      huangzhong: "ranged", taishici: "ranged", sunshangxiang: "ranged",
+      zhuge: "mage", simayi: "mage", guojia: "mage", zhouyu: "mage", luxun: "mage"
+    };
+    const stdWeapOf = (hid, tier) => {
+      const c = CLS_MAP[hid] || "melee";
+      if (c === "monarch") return tier >= 2 ? "eq_w_jade" : null;
+      if (c === "ranged") return "eq_w_bow_std";
+      if (c === "mage") return "eq_w_fan_std";
+      return tier >= 2 ? "eq_w_blood" : "eq_w_shred";
+    };
+    const byCls = (clsName) => fHeroes.filter(h => (CLS_MAP[h] || "melee") === clsName);
+    const mon = byCls("monarch")[0] || fHeroes[0];
+    const melees = byCls("melee");
+    const rangeds = byCls("ranged");
+    const mages = byCls("mage");
+    const m0 = melees[0], m1 = melees[1], m2 = melees[2], m3 = melees[3];
+    const r0 = rangeds[0] || mages[0], g0 = mages[0] || rangeds[0];
 
     if (tierKey === "starter") {
       // 白手起家初始資源（Lv.1 + 系統起手 5 件裝，0 天賦）
       setMetaAll(1);
       l.skillTree = {};
-      giveAndEquip({
-        [fHeroes[1]]: { weapon: ["eq_w_shred", 1], mount: ["eq_m_warhorse", 1] },
-        [fHeroes[3]]: { weapon: ["eq_w_bow_std", 1], book: ["eq_b_jinfan", 1] },
-        [fHeroes[5]]: { weapon: ["eq_w_fan_std", 1] }
-      });
+      const eq = {};
+      if (m0) eq[m0] = { weapon: ["eq_w_shred", 1], mount: ["eq_m_warhorse", 1] };
+      if (r0) eq[r0] = { weapon: [stdWeapOf(r0, 1), 1], book: ["eq_b_jinfan", 1] };
+      if (g0 && g0 !== r0) eq[g0] = { weapon: [stdWeapOf(g0, 1), 1] };
+      giveAndEquip(eq);
     } else if (tierKey === "post_a1") {
-      // 過 A1 後：拿首通肉＋征途把主力升到 Lv.3、起手裝精煉 ★2、點開罐聲 Lv.1
+      // 過 A1 後：拿首通肉＋征途升 Lv.3、起手裝 ★2、各將點 1 點起點天賦
       setMetaAll(3);
-      l.heroTrees = {}; fHeroes.forEach(hid => { l.heroTrees[hid] = { root: 1 }; });
-      giveAndEquip({
-        [fHeroes[1]]: { weapon: ["eq_w_shred", 2], mount: ["eq_m_warhorse", 2], book: ["eq_b_jinfan", 1] },
-        [fHeroes[2]]: { weapon: ["eq_w_blood", 1], mount: ["eq_m_ironhorse", 1] },
-        [fHeroes[3]]: { weapon: ["eq_w_bow_std", 2] },
-        [fHeroes[5]]: { weapon: ["eq_w_fan_std", 2] }
-      });
+      fHeroes.forEach(hid => { l.heroTrees[hid] = { root: 1 }; });
+      const eq = {};
+      if (m0) eq[m0] = { weapon: ["eq_w_shred", 2], mount: ["eq_m_warhorse", 2], book: ["eq_b_jinfan", 1] };
+      if (m1) eq[m1] = { weapon: ["eq_w_blood", 1], mount: ["eq_m_ironhorse", 1] };
+      if (r0) eq[r0] = { weapon: [stdWeapOf(r0, 1), 2] };
+      if (g0 && g0 !== r0) eq[g0] = { weapon: [stdWeapOf(g0, 1), 2] };
+      giveAndEquip(eq);
     } else if (tierKey === "post_b_norm") {
-      // 刷 3~4 場 B 普通後（用於推 A2~A3）：Lv.5~6 ＋ 藍/紫裝 ★2 ＋ 天賦 6 點
+      // 刷 3~4 場 B 普通後（推 A2~A3）：Lv.6 ＋ 藍/紫裝 ★2 ＋ 3 點單線天賦
       setMetaAll(6);
-      l.heroTrees = {}; fHeroes.forEach(hid => { l.heroTrees[hid] = { root: 1, l1: 2 }; });
-      giveAndEquip({
-        [fHeroes[0]]: { weapon: ["eq_w_jade", 2], book: ["eq_b_taiping", 2] },
-        [fHeroes[1]]: { weapon: ["eq_w_blood", 2], mount: ["eq_m_dilu", 2], book: ["eq_b_mengde", 2] },
-        [fHeroes[3]]: { weapon: ["eq_w_shred", 2], mount: ["eq_m_jueying", 2], book: ["eq_b_jinfan", 2] },
-        [fHeroes[4]]: { weapon: ["eq_w_bow_std", 2], mount: ["eq_m_zhuafeng", 2] },
-        [fHeroes[5]]: { weapon: ["eq_w_fan_std", 2], book: ["eq_b_firebook", 2] }
-      });
+      fHeroes.forEach(hid => { l.heroTrees[hid] = { root: 1, l1: 2 }; });
+      const eq = {};
+      if (mon) eq[mon] = { weapon: ["eq_w_jade", 2], book: ["eq_b_taiping", 2] };
+      if (m0)  eq[m0]  = { weapon: ["eq_w_blood", 2], mount: ["eq_m_dilu", 2], book: ["eq_b_mengde", 2] };
+      if (m1)  eq[m1]  = { weapon: ["eq_w_shred", 2], mount: ["eq_m_jueying", 2], book: ["eq_b_jinfan", 2] };
+      if (r0)  eq[r0]  = { weapon: [stdWeapOf(r0, 2), 2], mount: ["eq_m_zhuafeng", 2] };
+      if (g0 && g0 !== r0) eq[g0] = { weapon: [stdWeapOf(g0, 2), 2], book: ["eq_b_firebook", 2] };
+      giveAndEquip(eq);
     } else if (tierKey === "post_a3_for_elite") {
-      // 過 A3 準備打 B 菁英／A4：Lv.9 ＋ 滿紫裝 ★2 ＋ 1 把專武 ＋ 天賦 12 點
+      // 過 A3 準備打 B 菁英／A4：Lv.9 ＋ 紫裝 ★2 ＋ 核心本命專武 ＋ 4 點單線天賦
       setMetaAll(9);
-      l.heroTrees = {}; fHeroes.forEach(hid => { l.heroTrees[hid] = { root: 1, l1: 2, l2: 1 }; });
-      giveAndEquip({
-        [fHeroes[0]]: { weapon: ["eq_w_jade", 2], book: ["eq_b_taiping", 2] },
-        [fHeroes[1]]: { weapon: [sigMap[0] || "eq_w_blood", 2], mount: ["eq_m_dilu", 2], book: ["eq_b_mengde", 2] },
-        [fHeroes[3]]: { weapon: [sigMap[1] || "eq_w_shred", 2], mount: ["eq_m_jueying", 2], book: ["eq_b_shadow", 2] },
-        [fHeroes[4]]: { weapon: ["eq_w_blood", 2], mount: ["eq_m_ironhorse", 2] },
-        [fHeroes[5]]: { weapon: ["eq_w_fan_std", 2], book: ["eq_b_firebook", 2] }
-      });
+      fHeroes.forEach(hid => { l.heroTrees[hid] = { root: 1, l1: 2, l2: 1 }; });
+      const eq = {};
+      if (mon) eq[mon] = { weapon: ["eq_w_jade", 2], book: ["eq_b_taiping", 2] };
+      if (m0)  eq[m0]  = { weapon: [SIG_WEAP[m0] || "eq_w_blood", 2], mount: ["eq_m_dilu", 2], book: ["eq_b_mengde", 2] };
+      if (m1)  eq[m1]  = { weapon: [SIG_WEAP[m1] || "eq_w_shred", 2], mount: ["eq_m_jueying", 2], book: ["eq_b_shadow", 2] };
+      if (r0)  eq[r0]  = { weapon: [SIG_WEAP[r0] || stdWeapOf(r0, 2), 2], mount: ["eq_m_zhuafeng", 2] };
+      if (g0 && g0 !== r0) eq[g0] = { weapon: [stdWeapOf(g0, 2), 2], book: ["eq_b_firebook", 2] };
+      giveAndEquip(eq);
     } else if (tierKey === "post_b_elite") {
-      // 刷完 B 菁英（推 A5 與挑戰 B 修羅）：Lv.14 ＋ 4 把傳說專武 ★3 ＋ 天賦 22 點（解鎖頂點！）
+      // 刷完 B 菁英（推 A5 與挑戰 B 修羅）：Lv.14 ＋ 全員本命專武 ★3 ＋ 6 點單線含頂點天賦！
       setMetaAll(14);
-      l.heroTrees = {};
       fHeroes.forEach(hid => { l.heroTrees[hid] = { root: 2, l1: 2, l2: 1, apex: 1 }; });
-      giveAndEquip({
-        [fHeroes[0]]: { weapon: ["eq_w_jade", 3], book: ["eq_b_taiping", 3] },
-        [fHeroes[1]]: { weapon: [sigMap[0] || "eq_w_dragonwave", 3], mount: ["eq_m_chitu", 2], book: ["eq_b_sunzi", 2] },
-        [fHeroes[2]]: { weapon: [sigMap[5] || "eq_w_serpent", 2], mount: ["eq_m_ironhorse", 3] },
-        [fHeroes[3]]: { weapon: [sigMap[1] || "eq_w_zhaoyun", 3], mount: ["eq_m_jueying", 3], book: ["eq_b_mengde", 3] },
-        [fHeroes[4]]: { weapon: [sigMap[2] || "eq_w_machao", 3], mount: ["eq_m_dilu", 3], book: ["eq_b_shadow", 3] },
-        [fHeroes[5]]: { weapon: [sigMap[3] || "eq_w_pierce", 3], book: ["eq_b_firebook", 3] },
-        [fHeroes[6]]: { weapon: [sigMap[4] || "eq_w_feather", 3], book: ["eq_b_bagua", 2] }
+      const mounts = ["eq_m_chitu", "eq_m_jueying", "eq_m_dilu", "eq_m_ironhorse", "eq_m_zhuafeng", "eq_m_warhorse"];
+      const books  = ["eq_b_taiping", "eq_b_sunzi", "eq_b_mengde", "eq_b_shadow", "eq_b_firebook", "eq_b_bagua", "eq_b_jinfan"];
+      const eq = {};
+      fHeroes.forEach((hid, idx) => {
+        eq[hid] = {
+          weapon: [SIG_WEAP[hid] || stdWeapOf(hid, 2), 3],
+          mount: idx > 0 ? [mounts[(idx - 1) % mounts.length], 2] : null,
+          book: [books[idx % books.length], 2]
+        };
       });
+      giveAndEquip(eq);
     }
     return l;
   }
@@ -215,6 +240,92 @@ window.TD_AUTOTEST = (function () {
       out.push({ id: "mech_skilltree", name: "🌳 機制：天賦樹", status: "FAIL", detail: String(err) });
     }
 
+    // 斷言 5（模式 B 專項）：A 模式未見過／未解鎖之宿敵，B 模式嚴格鎖定不可登場！
+    try {
+      const lNew = sim.makeFreshLord("__autotest__");
+      lNew.clearedFactions = ["shu"];
+      lNew.seenRivalsA = [];
+      lNew.defeatedRivals = [];
+      sim.setSandboxLord(lNew);
+      const lockedPool = sim.getUnlockedModeBRivalPool ? sim.getUnlockedModeBRivalPool("shu") : null;
+      const beforeCnt = Array.isArray(lockedPool) ? lockedPool.length : -1;
+      lNew.seenRivalsA.push("rival_lumeng");
+      const afterPool = sim.getUnlockedModeBRivalPool ? sim.getUnlockedModeBRivalPool("shu") : [];
+      const unlockedLumeng = afterPool.some(r => r.id === "rival_lumeng");
+      const pass = (beforeCnt === 0 && unlockedLumeng);
+      out.push({
+        id: "mech_b_unlock_lock",
+        name: "🔒 B模式機制：A未見過絕不偷刷宿敵（單向解鎖鎖）",
+        status: pass ? "PASS" : "FAIL",
+        detail: `初始B敵將池=${beforeCnt}(應0) · A遭遇呂蒙後解鎖=${unlockedLumeng}(應true)`
+      });
+    } catch (err) {
+      out.push({ id: "mech_b_unlock_lock", name: "🔒 B模式機制：單向解鎖鎖", status: "FAIL", detail: String(err) });
+    }
+
+    // 斷言 6（模式 B 專項）：壓軸魔王狂暴分層加壓（普通 48s/層 vs 修羅 35s/層）
+    try {
+      const checkEnr = (diffId, advanceSec) => {
+        const lE = buildProgressionLord("post_a1", "shu");
+        lE.modeBDiff = diffId;
+        lE.bountyTargetId = "boss_bear";
+        sim.setSandboxLord(lE);
+        sim.startStage("bamboo_zig", true, "B", "shu");
+        const st = sim.getState();
+        st.phase = "battle";
+        st.arenaStep = 6;
+        st.arenaBossSpawned = true;
+        st.arenaBossKilled = false;
+        st.arenaBossTime = advanceSec - 0.1;
+        st.arenaBossEnrageLv = 0;
+        sim.updateSimulation(0.2);
+        return st.arenaBossEnrageLv || 0;
+      };
+      const enrNorm40 = checkEnr("normal", 40); // 普通 48s/層 -> 40s 時應為 0
+      const enrNorm98 = checkEnr("normal", 98); // 普通 48s/層 -> 98s 時應為 2
+      const enrAsura72 = checkEnr("asura", 72); // 修羅 35s/層 -> 72s 時應為 2
+      const pass = (enrNorm40 === 0 && enrNorm98 === 2 && enrAsura72 === 2);
+      out.push({
+        id: "mech_b_enrage",
+        name: "🔥 B模式機制：壓軸魔王分層狂暴（普通48s／修羅35s）",
+        status: pass ? "PASS" : "FAIL",
+        detail: `普通40s=${enrNorm40}層(應0) · 普通98s=${enrNorm98}層(應2) · 修羅72s=${enrAsura72}層(應2)`
+      });
+    } catch (err) {
+      out.push({ id: "mech_b_enrage", name: "🔥 B模式機制：壓軸魔王狂暴", status: "FAIL", detail: String(err) });
+    }
+
+    // 斷言 7（模式 B 專項）：盾兵只攔敵方小兵，敵方魔王無視盾兵直衝我方武將！
+    try {
+      const lB = buildProgressionLord("post_a1", "shu");
+      sim.setSandboxLord(lB);
+      sim.startStage("bamboo_zig", true, "B", "shu");
+      const st = sim.getState();
+      st.phase = "battle";
+      st.towers = [];
+      st.enemies = [];
+      const shSol = sim.createUnitInstance({ id: -1, x: 400, y: 620 }, "soldier_shield");
+      const gyHero = sim.createUnitInstance({ id: -1, x: 400, y: 760 }, "guanyu");
+      st.towers.push(shSol, gyHero);
+      sim.recalcBondsAndStats();
+      const bear = sim.spawnEnemy("boss_bear", { isArenaBoss: true });
+      bear.spawnInvuln = 0; bear.x = 400; bear.y = 560;
+      const rat = sim.spawnEnemy("rat", {});
+      rat.spawnInvuln = 0; rat.x = 400; rat.y = 605;
+      sim.updateSimulation(0.08);
+      const ratBlockedBySh = (rat.blockedById === shSol.id);
+      const bossBlockedBySh = (bear.blockedById === shSol.id);
+      const pass = ratBlockedBySh && !bossBlockedBySh;
+      out.push({
+        id: "mech_b_shield_boss",
+        name: "🛡️ B模式機制：盾兵攔小兵、魔王穿透直衝武將",
+        status: pass ? "PASS" : "FAIL",
+        detail: `老鼠被盾兵攔截=${ratBlockedBySh}(應true) · 黑熊王被盾兵攔截=${bossBlockedBySh}(應false)`
+      });
+    } catch (err) {
+      out.push({ id: "mech_b_shield_boss", name: "🛡️ B模式機制：盾兵不擋王", status: "FAIL", detail: String(err) });
+    }
+
     return out;
   }
 
@@ -287,17 +398,21 @@ window.TD_AUTOTEST = (function () {
         return false; // 專心存錢擴編，避免卡死 5 將！
       }
 
-      // 3) 集中養核：優先把前 2 位核心主C衝上 Lv.5 開無雙，再補升其他武將！
+      // 3) 貼近真人養將節奏：先把 1 號主C衝上 Lv.5 開無雙 → 同步把對空／後排主力(4、5號)拉上 Lv.3 守飛怪 → 再補升其餘主力！
       const upgradable = heroes
         .filter(h => h.level < (sim.ECON.maxLevel || 5))
         .sort((a, b) => {
           const ia = facOrder.indexOf(a.heroId);
           const ib = facOrder.indexOf(b.heroId);
-          const aCore = ia >= 0 && ia <= 2 ? 0 : 1;
-          const bCore = ib >= 0 && ib <= 2 ? 0 : 1;
-          if (aCore !== bCore) return aCore - bCore;
-          // 核心內部先把第一隻衝高解鎖無雙
-          if (aCore === 0) return (b.level - a.level) || (ia - ib);
+          const pri = (h, idx) => {
+            if (idx === 0) return 0; // 1號主C優先滿級開無雙
+            if ((idx === 3 || idx === 4) && h.level < 3) return 1; // 對空／法師／後排至少拉到 Lv.3 不掛機！
+            if (idx === 1 || idx === 2) return 2;
+            return 3;
+          };
+          const pa = pri(a, ia), pb = pri(b, ib);
+          if (pa !== pb) return pa - pb;
+          if (pa === 0 || pa === 2) return (b.level - a.level) || (ia - ib);
           return (a.level - b.level) || (ia - ib);
         });
       for (const u of upgradable) {
@@ -485,8 +600,8 @@ window.TD_AUTOTEST = (function () {
     else if (expectRule === "hard_rookie" && win) status = "WARN"; // 裸裝 Lv.1 贏了代表普通可能偏簡單！
 
     return {
-      id: `B_${diffId}_${tierKey}`,
-      name: `⚔️ B·${diffBadge} (${tierKey})`,
+      id: `B_${faction}_${diffId}_${tierKey}`,
+      name: `⚔️ B·${(sim.FACTIONS[faction] && sim.FACTIONS[faction].shortName) || faction}·${diffBadge} (${tierKey})`,
       status,
       win,
       sec,
@@ -521,11 +636,19 @@ window.TD_AUTOTEST = (function () {
       jobs.push({ kind: "modeA", stageId: "maple_fort", faction: "wu", tierKey: "post_b_norm", expect: "clear" });
       jobs.push({ kind: "modeA", stageId: "red_cliff", faction: "shu", tierKey: "post_b_elite", expect: "clear" });
     }
-    // 模式 B 四段階梯驗收（裸裝小白 vs 破A1後普通 vs 菁英 vs 修羅）
+    // 模式 B 完整三國階梯驗收（裸裝小白必翻車 ＋ 蜀/魏/吳三國實戰通關普通・菁英・修羅！）
     jobs.push({ kind: "modeB", diffId: "normal", bountyId: "boss_bear", faction: "shu", tierKey: "starter", expect: "hard_rookie" });
-    jobs.push({ kind: "modeB", diffId: "normal", bountyId: "boss_bear", faction: "shu", tierKey: "post_a1", expect: "clear" });
-    jobs.push({ kind: "modeB", diffId: "elite",  bountyId: "boss_tiger", faction: "shu", tierKey: "post_a3_for_elite", expect: "clear" });
-    jobs.push({ kind: "modeB", diffId: "asura",  bountyId: "boss_dragon", faction: "shu", tierKey: "post_b_elite", expect: "clear" });
+    if (mode === "full") {
+      for (const fac of ["shu", "wei", "wu"]) {
+        jobs.push({ kind: "modeB", diffId: "normal", bountyId: "boss_bear",   faction: fac, tierKey: "post_a1", expect: "clear" });
+        jobs.push({ kind: "modeB", diffId: "elite",  bountyId: "boss_tiger",  faction: fac, tierKey: "post_a3_for_elite", expect: "clear" });
+        jobs.push({ kind: "modeB", diffId: "asura",  bountyId: "boss_dragon", faction: fac, tierKey: "post_b_elite", expect: "clear" });
+      }
+    } else {
+      jobs.push({ kind: "modeB", diffId: "normal", bountyId: "boss_bear",   faction: "shu", tierKey: "post_a1", expect: "clear" });
+      jobs.push({ kind: "modeB", diffId: "elite",  bountyId: "boss_tiger",  faction: "wei", tierKey: "post_a3_for_elite", expect: "clear" });
+      jobs.push({ kind: "modeB", diffId: "asura",  bountyId: "boss_dragon", faction: "wu",  tierKey: "post_b_elite", expect: "clear" });
+    }
     jobs.push({ kind: "tree_ab" });
     return jobs;
   }
@@ -578,7 +701,7 @@ window.TD_AUTOTEST = (function () {
     const warnings = results.filter(r => r.status === "WARN").length;
     const failed = results.filter(r => r.status === "FAIL").length;
     lastReport = {
-      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.5.1",
+      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.5.2",
       mode: mode === "full" ? "full" : "quick",
       elapsedMs,
       total: results.length,
