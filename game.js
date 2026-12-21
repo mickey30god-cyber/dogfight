@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.4.1";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.4.2";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -5827,8 +5827,8 @@
       : (state.waveIdx < 10
         ? Math.pow(1.18, 1) * Math.pow(1.20, state.waveIdx - 1)
         : (state.waveIdx < 20
-          ? Math.pow(1.18, 1) * Math.pow(1.20, 8) * Math.pow(1.155, state.waveIdx - 9)
-          : Math.pow(1.18, 1) * Math.pow(1.20, 8) * Math.pow(1.155, 10) * Math.pow(1.24, state.waveIdx - 19)))) * _w10Wall;
+          ? Math.pow(1.18, 1) * Math.pow(1.20, 8) * Math.pow(1.105, state.waveIdx - 9)
+          : Math.pow(1.18, 1) * Math.pow(1.20, 8) * Math.pow(1.105, 10) * Math.pow(1.22, state.waveIdx - 19)))) * _w10Wall;
     const waveScale = (isRival ? Math.pow(1.21, Math.max(0, state.waveIdx - 2)) : baseWavePow) * (state.stage.hpScale || 1.0) * modeScale;
     const endlessSpdMul = state.waveIdx >= 5 ? Math.min(1.42, 1 + (state.waveIdx - 4) * 0.022) : 1.0;
     const hpMul = opts.hpMul || 1.0;
@@ -8519,7 +8519,8 @@
       state.arenaTime += step;
       if (state.arenaBossSpawned && !state.arenaBossKilled) {
         state.arenaBossTime = (state.arenaBossTime || 0) + step;
-        const nextEnr = Math.min(5, Math.floor(state.arenaBossTime / 35));
+        const _enrStepSec = (getActiveModeBDiff().id === "normal") ? 48 : ((getActiveModeBDiff().id === "elite") ? 40 : 35);
+        const nextEnr = Math.min(5, Math.floor(state.arenaBossTime / _enrStepSec));
         if (nextEnr > (state.arenaBossEnrageLv || 0)) {
           state.arenaBossEnrageLv = nextEnr;
           showToast(`🔥 壓軸魔王狂暴第 ${nextEnr} 層（攻擊+${nextEnr * 28}%）！速戰速決！`, "cardDrop", true);

@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.4.1 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v10.4.2 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -134,7 +134,7 @@ window.TD_ART = (function () {
     const out = document.createElement("canvas");
     out.width = rw; out.height = rh;
     out.getContext("2d").drawImage(c, rx, ry, rw, rh, 0, 0, rw, rh);
-    // 📱 v10.4.1 立刻釋放暫存畫布，避免 iOS Safari GPU 記憶體溢位清空貼圖！
+    // 📱 v10.4.2 立刻釋放暫存畫布，避免 iOS Safari GPU 記憶體溢位清空貼圖！
     c.width = 0; c.height = 0;
     return out;
   }
@@ -228,7 +228,7 @@ window.TD_ART = (function () {
       } else {
         c.width = iw; c.height = ih;
         c.getContext("2d").drawImage(processedCanvasOrImg, 0, 0, iw, ih);
-        // 📱 v10.4.1 iOS 相容：角色貼圖一律存標準 PNG，停用會導致 iPhone 變空白的 WebP！
+        // 📱 v10.4.2 iOS 相容：角色貼圖一律存標準 PNG，停用會導致 iPhone 變空白的 WebP！
         c.toBlob((b) => {
           if (b && b.size > 0) idbPut(cacheKey, b);
           try { c.width = 0; c.height = 0; } catch (e) {}
@@ -364,7 +364,7 @@ window.TD_ART = (function () {
       return;
     }
 
-    // 📱 v10.4.1 換新快取鍵自動跳過舊版在 iPhone 存壞的 WebP 貼圖！
+    // 📱 v10.4.2 換新快取鍵自動跳過舊版在 iPhone 存壞的 WebP 貼圖！
     const cacheKey = `v1011_${key}`;
     spriteCache[key] = { img: null, rawSrc: null, ready: false, failed: false, isMap: !!isMap, priority: prio };
 

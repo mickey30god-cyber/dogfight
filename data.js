@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.4.1 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
+   犬關羽：墨影塔防 v10.4.2 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -103,6 +103,11 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v10.4.2", items: [
+      "⚖️ 精準收斂模式 A 第 11～20 波指數倍率（1.155→1.105，第 1～10 波含 W10 1.16x 完全不動！）：解決先前關掉銅錢印鈔機後 W14／W18／W20 怪血暴衝 4.22 倍、三國集體卡死後半段的問題，現在 W10→W20 成長曲線與玩家 7 將＋Lv.5 無雙火力精準咬合！",
+      "⚔️ 模式 B 普通難度＆魔王狂暴分層校準：普通血攻微調至 1.32x/1.54x，魔王狂暴疊層改依難度分層（普通 48s／菁英 40s／修羅 35s），精準落在「裸裝 Lv.1 會翻車、破 A1 練完將就穩過」的黃金甜區！",
+      "🤖 修正 autotest.js 模擬迴圈超時上限（18,000→32,000 步，不再誤切 W18 還有血的場次）並改進 Bot 擺位（主公站中排吃滿光環、遠程輸出站後排，準確反映後排實戰貢獻）！"
+    ]},
     { ver: "v10.4.1", items: [
       "⚖️ 依 v10.4 回歸報表徹底拉齊蜀・魏・吳三國強度：收斂東吳「赤壁火海死後無限連鎖真傷炸」與陸遜無上限引爆（模式 A 改為上限 4 目標），同步小幅補強蜀漢（關羽／黃忠／諸葛亮與五虎齊鳴 8 秒）與曹魏（典韋／夏侯惇／司馬懿與魏武揮鞭增傷），並柔化第 4 章寒松冰面移速（1.40x→1.22x）與雙路章節血量曲線",
       "🔥 模式 B 新增壓軸魔王「狂暴加壓」機制：第 7 階段大魔王每存活 35 秒攻擊與範圍狂暴遞增，杜絕 Lv.1 裸裝小白靠無限拖時間磨過普通難度，破 A1 練將後的隊伍則能爽快速斬！",
@@ -2459,7 +2464,7 @@ window.TD_DATA = (function () {
   // 🎯 v7.6 模式 B「指定討伐獵場」＆ 三階難度（普通／菁英／修羅）
   // =========================================================
   const MODE_B_DIFFS = {
-    normal: { id: "normal", name: "普通", badge: "🟢 普通", hpMul: 1.48, dmgMul: 1.62, treasChance: 0.34, pityMax: 3, rivalDrop: 0.04, legEggChance: 0.00, matMul: 1.00, scoreMul: 1.0, desc: "A1後刷藍/紫/狗狗裝＋升等肉・最多3場必出裝" },
+    normal: { id: "normal", name: "普通", badge: "🟢 普通", hpMul: 1.32, dmgMul: 1.54, treasChance: 0.34, pityMax: 3, rivalDrop: 0.04, legEggChance: 0.00, matMul: 1.00, scoreMul: 1.0, desc: "A1後刷藍/紫/狗狗裝＋升等肉・最多3場必出裝" },
     elite:  { id: "elite",  name: "菁英", badge: "🟣 菁英", hpMul: 2.15, dmgMul: 1.72, treasChance: 0.30, pityMax: 4, rivalDrop: 0.06, legEggChance: 1.00, matMul: 1.65, scoreMul: 1.5, desc: "A3後刷史詩＆本命專武・最多4場必出裝" },
     asura:  { id: "asura",  name: "修羅", badge: "🔴 修羅", hpMul: 3.15, dmgMul: 2.05, treasChance: 0.40, pityMax: 3, rivalDrop: 0.08, legEggChance: 1.00, matMul: 2.40, scoreMul: 2.2, desc: "終局100%純傳說神兵＋海量玄鐵・最多3場必出" }
   };
@@ -2532,7 +2537,7 @@ window.TD_DATA = (function () {
     {
       id: "maple_fort", index: 3, name: "第三關・秋楓十字", shortName: "秋楓十字",
       mapSprite: "map_maple_fort", unlocked: true, startGold: 240,
-      layoutType: "x_cross", mechanicLabel: "⚔️ X字寬道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 1.12, recPower: 205, enemyTraits: ["sprint_low", "ward_shield"],
+      layoutType: "x_cross", mechanicLabel: "⚔️ X字寬道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 1.06, recPower: 205, enemyTraits: ["sprint_low", "ward_shield"],
       paths: [
         [
           { x: 148, y: 222 }, { x: 148, y: 415 }, { x: 305, y: 415 }, { x: 400, y: 665 },
@@ -2558,7 +2563,7 @@ window.TD_DATA = (function () {
     {
       id: "snow_pass", index: 4, name: "第四關・寒松冰匯", shortName: "寒松冰匯",
       mapSprite: "map_snow_pass", unlocked: true, startGold: 250,
-      layoutType: "y_merge", mechanicLabel: "❄️ 冰道雙匯", initPads: [1, 4, 7], mechanicType: "snow", hpScale: 1.55, recPower: 265, enemyTraits: ["sprint_low", "ward_shield", "frost_bite"],
+      layoutType: "y_merge", mechanicLabel: "❄️ 冰道雙匯", initPads: [1, 4, 7], mechanicType: "snow", hpScale: 1.45, recPower: 265, enemyTraits: ["sprint_low", "ward_shield", "frost_bite"],
       paths: [
         [
           { x: 156, y: 222 }, { x: 156, y: 515 }, { x: 400, y: 675 },
@@ -2588,7 +2593,7 @@ window.TD_DATA = (function () {
     {
       id: "red_cliff", index: 5, name: "第五關・赤壁十字", shortName: "赤壁十字",
       mapSprite: "map_maple_fort", unlocked: true, startGold: 260,
-      layoutType: "x_cross", mechanicLabel: "🔥 赤壁火船X道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 1.75, recPower: 340, enemyTraits: ["sprint_low", "ward_shield", "frost_bite", "war_cleanse"],
+      layoutType: "x_cross", mechanicLabel: "🔥 赤壁火船X道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 1.65, recPower: 340, enemyTraits: ["sprint_low", "ward_shield", "frost_bite", "war_cleanse"],
       paths: [
         [
           { x: 148, y: 222 }, { x: 148, y: 415 }, { x: 305, y: 415 }, { x: 400, y: 665 },

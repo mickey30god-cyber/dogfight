@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.4.1 — 獨立自動戰鬥回歸測試引擎 autotest.js
+   犬國無雙 v10.4.2 — 獨立自動戰鬥回歸測試引擎 autotest.js
    ・方案 A：開發者後台一鍵啟動，於沙盒中 500x 速實跑真實 game.js 引擎（零存檔污染）
    ・方案 B 對接：直接暴露 window.TD_AUTOTEST.runHeadlessForCI(mode) 供 GitHub Actions Playwright 呼叫！
    ========================================================= */
@@ -230,16 +230,16 @@ window.TD_AUTOTEST = (function () {
     const st = sim.getState();
     st.autoUltMode = "auto";
 
-    // 按各國戰術順序派將：清海(前) → 碎盾/破甲(中) → 控場/對空/法師/主公(中後)
+    // 按各國戰術順序派將：清海 → 碎盾 → 破甲 → 控場/法師 → 遠程收尾 → 主公(站中排吃滿光環!)
     const facOrder = {
-      shu: ["guanyu", "zhaoyun", "machao", "zhangfei", "huangzhong", "zhuge", "liubei"],
-      wei: ["dianwei", "zhangliao", "xiahoudun", "xuchu", "guojia", "simayi", "caocao"],
-      wu:  ["ganning", "taishici", "lumeng", "zhouyu", "sunshangxiang", "luxun", "sunquan"]
+      shu: ["guanyu", "zhaoyun", "machao", "zhangfei", "huangzhong", "liubei", "zhuge"],
+      wei: ["dianwei", "zhangliao", "xiahoudun", "xuchu", "simayi", "caocao", "guojia"],
+      wu:  ["ganning", "taishici", "lumeng", "zhouyu", "sunshangxiang", "sunquan", "luxun"]
     }[faction] || sim.getPlayableFactionHeroes(faction).map(h => h.id);
 
-    // 貼近真人佈陣：先建前中排主火網、中段補齊後排雙收尾將（檢驗後排是否真的有戲份！）
+    // 貼近真人佈陣：近戰主C站前中、遠程長手站後排收尾、主公站中排中央覆蓋三排光環！
     const isDualPath = !!(st.stage.paths && st.stage.paths.length > 1);
-    const padOrder = isDualPath ? [0, 2, 4, 3, 5, 6, 8, 1, 7] : [0, 3, 1, 4, 6, 7, 2, 5, 8];
+    const padOrder = isDualPath ? [0, 2, 3, 5, 6, 4, 8, 1, 7] : [0, 3, 1, 6, 7, 4, 8, 2, 5];
 
     let nanCount = 0;
     let errMsg = "";
@@ -313,7 +313,9 @@ window.TD_AUTOTEST = (function () {
     };
 
     try {
-      for (let guard = 0; guard < 18000 && st.phase !== "over"; guard++) {
+      let timedOutA = false;
+      for (let guard = 0; guard < 32000 && st.phase !== "over"; guard++) {
+        if (guard === 31999) timedOutA = true;
         if (guard % 8 === 0) {
           let loops = 0;
           while (loops < 4 && botManageEconomy()) loops++;
@@ -366,7 +368,7 @@ window.TD_AUTOTEST = (function () {
       totalTeamDmg: Math.round(fDmg + mDmg + bDmg),
       detail: errMsg
         ? `❌ 報錯: ${errMsg}`
-        : `${win ? "✅通關" : `❌止步W${waveReached}`} · 血${st.hp}/${st.maxHp} · ${heroes.length}將(頂Lv.${heroes.reduce((m,h)=>Math.max(m,h.level||1),1)}) · 輸出前${frontPct}%/中${midPct}%/後${backPct}%${nanCount ? ` · NaN:${nanCount}` : ""}`
+        : `${win ? "✅通關" : (timedOutA ? `⏱️超時W${waveReached}` : `❌止步W${waveReached}`)} · 血${st.hp}/${st.maxHp} · ${heroes.length}將(頂Lv.${heroes.reduce((m,h)=>Math.max(m,h.level||1),1)}) · 輸出前${frontPct}%/中${midPct}%/後${backPct}%${nanCount ? ` · NaN:${nanCount}` : ""}`
     };
   }
 
@@ -559,7 +561,7 @@ window.TD_AUTOTEST = (function () {
     const warnings = results.filter(r => r.status === "WARN").length;
     const failed = results.filter(r => r.status === "FAIL").length;
     lastReport = {
-      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.4.1",
+      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.4.2",
       mode: mode === "full" ? "full" : "quick",
       elapsedMs,
       total: results.length,
