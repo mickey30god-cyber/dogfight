@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.5.3";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.5.4";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -1636,7 +1636,9 @@
     const lord = getActiveLord();
     /* v7.5 首頁移除星數與無盡重複徽章 */
     const nameEl = document.getElementById("titleLordName");
-    if (nameEl) nameEl.innerHTML = `${renderUiIconImg("ico_menu_lord", "👤", "menuIcoImg")} 主公：${lord.name}`;
+    const _dispNm = (window.TD_META && window.TD_META.getDisplayLordName) ? window.TD_META.getDisplayLordName(lord) : lord.name;
+    const _hasPrank = !!(window.TD_META && window.TD_META.hasActivePrankTitle && window.TD_META.hasActivePrankTitle(lord));
+    if (nameEl) nameEl.innerHTML = `${renderUiIconImg("ico_menu_lord", "👤", "menuIcoImg")} 主公：${_hasPrank ? `<span class="prankTitleTag">${window.TD_META.EVENT_GIFT_CFG.prefix}</span>${lord.name}` : _dispNm}`;
     const meatEl = document.getElementById("titleLordMeat");
     if (meatEl) meatEl.textContent = Math.floor(lord.meat || 0);
 
@@ -1685,7 +1687,7 @@
       if (playSub) playSub.textContent = `${curStObj.name}${hasProgress ? "（有存檔）" : ""}`;
       if (stageTxtEl) stageTxtEl.textContent = `選關 ${unlockedCnt}/${STAGES.length}`;
     }
-      if (window.TD_META) window.TD_META.syncJourneyBadges();
+      if (window.TD_META) { window.TD_META.syncJourneyBadges(); if (window.TD_META.syncPrankGiftUI) window.TD_META.syncPrankGiftUI(); }
   }
 
   function dismissTitleScreen() {
@@ -9153,9 +9155,10 @@
 
     const rankBox = document.getElementById("endRankSubmit");
     if (win && !state.scoreSubmitted) {
-      submitLeaderboardEntry(activeLordName || "無名主公", finalScore, true);
+      const _lbDispNick = (window.TD_META && window.TD_META.getDisplayLordName) ? window.TD_META.getDisplayLordName(getActiveLord()) : (activeLordName || "無名主公");
+      submitLeaderboardEntry(_lbDispNick, finalScore, true);
       state.scoreSubmitted = true;
-      rankBox.innerHTML = `<div class="stageFeat" style="width:100%;margin:0;text-align:center">🏆 已自動登榜：${activeLordName || "無名主公"}</div>`;
+      rankBox.innerHTML = `<div class="stageFeat" style="width:100%;margin:0;text-align:center">🏆 已自動登榜：${_lbDispNick}</div>`;
     } else if (state.scoreSubmitted) {
       rankBox.innerHTML = `<div class="stageFeat" style="width:100%;margin:0;text-align:center">🏆 已自動登榜</div>`;
     } else {
@@ -10539,7 +10542,7 @@
         return `
           <div class="lordRow ${isCur ? "active" : ""}">
             <div>
-              <b style="font-size:13px">${isCur ? "👑 " : "👤 "}${nm}</b>
+              <b style="font-size:13px">${isCur ? "👑 " : "👤 "}${(window.TD_META && window.TD_META.hasActivePrankTitle && window.TD_META.hasActivePrankTitle(l)) ? `<span class="prankTitleTag sm">${window.TD_META.EVENT_GIFT_CFG.prefix}</span>` : ""}${nm}</b>
               <div style="font-size:10.5px;color:#556051;font-weight:700">🍖 鮮肉 ${Math.floor(l.meat || 0)} · ⭐ ${stCnt}/${STAGES.length * 3}</div>
             </div>
             ${isCur

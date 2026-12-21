@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.5.3 — 獨立外圍模組 meta.js
+   犬國無雙 v10.5.4 — 獨立外圍模組 meta.js
    1. 📜 主公征途（12 步成長里程碑導引 × 防膨脹精算獎勵）
    2. ☁️ Google 雲端存檔中心（沿用主公 Google 試算表／Apps Script ＋ PIN 防覆蓋 ＋ 自動備份 ＋ 離線存檔碼）
    ========================================================= */
@@ -7,6 +7,212 @@ window.TD_META = (function () {
   const DOG_FUN_IDS = ["eq_b_dog_bone", "eq_b_dog_frisbee", "eq_b_dog_chicken", "eq_m_dog_cone", "eq_m_dog_roomba", "eq_m_dog_wagyu"];
   let lastAutoCloudTs = 0;
   let cloudBusy = false;
+
+  // 🎁 限時惡搞禮物盒總開關（⚠️ 之後更新只要把 enabled 改成 false，
+  // 所有人的「輸不起的」稱號與首頁禮物盒會瞬間消失，100% 無損恢復原本的主公名字！）
+  const EVENT_GIFT_CFG = {
+    id: "prank_sore_loser_2026",
+    enabled: true,
+    prefix: "輸不起的",
+    title: "🎁 全服補償・傳說神兵隨機盲盒"
+  };
+  let prankRolling = false;
+  let prankTimerId = null;
+
+  function hasActivePrankTitle(lordObj) {
+    return !!(EVENT_GIFT_CFG.enabled && lordObj && lordObj.prankGiftId === EVENT_GIFT_CFG.id);
+  }
+
+  function getTitlePrefix(lordObj) {
+    return hasActivePrankTitle(lordObj) ? EVENT_GIFT_CFG.prefix : "";
+  }
+
+  function getDisplayLordName(lordObjOrName) {
+    const br = B();
+    let lObj = null;
+    let rawName = "";
+    if (lordObjOrName && typeof lordObjOrName === "object") {
+      lObj = lordObjOrName;
+      rawName = String(lObj.name || "");
+    } else {
+      rawName = String(lordObjOrName || "");
+      const map = br && br.getLordsMap ? br.getLordsMap() : null;
+      if (map && rawName && map[rawName]) lObj = map[rawName];
+      else if (br && br.getActiveLord) lObj = br.getActiveLord();
+    }
+    if (!rawName && lObj) rawName = String(lObj.name || "");
+    if (!rawName) rawName = "無名主公";
+    return hasActivePrankTitle(lObj) ? `${EVENT_GIFT_CFG.prefix}${rawName}` : rawName;
+  }
+
+  function syncPrankGiftUI() {
+    const btn = document.getElementById("btnTitlePrankGift");
+    if (!btn) return;
+    if (!EVENT_GIFT_CFG.enabled) {
+      btn.classList.add("hidden");
+      return;
+    }
+    const br = B();
+    const l = br && br.getActiveLord ? br.getActiveLord() : null;
+    if (!l || !br.getActiveLordName()) {
+      btn.classList.add("hidden");
+      return;
+    }
+    btn.classList.remove("hidden");
+    const claimed = hasActivePrankTitle(l);
+    btn.classList.toggle("claimed", claimed);
+    const txtEl = document.getElementById("prankGiftBtnText");
+    const tagEl = document.getElementById("prankGiftBtnTag");
+    if (claimed) {
+      if (txtEl) txtEl.textContent = `限定稱號已套用：【${EVENT_GIFT_CFG.prefix}】`;
+      if (tagEl) tagEl.textContent = "重看開盒";
+    } else {
+      if (txtEl) txtEl.textContent = "全服補償・領取【傳說神兵隨機盲盒】×1！";
+      if (tagEl) tagEl.textContent = "點我拆盒";
+    }
+  }
+
+  function openPrankGiftModal() {
+    const br = B();
+    if (!br || !EVENT_GIFT_CFG.enabled) return;
+    const nm = br.getActiveLordName();
+    const map = br.getLordsMap();
+    if (!nm || !map[nm]) {
+      br.showToast("請先建立主公名號再領取盲盒！", "", true);
+      return;
+    }
+    const lord = map[nm];
+    const alreadyClaimed = hasActivePrankTitle(lord);
+    const allLegends = Object.values(br.EQUIPMENTS || {}).filter(eq => eq && eq.rarity === "legend");
+    const getImgUrl = (eq) => (window.TD_DATA && window.TD_DATA.getEquipImgUrl) ? window.TD_DATA.getEquipImgUrl(eq) : "";
+
+    const renderSlotItem = (eq) => {
+      const url = getImgUrl(eq);
+      const imgHtml = url
+        ? `<img class="pgSlotImg" src="${url}" alt="${eq.name}" onerror="this.style.display='none';if(this.nextElementSibling)this.nextElementSibling.style.display='flex'"><span class="pgSlotEmoji" style="display:none">${eq.icon || "🗡️"}</span>`
+        : `<span class="pgSlotEmoji">${eq.icon || "🗡️"}</span>`;
+      return `
+        <div class="pgSlotFrame legend">
+          <div class="pgSlotGlow"></div>
+          <div class="pgSlotRarity">★ 傳說神兵 ★</div>
+          <div class="pgSlotArt">${imgHtml}</div>
+          <div class="pgSlotName">${eq.icon || ""} ${eq.name}</div>
+        </div>
+      `;
+    };
+
+    const renderPrankResult = () => `
+      <div class="pgSlotFrame prankReveal">
+        <div class="pgPrankStamp">🤡 限定傳奇稱號</div>
+        <div class="pgPrankBigTitle">【${EVENT_GIFT_CFG.prefix}】</div>
+        <div class="pgPrankPreview">已套用至名稱：<b>👑 ${EVENT_GIFT_CFG.prefix}${lord.name}</b></div>
+        <div class="pgPrankQuote">「傳說神兵？想得美！想拿神兵自己去模式 B 刷啦～這份『${EVENT_GIFT_CFG.prefix}』限定稱號已貼心幫你掛在名字前面囉！」</div>
+        <div class="pgPrankConsolation">🎁 安慰獎：🍖 +1 塊塞牙縫鮮肉</div>
+      </div>
+    `;
+
+    const initEq = allLegends[0] || { icon: "🐉", name: "青龍真焰刀" };
+    const bodyHtml = `
+      <div class="pgModalWrap">
+        <div class="pgIntroNote">
+          ${alreadyClaimed
+            ? `🤡 主公 <b>${lord.name}</b> 已拆過本次限量傳說盲盒，點擊下方可重溫驚喜瞬間！`
+            : `✨ 內含全遊戲 <b>${allLegends.length} 件傳說本命神兵＆頂級神馬兵法</b>（青龍真焰刀、方天鬼神戟、赤兔馬、諸葛天雷扇等），隨機必中 1 件！`}
+        </div>
+        <div id="pgRouletteStage" class="pgRouletteStage">
+          ${alreadyClaimed ? renderPrankResult() : renderSlotItem(initEq)}
+        </div>
+        <div class="pgPreviewStrip">
+          ${allLegends.slice(0, 8).map(eq => {
+            const u = getImgUrl(eq);
+            return `<span class="pgMiniChip" title="${eq.name}">${u ? `<img src="${u}" alt="" onerror="this.style.display='none'">` : ""}${eq.icon || "✨"}</span>`;
+          }).join("")}
+          <span class="pgMiniMore">+${Math.max(0, allLegends.length - 8)} 傳說</span>
+        </div>
+        <button type="button" id="btnStartPrankRoll" class="primaryBtn weaponBtn pgOpenBtn">
+          ${alreadyClaimed ? "🔁 再看一次開盒動畫！" : "✨ 立即拆開傳說盲盒！"}
+        </button>
+      </div>
+    `;
+
+    if (prankTimerId) { clearTimeout(prankTimerId); prankTimerId = null; }
+    prankRolling = false;
+
+    br.openModalCustom(EVENT_GIFT_CFG.title, bodyHtml, (modalBody) => {
+      const stageEl = modalBody.querySelector("#pgRouletteStage");
+      const btnRoll = modalBody.querySelector("#btnStartPrankRoll");
+      if (!btnRoll || !stageEl) return;
+
+      btnRoll.onclick = () => {
+        if (prankRolling || allLegends.length === 0) return;
+        prankRolling = true;
+        btnRoll.disabled = true;
+        btnRoll.textContent = "🎰 傳說神兵抽取中…";
+
+        const isFirstOpen = !hasActivePrankTitle(lord);
+        if (isFirstOpen) {
+          // 立刻鎖定稱號（就算開到一半滑掉網頁也躲不掉哈哈！但完全不動 lord.name 原名！）
+          lord.prankGiftId = EVENT_GIFT_CFG.id;
+          lord.meat = Math.floor((lord.meat || 0) + 1);
+          lord.updatedAt = Date.now();
+          br.persistLordsLocal();
+          br.updateHud();
+          br.updateTitleScreenUI();
+          scheduleAutoCloudSave();
+        }
+
+        // 建立輪播序列：最後三格故意停在最誘人的三大傳說神器！
+        const teaserIds = ["eq_w_halberd", "eq_w_demonguandao", "eq_m_chitu"];
+        const teasers = teaserIds.map(id => allLegends.find(x => x.id === id)).filter(Boolean);
+        const seq = [];
+        for (let i = 0; i < 24; i++) {
+          seq.push(allLegends[Math.floor(Math.random() * allLegends.length)]);
+        }
+        teasers.forEach(t => seq.push(t));
+
+        let stepIdx = 0;
+        const tickNext = () => {
+          // 若視窗被關閉則安全結束
+          if (!document.body.contains(stageEl)) {
+            prankRolling = false;
+            prankTimerId = null;
+            return;
+          }
+          if (stepIdx < seq.length) {
+            const eq = seq[stepIdx];
+            stageEl.innerHTML = renderSlotItem(eq);
+            stageEl.classList.remove("pgTickPop");
+            void stageEl.offsetWidth;
+            stageEl.classList.add("pgTickPop");
+            br.playSfx("coin");
+            stepIdx++;
+            // 漸慢節奏：前期快轉 55ms → 後段急煞 460ms 拉滿期待感！
+            const rem = seq.length - stepIdx;
+            const delay = rem > 14 ? 58 : (rem > 8 ? 95 : (rem > 4 ? 160 : (rem > 1 ? 280 : 480)));
+            prankTimerId = setTimeout(tickNext, delay);
+          } else {
+            // 戲劇停頓 0.55 秒後大翻車揭曉！
+            prankTimerId = setTimeout(() => {
+              prankRolling = false;
+              prankTimerId = null;
+              if (!document.body.contains(stageEl)) return;
+              br.playSfx("panic");
+              stageEl.innerHTML = renderPrankResult();
+              stageEl.classList.remove("pgTickPop");
+              stageEl.classList.add("pgShakeReveal");
+              syncPrankGiftUI();
+              br.updateTitleScreenUI();
+              br.showToast(`🤡 恭喜獲得限定稱號【${EVENT_GIFT_CFG.prefix}】！已套用在名字前面！`, "cardDrop", true);
+              btnRoll.disabled = false;
+              btnRoll.textContent = "😤 氣死我了（收下稱號）";
+              btnRoll.onclick = () => br.closeModal();
+            }, 560);
+          }
+        };
+        tickNext();
+      };
+    });
+  }
 
   function B() { return window.TD_BRIDGE || null; }
 
@@ -197,7 +403,7 @@ window.TD_META = (function () {
         </div>
         <button type="button" id="btnJourneyGoNext" class="jGoBtn">${js.nextStep.cta ? js.nextStep.cta.label : "前往"}</button>
       </div>
-    ` : `<div class="journeyNextCard doneAll"><b>👑 恭喜主公！12 步犬國征途全數稱霸！</b><span>靜候 v10.5.3 三國混搭終局遠征開啟！</span></div>`;
+    ` : `<div class="journeyNextCard doneAll"><b>👑 恭喜主公！12 步犬國征途全數稱霸！</b><span>靜候 v10.5.4 三國混搭終局遠征開啟！</span></div>`;
 
     const bodyHtml = `
       <div class="journeyHeaderCard">
@@ -282,7 +488,7 @@ window.TD_META = (function () {
       "v", "name", "meat", "iron", "shards", "heroMetaLv", "stars", "bestEndless",
       "mode", "faction", "equip", "bag", "techs", "skillTree", "oldTechMigrated", "heroTrees", "heroTreeMigrated", "heroTreeSpMigrated", "clearedFactions", "unlockedEquips",
       "defeatedRivals", "seenRivalsA", "bountyTargetId", "modeBDiff", "pityB", "lubuTrialCleared",
-      "demonGuanyuTrialCleared", "journeyClaimed", "modeBClears", "skinPref",
+      "demonGuanyuTrialCleared", "journeyClaimed", "modeBClears", "prankGiftId", "skinPref",
       "previewMaxSkins", "autoCloudSync", "updatedAt"
     ];
     for (const k of keepKeys) {
@@ -340,7 +546,7 @@ window.TD_META = (function () {
       action: "save_lord",
       lord: nm,
       pin: pin,
-      appVer: br.APP_VERSION || "v10.5.3",
+      appVer: br.APP_VERSION || "v10.5.4",
       updatedAt: payload.updatedAt,
       data: payload
     });
@@ -561,7 +767,10 @@ window.TD_META = (function () {
     if (bC) bC.onclick = () => { const br = B(); if (br) br.unlockAudio(); openCloudSaveModal(); };
     const bCM = document.getElementById("btnCloudMenu");
     if (bCM) bCM.onclick = () => { const br = B(); if (br) br.closePopovers(); openCloudSaveModal(); };
+    const bPg = document.getElementById("btnTitlePrankGift");
+    if (bPg) bPg.onclick = () => { const br = B(); if (br) br.unlockAudio(); openPrankGiftModal(); };
     syncJourneyBadges();
+    syncPrankGiftUI();
   }
 
   let _inited = false;
@@ -574,6 +783,12 @@ window.TD_META = (function () {
   else window.addEventListener("DOMContentLoaded", safeInit);
 
   return {
+    EVENT_GIFT_CFG,
+    hasActivePrankTitle,
+    getTitlePrefix,
+    getDisplayLordName,
+    syncPrankGiftUI,
+    openPrankGiftModal,
     JOURNEY_STEPS,
     getJourneyStats,
     syncJourneyBadges,
