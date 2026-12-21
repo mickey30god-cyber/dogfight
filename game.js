@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.4";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.4.1";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -2592,7 +2592,7 @@
     state.stTreatCd = 10.0; state.stBarkCd = 11.0; state.stPeeCd = 0;
     state.campHp = ECON.campMaxHp; state.campMaxHp = ECON.campMaxHp; state.campHitFlash = 0;
     state.arenaTime = 0; state.arenaStep = 0; state.arenaReinforceCd = 0;
-    state.arenaBossSpawned = false; state.arenaBossKilled = false; state.arenaMightTick = 0; state.comboCount = 0; state.comboTimer = 0; state.comboPop = 0;
+    state.arenaBossSpawned = false; state.arenaBossKilled = false; state.arenaBossTime = 0; state.arenaBossEnrageLv = 0; state.arenaMightTick = 0; state.comboCount = 0; state.comboTimer = 0; state.comboPop = 0;
     state.soldiersLostB = 0; state.soldiersRecruitedB = 0; state.burnsAppliedB = 0; state.goldEarnedB = 0; state.deadHeroesB = [];
     state.monarchCmdTimer = 9.0; state.monarchModAtk = 0; state.monarchModSpd = 0; state.monarchModCrit = 0; state.monarchModTimer = 0;
     state.funnyEvent = null; state.funnyEventCd = 22 + Math.random() * 14; state.funnyEventsCount = 0; state.funnyMuteTimer = 0;
@@ -2854,7 +2854,7 @@
     state.tigerTokens = typeof obj.tigerTokens === "number" ? obj.tigerTokens : 1.5;
     state.shieldWallTimer = 0; state.sniperVolleyTimer = 0; state.enemyTacticActive = null; state.enemyTacticTimer = 0; state.enemyTacticCd = 26.0; state.monarchRallyCd = 0; state.dynamicRivalCd = 20.0;
     state.floorDrops = []; state.roombas = []; state.duelsOfferedB = 0; state.midDropCountB = 0; state.rivalsSpawnedB = 0; state.bossClearPause = 0; state.warDrumCdB = 0; state.treasBossPendingWin = false;
-    state.arenaBossSpawned = false; state.arenaBossKilled = false;
+    state.arenaBossSpawned = false; state.arenaBossKilled = false; state.arenaBossTime = 0; state.arenaBossEnrageLv = 0;
     state.deadHeroesB = []; state.runLootLog = []; state.dupCompareQueue = [];
     state.soldiersLostB = Number(obj.soldiersLostB) || 0;
     state.burnsAppliedB = Number(obj.burnsAppliedB) || 0;
@@ -4493,18 +4493,23 @@
     const stay = keepBurn || state.wuThreeViceroys || (owner && owner.heroId === "luxun" && hasSkill(owner, 9, "A"));
     if (!stay) e.burnTimer = 0;
     const rad = (owner && owner.heroId === "luxun" && hasSkill(owner, 3, "A")) ? 140 : 98;
-    const dmgMul = (mul || 1.65) * (owner && owner.heroId === "luxun" && hasSkill(owner, 3, "A") ? 1.65 : 1.0) * (hasRelic("r_thunder") ? 1.60 : 1.0);
+    const modeAMul = state.gameMode === "A" ? 0.68 : 1.0;
+    const dmgMul = (mul || 1.65) * modeAMul * (owner && owner.heroId === "luxun" && hasSkill(owner, 3, "A") ? 1.50 : 1.0) * (hasRelic("r_thunder") ? 1.50 : 1.0);
     const burst = Math.max(owner ? owner.effDmg : 45, e.burnDps || 30) * dmgMul;
     state.skillFx.push({ kind: "fireNova", x: e.x, y: e.y - 20, radius: rad, life: 0.34, maxLife: 0.34 });
     addFloatText(e.x, e.y - 76, "🔥火燒連營!", "#ff8c42", 15, true);
     playSfx("combo");
+    const maxDetHits = state.gameMode === "A" ? 4 : 14;
+    let detHits = 0;
     for (const oe of state.enemies) {
+      if (detHits >= maxDetHits) break;
       if (!oe.dead && Math.hypot(oe.x - e.x, oe.y - e.y) <= rad) {
         if (owner && owner.heroId === "luxun" && hasSkill(owner, 6, "A")) {
           applyStun(oe, 0.70);
           applyBurn(oe, owner.effDmg * 0.55, 4.0, owner, 0);
         }
         damageEnemy(oe, burst, "true", owner, false, { silent: oe.id !== e.id, noCombo: true });
+        detHits++;
       }
     }
     if (owner && owner.heroId === "luxun") {
@@ -6819,6 +6824,9 @@
       }
     } else {
       const burnResCut = (state.wuRedCliffActive && e.burnTimer > 0) ? 0.25 : 0;
+    if (state.weiWhipActive && tower && !tower.isSoldier && (HEROES[tower.heroId] || {}).faction === "wei" && (e.slowTimer > 0 || e.armorBrokenTimer > 0 || e.magBrokenTimer > 0)) {
+      dmg *= 1.12;
+    }
       if (dmgType === "phys" && e.armor > 0) {
         const breakP = (e.armorBrokenTimer > 0 ? e.armorBreakVal : 0) + burnResCut;
         const penP = tower ? (tower.effArmorPen || 0) : 0;
@@ -7402,13 +7410,17 @@
     }
 
     if (e.burnTimer > 0 && (state.wuRedCliffActive || (e.burnSource && hasEquipFx(e.burnSource, "fire_spread")))) {
-      const bRad = 108;
+      const bRad = state.gameMode === "A" ? 96 : 108;
       state.skillFx.push({ kind: "fireNova", x: e.x, y: e.y - 18, radius: bRad, life: 0.30, maxLife: 0.30 });
-      const bDmg = Math.max(45, (e.burnDps || 30) * 1.85);
+      const bDmg = Math.max(35, (e.burnDps || 30) * (state.gameMode === "A" ? 0.95 : 1.45));
+      const maxBoom = state.gameMode === "A" ? 4 : 12;
+      let boomHits = 0;
       for (const oe of state.enemies) {
+        if (boomHits >= maxBoom) break;
         if (!oe.dead && oe.id !== e.id && Math.hypot(oe.x - e.x, oe.y - e.y) <= bRad) {
-          applyBurn(oe, e.burnDps || 30, 3.5, e.burnSource, 0);
+          applyBurn(oe, (e.burnDps || 30) * 0.80, 3.0, e.burnSource, 0);
           damageEnemy(oe, bDmg, "true", e.burnSource || killer, false, { silent: true, noCombo: true });
+          boomHits++;
         }
       }
     }
@@ -8505,6 +8517,14 @@
     // ⚔️ v7.1 模式 B：68 怪無雙大軍狂潮（滿場割草＋零冷場急援＋持寶魔王 35% 登場！）
     if (state.gameMode === "B" && state.phase === "battle" && !state.arenaBossKilled) {
       state.arenaTime += step;
+      if (state.arenaBossSpawned && !state.arenaBossKilled) {
+        state.arenaBossTime = (state.arenaBossTime || 0) + step;
+        const nextEnr = Math.min(5, Math.floor(state.arenaBossTime / 35));
+        if (nextEnr > (state.arenaBossEnrageLv || 0)) {
+          state.arenaBossEnrageLv = nextEnr;
+          showToast(`🔥 壓軸魔王狂暴第 ${nextEnr} 層（攻擊+${nextEnr * 28}%）！速戰速決！`, "cardDrop", true);
+        }
+      }
       if (state.comboTimer > 0) {
         state.comboTimer = Math.max(0, state.comboTimer - step);
         if (state.comboTimer <= 0) state.comboCount = 0;
@@ -8633,6 +8653,8 @@
       if (state.arenaStep === 5 && state.arenaTime >= 248) {
         state.arenaStep = 6;
         state.arenaBossSpawned = true;
+        state.arenaBossTime = 0;
+        state.arenaBossEnrageLv = 0;
         state.bossClearPause = 14.0;
         // 💥 v9.6 壓軸魔王「清場大圍毆」演出：震退並清除場上雜魚小兵，讓全軍集中圍毆壓軸大王！
         for (const oe of state.enemies) {
@@ -8697,7 +8719,7 @@
     // 🐯 五虎封神（5/5）：每 10 秒自動發動一次全場「五虎齊鳴合擊斬」！
     if (state.fiveTigersActive && state.phase === "battle" && state.enemies.length > 0) {
       state.fiveTigersTimer += step;
-      if (state.fiveTigersTimer >= 10.0) {
+      if (state.fiveTigersTimer >= 8.0) {
         state.fiveTigersTimer = 0;
         const tigers = state.towers.filter(t => !t.isSoldier && ["guanyu", "zhangfei", "zhaoyun", "machao", "huangzhong"].includes(t.heroId) && !(t.downTimer > 0) && !(t.respawnTimer > 0));
         if (tigers.length >= 3) {
@@ -9351,7 +9373,7 @@
       const baguaSlow = 1.0;
       const stormMud = (state.gameMode === "A" && state.weatherId === "storm" && !(getEnemyDef(e.type) || {}).flying) ? 0.82 : 1.0;
       const effSlow = stageHasEnemyTrait("frost_bite") ? (e.slowFactor * 0.75) : e.slowFactor;
-      const spd = e.speed * (1 - effSlow) * stormMud * (state.weiWhipActive ? 0.85 : 1.0) * (e.onSlip ? 1.40 : 1.0) * (e.hasteTimer > 0 ? 1.35 : 1.0);
+      const spd = e.speed * (1 - effSlow) * stormMud * (state.weiWhipActive ? 0.85 : 1.0) * (e.onSlip ? 1.22 : 1.0) * (e.hasteTimer > 0 ? 1.35 : 1.0);
       const def = (getEnemyDef(e.type) || {});
 
       if (state.gameMode === "B") {
@@ -9434,7 +9456,8 @@
               if ((e.panicTimer || 0) > 0 || (e.musouWindup || 0) > 0) continue;
               const eMoraleMul = state.gameMode === "B" ? (0.86 + ((state.enemyMoraleTier || 2) - 1) * 0.12) : 1.0;
               const _bHeroAtkM = state.gameMode === "B" ? (1 + Math.max(0, getAliveCombatHeroesB().length - 1) * 0.12) : 1.0;
-              const eDmg = Math.round(rawAtk * (1 + state.stage.index * 0.14) * vsSoldierMul * bDiffDmg * eMoraleMul * _bHeroAtkM);
+              const _enrMul = (state.gameMode === "B" && e.isArenaBoss) ? (1 + (state.arenaBossEnrageLv || 0) * 0.28) : 1.0;
+              const eDmg = Math.round(rawAtk * (1 + state.stage.index * 0.14) * vsSoldierMul * bDiffDmg * eMoraleMul * _bHeroAtkM * _enrMul);
               let actualVictim = targetUnit;
               if (isRangedEnemy && !isDuelBoss && state.shieldWallOn && ((getUnitDef(targetUnit.heroId) || {}).row !== "front")) {
                 const wallSh = allyPool
@@ -9452,7 +9475,8 @@
               if (e.heldEquipId) triggerBossHeldEquipAttack(e, targetUnit, eDmg);
               if ((def.boss || e.isRival) && (def.heroAtkAoe || 85) > 0) {
                 for (const otherU of aliveAllies) {
-                  if (otherU.id !== targetUnit.id && Math.hypot(otherU.x - targetUnit.x, otherU.y - targetUnit.y) <= (def.heroAtkAoe || 85)) {
+                  const _aoeR = (def.heroAtkAoe || 85) * (e.isArenaBoss ? (1 + (state.arenaBossEnrageLv || 0) * 0.15) : 1.0);
+                  if (otherU.id !== targetUnit.id && Math.hypot(otherU.x - targetUnit.x, otherU.y - targetUnit.y) <= _aoeR) {
                     damageFriendlyUnit(otherU, Math.round(eDmg * 0.55), e);
                   }
                 }
@@ -12926,8 +12950,16 @@
     }
   });
 
-  let resizeTimer = null;
-  function scheduleResize() { clearTimeout(resizeTimer); resizeTimer = setTimeout(() => resizeCanvas(cam.zoom <= 1.02), 80); }
+  let resizeTimer = null, _lastViewportW = window.innerWidth;
+  function scheduleResize() {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      const curW = window.innerWidth;
+      const foldedSwitched = Math.abs(curW - _lastViewportW) > 100;
+      _lastViewportW = curW;
+      resizeCanvas(foldedSwitched || cam.zoom <= 1.02);
+    }, 90);
+  }
   window.addEventListener("resize", scheduleResize);
   window.addEventListener("orientationchange", scheduleResize);
   if (window.visualViewport) window.visualViewport.addEventListener("resize", scheduleResize);
