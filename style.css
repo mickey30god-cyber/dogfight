@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.0.1 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v10.0.2 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -4815,3 +4815,78 @@ body.modeB .monarchSpeechBar {
   color: #1b6848;
   cursor: pointer;
 }
+
+/* ---------- v10.0.2 雙模式通知零重疊錯層 ＋ 結算星數點擊展開說明 ---------- */
+body:not(.modeB) .bossAlert {
+  top: calc(var(--sat) + 46px) !important;
+  z-index: 44 !important;
+}
+body:not(.modeB).bossAlertOpen #toastBox {
+  top: calc(var(--sat) + 88px) !important;
+}
+body.modeB .tacticAlertBar {
+  top: calc(var(--sat) + 106px) !important;
+  z-index: 43 !important;
+}
+body.modeB.duelOpen .tacticAlertBar {
+  top: calc(var(--sat) + 174px) !important;
+}
+body.modeB .bossAlert {
+  top: calc(var(--sat) + 106px) !important;
+  z-index: 44 !important;
+}
+body.modeB.tacticBarOpen .bossAlert {
+  top: calc(var(--sat) + 146px) !important;
+}
+body.modeB.duelOpen .bossAlert {
+  top: calc(var(--sat) + 174px) !important;
+}
+body.modeB.bossAlertOpen #toastBox,
+body.modeB.tacticBarOpen #toastBox {
+  top: calc(var(--sat) + 148px) !important;
+}
+body.modeB.bossAlertOpen.tacticBarOpen #toastBox,
+body.modeB.duelOpen #toastBox {
+  top: calc(var(--sat) + 188px) !important;
+}
+
+/* ⭐ 結算頁星數可點擊規則卡 */
+.clickableStars {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(255, 224, 102, 0.10);
+  border: 1px solid rgba(255, 224, 102, 0.34);
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+.clickableStars:active { transform: scale(0.96); }
+.starHelpPill {
+  font-size: 11px;
+  font-weight: 900;
+  letter-spacing: 0;
+  color: #ffe680;
+  background: rgba(255, 224, 102, 0.16);
+  border: 1px solid rgba(255, 224, 102, 0.55);
+  border-radius: 999px;
+  padding: 1px 7px;
+}
+.endStarHelp {
+  width: 100%;
+  margin: 2px 0 9px;
+  padding: 8px 11px;
+  border-radius: 11px;
+  background: rgba(16, 28, 22, 0.88);
+  border: 1.4px solid rgba(255, 224, 102, 0.58);
+  color: #f4eed8;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.48;
+  text-align: left;
+  animation: toastIn 0.16s ease-out;
+}
+.endStarHelp.hidden { display: none !important; }
+.endStarHelp b { color: #ffe680; }

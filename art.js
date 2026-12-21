@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.0.1 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v10.0.2 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -61,12 +61,24 @@ window.TD_ART = (function () {
       cornerAlpha(0, ch - 1) < 20 && cornerAlpha(cw - 1, ch - 1) < 20;
 
     if (!hasAlpha) {
+      // 🎨 v10.0.2 智慧四角取樣去背（自動處理白底、灰紫亮底與深色實底，徹底修復 boss_tiger_max 白色方框！）
+      const cPts = [[1, 1], [cw - 2, 1], [1, ch - 2], [cw - 2, ch - 2]];
+      let bgR = 245, bgG = 245, bgB = 245, useCornerCol = false;
+      const cVals = cPts.map(([cx, cy]) => { const p = (cy * cw + cx) * 4; return [px[p], px[p + 1], px[p + 2]]; });
+      const med = (arr) => arr.slice().sort((x, y) => x - y)[1];
+      const mR = med(cVals.map(v => v[0])), mG = med(cVals.map(v => v[1])), mB = med(cVals.map(v => v[2]));
+      const spread = Math.max(...cVals.map(v => Math.hypot(v[0] - mR, v[1] - mG, v[2] - mB)));
+      if (spread < 45) { bgR = mR; bgG = mG; bgB = mB; useCornerCol = true; }
       const isBg = (i) => {
         const r = px[i], g = px[i + 1], b = px[i + 2], a = px[i + 3];
         if (a < 18) return true;
+        if (useCornerCol) {
+          const dCol = Math.hypot(r - bgR, g - bgG, b - bgB);
+          if (dCol < 44) return true;
+        }
         const bright = (r + g + b) / 3;
         const diff = Math.max(Math.abs(r - g), Math.abs(g - b), Math.abs(r - b));
-        return bright > 230 && diff < 24;
+        return bright > 224 && diff < 30;
       };
       const visited = new Uint8Array(cw * ch);
       const q = new Int32Array(cw * ch);
@@ -311,7 +323,8 @@ window.TD_ART = (function () {
       return;
     }
 
-    const cacheKey = `v${IMG_CACHE_VER}_${key}`;
+    const _bossMaxFix = (key === "boss_tiger_max" || key === "boss_bear_max" || key === "boss_dragon_max");
+    const cacheKey = `v${_bossMaxFix ? "1002" : IMG_CACHE_VER}_${key}`;
     spriteCache[key] = { img: null, rawSrc: null, ready: false, failed: false, isMap: !!isMap, priority: prio };
 
     // 優先從本地 IndexedDB 秒讀已壓縮版本（<15ms），完全跳過 GitHub 大檔下載！
