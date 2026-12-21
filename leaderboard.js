@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.5.3 — 獨立排行榜與雲端同步模組 leaderboard.js (window.TD_LB)
+   犬國無雙 v10.5.4 — 獨立排行榜與雲端同步模組 leaderboard.js (window.TD_LB)
    ・從 game.js 拆出：本機／雲端排行同步、日期正規化防重複、全體清空偵測、排行彈窗渲染
    ========================================================= */
 window.TD_LB = (function () {
@@ -85,7 +85,7 @@ window.TD_LB = (function () {
     const byId = new Set();
     for (const r of list) {
       if (!isValidSubmittedEntry(r)) continue;
-      const cleanNick = String(r.nick).trim().slice(0, 12);
+      const cleanNick = String(r.nick).trim().slice(0, 18);
       const cleanScore = Math.round(Number(r.score));
       const cleanWave = Math.round(Number(r.wave));
       const cleanStage = String(r.stageName).trim();
@@ -190,7 +190,7 @@ window.TD_LB = (function () {
   function submitLeaderboardEntry(nick, finalScore, win) {
     const c = C(); if (!c) return null;
     const st = c.getState();
-    const cleanNick = (nick || c.getActiveLordName() || "").trim().slice(0, 12) || "無名主公";
+    const cleanNick = (nick || c.getActiveLordName() || "").trim().slice(0, 18) || "無名主公";
     const waveReached = win && !st.endlessMode ? st.stage.waves.length : (st.waveIdx + 1);
     const facShort = (c.FACTIONS[st.faction] || c.FACTIONS.shu).shortName;
     const entry = {

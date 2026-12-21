@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.5.3 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
+   犬關羽：墨影塔防 v10.5.4 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -103,6 +103,10 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v10.5.4", items: [
+      "🎁 全服驚喜盲盒【限量・傳說神兵盲盒】限時發放！首頁可直接拆盒，內含全部 26 件傳說神兵轉輪輪播演出，最終將解鎖限定前綴稱號【輸不起的】自動套用在主公名號與排行榜前面（原名 100% 獨立保留，未來更新可一鍵移除秒恢復原名！）",
+      "⚖️ 依 v10.5.3 33項回歸報表微調最後 4 格：曹魏補強典韋(68)／張遼(62)／司馬懿(58)，並微調寒松冰匯(1.04)與赤壁十字(1.12)，衝刺全三國×雙模式 33/33 全綠通關！"
+    ]},
     { ver: "v10.5.3", items: [
       "👑 修復模式 B 曹魏／東吳主公遲遲不進場的重大不公：原本只有劉備有 88 秒保底進場，曹操(65殺)與孫權(32火/520金)缺保底導致魏吳在第 3～4 階段直接無主公團滅；現三國主公統一享有 88 秒保底督戰！",
       "⚖️ 模式 B 普通難度平滑修正：將原本偏高的普通敵攻（1.60x 幾乎追平菁英 1.72x）調順回 1.32x（血 1.40x），並柔化普通持寶魔王血量暴衝（1.25x→1.12x），杜絕純靠抽到持寶與否的運氣翻車！",
@@ -1348,7 +1352,7 @@ window.TD_DATA = (function () {
         B: { name: "飛戟絕命", stat: "[👑打王技] 飛擲雙鐵戟斬王 980%真傷・流血" }
       },
       cost: 110, color: "#4d648d", block: 7,
-      dmg: 64, range: 196, rate: 0.67, crit: 0.16, splash: 95, maxTargets: 6, armorBreak: 0.45, dmgType: "phys",
+      dmg: 68, range: 196, rate: 0.67, crit: 0.16, splash: 95, maxTargets: 6, armorBreak: 0.45, dmgType: "phys",
       skills: {
         3: { A: { name: "浴血奮戰", stat: "周圍每1敵攻速+8%(上限+64%)" },        B: { name: "雙戟破甲", stat: "破甲70%・附5秒流血真傷" } },
         6: { A: { name: "古之惡來", stat: "每3擊飛擲鐵戟額外追擊遠敵" },         B: { name: "死士護主", stat: "減傷+15%・受宿敵打反劈3倍真傷" } },
@@ -1408,7 +1412,7 @@ window.TD_DATA = (function () {
         B: { name: "突陣斬將戟", stat: "[👑打王技] 6連極速突刺頭目 950%・碎盾" }
       },
       cost: 115, color: "#2d6cb4", block: 2,
-      dmg: 56, range: 235, rate: 1.20, crit: 0.22, pierce: 4, dmgType: "phys",
+      dmg: 62, range: 235, rate: 1.20, crit: 0.22, pierce: 4, dmgType: "phys",
       skills: {
         3: { A: { name: "止啼威名", stat: "每4擊威震恐懼擊退42px＋緩40%" },      B: { name: "月牙連突", stat: "貫穿+2・碎盾傷害+110%" } },
         6: { A: { name: "八百破十萬", stat: "每3擊分身3道鉤戟扇形橫掃" },         B: { name: "疾風追影", stat: "擊殺敵軍重置50%冷卻並加速" } },
@@ -1428,7 +1432,7 @@ window.TD_DATA = (function () {
         B: { name: "冢虎噬魂咒", stat: "[👑打王技] 鎖王 5 層深淵真傷咒 1020%" }
       },
       cost: 125, color: "#7642b8", block: 0,
-      dmg: 52, range: 355, rate: 0.67, crit: 0.16, chain: 4, trueSight: true, dmgType: "true",
+      dmg: 58, range: 355, rate: 0.67, crit: 0.16, chain: 4, trueSight: true, dmgType: "true",
       skills: {
         3: { A: { name: "鬼才狼顧", stat: "詛咒每0.5s跳真傷・敵陣亡傳染" },      B: { name: "深淵封魔", stat: "詛咒附100%封療＋雙抗-35%" } },
         6: { A: { name: "黑影噬心", stat: "對冰緩/破甲敵詛咒傷+85%" },           B: { name: "陰雷天牢", stat: "連鎖+3・每3擊降下暗紫星隕真雷" } },
@@ -2588,7 +2592,7 @@ window.TD_DATA = (function () {
     {
       id: "snow_pass", index: 4, name: "第四關・寒松冰匯", shortName: "寒松冰匯",
       mapSprite: "map_snow_pass", unlocked: true, startGold: 250,
-      layoutType: "y_merge", mechanicLabel: "❄️ 冰道雙匯", initPads: [1, 4, 7], mechanicType: "snow", hpScale: 1.12, recPower: 265, enemyTraits: ["sprint_low", "ward_shield", "frost_bite"],
+      layoutType: "y_merge", mechanicLabel: "❄️ 冰道雙匯", initPads: [1, 4, 7], mechanicType: "snow", hpScale: 1.04, recPower: 265, enemyTraits: ["sprint_low", "ward_shield", "frost_bite"],
       paths: [
         [
           { x: 156, y: 222 }, { x: 156, y: 515 }, { x: 400, y: 675 },
@@ -2618,7 +2622,7 @@ window.TD_DATA = (function () {
     {
       id: "red_cliff", index: 5, name: "第五關・赤壁十字", shortName: "赤壁十字",
       mapSprite: "map_maple_fort", unlocked: true, startGold: 260,
-      layoutType: "x_cross", mechanicLabel: "🔥 赤壁火船X道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 1.18, recPower: 340, enemyTraits: ["sprint_low", "ward_shield", "frost_bite", "war_cleanse"],
+      layoutType: "x_cross", mechanicLabel: "🔥 赤壁火船X道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 1.12, recPower: 340, enemyTraits: ["sprint_low", "ward_shield", "frost_bite", "war_cleanse"],
       paths: [
         [
           { x: 148, y: 222 }, { x: 148, y: 415 }, { x: 305, y: 415 }, { x: 400, y: 665 },
