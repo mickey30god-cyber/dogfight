@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.5.9 — 獨立自動戰鬥回歸測試引擎 autotest.js
+   犬國無雙 v10.6 — 獨立自動戰鬥回歸測試引擎 autotest.js
    ・方案 A：開發者後台一鍵啟動，於沙盒中 500x 速實跑真實 game.js 引擎（零存檔污染）
    ・方案 B 對接：直接暴露 window.TD_AUTOTEST.runHeadlessForCI(mode) 供 GitHub Actions Playwright 呼叫！
    ========================================================= */
@@ -170,26 +170,28 @@ window.TD_AUTOTEST = (function () {
       const st = sim.getState();
       st.phase = "battle";
       const lb = sim.createUnitInstance(st.activePads[4], "liubei");
-      lb.merit = 9999; lb.meritRank = 5; // 滿階武聖親衛免疫遇王驚慌，精準檢驗擋小兵不擋王！
+      lb.merit = 9999; lb.meritRank = 5;
       st.towers.push(lb);
       sim.recalcBondsAndStats();
       sim.syncHeroEscorts(lb);
-      const escort = st.towers.find(u => u.isEscort && u.heroId === "soldier_shield");
+      const normalEscortCnt = st.towers.filter(u => u.isEscort).length;
+      const didReinf = sim.triggerMonarchEmergencyReinforceA ? sim.triggerMonarchEmergencyReinforceA(lb) : false;
+      const escort = st.towers.find(u => u.isTempReinforce && u.heroId === "soldier_shield");
       let bossBlocked = false, mobBlocked = false;
       if (escort) {
-        for (let k = 0; k < 25; k++) sim.updateSimulation(0.08); // 讓重盾親衛站定位於路中央
+        for (let k = 0; k < 25; k++) sim.updateSimulation(0.08);
         const boss = sim.spawnEnemy("boss_bear", {}); boss.spawnInvuln = 0; boss.x = escort.x; boss.y = escort.y;
         const rat = sim.spawnEnemy("rat", {}); rat.spawnInvuln = 0; rat.x = escort.x; rat.y = escort.y;
         sim.updateSimulation(0.05);
         bossBlocked = !!boss.blockedById;
         mobBlocked = !!rat.blockedById;
       }
-      const pass = !!escort && !bossBlocked && mobBlocked;
+      const pass = normalEscortCnt === 0 && didReinf && !!escort && !bossBlocked && mobBlocked;
       out.push({
         id: "mech_shield_no_boss",
-        name: "🛡️ 機制：重盾親衛擋小兵、絕不擋魔王",
+        name: "🛡️ 機制：平時純塔防(0兵)＆絕境增兵擋鼠不擋王",
         status: pass ? "PASS" : "FAIL",
-        detail: `主公帶親衛=${!!escort} · 擋老鼠=${mobBlocked} · 擋黑熊王=${bossBlocked}（應為 false）`
+        detail: `平時免費兵=${normalEscortCnt}(應0) · 絕境增兵=${didReinf} · 擋老鼠=${mobBlocked} · 擋黑熊王=${bossBlocked}`
       });
     } catch (err) {
       out.push({ id: "mech_shield_no_boss", name: "🛡️ 機制：盾兵不擋王", status: "FAIL", detail: String(err) });
@@ -360,6 +362,46 @@ window.TD_AUTOTEST = (function () {
         status: "FAIL",
         detail: "❌ 渲染拋錯: " + String(err)
       });
+    }
+
+    // 斷言 9（雙模式硬核職責分化）：清海打輕怪 vs 破甲打重甲 vs 烏鴉升空！
+    try {
+      const lRole = sim.makeFreshLord("__autotest__");
+      lRole.equip = {}; lRole.bag = []; lRole.heroTrees = {}; lRole.heroTreeSpMigrated = true;
+      sim.setSandboxLord(lRole);
+      sim.startStage("bamboo_zig", true, "A", "shu");
+      const st = sim.getState();
+      const gy = sim.createUnitInstance(st.activePads[0], "guanyu");
+      const mc = sim.createUnitInstance(st.activePads[1], "machao");
+      st.towers.push(gy, mc);
+      sim.recalcBondsAndStats();
+
+      const ratGy = sim.spawnEnemy("rat", {}); ratGy.spawnInvuln = 0; ratGy.hp = 5000; ratGy.maxHp = 5000;
+      sim.damageEnemy(ratGy, 100, "phys", gy, false, { noCombo: true });
+      const gyRatDmg = 5000 - ratGy.hp;
+
+      const ratMc = sim.spawnEnemy("rat", {}); ratMc.spawnInvuln = 0; ratMc.hp = 5000; ratMc.maxHp = 5000;
+      sim.damageEnemy(ratMc, 100, "phys", mc, false, { noCombo: true });
+      const mcRatDmg = 5000 - ratMc.hp;
+
+      const boarGy = sim.spawnEnemy("boar", {}); boarGy.spawnInvuln = 0; boarGy.hp = 5000; boarGy.maxHp = 5000;
+      sim.damageEnemy(boarGy, 100, "phys", gy, false, { noCombo: true });
+      const gyBoarDmg = 5000 - boarGy.hp;
+
+      const boarMc = sim.spawnEnemy("boar", {}); boarMc.spawnInvuln = 0; boarMc.hp = 5000; boarMc.maxHp = 5000;
+      sim.damageEnemy(boarMc, 100, "phys", mc, false, { noCombo: true });
+      const mcBoarDmg = 5000 - boarMc.hp;
+
+      const crowFlying = !!(sim.getEnemyDef("crow") || {}).flying;
+      const pass = (gyRatDmg >= mcRatDmg * 1.9) && (mcBoarDmg >= gyBoarDmg * 2.5) && crowFlying;
+      out.push({
+        id: "mech_role_matrix",
+        name: "⚔️ 機制：硬核職責分化（清海／破甲／烏鴉升空）",
+        status: pass ? "PASS" : "FAIL",
+        detail: `打老鼠(關羽${Math.round(gyRatDmg)} vs 馬超${Math.round(mcRatDmg)}) · 打重甲豬(馬超${Math.round(mcBoarDmg)} vs 關羽${Math.round(gyBoarDmg)}) · 烏鴉飛行=${crowFlying}`
+      });
+    } catch (err) {
+      out.push({ id: "mech_role_matrix", name: "⚔️ 機制：硬核職責分化", status: "FAIL", detail: String(err) });
     }
 
     return out;
@@ -698,7 +740,18 @@ window.TD_AUTOTEST = (function () {
       jobs.push({ kind: "modeB", diffId: "asura",  bountyId: "boss_dragon", faction: "wu",  tierKey: "post_b_elite", expect: "clear" });
     }
     jobs.push({ kind: "tree_ab" });
-    jobs.push({ kind: "lv1_check" });
+    // ⚖️ 全章節防「全 Lv.1 不升級掛機通關」檢核（覆蓋第 1～5 章與蜀／魏／吳，含東吳強勢圖！）
+    if (mode === "full") {
+      jobs.push({ kind: "lv1_check", stageId: "bamboo_zig",  faction: "shu", tierKey: "starter",           chLabel: "第1章·竹林寬道" });
+      jobs.push({ kind: "lv1_check", stageId: "bamboo_coil", faction: "wei", tierKey: "post_b_norm",       chLabel: "第2章·盤龍雙匯" });
+      jobs.push({ kind: "lv1_check", stageId: "maple_fort",  faction: "wu",  tierKey: "post_b_norm",       chLabel: "第3章·秋楓十字" });
+      jobs.push({ kind: "lv1_check", stageId: "snow_pass",   faction: "shu", tierKey: "post_a3_for_elite", chLabel: "第4章·寒松冰匯" });
+      jobs.push({ kind: "lv1_check", stageId: "red_cliff",   faction: "wu",  tierKey: "post_b_elite",      chLabel: "第5章·赤壁十字" });
+    } else {
+      jobs.push({ kind: "lv1_check", stageId: "bamboo_zig",  faction: "shu", tierKey: "starter",           chLabel: "第1章·竹林寬道" });
+      jobs.push({ kind: "lv1_check", stageId: "maple_fort",  faction: "wu",  tierKey: "post_b_norm",       chLabel: "第3章·秋楓十字" });
+      jobs.push({ kind: "lv1_check", stageId: "red_cliff",   faction: "wu",  tierKey: "post_b_elite",      chLabel: "第5章·赤壁十字" });
+    }
     return jobs;
   }
 
@@ -739,13 +792,17 @@ window.TD_AUTOTEST = (function () {
             detail: `0天賦(${noTree.win ? "通關" : "W" + noTree.waveReached}/血${noTree.hp}) vs 單線天賦(${withTree.win ? "通關" : "W" + withTree.waveReached}/血${withTree.hp}) · 總傷變化 ${dmgPct >= 0 ? "+" : ""}${dmgPct}%`
           });
         } else if (j.kind === "lv1_check") {
-          const lv1Run = await simulateModeABattle("bamboo_zig", "shu", "starter", "any", { noUpgrade: true });
-          const ok = !lv1Run.win || (lv1Run.hp || 0) < (lv1Run.maxHp || 20);
+          const sid = j.stageId || "bamboo_zig";
+          const fac = j.faction || "shu";
+          const tk = j.tierKey || "starter";
+          const facNm = (sim.FACTIONS[fac] && sim.FACTIONS[fac].shortName) || fac;
+          const lv1Run = await simulateModeABattle(sid, fac, tk, "any", { noUpgrade: true });
+          const strictFail = !lv1Run.win;
           results.push({
-            id: "anti_lv1_afk",
-            name: "⚖️ 升級必要性：第一章全 Lv.1 不升級不可滿血爽通",
-            status: ok ? "PASS" : "WARN",
-            detail: `全Lv.1不升級結果：${lv1Run.win ? `通關(剩血${lv1Run.hp}/${lv1Run.maxHp})` : `止步W${lv1Run.waveReached}`}（${ok ? "符合：不升級會承受壓力／無法無腦掛機" : "⚠️全Lv.1竟滿血過關，前期過軟！"}）`
+            id: `anti_lv1_afk_${sid}`,
+            name: `⚖️ 防全Lv.1掛機：${j.chLabel || sid}(${facNm}·${tk})`,
+            status: strictFail ? "PASS" : "FAIL",
+            detail: `全Lv.1不升級結果：${lv1Run.win ? `❌竟過關(剩血${lv1Run.hp}/${lv1Run.maxHp})！不升級太軟` : `✅止步W${lv1Run.waveReached}（符合：必須升級武將才過得去！）`}`
           });
         }
       }
@@ -759,7 +816,7 @@ window.TD_AUTOTEST = (function () {
     const warnings = results.filter(r => r.status === "WARN").length;
     const failed = results.filter(r => r.status === "FAIL").length;
     lastReport = {
-      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.5.9",
+      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.6",
       mode: mode === "full" ? "full" : "quick",
       elapsedMs,
       total: results.length,
@@ -841,7 +898,7 @@ window.TD_AUTOTEST = (function () {
           await runSuite(mode, (cur, tot, job, ms) => {
             const lbl = job.kind === "mech" ? "4項機制斷言"
               : (job.kind === "tree_ab" ? "天賦A/B實戰對照"
-              : (job.kind === "modeA" ? `A·${job.faction}·${job.stageId}` : `B·${job.diffId}`));
+              : (job.kind === "lv1_check" ? `防Lv.1掛機·${job.chLabel || job.stageId}` : (job.kind === "modeA" ? `A·${job.faction}·${job.stageId}` : `B·${job.diffId}`)));
             if (progTxt) progTxt.textContent = `⏳ (${cur}/${tot}) ${lbl} · ${(ms / 1000).toFixed(1)}s`;
           });
           openModal();
