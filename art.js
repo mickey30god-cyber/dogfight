@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.0.4 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v10.1.1 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -134,7 +134,28 @@ window.TD_ART = (function () {
     const out = document.createElement("canvas");
     out.width = rw; out.height = rh;
     out.getContext("2d").drawImage(c, rx, ry, rw, rh, 0, 0, rw, rh);
+    // 📱 v10.1.1 立刻釋放暫存畫布，避免 iOS Safari GPU 記憶體溢位清空貼圖！
+    c.width = 0; c.height = 0;
     return out;
+  }
+
+  function convertCanvasToImageSafe(cv, onImgReady) {
+    if (!cv || typeof cv.toDataURL !== "function") {
+      if (onImgReady) onImgReady(cv);
+      return;
+    }
+    try {
+      const dataUrl = cv.toDataURL("image/png");
+      const im = new Image();
+      im.onload = () => {
+        try { cv.width = 0; cv.height = 0; } catch (e) {}
+        if (onImgReady) onImgReady(im);
+      };
+      im.onerror = () => { if (onImgReady) onImgReady(cv); };
+      im.src = dataUrl;
+    } catch (e) {
+      if (onImgReady) onImgReady(cv);
+    }
   }
 
   const IMG_CACHE_VER = "780";
@@ -191,21 +212,27 @@ window.TD_ART = (function () {
   // 把大原圖壓成 ~25KB WebP/PNG 或 ~170KB JPG 寫入本地 IndexedDB，下次進場 0.05 秒秒開！
   function persistCompressedToIdb(cacheKey, processedCanvasOrImg, isMap) {
     try {
-      let c = processedCanvasOrImg;
+      const iw = processedCanvasOrImg.naturalWidth || processedCanvasOrImg.width || (isMap ? 800 : 256);
+      const ih = processedCanvasOrImg.naturalHeight || processedCanvasOrImg.height || (isMap ? 1440 : 256);
+      if (!iw || !ih) return;
+      const c = document.createElement("canvas");
       if (isMap) {
-        const iw = processedCanvasOrImg.naturalWidth || processedCanvasOrImg.width || 800;
-        const ih = processedCanvasOrImg.naturalHeight || processedCanvasOrImg.height || 1440;
         const sc = Math.min(1, 900 / iw, 1620 / ih);
-        c = document.createElement("canvas");
         c.width = Math.max(1, Math.round(iw * sc));
         c.height = Math.max(1, Math.round(ih * sc));
         c.getContext("2d").drawImage(processedCanvasOrImg, 0, 0, c.width, c.height);
-        c.toBlob((b) => { if (b) idbPut(cacheKey, b); }, "image/jpeg", 0.82);
-      } else if (c && typeof c.toBlob === "function") {
         c.toBlob((b) => {
           if (b && b.size > 0) idbPut(cacheKey, b);
-          else c.toBlob((pb) => { if (pb) idbPut(cacheKey, pb); }, "image/png");
-        }, "image/webp", 0.88);
+          try { c.width = 0; c.height = 0; } catch (e) {}
+        }, "image/jpeg", 0.82);
+      } else {
+        c.width = iw; c.height = ih;
+        c.getContext("2d").drawImage(processedCanvasOrImg, 0, 0, iw, ih);
+        // 📱 v10.1.1 iOS 相容：角色貼圖一律存標準 PNG，停用會導致 iPhone 變空白的 WebP！
+        c.toBlob((b) => {
+          if (b && b.size > 0) idbPut(cacheKey, b);
+          try { c.width = 0; c.height = 0; } catch (e) {}
+        }, "image/png");
       }
     } catch (e) {}
   }
@@ -291,18 +318,32 @@ window.TD_ART = (function () {
       const basePath = candidates[attempt++];
       const src = `${basePath}?img=${IMG_CACHE_VER}${retried ? "&r=1" : ""}`;
       const img = new Image();
-      img.decoding = "async";
       img.onload = () => {
         spriteCache[key].rawSrc = src;
-        const processed = isMap ? img : processCutout(img);
-        spriteCache[key].img = processed;
-        spriteCache[key].ready = true;
-        spriteCache[key].failed = false;
-        clearThumbFor(key);
-        if (onSpriteLoadedCb) onSpriteLoadedCb(key);
-        // 異步壓縮存進 IndexedDB，下次重新整理完全零下載！
-        setTimeout(() => persistCompressedToIdb(cacheKey, processed, isMap), 30);
-        finish(true);
+        if (isMap) {
+          spriteCache[key].img = img;
+          spriteCache[key].ready = true;
+          spriteCache[key].failed = false;
+          clearThumbFor(key);
+          if (onSpriteLoadedCb) onSpriteLoadedCb(key);
+          setTimeout(() => persistCompressedToIdb(cacheKey, img, true), 40);
+          finish(true);
+        } else {
+          const processedCv = processCutout(img);
+          // 先掛載並立刻轉為原生 Image 釋放離屏 Canvas，徹底消除 iPhone 貼圖打到一半消失！
+          spriteCache[key].img = processedCv;
+          spriteCache[key].ready = true;
+          spriteCache[key].failed = false;
+          convertCanvasToImageSafe(processedCv, (nativeImg) => {
+            if (spriteCache[key]) spriteCache[key].img = nativeImg;
+            clearThumbFor(key);
+            if (onSpriteLoadedCb) onSpriteLoadedCb(key);
+            setTimeout(() => persistCompressedToIdb(cacheKey, nativeImg, false), 40);
+          });
+          clearThumbFor(key);
+          if (onSpriteLoadedCb) onSpriteLoadedCb(key);
+          finish(true);
+        }
       };
       img.onerror = tryNext;
       img.src = src;
@@ -323,31 +364,40 @@ window.TD_ART = (function () {
       return;
     }
 
-    const _bossMaxFix = (key === "boss_tiger_max" || key === "boss_bear_max" || key === "boss_dragon_max");
-    const cacheKey = `v${_bossMaxFix ? "1002" : IMG_CACHE_VER}_${key}`;
+    // 📱 v10.1.1 換新快取鍵自動跳過舊版在 iPhone 存壞的 WebP 貼圖！
+    const cacheKey = `v1011_${key}`;
     spriteCache[key] = { img: null, rawSrc: null, ready: false, failed: false, isMap: !!isMap, priority: prio };
 
-    // 優先從本地 IndexedDB 秒讀已壓縮版本（<15ms），完全跳過 GitHub 大檔下載！
     idbGet(cacheKey).then((blob) => {
-      if (blob) {
-        const url = URL.createObjectURL(blob);
-        const img = new Image();
-        img.decoding = "async";
-        img.onload = () => {
-          URL.revokeObjectURL(url);
-          spriteCache[key].img = img;
-          spriteCache[key].ready = true;
-          spriteCache[key].failed = false;
-          clearThumbFor(key);
-          if (onSpriteLoadedCb) onSpriteLoadedCb(key);
-          if (onDone) onDone(true);
+      if (blob && blob.size > 0) {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const dataUrl = reader.result;
+          const img = new Image();
+          img.onload = () => {
+            if ((img.naturalWidth || img.width) > 0) {
+              spriteCache[key].img = img;
+              spriteCache[key].ready = true;
+              spriteCache[key].failed = false;
+              clearThumbFor(key);
+              if (onSpriteLoadedCb) onSpriteLoadedCb(key);
+              if (onDone) onDone(true);
+            } else {
+              downloadQueue.push({ key, isMap: !!isMap, priority: spriteCache[key].priority, cacheKey, onDone });
+              pumpQueue();
+            }
+          };
+          img.onerror = () => {
+            downloadQueue.push({ key, isMap: !!isMap, priority: spriteCache[key].priority, cacheKey, onDone });
+            pumpQueue();
+          };
+          img.src = dataUrl;
         };
-        img.onerror = () => {
-          URL.revokeObjectURL(url);
+        reader.onerror = () => {
           downloadQueue.push({ key, isMap: !!isMap, priority: spriteCache[key].priority, cacheKey, onDone });
           pumpQueue();
         };
-        img.src = url;
+        reader.readAsDataURL(blob);
       } else {
         downloadQueue.push({ key, isMap: !!isMap, priority: spriteCache[key].priority, cacheKey, onDone });
         pumpQueue();
@@ -475,7 +525,7 @@ window.TD_ART = (function () {
 
     let url = "";
     try { url = c.toDataURL("image/png"); } catch (e) { url = (sp && sp.rawSrc) || ""; }
-    // 只有真正載入完手繪圖資才寫入快取，絕不把預設圓圈鎖死在快取裡！
+    try { c.width = 0; c.height = 0; } catch (e) {}
     if (usedExact && url) thumbCache[cacheKey] = url;
     return url;
   }
@@ -914,7 +964,7 @@ window.TD_ART = (function () {
     // 6. 9 座符文戰術石座（直接標示 ⚔️破陣 / 👁️瞭望 / 💨疾風 / ✨聚靈 / 🔥孤峰 / 💥咽喉）
     drawPads(ctx, state, time);
 
-    // 7. 分層 Y 軸深度排序：v10.0.4 小兵與雜魚恆在下層(0)、武將與敵將魔王恆在上層(1)，小兵絕不再擋住武將！
+    // 7. 分層 Y 軸深度排序：v10.1 小兵與雜魚恆在下層(0)、武將與敵將魔王恆在上層(1)，小兵絕不再擋住武將！
     const drawList = [];
     for (const t of state.towers) {
       if (!(t.respawnTimer > 0)) drawList.push({ layer: t.isSoldier ? 0 : 1, y: t.y, kind: "tower", obj: t });
