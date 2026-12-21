@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.4.3";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.4.4";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -111,6 +111,14 @@
     }
   }
   const bootHadLocalData = hasAnyLocalPlayerData();
+  // 🧹 v10.4.4 啟動自動掃除舊版殘留 localStorage 垃圾鍵，不讓手機累積過期廢檔！
+  (function cleanupLegacyLocalStorage() {
+    try {
+      const obsoleteKeys = ["dogGuanyu_lb_v30", "dogGuanyu_lb_v44", "dogGuanyu_lb_v75", "dogGuanyu_tutSeen_v61_"];
+      for (const k of obsoleteKeys) localStorage.removeItem(k);
+      if (localStorage.getItem(LORDS_KEY)) localStorage.removeItem(OLD_CAMP_KEY);
+    } catch (e) {}
+  })();
   let devCfg = { hpMul: 1.0, dropMul: 1.0, meritMul: 1.0, spawnMul: 1.0, forceUnlockAll: false };
   try {
     const _dc = JSON.parse(localStorage.getItem(DEV_CFG_KEY) || "null");
@@ -197,6 +205,10 @@
     if (!l.skillTree || typeof l.skillTree !== "object") l.skillTree = {};
     if (!l.heroTrees || typeof l.heroTrees !== "object") l.heroTrees = {};
     if (window.TD_SKILLTREE && !l.heroTreeSpMigrated) window.TD_SKILLTREE.migrateOldTechs(l, true);
+    if (l.heroTreeSpMigrated) {
+      if (l.techs && Object.keys(l.techs).length) l.techs = {};
+      if (l.skillTree && Object.keys(l.skillTree).length) l.skillTree = {};
+    }
     if (!l.demonGuanyuTrialCleared && !devCfg.forceUnlockAll && l.equip && l.equip.demon_guanyu) {
       l.equip.demon_guanyu = { weapon: null, mount: null, book: null };
     }
