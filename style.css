@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.3 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v10.4 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -5603,4 +5603,59 @@ input[type="checkbox"] {
 }
 .stBubbleFoot {
   margin-top: 8px;
+}
+
+/* ---------- v10.4 📌 練武堂頂部選項凍結置頂 ＋ 天賦單線互斥鎖定 ＋ 可用天賦點紅點 ---------- */
+.barracksTabs {
+  position: sticky !important;
+  top: -10px !important;
+  z-index: 38 !important;
+  background-color: var(--parch) !important;
+  padding: 8px 0 7px !important;
+  margin: -10px 0 8px !important;
+  border-bottom: 1.5px solid rgba(176, 138, 66, 0.42);
+  box-shadow: 0 4px 10px rgba(30, 36, 29, 0.12);
+}
+.barracksTreeBtn.hasSp {
+  border-color: #ffe46e !important;
+  background-color: #b8620b !important;
+  background-image: linear-gradient(135deg, #d98218, #8c4208) !important;
+  color: #fffef0 !important;
+  -webkit-text-fill-color: #fffef0 !important;
+  box-shadow: 0 0 8px rgba(246, 188, 52, 0.55);
+}
+.stHeroChip { position: relative; }
+.stChipDot {
+  position: absolute;
+  top: -4px;
+  right: -3px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background-color: #d62828;
+  border: 1.4px solid #ffe680;
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+  font-size: 9.5px;
+  font-weight: 900;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+.stBranchCol.branchLockedCol {
+  opacity: 0.42;
+  filter: grayscale(0.75);
+  border-style: dashed !important;
+}
+.stBranchCol.branchPickedCol {
+  border-color: #ffe46e !important;
+  background: rgba(34, 86, 60, 0.34);
+  box-shadow: inset 0 0 12px rgba(246, 201, 91, 0.18);
+}
+.stNode.stBlocked {
+  opacity: 0.48;
+  filter: grayscale(0.85);
+  border-style: dashed;
+  border-color: rgba(160, 150, 130, 0.4);
 }

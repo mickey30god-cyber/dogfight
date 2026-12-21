@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.3 — 獨立外圍模組 skilltree.js
+   犬國無雙 v10.4 — 獨立外圍模組 skilltree.js
    🌳 23 位武將專屬「三國幽默天賦樹」× 🎈 節點彈出泡泡介面
    ・每位武將皆有專屬 6 節點 Y 型天賦樹（1起點 → 左右雙分支各2招 → 1終極頂點，滿點 17 級）
    ・138 招全數融入三國典故＋犬國惡搞梗，零重複！
@@ -12,14 +12,16 @@ window.TD_SKILLTREE = (function () {
 
   function B() { return window.TD_BRIDGE || null; }
 
-  // 6 格標準幾何與花費曲線（單將滿 17 級共 2,260 鮮肉；破 A1 後即可立刻點出 2~3 招！）
+  // 🎯 v10.4 練武堂升級贈送天賦點（完全不扣鮮肉！每將單路線滿點 = 3+3+3+2 = 11 點，Lv.28 剛好拿滿！）
+  const SP_MILESTONES = [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 28];
+
   const SLOT_META = {
-    root: { tier: 0, maxLv: 3, baseCost: 40,  stepCost: 30,  req: null },
-    l1:   { tier: 1, maxLv: 3, baseCost: 55,  stepCost: 40,  req: { slot: "root", lv: 1 } },
-    r1:   { tier: 1, maxLv: 3, baseCost: 55,  stepCost: 40,  req: { slot: "root", lv: 1 } },
-    l2:   { tier: 2, maxLv: 3, baseCost: 90,  stepCost: 60,  req: { slot: "l1",   lv: 2 } },
-    r2:   { tier: 2, maxLv: 3, baseCost: 90,  stepCost: 60,  req: { slot: "r1",   lv: 2 } },
-    apex: { tier: 3, maxLv: 2, baseCost: 220, stepCost: 140, reqTotal: 6 }
+    root: { tier: 0, maxLv: 3, branch: "root",  req: null },
+    l1:   { tier: 1, maxLv: 3, branch: "left",  req: { slot: "root", lv: 1 } },
+    r1:   { tier: 1, maxLv: 3, branch: "right", req: { slot: "root", lv: 1 } },
+    l2:   { tier: 2, maxLv: 3, branch: "left",  req: { slot: "l1",   lv: 2 } },
+    r2:   { tier: 2, maxLv: 3, branch: "right", req: { slot: "r1",   lv: 2 } },
+    apex: { tier: 3, maxLv: 2, branch: "apex",  reqTotal: 6, reqTier2: true }
   };
 
   // 23 位武將專屬三國犬梗天賦表（每將 6 招：[icon, shortName, fullName, flavor, fxPerLv, statDescFn]）
@@ -310,16 +312,45 @@ window.TD_SKILLTREE = (function () {
     return Math.max(0, Math.min(sm.maxLv, Math.floor(Number(ht[slot] || 0))));
   }
 
+  // 🔒 偵測該武將目前鎖定的單一路線："left" | "right" | null
+  function getChosenBranch(lord, heroId) {
+    if (!lord || !heroId) return null;
+    if (getLv(lord, heroId, "l1") > 0 || getLv(lord, heroId, "l2") > 0) return "left";
+    if (getLv(lord, heroId, "r1") > 0 || getLv(lord, heroId, "r2") > 0) return "right";
+    return null;
+  }
+
+  // 依據練武堂等級計算該武將擁有的總天賦點數 (0 ~ 11 SP)
+  function getEarnedSpForHero(lord, heroId) {
+    if (!lord || !heroId) return 0;
+    const metaLv = Math.max(1, Math.floor(Number((lord.heroMetaLv && lord.heroMetaLv[heroId]) || 1)));
+    let sp = 0;
+    for (const mLv of SP_MILESTONES) {
+      if (metaLv >= mLv) sp++;
+    }
+    return sp;
+  }
+
+  function getNextSpMilestoneLv(lord, heroId) {
+    const metaLv = Math.max(1, Math.floor(Number((lord && lord.heroMetaLv && lord.heroMetaLv[heroId]) || 1)));
+    for (const mLv of SP_MILESTONES) {
+      if (metaLv < mLv) return mLv;
+    }
+    return null;
+  }
+
   function getHeroTotalPoints(lord, heroId) {
     let sum = 0;
     for (const sl of Object.keys(SLOT_META)) sum += getLv(lord, heroId, sl);
     return sum;
   }
 
+  function getHeroAvailSp(lord, heroId) {
+    return Math.max(0, getEarnedSpForHero(lord, heroId) - getHeroTotalPoints(lord, heroId));
+  }
+
   function getHeroMaxPoints() {
-    let sum = 0;
-    for (const sm of Object.values(SLOT_META)) sum += sm.maxLv;
-    return sum; // 17
+    return 11; // 單路線滿點：3(root) + 3(T1) + 3(T2) + 2(apex) = 11 點
   }
 
   function getTotalPoints(lord) {
@@ -332,36 +363,52 @@ window.TD_SKILLTREE = (function () {
     return sum;
   }
 
-  function getNextCost(slot, curLv) {
+  function isBranchBlocked(lord, heroId, slot) {
     const sm = SLOT_META[slot];
-    return sm.baseCost + curLv * sm.stepCost;
-  }
-
-  function getHeroSpentMeat(lord, heroId) {
-    let s = 0;
-    for (const sl of Object.keys(SLOT_META)) {
-      const lv = getLv(lord, heroId, sl);
-      for (let i = 0; i < lv; i++) s += getNextCost(sl, i);
-    }
-    return s;
+    if (!sm) return false;
+    const chosen = getChosenBranch(lord, heroId);
+    if (!chosen) return false;
+    if (sm.branch === "left" && chosen === "right") return true;
+    if (sm.branch === "right" && chosen === "left") return true;
+    return false;
   }
 
   function isSlotUnlocked(lord, heroId, slot) {
     const sm = SLOT_META[slot];
     if (!sm) return false;
+    if (isBranchBlocked(lord, heroId, slot)) return false;
     if (sm.req) {
       if (getLv(lord, heroId, sm.req.slot) < sm.req.lv) return false;
     }
     if (sm.reqTotal) {
       if (getHeroTotalPoints(lord, heroId) < sm.reqTotal) return false;
     }
+    if (sm.reqTier2) {
+      const hasT2 = getLv(lord, heroId, "l2") >= 1 || getLv(lord, heroId, "r2") >= 1;
+      if (!hasT2) return false;
+    }
     return true;
   }
 
-  // 🔄 100% 無痛退肉遷移：自動把舊版 6 項科技與 v10.1 舊全域天賦花掉的鮮肉全額退回！
+  // 安全加點（供 UI 與自動回歸測試共同呼叫，強制執行單路線互斥與點數上限！）
+  function investPoint(lord, heroId, slot) {
+    const sm = SLOT_META[slot];
+    if (!lord || !sm || !HERO_TREE_DEFS[heroId]) return { ok: false, reason: "無效節點" };
+    if (isBranchBlocked(lord, heroId, slot)) return { ok: false, reason: "已選定另一路線（互斥鎖定）" };
+    if (!isSlotUnlocked(lord, heroId, slot)) return { ok: false, reason: "尚未達成前置條件" };
+    const curLv = getLv(lord, heroId, slot);
+    if (curLv >= sm.maxLv) return { ok: false, reason: "已達上限" };
+    if (getHeroAvailSp(lord, heroId) < 1) return { ok: false, reason: "天賦點數不足" };
+    const ht = getHeroTreeObj(lord, heroId);
+    ht[slot] = curLv + 1;
+    return { ok: true, newLv: curLv + 1 };
+  }
+
+  // 🔄 100% 無痛退肉遷移：自動把舊版科技、v10.1 舊全域天賦、及 v10.3 曾花鮮肉點的武將天賦全額退回鮮肉！
   function migrateOldTechs(lord, silent) {
-    if (!lord || lord.heroTreeMigrated) return 0;
+    if (!lord || lord.heroTreeSpMigrated) return 0;
     let refund = 0;
+
     // 1) 舊版 6 項軍政科技
     const oldTechDefs = [
       { id: "tech_atk",  baseCost: 140, stepCost: 130 },
@@ -378,6 +425,7 @@ window.TD_SKILLTREE = (function () {
         if (lv > 0) lord.techs[od.id] = 0;
       }
     }
+
     // 2) v10.1 舊版全域 14 節點天賦樹
     const oldGlobalDefs = {
       st_root: [80, 80], st_bite: [110, 110], st_nail: [160, 155], st_doorbell: [340, 300], st_sofa_ult: [560, 480],
@@ -391,19 +439,35 @@ window.TD_SKILLTREE = (function () {
         if (lv > 0) lord.skillTree[nid] = 0;
       }
     }
+
+    // 3) v10.3 曾消耗鮮肉點過的武將天賦 → 100% 退還鮮肉並重置為升級配點制！
+    const oldV103Costs = { root: [40, 30], l1: [55, 40], r1: [55, 40], l2: [90, 60], r2: [90, 60], apex: [220, 140] };
+    if (lord.heroTrees && typeof lord.heroTrees === "object") {
+      for (const hid of Object.keys(lord.heroTrees)) {
+        const ht = lord.heroTrees[hid];
+        if (!ht || typeof ht !== "object") continue;
+        for (const [sl, [bc, sc]] of Object.entries(oldV103Costs)) {
+          const lv = Math.max(0, Math.min(3, Math.floor(Number(ht[sl] || 0))));
+          for (let i = 0; i < lv; i++) refund += bc + i * sc;
+        }
+      }
+      lord.heroTrees = {};
+    }
+
     lord.oldTechMigrated = true;
     lord.heroTreeMigrated = true;
+    lord.heroTreeSpMigrated = true;
     if (refund > 0) {
       lord.meat = Math.floor((lord.meat || 0) + refund);
       const br = B();
       if (!silent && br) {
-        br.showToast(`🌳 全新【每將專屬三國天賦樹】上線！已全額退還舊點數 🍖${refund.toLocaleString()} 鮮肉！`, "cardDrop", true);
+        br.showToast(`🌳 天賦改為【練武升級免費送點・單線互斥制】！已全額退還 🍖${refund.toLocaleString()} 鮮肉！`, "cardDrop", true);
       }
     }
     return refund;
   }
 
-  // 📊 計算「單一武將」的專屬天賦加成（直接套用在該武將實戰屬性與特技上！）
+  // 📊 計算「單一武將」的專屬天賦加成（自動防禦舊存檔雙線殘留：若異常同時有雙線僅取左線）
   function computeHeroBonuses(lord, heroId) {
     const res = {
       dmgAdd: 0, rateAdd: 0, critAdd: 0, critMAdd: 0, hpAdd: 0, redAdd: 0,
@@ -415,9 +479,13 @@ window.TD_SKILLTREE = (function () {
       startGold: 0, waveGold: 0, meatMerit: 0, modeAHp: 0, pts: 0
     };
     if (!lord || !heroId || !HERO_TREE_DEFS[heroId]) return res;
-    if (!lord.heroTreeMigrated) migrateOldTechs(lord, true);
+    if (!lord.heroTreeSpMigrated) migrateOldTechs(lord, true);
     const def = HERO_TREE_DEFS[heroId];
+    const chosen = getChosenBranch(lord, heroId);
     for (const sl of Object.keys(SLOT_META)) {
+      const sm = SLOT_META[sl];
+      if (chosen === "left" && sm.branch === "right") continue;
+      if (chosen === "right" && sm.branch === "left") continue;
       const lv = getLv(lord, heroId, sl);
       if (lv <= 0) continue;
       res.pts += lv;
@@ -434,7 +502,7 @@ window.TD_SKILLTREE = (function () {
     return res;
   }
 
-  // 📊 彙總全軍共用經濟／趣味環境效果（防膨脹上限鎖定，相容舊 getTechBonuses 介面！）
+  // 📊 彙總全軍共用經濟／趣味環境效果（防膨脹上限鎖定）
   function computeBonuses(lord) {
     const agg = {
       atkAdd: 0, hpAdd: 0, redAdd: 0, startGoldAdd: 0, rageAdd: 0, critAdd: 0, critMAdd: 0, meatMeritAdd: 0,
@@ -445,7 +513,7 @@ window.TD_SKILLTREE = (function () {
       ultDmgAdd: 0, apexLv: 0, totalPts: 0
     };
     if (!lord) return agg;
-    if (!lord.heroTreeMigrated) migrateOldTechs(lord, true);
+    if (!lord.heroTreeSpMigrated) migrateOldTechs(lord, true);
     for (const hid of Object.keys(HERO_TREE_DEFS)) {
       const hb = computeHeroBonuses(lord, hid);
       if (hb.pts <= 0) continue;
@@ -461,7 +529,6 @@ window.TD_SKILLTREE = (function () {
       agg.escortBoostPct = Math.max(agg.escortBoostPct, hb.escortBoost);
       if (hb.stealthDmg > 0) agg.stealthDetectAdd = Math.max(agg.stealthDetectAdd, Math.round(hb.stealthDmg * 220));
     }
-    // 嚴格防膨脹封頂（避免 23 將疊爆全場經濟！）
     agg.startGoldAdd = Math.min(90, agg.startGoldAdd);
     agg.waveStealGold = Math.min(30, agg.waveStealGold);
     agg.meatMeritAdd = Math.min(0.36, agg.meatMeritAdd);
@@ -478,8 +545,7 @@ window.TD_SKILLTREE = (function () {
       seen.add(h.id);
       list.push(h);
     };
-    const facs = ["shu", "wei", "wu"];
-    for (const fid of facs) {
+    for (const fid of ["shu", "wei", "wu"]) {
       const unlocked = !br.isFactionUnlocked || br.isFactionUnlocked(fid);
       if (!unlocked) continue;
       const arr = br.getPlayableFactionHeroes ? br.getPlayableFactionHeroes(fid) : [];
@@ -498,45 +564,55 @@ window.TD_SKILLTREE = (function () {
     br.openBarracksModal();
   }
 
-  function renderNodeBtn(lord, heroId, slot, nodeDef, meatNow) {
+  function renderNodeBtn(lord, heroId, slot, nodeDef, availSp) {
     const sm = SLOT_META[slot];
     const lv = getLv(lord, heroId, slot);
+    const blocked = isBranchBlocked(lord, heroId, slot);
     const unl = isSlotUnlocked(lord, heroId, slot);
     const isMax = lv >= sm.maxLv;
-    const cost = getNextCost(slot, lv);
-    const canBuy = unl && !isMax && meatNow >= cost;
+    const canBuy = !blocked && unl && !isMax && availSp >= 1;
     const isSel = openBubbleNodeId === slot;
-    const stateCls = isMax ? "stMax" : (lv > 0 ? "stLit" : (unl ? "stOpen" : "stLock"));
+    const stateCls = blocked ? "stBlocked" : (isMax ? "stMax" : (lv > 0 ? "stLit" : (unl ? "stOpen" : "stLock")));
     return `
       <button type="button" class="stNode ${stateCls} ${canBuy ? "stCanBuy" : ""} ${isSel ? "stSel" : ""} ${slot === "apex" ? "stApex" : ""}" data-st-slot="${slot}">
-        <span class="stNodeIco">${nodeDef.icon}</span>
+        <span class="stNodeIco">${blocked ? "🔒" : nodeDef.icon}</span>
         <span class="stNodeName">${nodeDef.shortName}</span>
-        <span class="stNodeLv">${isMax ? "MAX" : `${lv}/${sm.maxLv}`}</span>
+        <span class="stNodeLv">${blocked ? "已鎖定" : (isMax ? "MAX" : `${lv}/${sm.maxLv}`)}</span>
         ${canBuy ? `<span class="stBuyDot">+</span>` : ""}
       </button>
     `;
   }
 
-  function buildBubbleHtml(lord, heroId, slot, meatNow) {
+  function buildBubbleHtml(lord, heroId, slot, availSp) {
     const treeDef = HERO_TREE_DEFS[heroId];
     if (!treeDef || !treeDef.nodes[slot]) return "";
     const n = treeDef.nodes[slot];
     const sm = SLOT_META[slot];
     const lv = getLv(lord, heroId, slot);
+    const blocked = isBranchBlocked(lord, heroId, slot);
     const unl = isSlotUnlocked(lord, heroId, slot);
     const isMax = lv >= sm.maxLv;
-    const cost = getNextCost(slot, lv);
-    const canBuy = unl && !isMax && meatNow >= cost;
+    const canBuy = !blocked && unl && !isMax && availSp >= 1;
+    const nextSpLv = getNextSpMilestoneLv(lord, heroId);
 
     let reqText = "";
-    if (!unl) {
+    if (blocked) {
+      const chosenName = getChosenBranch(lord, heroId) === "left" ? treeDef.lBranch : treeDef.rBranch;
+      reqText = `🔒 本將已選定【${chosenName}】單一路線，免費洗點即可改走這條！`;
+    } else if (!unl) {
       if (sm.req) {
         const pNode = treeDef.nodes[sm.req.slot];
         reqText = `🔒 需先點【${pNode.icon}${pNode.name}】至 Lv.${sm.req.lv}`;
       } else if (sm.reqTotal) {
-        reqText = `🔒 需本武將天賦累計滿 ${sm.reqTotal} 級（目前 ${getHeroTotalPoints(lord, heroId)}/${sm.reqTotal}）`;
+        reqText = `🔒 需本將已點滿 6 點且單線第 2 層至少 Lv.1（目前 ${getHeroTotalPoints(lord, heroId)}/6）`;
       }
     }
+
+    let btnLabel = "✨ 消耗 1 點天賦點升級";
+    if (isMax) btnLabel = "👑 已修練滿級";
+    else if (blocked) btnLabel = "🔒 路線互斥（點右上洗點可改選）";
+    else if (!unl) btnLabel = "🔒 尚未達成前置條件";
+    else if (availSp < 1) btnLabel = nextSpLv ? `⬆️ 練武升至 Lv.${nextSpLv} 獲得天賦點` : "✨ 天賦點已全部用完";
 
     return `
       <div class="stBubbleHead">
@@ -557,7 +633,7 @@ window.TD_SKILLTREE = (function () {
       </div>
       <div class="stBubbleFoot">
         <button type="button" id="btnStBubbleUpgrade" class="stUpBtn ${canBuy ? "ready" : ""}" style="width:100%" ${canBuy ? "" : "disabled"}>
-          ${isMax ? "👑 已修練滿級" : (!unl ? "🔒 尚未達成前置條件" : (meatNow < cost ? `🍖 鮮肉不足（需 ${cost}）` : `🍖 消耗 ${cost} 鮮肉升級`))}
+          ${btnLabel}
         </button>
       </div>
     `;
@@ -574,9 +650,8 @@ window.TD_SKILLTREE = (function () {
     const btnCenterX = (btnRect.left - wrapRect.left) + btnRect.width / 2;
     const btnTop = btnRect.top - wrapRect.top;
     const btnBot = btnRect.bottom - wrapRect.top;
-    const bubH = bubbleEl.offsetHeight || 170;
+    const bubH = bubbleEl.offsetHeight || 175;
 
-    // 上下自動避讓：下半部節點（l2/r2/apex）優先往上彈，上半部節點（root/l1/r1）優先往下彈
     const preferAbove = (btnTop > bubH + 14) && (anchorBtn.dataset.stSlot === "apex" || anchorBtn.dataset.stSlot === "l2" || anchorBtn.dataset.stSlot === "r2");
     let topPos = preferAbove ? (btnTop - bubH - 10) : (btnBot + 10);
     if (topPos < 6) topPos = btnBot + 10;
@@ -614,10 +689,13 @@ window.TD_SKILLTREE = (function () {
 
     const hero = br.HEROES[activeHeroId] || playable[0];
     const treeDef = HERO_TREE_DEFS[activeHeroId] || HERO_TREE_DEFS.guanyu;
-    const meatNow = Math.floor(lord.meat || 0);
     const hPts = getHeroTotalPoints(lord, activeHeroId);
+    const earnedSp = getEarnedSpForHero(lord, activeHeroId);
+    const availSp = getHeroAvailSp(lord, activeHeroId);
     const hMax = getHeroMaxPoints();
-    const spentOnHero = getHeroSpentMeat(lord, activeHeroId);
+    const metaLv = Math.max(1, Math.floor(Number((lord.heroMetaLv && lord.heroMetaLv[activeHeroId]) || 1)));
+    const nextSpLv = getNextSpMilestoneLv(lord, activeHeroId);
+    const chosen = getChosenBranch(lord, activeHeroId);
 
     const rootLit = getLv(lord, activeHeroId, "root") >= 1;
     const l2Unl = isSlotUnlocked(lord, activeHeroId, "l2");
@@ -626,11 +704,13 @@ window.TD_SKILLTREE = (function () {
 
     const heroStripHtml = playable.map(h => {
       const pts = getHeroTotalPoints(lord, h.id);
+      const av = getHeroAvailSp(lord, h.id);
       const isAct = h.id === activeHeroId;
       const spKey = br.getHeroDisplaySprite ? br.getHeroDisplaySprite(h.id) : h.id;
       const thumb = (window.TD_ART && window.TD_ART.getPortrait) ? window.TD_ART.getPortrait(spKey, "hero", 3) : "";
       return `
         <button type="button" class="stHeroChip ${isAct ? "active" : ""}" data-st-hero="${h.id}">
+          ${av > 0 ? `<span class="stChipDot">${av}</span>` : ""}
           ${thumb ? `<img src="${thumb}" alt="${h.name}">` : ""}
           <span>${h.name}</span>
           <em>${pts}/${hMax}</em>
@@ -644,17 +724,18 @@ window.TD_SKILLTREE = (function () {
 
       <div class="stTopBar">
         <div class="stTopStats">
-          <span>🌳 <b>${hero.name}</b> 天賦 <b>${hPts}/${hMax}</b></span>
-          <span>🍖 鮮肉 <b>${meatNow.toLocaleString()}</b></span>
+          <span>🌳 <b>${hero.name}</b>(Lv.${metaLv})</span>
+          <span>✨ 可用點數 <b style="color:${availSp > 0 ? "#8effca" : "#ffe478"}">${availSp}</b> / ${earnedSp}</span>
+          <span style="font-size:10.5px;color:#cde4d2">${nextSpLv ? `升至 Lv.${nextSpLv} 再+1點` : "👑 11點已拿滿"}</span>
         </div>
-        <button type="button" id="btnStResetHero" class="stResetBtn" ${spentOnHero > 0 ? "" : "disabled"}>🔄 洗點</button>
+        <button type="button" id="btnStResetHero" class="stResetBtn" ${hPts > 0 ? "" : "disabled"}>🔄 免費洗點</button>
       </div>
 
       <div class="stTreeCanvas heroTreeCanvas" id="stTreeCanvas">
-        <div class="stTreeHint">💡 點擊任一技能節點，即於旁邊彈出泡泡查看與升級！</div>
+        <div class="stTreeHint">${chosen ? `🔒 已鎖定【${chosen === "left" ? treeDef.lBranch : treeDef.rBranch}】單路線（洗點可隨時重選）` : "💡 練武升級免費贈點！左右兩條路線【僅能擇一專精】，點擊節點開泡泡"}</div>
 
         <div class="stRootRow">
-          ${renderNodeBtn(lord, activeHeroId, "root", treeDef.nodes.root, meatNow)}
+          ${renderNodeBtn(lord, activeHeroId, "root", treeDef.nodes.root, availSp)}
         </div>
         <div class="stForkWrap twoWay ${rootLit ? "lit" : ""}">
           <div class="stForkStem"></div>
@@ -663,17 +744,17 @@ window.TD_SKILLTREE = (function () {
         </div>
 
         <div class="stBranchesGrid twoCols">
-          <div class="stBranchCol br-wreck">
-            <div class="stBranchHead"><b>${treeDef.lBranch}</b></div>
-            ${renderNodeBtn(lord, activeHeroId, "l1", treeDef.nodes.l1, meatNow)}
+          <div class="stBranchCol br-wreck ${chosen === "right" ? "branchLockedCol" : (chosen === "left" ? "branchPickedCol" : "")}">
+            <div class="stBranchHead"><b>${treeDef.lBranch}</b>${chosen === "left" ? "<span>✅ 已選路線</span>" : (chosen === "right" ? "<span>🔒 已鎖定</span>" : "<span>二選一</span>")}</div>
+            ${renderNodeBtn(lord, activeHeroId, "l1", treeDef.nodes.l1, availSp)}
             <div class="stVLine ${l2Unl ? "lit" : ""}"></div>
-            ${renderNodeBtn(lord, activeHeroId, "l2", treeDef.nodes.l2, meatNow)}
+            ${renderNodeBtn(lord, activeHeroId, "l2", treeDef.nodes.l2, availSp)}
           </div>
-          <div class="stBranchCol br-drama">
-            <div class="stBranchHead"><b>${treeDef.rBranch}</b></div>
-            ${renderNodeBtn(lord, activeHeroId, "r1", treeDef.nodes.r1, meatNow)}
+          <div class="stBranchCol br-drama ${chosen === "left" ? "branchLockedCol" : (chosen === "right" ? "branchPickedCol" : "")}">
+            <div class="stBranchHead"><b>${treeDef.rBranch}</b>${chosen === "right" ? "<span>✅ 已選路線</span>" : (chosen === "left" ? "<span>🔒 已鎖定</span>" : "<span>二選一</span>")}</div>
+            ${renderNodeBtn(lord, activeHeroId, "r1", treeDef.nodes.r1, availSp)}
             <div class="stVLine ${r2Unl ? "lit" : ""}"></div>
-            ${renderNodeBtn(lord, activeHeroId, "r2", treeDef.nodes.r2, meatNow)}
+            ${renderNodeBtn(lord, activeHeroId, "r2", treeDef.nodes.r2, availSp)}
           </div>
         </div>
 
@@ -683,8 +764,8 @@ window.TD_SKILLTREE = (function () {
           <div class="stForkStem"></div>
         </div>
         <div class="stApexRow">
-          ${renderNodeBtn(lord, activeHeroId, "apex", treeDef.nodes.apex, meatNow)}
-          <div class="stApexHint">${apexUnl ? "✨ 已達 6 級門檻・可覺醒武將終極犬皇天賦！" : `🔒 本將累計滿 6 級解鎖（目前 ${hPts}/6）`}</div>
+          ${renderNodeBtn(lord, activeHeroId, "apex", treeDef.nodes.apex, availSp)}
+          <div class="stApexHint">${apexUnl ? "✨ 達成單線門檻・可覺醒武將終極天賦！" : `🔒 單線點滿 6 點且第 2 層 ≥Lv.1 解鎖（目前 ${hPts}/6）`}</div>
         </div>
 
         <div id="stPopBubble" class="stPopBubble hidden" role="dialog" aria-label="技能詳情泡泡"></div>
@@ -699,7 +780,7 @@ window.TD_SKILLTREE = (function () {
       const anchor = treeCanvas && treeCanvas.querySelector(`[data-st-slot="${slot}"]`);
       if (!bubbleEl || !anchor) return;
       container.querySelectorAll("[data-st-slot]").forEach(el => el.classList.toggle("stSel", el.dataset.stSlot === slot));
-      bubbleEl.innerHTML = buildBubbleHtml(lord, activeHeroId, slot, Math.floor(lord.meat || 0));
+      bubbleEl.innerHTML = buildBubbleHtml(lord, activeHeroId, slot, getHeroAvailSp(lord, activeHeroId));
       positionBubbleNearNode(treeCanvas, bubbleEl, anchor);
 
       const bClose = bubbleEl.querySelector("#btnCloseStBubble");
@@ -715,13 +796,11 @@ window.TD_SKILLTREE = (function () {
       if (bUp) {
         bUp.onclick = (ev) => {
           ev.stopPropagation();
-          const curLv = getLv(lord, activeHeroId, slot);
-          const sm = SLOT_META[slot];
-          const cost = getNextCost(slot, curLv);
-          if (!isSlotUnlocked(lord, activeHeroId, slot) || curLv >= sm.maxLv || (lord.meat || 0) < cost) return;
-          lord.meat = Math.floor(lord.meat - cost);
-          const ht = getHeroTreeObj(lord, activeHeroId);
-          ht[slot] = curLv + 1;
+          const res = investPoint(lord, activeHeroId, slot);
+          if (!res.ok) {
+            br.showToast(`⚠️ ${res.reason}`, "", true);
+            return;
+          }
           lord.updatedAt = Date.now();
           br.persistLordsLocal();
           br.recalcBondsAndStats();
@@ -730,13 +809,12 @@ window.TD_SKILLTREE = (function () {
           br.updateTitleScreenUI();
           if (window.TD_META) window.TD_META.onProgressChanged(true);
           const nDef = treeDef.nodes[slot];
-          br.showToast(`${nDef.icon} ${hero.name}【${nDef.name}】升至 Lv.${curLv + 1}！`, "cardDrop", true);
+          br.showToast(`${nDef.icon} ${hero.name}【${nDef.name}】升至 Lv.${res.newLv}！`, "cardDrop", true);
           if (typeof onRefresh === "function") onRefresh();
         };
       }
     };
 
-    // 切換武將頭像
     container.querySelectorAll("[data-st-hero]").forEach(btn => {
       btn.onclick = () => {
         activeHeroId = btn.dataset.stHero;
@@ -746,7 +824,6 @@ window.TD_SKILLTREE = (function () {
       };
     });
 
-    // 點擊節點彈出泡泡（再點同一顆則收起）
     container.querySelectorAll("[data-st-slot]").forEach(btn => {
       btn.onclick = (ev) => {
         ev.stopPropagation();
@@ -762,7 +839,6 @@ window.TD_SKILLTREE = (function () {
       };
     });
 
-    // 點泡泡外部空白收起泡泡
     if (treeCanvas && bubbleEl) {
       treeCanvas.onclick = (ev) => {
         if (!bubbleEl.classList.contains("hidden") && !bubbleEl.contains(ev.target)) {
@@ -774,16 +850,13 @@ window.TD_SKILLTREE = (function () {
       bubbleEl.onclick = (ev) => ev.stopPropagation();
     }
 
-    // 免費洗點（僅洗當前武將，100% 退還鮮肉）
     const bReset = container.querySelector("#btnStResetHero");
     if (bReset) {
       bReset.onclick = () => {
-        const ref = getHeroSpentMeat(lord, activeHeroId);
-        if (ref <= 0) return;
-        if (!confirm(`確定要免費洗點【${hero.name}】的天賦樹嗎？將 100% 退還 🍖${ref.toLocaleString()} 鮮肉！`)) return;
+        if (getHeroTotalPoints(lord, activeHeroId) <= 0) return;
+        if (!confirm(`確定要免費洗點【${hero.name}】嗎？全部天賦點數將全額歸還，可自由改選另一條路線！`)) return;
         const root = getHeroTreesRoot(lord);
         root[activeHeroId] = {};
-        lord.meat = Math.floor((lord.meat || 0) + ref);
         lord.updatedAt = Date.now();
         openBubbleNodeId = null;
         br.persistLordsLocal();
@@ -791,12 +864,11 @@ window.TD_SKILLTREE = (function () {
         br.playSfx("coin");
         br.updateHud();
         br.updateTitleScreenUI();
-        br.showToast(`🔄 【${hero.name}】天賦已洗點，退還 🍖${ref.toLocaleString()} 鮮肉！`, "cardDrop", true);
+        br.showToast(`🔄 【${hero.name}】已免費洗點！可重新挑選左／右路線！`, "cardDrop", true);
         if (typeof onRefresh === "function") onRefresh();
       };
     }
 
-    // 若剛升級完重繪，自動保持該節點的泡泡開著方便連點升級！
     if (openBubbleNodeId && treeDef.nodes[openBubbleNodeId]) {
       setTimeout(() => showBubbleFor(openBubbleNodeId), 0);
     }
@@ -805,10 +877,18 @@ window.TD_SKILLTREE = (function () {
   return {
     HERO_TREE_DEFS,
     SLOT_META,
+    SP_MILESTONES,
     getLv,
+    getChosenBranch,
+    getEarnedSpForHero,
+    getNextSpMilestoneLv,
     getHeroTotalPoints,
+    getHeroAvailSp,
     getHeroMaxPoints,
     getTotalPoints,
+    isBranchBlocked,
+    isSlotUnlocked,
+    investPoint,
     migrateOldTechs,
     computeHeroBonuses,
     computeBonuses,

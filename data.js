@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.3 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
+   犬關羽：墨影塔防 v10.4 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -103,6 +103,12 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v10.4", items: [
+      "✨ 天賦樹改為「練武堂升級免費贈點（SP）・單路線互斥專精制」：完全不再搶鮮肉！每將升至 Lv.2/4/6/8/10/12/15/18/21/24/28 依序獲贈 11 點天賦點，左右兩條流派僅能二選一（點一邊即鎖另一邊，免費洗點可隨時重配）；曾花在舊版天賦／科技的鮮肉已 100% 自動全額退回！",
+      "📌 練武堂頂部分頁欄（蜀／魏／吳／神兵／天賦）改為「凍結置頂」，往下滑動角色或背包也不會再消失；有未分配天賦點的武將將直接亮出紅綠點提醒！",
+      "⚖️ 依 v10.3 回歸報表拉齊蜀・魏・吳三國戰力並校準難度：修正東吳太史慈雙箭/甘寧5目標/孫尚香4彈射超標後門，補齊蜀漢關羽清海與局內升級成長，平滑第 3／5 章短圖倍率，並拉回模式 B 普通難度防止裸裝小白過於輕鬆",
+      "🤖 自動回歸測試新增「🌳 天賦實戰影響對照測試（0點 vs 單線天賦 A/B 實測）」與單線互斥斷言，並修好雙路圖開局佈陣與親衛擋鼠不擋王測試！"
+    ]},
     { ver: "v10.3", items: [
       "🌳 23 位武將專屬「三國幽默天賦樹（138 招全不重複）」正式實裝！練武堂每張武將卡直接附帶「🌳天賦」入口，含關羽【溫酒未涼先清碗】【刮骨療毒拒剪指甲】、諸葛亮【草船借肉泥】【空城計裝死躲獸醫】、曹操【寧教我拆天下沙發】、呂布【馬中赤兔・狗中拆家王】、魔關羽【深淵魔龍・這棟大樓我說了算】等專屬技能，舊點數 100% 自動退肉且每將支援免費洗點！",
       "🎈 全新「節點彈出泡泡」互動介面：移除最上方佔空間的固定說明框，點擊任一節點直接於旁邊彈出輕量氣泡顯示詳情與一鍵升級！",
@@ -2448,9 +2454,9 @@ window.TD_DATA = (function () {
   // 🎯 v7.6 模式 B「指定討伐獵場」＆ 三階難度（普通／菁英／修羅）
   // =========================================================
   const MODE_B_DIFFS = {
-    normal: { id: "normal", name: "普通", badge: "🟢 普通", hpMul: 1.28, dmgMul: 1.22, treasChance: 0.34, pityMax: 3, rivalDrop: 0.04, legEggChance: 0.00, matMul: 1.00, scoreMul: 1.0, desc: "A1後刷藍/紫/狗狗裝＋升等肉・最多3場必出裝" },
-    elite:  { id: "elite",  name: "菁英", badge: "🟣 菁英", hpMul: 1.95, dmgMul: 1.50, treasChance: 0.30, pityMax: 4, rivalDrop: 0.06, legEggChance: 1.00, matMul: 1.65, scoreMul: 1.5, desc: "A3後刷史詩＆本命專武・最多4場必出裝" },
-    asura:  { id: "asura",  name: "修羅", badge: "🔴 修羅", hpMul: 2.95, dmgMul: 1.85, treasChance: 0.40, pityMax: 3, rivalDrop: 0.08, legEggChance: 1.00, matMul: 2.40, scoreMul: 2.2, desc: "終局100%純傳說神兵＋海量玄鐵・最多3場必出" }
+    normal: { id: "normal", name: "普通", badge: "🟢 普通", hpMul: 1.48, dmgMul: 1.42, treasChance: 0.34, pityMax: 3, rivalDrop: 0.04, legEggChance: 0.00, matMul: 1.00, scoreMul: 1.0, desc: "A1後刷藍/紫/狗狗裝＋升等肉・最多3場必出裝" },
+    elite:  { id: "elite",  name: "菁英", badge: "🟣 菁英", hpMul: 2.15, dmgMul: 1.65, treasChance: 0.30, pityMax: 4, rivalDrop: 0.06, legEggChance: 1.00, matMul: 1.65, scoreMul: 1.5, desc: "A3後刷史詩＆本命專武・最多4場必出裝" },
+    asura:  { id: "asura",  name: "修羅", badge: "🔴 修羅", hpMul: 3.15, dmgMul: 1.98, treasChance: 0.40, pityMax: 3, rivalDrop: 0.08, legEggChance: 1.00, matMul: 2.40, scoreMul: 2.2, desc: "終局100%純傳說神兵＋海量玄鐵・最多3場必出" }
   };
 
   const BOUNTY_TARGETS = [
@@ -2521,7 +2527,7 @@ window.TD_DATA = (function () {
     {
       id: "maple_fort", index: 3, name: "第三關・秋楓十字", shortName: "秋楓十字",
       mapSprite: "map_maple_fort", unlocked: true, startGold: 240,
-      layoutType: "x_cross", mechanicLabel: "⚔️ X字寬道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 1.48, recPower: 205, enemyTraits: ["sprint_low", "ward_shield"],
+      layoutType: "x_cross", mechanicLabel: "⚔️ X字寬道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 1.24, recPower: 205, enemyTraits: ["sprint_low", "ward_shield"],
       paths: [
         [
           { x: 148, y: 222 }, { x: 148, y: 415 }, { x: 305, y: 415 }, { x: 400, y: 665 },
@@ -2547,7 +2553,7 @@ window.TD_DATA = (function () {
     {
       id: "snow_pass", index: 4, name: "第四關・寒松冰匯", shortName: "寒松冰匯",
       mapSprite: "map_snow_pass", unlocked: true, startGold: 250,
-      layoutType: "y_merge", mechanicLabel: "❄️ 冰道雙匯", initPads: [1, 4, 7], mechanicType: "snow", hpScale: 2.38, recPower: 270, enemyTraits: ["sprint_low", "ward_shield", "frost_bite"],
+      layoutType: "y_merge", mechanicLabel: "❄️ 冰道雙匯", initPads: [1, 4, 7], mechanicType: "snow", hpScale: 2.18, recPower: 270, enemyTraits: ["sprint_low", "ward_shield", "frost_bite"],
       paths: [
         [
           { x: 156, y: 222 }, { x: 156, y: 515 }, { x: 400, y: 675 },
@@ -2577,7 +2583,7 @@ window.TD_DATA = (function () {
     {
       id: "red_cliff", index: 5, name: "第五關・赤壁十字", shortName: "赤壁十字",
       mapSprite: "map_maple_fort", unlocked: true, startGold: 260,
-      layoutType: "x_cross", mechanicLabel: "🔥 赤壁火船X道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 2.65, recPower: 345, enemyTraits: ["sprint_low", "ward_shield", "frost_bite", "war_cleanse"],
+      layoutType: "x_cross", mechanicLabel: "🔥 赤壁火船X道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 2.28, recPower: 345, enemyTraits: ["sprint_low", "ward_shield", "frost_bite", "war_cleanse"],
       paths: [
         [
           { x: 148, y: 222 }, { x: 148, y: 415 }, { x: 305, y: 415 }, { x: 400, y: 665 },

@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.3";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.4";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -196,7 +196,7 @@
     if (typeof l.autoCloudSync !== "boolean") l.autoCloudSync = true;
     if (!l.skillTree || typeof l.skillTree !== "object") l.skillTree = {};
     if (!l.heroTrees || typeof l.heroTrees !== "object") l.heroTrees = {};
-    if (window.TD_SKILLTREE && !l.heroTreeMigrated) window.TD_SKILLTREE.migrateOldTechs(l, true);
+    if (window.TD_SKILLTREE && !l.heroTreeSpMigrated) window.TD_SKILLTREE.migrateOldTechs(l, true);
     if (!l.demonGuanyuTrialCleared && !devCfg.forceUnlockAll && l.equip && l.equip.demon_guanyu) {
       l.equip.demon_guanyu = { weapon: null, mount: null, book: null };
     }
@@ -5387,8 +5387,8 @@
       const lvSteps = Math.max(0, t.level - 1);
       const spG = (HERO_SPECIALTY_GROWTH && HERO_SPECIALTY_GROWTH[t.heroId]) || { dmgAdd: 0.10 };
       // ⚖️ v10.0.2 收斂局內升級與技能樹數值膨脹（約降 22%），杜絕前 3 隻滿級就清空全場讓後排沒事做！
-      const _upScale = state.gameMode === "A" ? 0.82 : 0.90;
-      let dmgAdd = 0.08 + mb.dmgAdd + ((_ht && _ht.dmgAdd) || 0) + lvSteps * (spG.dmgAdd || 0.06) * 0.72 + (upB.dmgAdd || 0) * _upScale + (rkObj.dmgMul - 1) + trAtk + (_tb.atkAdd || 0);
+      const _upScale = state.gameMode === "A" ? 0.90 : 0.92;
+      let dmgAdd = 0.08 + mb.dmgAdd + ((_ht && _ht.dmgAdd) || 0) + lvSteps * (spG.dmgAdd || 0.06) * 0.85 + (upB.dmgAdd || 0) * _upScale + (rkObj.dmgMul - 1) + trAtk + (_tb.atkAdd || 0);
       let rateAdd = mb.rateAdd + ((_ht && _ht.rateAdd) || 0) + (_tb.rateAdd || 0) + ((t.treatBuffTimer || 0) > 0 ? 0.30 : 0) + lvSteps * (spG.rateAdd || 0.015) * 0.75 + (upB.rateAdd || 0) * _upScale + rkObj.spdAdd + trSpd + (hasRelic("r_haste") ? 0.22 : 0);
       let rangeAdd = ((_ht && _ht.rangeAdd) || 0) + (_tb.rangeAdd || 0) + lvSteps * (spG.rangeAdd || 0.01) + (upB.rangeAdd || 0) * 0.85 + rkObj.rangeAdd + (hasTactic("tc_reach") ? 0.15 : 0);
       let crit = (u.crit || 0) + ((_ht && _ht.critAdd) || 0) + lvSteps * (spG.critAdd || 0.01) * 0.75 + (upB.critAdd || 0) * _upScale + rkObj.critAdd + mb.critAdd + trCrit + (_tb.critAdd || 0) + (hasRelic("r_crit") ? 0.12 : 0);
@@ -5808,7 +5808,7 @@
     const isTrashMob = (type === "rat" || type === "wolf" || type === "snake" || type === "cat" || type === "bat");
     const _bStepArr = [1.00, 1.18, 1.44, 1.80, 2.22, 2.70, 3.20];
     const _bAliveH = state.gameMode === "B" ? getAliveCombatHeroesB().length : 0;
-    const _bHeroScaleHp = state.gameMode === "B" ? (1 + Math.max(0, _bAliveH - 1) * 0.15) : 1.0;
+    const _bHeroScaleHp = state.gameMode === "B" ? (1 + Math.max(0, _bAliveH - 1) * 0.18) : 1.0;
     const stepHpMul = (_bStepArr[Math.min(6, state.arenaStep || 0)] || 1.0) * _bHeroScaleHp;
     const _dynA = state.gameMode === "A" ? getModeADynamicScale(state.stage).mul : 1.0;
     const modeScale = state.gameMode === "B"
@@ -7917,7 +7917,7 @@
       const rad = (u.splash + (hasSkill(t, 3, "B") ? 22 : 0)) * (isDragon ? 1.32 : 1.0);
       state.skillFx.push({ kind: "crescent", x: target.x, y: target.y - 26, angle: aimAngle, radius: rad * 0.74, dragon: isDragon, life: 0.30, maxLife: 0.30 });
       const _et = (t.treeFx && t.treeFx.extraTargets) || 0;
-      const cap = state.gameMode === "A" ? ((isDragon ? 4 : 3) + _et) : ((u.maxTargets || 6) + 6 + _et + (isDragon ? 3 : 0));
+      const cap = state.gameMode === "A" ? ((isDragon ? 5 : 4) + _et) : ((u.maxTargets || 6) + 6 + _et + (isDragon ? 3 : 0));
       let hits = 0;
       for (const e of state.enemies) {
         if (e.dead || (getEnemyDef(e.type) || {}).flying || hits >= cap) continue;
@@ -8321,7 +8321,7 @@
         state.skillFx.push({ kind: "crescent", x: target.x, y: target.y - 22, angle: aimAngle + (sw - 1) * 0.5, radius: 68, dragon: sw === 1, life: 0.24, maxLife: 0.24 });
         let hits = 0;
         for (const e of state.enemies) {
-          if (e.dead || hits >= ((u.maxTargets || 5) + (state.gameMode === "B" ? 5 : 0))) continue;
+          if (e.dead || hits >= (state.gameMode === "B" ? ((u.maxTargets || 5) + 5) : (4 + ((t.treeFx && t.treeFx.extraTargets) || 0)))) continue;
           if (e.id === target.id || Math.hypot(e.x - target.x, e.y - target.y) <= (u.splash || 84)) {
             if (Math.random() < (0.24 + ((t.treeFx && t.treeFx.stunChanceAdd) || 0))) applyStun(e, 0.85);
             if (state.wuSailArcherActive || (hasSkill(t, 3, "B") && effC)) applyBurn(e, t.effDmg * 0.45, 4.0, t, 0);
@@ -8347,7 +8347,7 @@
         const tgt = cands[i % cands.length] || target;
         state.projectiles.push({
           x: t.x, y: t.y - 42, target: tgt, tx: tgt.x, ty: tgt.y - 26,
-          speed: 620, color: "#ff7238", size: 5.5, dmg: baseDmg * rampMul * (i === 0 ? 1 : 0.82), dmgType: "phys",
+          speed: 620, color: "#ff7238", size: 5.5, dmg: (baseDmg * rampMul * (i === 0 ? 1 : 0.82)) * (state.gameMode === "A" ? 0.65 : 1.0), dmgType: "phys",
           isCrit: isCrit && i === 0, tower: t,
           burnOnHit: state.wuSailArcherActive || hasSkill(t, 3, "B"),
           fireSplash: (hasSkill(t, 6, "B") && isCrit && i === 0) ? 82 : 0,
@@ -8410,7 +8410,7 @@
       return;
     }
     if (t.heroId === "sunshangxiang") {
-      const maxBounces = (u.bounce || 4) + (hasSkill(t, 3, "A") ? 2 : 0) + (state.wuSunPairActive ? 2 : 0);
+      const maxBounces = (state.gameMode === "A" ? 3 : (u.bounce || 4)) + (hasSkill(t, 3, "A") ? 2 : 0) + (state.wuSunPairActive ? 1 : 0);
       const wheels = (hasSkill(t, 6, "A") && t.atkCount % 3 === 0) ? 2 : 1;
       for (let w = 0; w < wheels; w++) {
         state.projectiles.push({
@@ -11868,8 +11868,12 @@
                 <button type="button" class="barracksUpBtn" data-meta-hid="${h.id}" ${maxed || (lord.meat || 0) < cost ? "disabled" : ""}>
                   ${maxed ? "👑滿級" : `🍖${cost}<br>升級`}
                 </button>
-                <button type="button" class="barracksTreeBtn" data-hero-tree="${h.id}">
-                  🌳天賦 ${window.TD_SKILLTREE ? `${window.TD_SKILLTREE.getHeroTotalPoints(lord, h.id)}/${window.TD_SKILLTREE.getHeroMaxPoints()}` : ""}
+                <button type="button" class="barracksTreeBtn ${(window.TD_SKILLTREE && window.TD_SKILLTREE.getHeroAvailSp(lord, h.id) > 0) ? "hasSp" : ""}" data-hero-tree="${h.id}">
+                  ${window.TD_SKILLTREE
+                    ? (window.TD_SKILLTREE.getHeroAvailSp(lord, h.id) > 0
+                      ? `🌳點天賦 (+${window.TD_SKILLTREE.getHeroAvailSp(lord, h.id)})`
+                      : `🌳天賦 ${window.TD_SKILLTREE.getHeroTotalPoints(lord, h.id)}/${window.TD_SKILLTREE.getHeroMaxPoints()}`)
+                    : "🌳天賦"}
                 </button>
               </div>
             </div>
@@ -11928,7 +11932,8 @@
           recalcBondsAndStats();
           playSfx("meat");
           updateHud(); updateTitleScreenUI();
-          showToast(`🍖 ${HEROES[hid].name} 永久升至 Lv.${mlv + 1}！三維屬性提升！`, "", true);
+          const _gotSp = !!(window.TD_SKILLTREE && window.TD_SKILLTREE.SP_MILESTONES && window.TD_SKILLTREE.SP_MILESTONES.includes(mlv + 1));
+          showToast(_gotSp ? `✨ ${HEROES[hid].name} 升至 Lv.${mlv + 1}！獲得 +1 專屬天賦點（快點🌳天賦）！` : `🍖 ${HEROES[hid].name} 永久升至 Lv.${mlv + 1}！三維屬性提升！`, _gotSp ? "cardDrop" : "", true);
           openBarracksModal();
         };
       });

@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.3 — 獨立自動戰鬥回歸測試引擎 autotest.js
+   犬國無雙 v10.4 — 獨立自動戰鬥回歸測試引擎 autotest.js
    ・方案 A：開發者後台一鍵啟動，於沙盒中 500x 速實跑真實 game.js 引擎（零存檔污染）
    ・方案 B 對接：直接暴露 window.TD_AUTOTEST.runHeadlessForCI(mode) 供 GitHub Actions Playwright 呼叫！
    ========================================================= */
@@ -15,7 +15,7 @@ window.TD_AUTOTEST = (function () {
     const l = sim.makeFreshLord("__autotest__");
     l.faction = faction || "shu";
     l.clearedFactions = ["shu", "wei", "wu"];
-    l.oldTechMigrated = true; l.heroTreeMigrated = true; l.heroTrees = {};
+    l.oldTechMigrated = true; l.heroTreeMigrated = true; l.heroTreeSpMigrated = true; l.heroTrees = {};
     const fHeroes = (sim.FACTIONS[l.faction] && sim.FACTIONS[l.faction].heroes) || [];
     const setMetaAll = (lv) => { fHeroes.forEach(hid => { l.heroMetaLv[hid] = lv; }); };
     const giveAndEquip = (itemsByHero) => {
@@ -49,7 +49,7 @@ window.TD_AUTOTEST = (function () {
     } else if (tierKey === "post_a1") {
       // 過 A1 後：拿首通肉＋征途把主力升到 Lv.3、起手裝精煉 ★2、點開罐聲 Lv.1
       setMetaAll(3);
-      l.heroTrees = { [fHeroes[1]]: { root: 1, l1: 1 }, [fHeroes[3]]: { root: 1 } };
+      l.heroTrees = {}; fHeroes.forEach(hid => { l.heroTrees[hid] = { root: 1 }; });
       giveAndEquip({
         [fHeroes[1]]: { weapon: ["eq_w_shred", 2], mount: ["eq_m_warhorse", 2], book: ["eq_b_jinfan", 1] },
         [fHeroes[2]]: { weapon: ["eq_w_blood", 1], mount: ["eq_m_ironhorse", 1] },
@@ -59,7 +59,7 @@ window.TD_AUTOTEST = (function () {
     } else if (tierKey === "post_b_norm") {
       // 刷 3~4 場 B 普通後（用於推 A2~A3）：Lv.5~6 ＋ 藍/紫裝 ★2 ＋ 天賦 6 點
       setMetaAll(6);
-      l.heroTrees = { [fHeroes[0]]: { root: 1, l1: 1 }, [fHeroes[1]]: { root: 2, l1: 2, r1: 1 }, [fHeroes[3]]: { root: 2, l1: 2 } };
+      l.heroTrees = {}; fHeroes.forEach(hid => { l.heroTrees[hid] = { root: 1, l1: 2 }; });
       giveAndEquip({
         [fHeroes[0]]: { weapon: ["eq_w_jade", 2], book: ["eq_b_taiping", 2] },
         [fHeroes[1]]: { weapon: ["eq_w_blood", 2], mount: ["eq_m_dilu", 2], book: ["eq_b_mengde", 2] },
@@ -70,7 +70,7 @@ window.TD_AUTOTEST = (function () {
     } else if (tierKey === "post_a3_for_elite") {
       // 過 A3 準備打 B 菁英／A4：Lv.9 ＋ 滿紫裝 ★2 ＋ 1 把專武 ＋ 天賦 12 點
       setMetaAll(9);
-      l.heroTrees = { [fHeroes[0]]: { root: 2, l1: 2, r1: 1 }, [fHeroes[1]]: { root: 3, l1: 3, l2: 2, r1: 2, apex: 1 }, [fHeroes[3]]: { root: 2, l1: 2, l2: 1 }, [fHeroes[4]]: { root: 2, l1: 2 } };
+      l.heroTrees = {}; fHeroes.forEach(hid => { l.heroTrees[hid] = { root: 1, l1: 2, l2: 1 }; });
       giveAndEquip({
         [fHeroes[0]]: { weapon: ["eq_w_jade", 2], book: ["eq_b_taiping", 2] },
         [fHeroes[1]]: { weapon: [sigMap[0] || "eq_w_blood", 2], mount: ["eq_m_dilu", 2], book: ["eq_b_mengde", 2] },
@@ -82,7 +82,7 @@ window.TD_AUTOTEST = (function () {
       // 刷完 B 菁英（推 A5 與挑戰 B 修羅）：Lv.14 ＋ 4 把傳說專武 ★3 ＋ 天賦 22 點（解鎖頂點！）
       setMetaAll(14);
       l.heroTrees = {};
-      fHeroes.forEach(hid => { l.heroTrees[hid] = { root: 3, l1: 3, l2: 2, r1: 2, r2: 2, apex: 1 }; });
+      fHeroes.forEach(hid => { l.heroTrees[hid] = { root: 2, l1: 2, l2: 1, apex: 1 }; });
       giveAndEquip({
         [fHeroes[0]]: { weapon: ["eq_w_jade", 3], book: ["eq_b_taiping", 3] },
         [fHeroes[1]]: { weapon: [sigMap[0] || "eq_w_dragonwave", 3], mount: ["eq_m_chitu", 2], book: ["eq_b_sunzi", 2] },
@@ -143,6 +143,7 @@ window.TD_AUTOTEST = (function () {
       const st = sim.getState();
       st.phase = "battle";
       const lb = sim.createUnitInstance(st.activePads[4], "liubei");
+      lb.merit = 9999; lb.meritRank = 5; // 滿階武聖親衛免疫遇王驚慌，精準檢驗擋小兵不擋王！
       st.towers.push(lb);
       sim.recalcBondsAndStats();
       sim.syncHeroEscorts(lb);
@@ -191,18 +192,23 @@ window.TD_AUTOTEST = (function () {
       out.push({ id: "mech_tiered_drops", name: "🎁 機制：分階掉寶", status: "FAIL", detail: String(err) });
     }
 
-    // 斷言 4：23 位武將專屬三國犬梗天賦樹完整性
+    // 斷言 4：23將專屬三國天賦樹・升級贈點＆單路線互斥鎖定驗證
     try {
-      const heroCnt = window.TD_SKILLTREE ? Object.keys(window.TD_SKILLTREE.HERO_TREE_DEFS || {}).length : 0;
-      const l = buildProgressionLord("post_b_elite", "shu");
-      const hbGy = window.TD_SKILLTREE ? window.TD_SKILLTREE.computeHeroBonuses(l, "guanyu") : null;
-      const hbDg = window.TD_SKILLTREE ? window.TD_SKILLTREE.computeHeroBonuses(l, "demon_guanyu") : null;
-      const pass = heroCnt === 23 && hbGy && hbGy.pts >= 10 && hbGy.dmgAdd > 0 && hbGy.apexWave >= 1 && hbDg && !isNaN(hbGy.dmgAdd);
+      const stMod = window.TD_SKILLTREE;
+      const heroCnt = stMod ? Object.keys(stMod.HERO_TREE_DEFS || {}).length : 0;
+      const l = sim.makeFreshLord("__autotest__");
+      l.heroTreeSpMigrated = true; l.heroTrees = {}; l.heroMetaLv.guanyu = 15; // 應贈 7 SP
+      const sp15 = stMod ? stMod.getEarnedSpForHero(l, "guanyu") : 0;
+      const r1 = stMod ? stMod.investPoint(l, "guanyu", "root") : { ok: false };
+      const rL = stMod ? stMod.investPoint(l, "guanyu", "l1") : { ok: false };
+      const rR = stMod ? stMod.investPoint(l, "guanyu", "r1") : { ok: true }; // 必須被互斥鎖擋下！
+      const hbGy = stMod ? stMod.computeHeroBonuses(l, "guanyu") : null;
+      const pass = heroCnt === 23 && sp15 === 7 && r1.ok && rL.ok && !rR.ok && hbGy && hbGy.dmgAdd > 0;
       out.push({
         id: "mech_skilltree",
-        name: "🌳 機制：23將專屬三國幽默天賦樹（138招）完整",
+        name: "🌳 機制：23將天賦樹・升級送點＆單路線互斥鎖定",
         status: pass ? "PASS" : "FAIL",
-        detail: hbGy ? `涵蓋=${heroCnt}/23將 · 關羽點數=${hbGy.pts} · 攻+${Math.round(hbGy.dmgAdd*100)}% · 頂點Lv.${hbGy.apexWave}` : "TD_SKILLTREE 未載入"
+        detail: stMod ? `涵蓋=${heroCnt}/23將 · Lv.15得${sp15}點 · 選左後鎖右=${!rR.ok}(應true) · 關羽攻+${Math.round(hbGy.dmgAdd*100)}%` : "TD_SKILLTREE 未載入"
       });
     } catch (err) {
       out.push({ id: "mech_skilltree", name: "🌳 機制：天賦樹", status: "FAIL", detail: String(err) });
@@ -214,9 +220,11 @@ window.TD_AUTOTEST = (function () {
   // =========================================================
   // 2) 模式 A 高速實戰 Bot（依真實經濟佈陣、擴編、升級二選一、開波、測前後排佔比！）
   // =========================================================
-  function simulateModeABattle(stageId, faction, tierKey, expectRule) {
+  function simulateModeABattle(stageId, faction, tierKey, expectRule, extraOpts) {
+    extraOpts = extraOpts || {};
     const sim = S();
     const l = buildProgressionLord(tierKey, faction);
+    if (extraOpts.zeroTree) l.heroTrees = {};
     sim.setSandboxLord(l);
     sim.startStage(stageId, true, "A", faction);
     const st = sim.getState();
@@ -230,7 +238,8 @@ window.TD_AUTOTEST = (function () {
     }[faction] || sim.getPlayableFactionHeroes(faction).map(h => h.id);
 
     // 貼近真人佈陣：先建前中排主火網、中段補齊後排雙收尾將（檢驗後排是否真的有戲份！）
-    const padOrder = [0, 3, 1, 4, 6, 7, 2, 5, 8];
+    const isDualPath = !!(st.stage.paths && st.stage.paths.length > 1);
+    const padOrder = isDualPath ? [0, 2, 4, 3, 5, 6, 8, 1, 7] : [0, 3, 1, 4, 6, 7, 2, 5, 8];
 
     let nanCount = 0;
     let errMsg = "";
@@ -354,6 +363,7 @@ window.TD_AUTOTEST = (function () {
       hp: st.hp,
       maxHp: st.maxHp,
       backPct,
+      totalTeamDmg: Math.round(fDmg + mDmg + bDmg),
       detail: errMsg
         ? `❌ 報錯: ${errMsg}`
         : `${win ? "✅通關" : `❌止步W${waveReached}`} · 血${st.hp}/${st.maxHp} · ${heroes.length}將(頂Lv.${heroes.reduce((m,h)=>Math.max(m,h.level||1),1)}) · 輸出前${frontPct}%/中${midPct}%/後${backPct}%${nanCount ? ` · NaN:${nanCount}` : ""}`
@@ -499,6 +509,7 @@ window.TD_AUTOTEST = (function () {
     jobs.push({ kind: "modeB", diffId: "normal", bountyId: "boss_bear", faction: "shu", tierKey: "post_a1", expect: "clear" });
     jobs.push({ kind: "modeB", diffId: "elite",  bountyId: "boss_tiger", faction: "shu", tierKey: "post_a3_for_elite", expect: "clear" });
     jobs.push({ kind: "modeB", diffId: "asura",  bountyId: "boss_dragon", faction: "shu", tierKey: "post_b_elite", expect: "clear" });
+    jobs.push({ kind: "tree_ab" });
     return jobs;
   }
 
@@ -523,6 +534,19 @@ window.TD_AUTOTEST = (function () {
           results.push(simulateModeABattle(j.stageId, j.faction, j.tierKey, j.expect));
         } else if (j.kind === "modeB") {
           results.push(simulateModeBBattle(j.diffId, j.bountyId, j.faction, j.tierKey, j.expect));
+        } else if (j.kind === "tree_ab") {
+          const noTree = simulateModeABattle("snow_pass", "shu", "post_b_elite", "any", { zeroTree: true });
+          const withTree = simulateModeABattle("snow_pass", "shu", "post_b_elite", "any", { zeroTree: false });
+          const hpGain = (withTree.hp || 0) - (noTree.hp || 0);
+          const waveGain = (withTree.waveReached || 0) - (noTree.waveReached || 0);
+          const dmgPct = Math.round(((withTree.totalTeamDmg - noTree.totalTeamDmg) / Math.max(1, noTree.totalTeamDmg)) * 100);
+          const better = (withTree.win && !noTree.win) || hpGain > 0 || waveGain > 0 || dmgPct >= 5;
+          results.push({
+            id: "ab_skilltree_impact",
+            name: "🌳 實戰對照：天賦樹對戰局影響（0點 vs 單線天賦）",
+            status: better ? "PASS" : "WARN",
+            detail: `0天賦(${noTree.win ? "通關" : "W" + noTree.waveReached}/血${noTree.hp}) vs 單線天賦(${withTree.win ? "通關" : "W" + withTree.waveReached}/血${withTree.hp}) · 總傷變化 ${dmgPct >= 0 ? "+" : ""}${dmgPct}%`
+          });
         }
       }
     } finally {
@@ -535,7 +559,7 @@ window.TD_AUTOTEST = (function () {
     const warnings = results.filter(r => r.status === "WARN").length;
     const failed = results.filter(r => r.status === "FAIL").length;
     lastReport = {
-      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.3",
+      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.4",
       mode: mode === "full" ? "full" : "quick",
       elapsedMs,
       total: results.length,
