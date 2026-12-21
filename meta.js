@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.4.4 — 獨立外圍模組 meta.js
+   犬國無雙 v10.5 — 獨立外圍模組 meta.js
    1. 📜 主公征途（12 步成長里程碑導引 × 防膨脹精算獎勵）
    2. ☁️ Google 雲端存檔中心（沿用主公 Google 試算表／Apps Script ＋ PIN 防覆蓋 ＋ 自動備份 ＋ 離線存檔碼）
    ========================================================= */
@@ -197,7 +197,7 @@ window.TD_META = (function () {
         </div>
         <button type="button" id="btnJourneyGoNext" class="jGoBtn">${js.nextStep.cta ? js.nextStep.cta.label : "前往"}</button>
       </div>
-    ` : `<div class="journeyNextCard doneAll"><b>👑 恭喜主公！12 步犬國征途全數稱霸！</b><span>靜候 v10.4.4 三國混搭終局遠征開啟！</span></div>`;
+    ` : `<div class="journeyNextCard doneAll"><b>👑 恭喜主公！12 步犬國征途全數稱霸！</b><span>靜候 v10.5 三國混搭終局遠征開啟！</span></div>`;
 
     const bodyHtml = `
       <div class="journeyHeaderCard">
@@ -340,7 +340,7 @@ window.TD_META = (function () {
       action: "save_lord",
       lord: nm,
       pin: pin,
-      appVer: br.APP_VERSION || "v10.4.4",
+      appVer: br.APP_VERSION || "v10.5",
       updatedAt: payload.updatedAt,
       data: payload
     });

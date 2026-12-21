@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.4.4 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v10.5 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -69,44 +69,7 @@ html, body {
   background-color: rgba(16, 22, 17, 0.88); background: linear-gradient(180deg, rgba(16, 22, 17, 0.88) 0%, rgba(16, 22, 17, 0.45) 75%, rgba(16, 22, 17, 0) 100%);
   pointer-events: none;
 }
-.resGroup {
-  display: flex; align-items: center; gap: 4px; pointer-events: auto;
-  min-width: 0; flex: 1; overflow-x: auto; scrollbar-width: none;
-}
-.resGroup::-webkit-scrollbar { display: none; }
-.toolGroup { display: flex; align-items: center; gap: 4px; pointer-events: auto; flex-shrink: 0; }
 
-.resPill {
-  display: inline-flex; align-items: center; gap: 2.5px;
-  height: 29px; padding: 0 7px; border-radius: 999px;
-  background: rgba(245, 237, 217, 0.94);
-  border: 1.4px solid rgba(212, 161, 62, 0.85);
-  box-shadow: 0 2px 6px rgba(0,0,0,0.28);
-  color: var(--ink); font-size: 12px; font-weight: 800; white-space: nowrap; flex-shrink: 0;
-}
-.resPill .ico { font-size: 12px; line-height: 1; }
-.resPill.gold b { color: #9c6208; }
-.resPill.hp b { color: #b82924; }
-.resPill.wave b { color: #1f5e48; }
-.resPill.score { background: rgba(34, 46, 36, 0.9); color: #ffe899; border-color: rgba(246, 201, 91, 0.72); }
-.resPill.score b { color: #ffe899; }
-.resPill.stagePill {
-  cursor: pointer; background-color: #275e49; background: linear-gradient(135deg, #275e49, #1b4234);
-  color: #f9eed2; border-color: var(--gold-bright);
-}
-.resPill.stagePill:active { transform: scale(0.94); }
-
-.toolBtn {
-  height: 29px; min-width: 31px; padding: 0 7px; border-radius: 9px;
-  border: 1.4px solid rgba(245, 237, 217, 0.38);
-  background: rgba(24, 32, 26, 0.86); color: #f6eed9;
-  font-size: 12.5px; font-weight: 900; cursor: pointer;
-  display: inline-flex; align-items: center; justify-content: center;
-  backdrop-filter: blur(4px);
-}
-.toolBtn:active { transform: scale(0.92); }
-.toolBtn.on { background: rgba(43, 122, 94, 0.95); border-color: var(--gold-bright); color: #fff; }
-.toolBtn.speedBtn { min-width: 34px; border-color: rgba(246, 201, 91, 0.65); color: #ffe58a; }
 .wideOnly { display: none; }
 
 /* ---------- 左下角動態微浮標（就在灑肉乾按鈕上方，不佔上方視野！） ---------- */
@@ -132,7 +95,7 @@ html, body {
 .miniChip.hidden { display: none !important; }
 .miniChip.bond { background-color: rgba(162,102,16,0.92); background: linear-gradient(135deg, rgba(162,102,16,0.92), rgba(102,56,10,0.92)); border-color: #ffe28a; color: #fff8dc; }
 .miniChip.relicBag { background-color: #a63429; background: linear-gradient(135deg, #a63429, #6e1c14); border-color: #ffd37a; color: #fff6dc; }
-.miniChip.cardBag { background-color: rgba(102,46,158,0.94); background: linear-gradient(135deg, rgba(102,46,158,0.94), rgba(68,26,112,0.94)); border-color: #e0b3ff; color: #fff; }
+
 .miniChip.warn { background: rgba(154,38,30,0.92); border-color: rgba(255,192,145,0.85); color: #fff4e8; }
 .miniChip.warn.ice { border-color: #9beeff; }
 
@@ -310,11 +273,6 @@ html, body {
 .heroTopLine { display: flex; justify-content: space-between; align-items: center; gap: 3px; }
 .heroName { font-size: 12.5px; font-weight: 900; color: var(--ink); }
 .heroCost { font-size: 11.5px; font-weight: 900; color: #9c6208; }
-.heroTag { font-size: 10px; color: #2e6b53; font-weight: 800; margin-top: 2px; }
-.heroMiniStats {
-  display: flex; justify-content: space-between; font-size: 10px; font-weight: 800;
-  color: #4a5447; background: rgba(212, 161, 62, 0.12); padding: 2px 6px; border-radius: 6px;
-}
 
 .statStrip { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
 .statPill {
@@ -349,10 +307,9 @@ html, body {
   background: radial-gradient(circle, #fff9e8, #dcd0b0);
   border: 2px solid var(--gold); object-fit: contain; flex-shrink: 0;
 }
-.expWrap { margin-top: 4px; display: flex; align-items: center; gap: 6px; }
+
 .expBarTrack { flex: 1; height: 6px; border-radius: 99px; background: #dfd2b5; overflow: hidden; }
 .expBarFill { height: 100%; border-radius: 99px; background-color: #3da881; background: linear-gradient(90deg, #3da881, #f6c95b); }
-.expTxt { font-size: 9.5px; font-weight: 900; color: #6b5324; white-space: nowrap; }
 
 .buffList { display: flex; flex-wrap: wrap; gap: 3px; margin-top: 4px; }
 .buffChip {
@@ -373,28 +330,8 @@ html, body {
 .actionRow3 { display: grid; grid-template-columns: 1.45fr 1fr 0.95fr; gap: 5px; margin-top: 6px; }
 .actionRow3 .primaryBtn { margin-top: 0; min-height: 36px; font-size: 11.5px; padding: 0 5px; }
 
-.skillPickWrap {
-  margin-top: 6px; padding: 7px; border-radius: 10px;
-  background-color: #fff9e3; background: linear-gradient(180deg, #fff9e3, #f7e6b7);
-  border: 2px solid #e6a825; box-shadow: 0 3px 10px rgba(212,161,62,0.25);
-}
-.skillPickTitle { font-size: 11.5px; font-weight: 900; color: #8a4f04; margin-bottom: 5px; }
-.branchRow { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.branchBtn {
-  padding: 6px 7px; border-radius: 9px; border: 1.8px solid var(--gold);
-  background-color: #fffdf5; background: linear-gradient(180deg, #fffdf5, #f5e6c0); text-align: left; cursor: pointer;
-}
-.branchBtn b { font-size: 12px; color: #7a4906; display: block; }
-.branchBtn span { font-size: 10.5px; font-weight: 700; color: #465043; display: block; margin-top: 2px; }
-
 /* 奧義匣 */
-.ultBox {
-  margin-top: 7px; padding: 7px 8px; border-radius: 10px;
-  background-color: rgba(28,42,34,0.92); background: linear-gradient(135deg, rgba(28,42,34,0.92), rgba(20,32,26,0.95));
-  border: 1.5px solid #d4a13e; color: #fff5db;
-}
-.ultTop { display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 11.5px; font-weight: 900; }
-.ultDesc { font-size: 10.5px; color: #d7e4d4; margin-top: 2px; font-weight: 700; }
+
 .ultRow { display: flex; align-items: center; gap: 7px; margin-top: 6px; }
 .ultBarTrack { flex: 1; height: 10px; border-radius: 99px; background: rgba(255,255,255,0.16); overflow: hidden; border: 1px solid rgba(255,224,128,0.35); }
 .ultBarFill { height: 100%; border-radius: 99px; background-color: #3fb8ff; background: linear-gradient(90deg, #3fb8ff, #ffd859); transition: width 0.15s; }
@@ -405,11 +342,6 @@ html, body {
   font-size: 11.5px; font-weight: 900; cursor: pointer; white-space: nowrap;
 }
 .ultCastBtn:disabled { opacity: 0.45; background: #47524a; border-color: #7c8a80; cursor: not-allowed; }
-.ultAutoBtn {
-  height: 21px; padding: 0 7px; border-radius: 999px; border: 1px solid rgba(255,226,138,0.55);
-  background: rgba(255,255,255,0.1); color: #f6e7c1; font-size: 10px; font-weight: 800; cursor: pointer;
-}
-.ultAutoBtn.on { background: #277d5e; color: #fff; border-color: #8df2c8; }
 
 .secLabel {
   font-size: 11px; font-weight: 900; color: #634f2b;
@@ -417,34 +349,6 @@ html, body {
 }
 
 /* RO 雙卡槽 */
-.cardSlotRow { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.cardSlot {
-  min-height: 44px; padding: 5px 7px; border-radius: 10px;
-  border: 1.8px dashed #bfa266; background: rgba(255,252,242,0.75);
-  display: flex; align-items: center; justify-content: space-between; gap: 4px;
-  cursor: pointer; text-align: left;
-}
-.cardSlot.filled { border-style: solid; background: #fffdf6; }
-.cardSlot.r-common { border-color: #3da881; background: #effbf5; }
-.cardSlot.r-rare   { border-color: #3888db; background: #edf6ff; }
-.cardSlot.r-epic   { border-color: #8f4be0; background: #f6eeff; }
-.cardSlot.r-legend { border-color: #e6a825; background: #fff8df; box-shadow: 0 0 8px rgba(246,201,91,0.45); }
-.slotMain { min-width: 0; flex: 1; }
-.slotName { font-size: 11.5px; font-weight: 900; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.slotStat { font-size: 10px; font-weight: 800; color: #365947; margin-top: 1px; }
-.slotEmpty { font-size: 11.5px; font-weight: 800; color: #8c7a58; width: 100%; text-align: center; }
-.slotRemove {
-  width: 22px; height: 22px; border-radius: 99px; border: none;
-  background: rgba(184,51,42,0.14); color: #a3251e; font-size: 11px; font-weight: 900;
-  cursor: pointer; flex-shrink: 0;
-}
-.cardPickBox { margin-top: 6px; padding: 7px; border-radius: 10px; background: #f9f2df; border: 1.5px solid #9f6bd9; }
-.cardPickGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-top: 5px; }
-.cardPickItem { padding: 6px 7px; border-radius: 9px; border: 1.8px solid #bfa065; background: #fff; text-align: left; cursor: pointer; }
-.cardPickItem.r-common { border-color: #3da881; }
-.cardPickItem.r-rare   { border-color: #3888db; }
-.cardPickItem.r-epic   { border-color: #8f4be0; }
-.cardPickItem.r-legend { border-color: #e6a825; background: #fffbe8; }
 
 /* 寬螢幕常駐總覽司令台 */
 .ovSummary {
@@ -475,7 +379,6 @@ html, body {
 .dpsBarTrack { height: 6px; border-radius: 99px; background: #e2d4b4; overflow: hidden; margin-top: 3px; }
 .dpsBarFill { height: 100%; border-radius: 99px; background-color: #2e8b6a; background: linear-gradient(90deg, #2e8b6a, #e2a732); }
 .tagMvp { background: #f6c95b; color: #4d2d00; padding: 1px 5px; border-radius: 99px; font-size: 10px; font-weight: 900; }
-.tagSlack { background: #cfe3f5; color: #1b4f78; padding: 1px 5px; border-radius: 99px; font-size: 10px; font-weight: 800; }
 
 .modalOverlay {
   position: fixed; inset: 0; z-index: 60;
@@ -510,25 +413,11 @@ html, body {
 }
 .stageFeat.ice { background: rgba(31,114,158,0.13); color: #154b69; }
 
-.codexGrid { display: grid; grid-template-columns: 1fr; gap: 6px; }
-.codexCard {
-  display: flex; align-items: center; gap: 9px; padding: 7px 9px;
-  border-radius: 11px; background: var(--parch-card); border: 1.5px solid rgba(158,124,62,0.36);
-}
 .codexImg {
   width: 46px; height: 46px; border-radius: 9px;
   background: radial-gradient(circle, #fff8e6, #ded0b0);
   border: 1.5px solid var(--gold); object-fit: contain; flex-shrink: 0;
 }
-.codexTxt h4 { margin: 0; font-size: 13px; }
-.codexTxt .cTag { font-size: 11px; font-weight: 800; color: #266b51; margin-top: 2px; }
-
-.bagGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
-.bagCard { padding: 8px; border-radius: 11px; background: #fffdf6; border: 2px solid #c9a75f; }
-.bagCard.r-common { border-color: #3da881; }
-.bagCard.r-rare   { border-color: #3888db; }
-.bagCard.r-epic   { border-color: #8f4be0; background: #faf4ff; }
-.bagCard.r-legend { border-color: #e6a825; background: #fffbe6; }
 
 .relicPickList { display: flex; flex-direction: column; gap: 8px; }
 .relicChoiceCard {
@@ -557,13 +446,8 @@ html, body {
   background: #e8dbb9; color: #4d3912; font-size: 12px; font-weight: 900;
   display: flex; align-items: center; justify-content: center; flex-shrink: 0;
 }
-.lbName { font-size: 13px; font-weight: 900; color: var(--ink); }
-.lbSub { font-size: 10.5px; color: #5d6658; font-weight: 700; }
+
 .lbScore { font-size: 14px; font-weight: 900; color: #9c6208; margin-left: auto; text-align: right; }
-.lbGrade {
-  display: inline-block; padding: 1px 6px; border-radius: 6px;
-  background: #26785b; color: #fff; font-size: 10px; font-weight: 900; margin-left: 4px;
-}
 
 .saveArea {
   width: 100%; min-height: 68px; border-radius: 9px; border: 1.5px solid #bfa065;
@@ -602,86 +486,10 @@ html, body {
 }
 
 /* ---------- v3.2 波次連續開關 & 質變卡片強調 ---------- */
-.toolBtn.autoWaveBtn { min-width: 31px; }
-.toolBtn.autoWaveBtn.on {
-  background-color: #d98c1e; background: linear-gradient(135deg, #d98c1e, #9e560b);
-  border-color: #fff0a6;
-  color: #fffdf5;
-  box-shadow: 0 0 10px rgba(246, 201, 91, 0.55);
-}
-.slotStat { line-height: 1.25; }
 
 /* ---------- v3.2 等級光環 & 王戰無雙技能 2 選 1 ---------- */
-.ultPickCard {
-  margin-top: 7px;
-  padding: 7px 8px;
-  border-radius: 11px;
-  background-color: #2b1d12; background: linear-gradient(135deg, #2b1d12, #1c130b);
-  border: 2px solid #f6c95b;
-  color: #fff6dc;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35);
-}
-.ultPickTitle {
-  font-size: 11.5px;
-  font-weight: 900;
-  color: #ffe28a;
-  margin-bottom: 5px;
-}
-.ultPickRow {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 6px;
-}
-.ultPickBtn {
-  padding: 6px 7px;
-  border-radius: 9px;
-  border: 1.6px solid rgba(255, 224, 128, 0.72);
-  background: rgba(255, 232, 160, 0.10);
-  color: #fff8e6;
-  text-align: left;
-  cursor: pointer;
-}
-.ultPickBtn:active { transform: scale(0.96); }
-.ultPickBtn b { display: block; font-size: 11.5px; color: #ffe58a; }
-.ultPickBtn span { display: block; font-size: 10px; color: #e2e8dc; margin-top: 2px; line-height: 1.25; }
-.ultSwitchBtn {
-  height: 21px; padding: 0 7px; border-radius: 999px;
-  border: 1px solid rgba(255, 226, 138, 0.55);
-  background: rgba(255, 255, 255, 0.12);
-  color: #ffe58a; font-size: 10px; font-weight: 800; cursor: pointer;
-}
 
 /* ---------- v3.5 升級天賦(被動) 與 無雙必殺(主動) 視覺分家 ---------- */
-.talentSection {
-  margin-top: 7px;
-  padding: 7px 8px;
-  border-radius: 11px;
-  background-color: #effaf4; background: linear-gradient(180deg, #effaf4, #e1f2e8);
-  border: 1.6px solid #59b389;
-}
-.talentHeader {
-  display: flex; align-items: center; justify-content: space-between;
-  font-size: 11px; font-weight: 900; color: #16593e; margin-bottom: 5px;
-}
-.talentPickRow {
-  display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
-}
-.talentBtn {
-  padding: 6px 7px; border-radius: 9px;
-  border: 1.8px solid #2b8a63;
-  background: #ffffff;
-  text-align: left; cursor: pointer;
-  box-shadow: 0 2px 6px rgba(24, 94, 65, 0.12);
-}
-.talentBtn:active { transform: scale(0.96); }
-.talentBtn b { display: block; font-size: 11.5px; color: #124a33; }
-.talentBtn span { display: block; font-size: 10px; font-weight: 800; color: #2d7a59; margin-top: 2px; }
-.talentDoneList { display: flex; flex-wrap: wrap; gap: 4px; }
-.talentTag {
-  font-size: 10px; font-weight: 800; padding: 2px 6px; border-radius: 6px;
-  background: #ffffff; color: #185c40; border: 1px solid #76c9a2;
-}
-.talentHint { font-size: 10px; font-weight: 700; color: #4d7864; }
 
 .ultSection {
   margin-top: 8px;
@@ -703,7 +511,6 @@ html, body {
   font-size: 10px; font-weight: 800; cursor: pointer; white-space: nowrap;
 }
 .ultModeBtn.m-auto { background: #26785b; border-color: #8cf2c8; color: #fff; }
-.ultModeBtn.m-boss { background: #a84214; border-color: #ffd37a; color: #fff8dc; }
 
 /* ---------- v3.6 進遊戲啟動主畫面（使用現有竹林底圖＋六大犬將去背圖資） ---------- */
 .titleScreen {
@@ -767,16 +574,7 @@ html, body {
   backdrop-filter: blur(6px);
   box-shadow: 0 3px 10px rgba(0, 0, 0, 0.35);
 }
-.verBadge {
-  background-color: #275e49; background: linear-gradient(135deg, #275e49, #183c2e);
-  border: 1.5px solid #f6c95b;
-  color: #fff6d6;
-}
-.starBadge {
-  background: rgba(34, 42, 34, 0.88);
-  border: 1.4px solid rgba(246, 201, 91, 0.72);
-  color: #ffe899;
-}
+
 .updPill {
   background: rgba(24, 34, 28, 0.88);
   border: 1.4px solid rgba(160, 210, 185, 0.45);
@@ -792,13 +590,7 @@ html, body {
   align-items: center;
   gap: 4px;
 }
-.titleKicker {
-  font-size: 11.5px;
-  font-weight: 800;
-  letter-spacing: 2px;
-  color: #e2cfa2;
-  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.75);
-}
+
 .titleMain {
   margin: 0;
   font-size: clamp(28px, 7.6vw, 38px);
@@ -904,11 +696,6 @@ html, body {
   backdrop-filter: blur(4px);
 }
 .titleMiniBtn:active { transform: scale(0.95); }
-.titleFootNote {
-  font-size: 10.5px;
-  font-weight: 700;
-  color: rgba(232, 222, 198, 0.72);
-}
 
 /* ---------- v3.6 選單版本列 + 一鍵全軍齊放鈕 + 卡片提醒 ---------- */
 .menuVerFooter {
@@ -926,9 +713,6 @@ html, body {
   border-color: #ffe480;
   color: #fffdf2;
   animation: pulseGold 1.2s infinite;
-}
-.miniChip.cardBag.hasEmptySlot {
-  box-shadow: 0 0 10px rgba(224, 156, 255, 0.82);
 }
 
 /* ---------- v3.7 極簡一體玻璃頂欄（取代散落雜亂膠囊） ---------- */
@@ -1114,22 +898,7 @@ html, body {
   color: #fff9e8;
   border-color: var(--gold-bright);
 }
-.manualSec {
-  padding: 8px 10px;
-  margin-bottom: 8px;
-  border-radius: 11px;
-  background: var(--parch-card);
-  border: 1.4px solid rgba(158, 124, 62, 0.36);
-}
-.manualSec h3 {
-  margin: 0 0 5px;
-  font-size: 12.8px;
-  font-weight: 900;
-  color: #1c5740;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
+
 .manualList {
   margin: 0;
   padding-left: 16px;
@@ -1140,31 +909,7 @@ html, body {
 }
 .manualList li { margin-bottom: 3px; }
 .manualList b { color: #7a4604; font-weight: 900; }
-.manualHeroCard {
-  padding: 8px 9px;
-  margin-bottom: 7px;
-  border-radius: 11px;
-  background: var(--parch-card);
-  border: 1.5px solid rgba(158, 124, 62, 0.4);
-}
-.manualHeroTop {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.manualHeroMeta { flex: 1; min-width: 0; }
-.manualHeroMeta h4 { margin: 0; font-size: 13px; color: var(--ink); }
-.manualHeroSub { font-size: 10.5px; font-weight: 800; color: #266b51; margin-top: 2px; }
-.manualHeroGrid {
-  margin-top: 6px;
-  padding-top: 5px;
-  border-top: 1px dashed rgba(158, 124, 62, 0.32);
-  font-size: 10.8px;
-  line-height: 1.5;
-  color: #3a4438;
-  font-weight: 700;
-}
-.manualBadgeRow { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+
 .mPill {
   font-size: 10px; font-weight: 800; padding: 1.5px 6px; border-radius: 99px;
   background: #f3e6c8; color: #6e4509; border: 1px solid #d4b06a;
@@ -1273,39 +1018,7 @@ html, body {
 }
 
 /* 抽屜：犬兵 vs 唯一犬武將分組 */
-.soldierGrid3 {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
-}
-.soldierCard {
-  display: flex; flex-direction: column; align-items: center; text-align: center;
-  padding: 6px 4px; border-radius: 10px;
-  background: var(--parch-card); border: 1.8px solid rgba(158, 124, 62, 0.42);
-  cursor: pointer;
-}
-.soldierCard:active { transform: scale(0.95); }
-.soldierCard.recommended { border-color: #2b8a63; background: #effbf5; box-shadow: 0 2px 8px rgba(38, 120, 91, 0.18); }
-.soldierCard.cantAfford { opacity: 0.52; }
-.soldierThumb {
-  width: 46px; height: 46px; border-radius: 9px;
-  background: radial-gradient(circle, #fff9e8, #dfd0ae);
-  border: 1.4px solid var(--gold); object-fit: contain;
-}
-.soldierCard .sName { font-size: 11.5px; font-weight: 900; color: var(--ink); margin-top: 3px; }
-.soldierCard .sRow { font-size: 9.5px; font-weight: 800; color: #266b51; }
-.soldierCard .sCost { font-size: 11px; font-weight: 900; color: #9c6208; margin-top: 2px; }
 
-.heroCard.lockedHero {
-  opacity: 0.52;
-  background: #ede4cf;
-  border-style: dashed;
-}
-.heroCard.deployedHero {
-  opacity: 0.58;
-  background: #e5f2eb;
-  border-color: #59b389;
-}
 .cmdAuraBox {
   margin-top: 6px; padding: 5px 8px; border-radius: 9px;
   background-color: #fff5d6; background: linear-gradient(135deg, #fff5d6, #f5e2ad);
@@ -1401,25 +1114,6 @@ body.modeB .miniPopover.bottomPop {
   bottom: calc(var(--sab) + 202px);
 }
 
-.bTroopRow {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 5px;
-}
-.bTroopCard {
-  display: flex;
-  align-items: stretch;
-  gap: 3px;
-  background: rgba(252, 246, 232, 0.10);
-  border: 1.3px solid rgba(246, 201, 91, 0.38);
-  border-radius: 9px;
-  padding: 3px;
-  min-width: 0;
-}
-.bTroopCard.shieldCamp { border-color: rgba(102, 214, 235, 0.62); }
-.bTroopCard.spearCamp  { border-color: rgba(255, 148, 108, 0.56); }
-.bTroopCard.archerCamp { border-color: rgba(126, 210, 255, 0.56); }
-
 .bTroopRecruit {
   flex: 1;
   min-width: 0;
@@ -1449,31 +1143,6 @@ body.modeB .miniPopover.bottomPop {
 .bTroopName { font-size: 10.5px; font-weight: 900; color: #fff8e6; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .bTroopSub { font-size: 9.2px; font-weight: 800; color: #ffe388; white-space: nowrap; }
 
-.bTroopUpBtn {
-  width: 42px;
-  flex-shrink: 0;
-  border: 1.2px solid #ffd57a;
-  border-radius: 7px;
-  background-color: #b87a14; background: linear-gradient(135deg, #b87a14, #7d4c08);
-  color: #fffdf2;
-  font-size: 9.2px;
-  font-weight: 900;
-  line-height: 1.15;
-  padding: 2px 1px;
-  cursor: pointer;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-}
-.bTroopUpBtn:active { transform: scale(0.94); }
-.bTroopUpBtn:disabled { opacity: 0.44; background: #3c463f; border-color: #707d73; cursor: not-allowed; }
-
-.bHeroRow {
-  display: grid;
-  grid-template-columns: repeat(6, 1fr);
-  gap: 4px;
-}
 .bHeroBtn {
   position: relative;
   border: 1.4px solid rgba(245, 237, 217, 0.28);
@@ -1499,11 +1168,7 @@ body.modeB .miniPopover.bottomPop {
   border-color: #6ce0a8;
   background: rgba(26, 78, 58, 0.82);
 }
-.bHeroBtn.respawning {
-  border-color: #ff8c8c;
-  background: rgba(96, 28, 28, 0.82);
-  opacity: 0.78;
-}
+
 .bHeroBtn.ultReady {
   border-color: #ff9c54;
   background-color: #b83324; background: linear-gradient(135deg, #b83324, #781710);
@@ -1699,7 +1364,7 @@ body.modeB .miniPopover.bottomPop {
 .titleHeroStage { height: clamp(104px, 18dvh, 168px); }
 
 /* 7 將並排的模式 B 武將列 */
-.bHeroRow { grid-template-columns: repeat(7, 1fr); gap: 3px; }
+
 .bHeroBtn { padding: 3px 1px 4px; }
 .bHeroThumb { width: 22px; height: 22px; }
 .bHeroLbl { font-size: 8.6px; }
@@ -1710,7 +1375,6 @@ body.modeB .miniPopover.bottomPop {
   border-color: #4eb883;
   background-color: #f3fcf6; background: linear-gradient(180deg, #f3fcf6, #e6f5ec);
 }
-.heroCard.supportCard .heroTag { color: #166642; }
 
 /* 宿敵踢館預警微浮標 */
 .miniChip.rivalChip {
@@ -1757,10 +1421,7 @@ body.modeB .miniPopover.bottomPop {
 }
 .equipSlotBtn:active { transform: scale(0.95); }
 .equipSlotBtn.filled { border-style: solid; background: #fffdf6; }
-.equipSlotBtn.r-common { border-color: #3da881; background: #effbf5; }
-.equipSlotBtn.r-rare   { border-color: #3888db; background: #edf6ff; }
-.equipSlotBtn.r-epic   { border-color: #8f4be0; background: #f6eeff; }
-.equipSlotBtn.r-legend { border-color: #e6a825; background: #fff8df; box-shadow: 0 0 8px rgba(246,201,91,0.45); }
+
 .eqIco { font-size: 17px; line-height: 1.1; }
 .eqName { font-size: 10px; font-weight: 900; color: #1e241d; margin-top: 2px; line-height: 1.15; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .eqFx { font-size: 9px; font-weight: 800; color: #266b51; margin-top: 1px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
@@ -1785,10 +1446,7 @@ body.modeB .miniPopover.bottomPop {
 .forgeBanner b { display: block; font-size: 12.5px; color: #ffe480; }
 .forgeBanner span { display: block; font-size: 10.5px; color: #dfd6c2; margin-top: 2px; }
 .equipListCard { display: flex; align-items: center; gap: 8px; padding: 7px 9px; margin-bottom: 6px; border-radius: 11px; background: #fffdf6; border: 2px solid #bfa266; }
-.equipListCard.r-common { border-color: #3da881; background: #f2fcf7; }
-.equipListCard.r-rare   { border-color: #3888db; background: #f0f7ff; }
-.equipListCard.r-epic   { border-color: #8f4be0; background: #f8f2ff; }
-.equipListCard.r-legend { border-color: #e6a825; background: #fffbe6; }
+
 .eqListIco { width: 38px; height: 38px; border-radius: 9px; background: rgba(34, 46, 36, 0.08); display: flex; align-items: center; justify-content: center; font-size: 21px; flex-shrink: 0; }
 .eqListMeta { flex: 1; min-width: 0; }
 .eqListMeta b { display: block; font-size: 12.5px; color: var(--ink); }
@@ -1798,7 +1456,7 @@ body.modeB .miniPopover.bottomPop {
   min-height: 32px; padding: 0 10px; border-radius: 8px; border: 1.5px solid #d4a13e;
   background-color: #277d5e; background: linear-gradient(135deg, #277d5e, #1a543f); color: #fff; font-size: 11.5px; font-weight: 900; cursor: pointer; white-space: nowrap; flex-shrink: 0;
 }
-.eqActionBtn.unequip { background-color: #b8332a; background: linear-gradient(135deg, #b8332a, #851e18); border-color: #f3a69e; }
+
 .eqActionBtn:active { transform: scale(0.95); }
 
 /* ---------- v6.0 B模式三欄縱向對齊（上2兵・下對應武將）＋ 君主請駕列 ＋ 搞笑事件橫幅 ---------- */
@@ -1850,32 +1508,6 @@ body.modeB .miniPopover.bottomPop {
   grid-template-columns: repeat(3, 1fr);
   gap: 5px;
 }
-.bColGroup {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  background: rgba(252, 246, 232, 0.06);
-  border: 1.2px solid rgba(246, 201, 91, 0.28);
-  border-radius: 10px;
-  padding: 3px;
-  min-width: 0;
-}
-.bColGroup.c-front { border-color: rgba(102, 214, 235, 0.52); }
-.bColGroup.c-mid   { border-color: rgba(255, 148, 108, 0.48); }
-.bColGroup.c-back  { border-color: rgba(126, 210, 255, 0.48); }
-
-.bColSoldierRow {
-  display: flex;
-  align-items: stretch;
-  gap: 3px;
-}
-.bColHeroesRow {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 3px;
-}
-.bColHeroesRow.cnt3 { grid-template-columns: repeat(3, 1fr); }
-.bColHeroesRow.cnt1 { grid-template-columns: 1fr; }
 
 .bHeroBtn.deadB {
   opacity: 0.38;
@@ -1993,10 +1625,7 @@ button, .bTroopRecruit, .bTroopUpBtn, .bHeroBtn, .bMonarchBtn, .actBtn, .hudCtrl
   background: #fff0f0 !important;
 }
 .eqFx.warn { color: #c92a2a !important; }
-.eqWarnTag {
-  display: block; font-size: 10px; font-weight: 900; color: #c92a2a; margin-top: 1.5px;
-}
-.equipListCard.disabledCard { opacity: 0.56; filter: grayscale(0.45); }
+
 .resBar3 {
   display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 8px;
 }
@@ -2026,19 +1655,6 @@ button, .bTroopRecruit, .bTroopUpBtn, .bHeroBtn, .bMonarchBtn, .actBtn, .hudCtrl
   max-width: min(92vw, 390px);
   box-shadow: 0 10px 28px rgba(0, 0, 0, 0.58);
 }
-.funnyCardImg {
-  width: 52px; height: 52px; object-fit: contain; flex-shrink: 0;
-  border-radius: 10px; background: rgba(255, 248, 220, 0.14);
-  border: 1.5px solid rgba(255, 224, 102, 0.65); padding: 2px;
-}
-.funnyCardIco {
-  width: 48px; height: 48px; border-radius: 10px; flex-shrink: 0;
-  background: rgba(255, 224, 102, 0.16); border: 1.5px solid #ffe066;
-  display: flex; align-items: center; justify-content: center; font-size: 28px;
-}
-.funnyCardTxt { flex: 1; min-width: 0; }
-.funnyCardTxt b { display: block; font-size: 15.5px; color: #ffe46b; line-height: 1.25; }
-.funnyCardTxt span { display: block; font-size: 13px; font-weight: 700; color: #f6f0ff; margin-top: 3px; line-height: 1.38; }
 
 /* 2. 👑 君主督戰語錄獨立大氣泡條（清楚好笑、絕不跟事件撞在一起！） */
 .monarchSpeechBar {
@@ -2065,14 +1681,6 @@ button, .bTroopRecruit, .bTroopUpBtn, .bHeroBtn, .bMonarchBtn, .actBtn, .hudCtrl
   border-color: #ff9eb0;
 }
 .monarchSpeechBar.hidden { display: none; }
-.monSpeechAva {
-  width: 44px; height: 44px; border-radius: 99px; flex-shrink: 0;
-  background: #fff6dc; border: 2px solid #ffe066; object-fit: contain;
-}
-.monSpeechTxt { flex: 1; min-width: 0; }
-.monSpeechTxt b { display: block; font-size: 14px; color: #ffe880; line-height: 1.25; }
-.monSpeechTxt span { display: block; font-size: 12px; font-weight: 800; color: #d6ffe8; margin-top: 2px; }
-.monarchSpeechBar.bad .monSpeechTxt span { color: #ffd4dc; }
 
 /* 3. 🌟 稀有奪寶獨立金光卡（固定顯示於中下方，與幽默事件徹底分流！） */
 .lootToastBox {
@@ -2107,8 +1715,7 @@ button, .bTroopRecruit, .bTroopUpBtn, .bHeroBtn, .bMonarchBtn, .actBtn, .hudCtrl
 .drawerSub { font-size: 12.5px; }
 .heroName { font-size: 13.5px; }
 .heroCost { font-size: 12.5px; }
-.heroTag { font-size: 11.5px; line-height: 1.28; }
-.heroMiniStats { font-size: 11.5px; padding: 3px 6px; }
+
 .statPill { font-size: 12.5px; }
 .statPill span { font-size: 10.8px; }
 .cmdAuraBox { font-size: 12px; line-height: 1.4; }
@@ -2146,14 +1753,6 @@ button, .bTroopRecruit, .bTroopUpBtn, .bHeroBtn, .bMonarchBtn, .actBtn, .hudCtrl
 .roleTag.role-sup { background: #dff7eb; color: #125c3e; border: 1px solid #63c99b; }
 
 /* 模式 A 陣法與擴編橫幅 */
-.slotExpandBanner {
-  display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 7px 10px; margin-bottom: 8px; border-radius: 10px;
-  background-color: #274435; background: linear-gradient(135deg, #274435, #182b22);
-  border: 1.6px solid #f6c95b; color: #fff8de;
-}
-.slotExpandBanner b { font-size: 12.5px; color: #ffe680; display: block; }
-.slotExpandBanner span { font-size: 11px; color: #d8eadf; display: block; margin-top: 1px; }
 
 /* ---------- v7.3 頂欄零裁切 ＋ 零重疊系統提示 ＋ 模式B零破圖按鈕 ---------- */
 .hudBar {
@@ -2186,8 +1785,7 @@ button, .bTroopRecruit, .bTroopUpBtn, .bHeroBtn, .bMonarchBtn, .actBtn, .hudCtrl
 
 /* 模式 B 三欄出兵鈕徹底修復破圖與截字（緊湊排布、不壓扁圖示） */
 .bCols3 { gap: 4px; }
-.bColGroup { padding: 3px; gap: 3px; }
-.bColSoldierRow { gap: 2.5px; }
+
 .bTroopRecruit {
   padding: 3px 3px;
   gap: 3px;
@@ -2212,12 +1810,7 @@ button, .bTroopRecruit, .bTroopUpBtn, .bHeroBtn, .bMonarchBtn, .actBtn, .hudCtrl
   color: #ffe388;
   white-space: nowrap;
 }
-.bTroopUpBtn {
-  width: 35px;
-  font-size: 8.8px;
-  padding: 2px 1px;
-  line-height: 1.12;
-}
+
 .bHeroThumb { width: 24px; height: 24px; }
 .bHeroLbl { font-size: 10.5px; }
 .bHeroCost { font-size: 9.5px; }
@@ -2261,11 +1854,7 @@ button, .bTroopRecruit, .bTroopUpBtn, .bHeroBtn, .bMonarchBtn, .actBtn, .hudCtrl
 }
 
 /* ---------- v7.5 犬國無雙：極簡大字首頁・美化按鈕・B模式超顯眼招兵主鈕・開發者控制台 ---------- */
-.titleTopPills.singlePill {
-  justify-content: flex-end;
-  width: 100%;
-  margin-bottom: 2px;
-}
+
 #titleUpdatePill {
   cursor: pointer;
   font-size: 13px;
@@ -2349,19 +1938,8 @@ button, .bTroopRecruit, .bTroopUpBtn, .bHeroBtn, .bMonarchBtn, .actBtn, .hudCtrl
 .bTroopImg { width: 28px; height: 28px; border-radius: 6px; border: 1.4px solid rgba(255,244,200,0.75); }
 .bTroopName { font-size: 12px; font-weight: 900; color: #fffdf2; text-shadow: 0 1px 2px rgba(0,0,0,0.65); }
 .bTroopSub { font-size: 11px; font-weight: 900; color: #fff39e; }
-.bTroopUpBtn {
-  width: 38px;
-  min-height: 44px;
-  font-size: 9.5px;
-  border-radius: 9px;
-}
 
 /* 穩定軍心按鈕配色（模式 A 底部中間） */
-.actBtn.rallyBtn {
-  background-color: #277d5e; background: linear-gradient(135deg, #277d5e, #164f3b);
-  border-color: #7df2b8;
-  color: #fffdf4;
-}
 
 /* 軍階進度條 & 開發者後台 */
 .meritBox {
@@ -2471,7 +2049,7 @@ body:not(.modeB) #btnNextWave { min-width: 170px; }
 .pqBtn.upBtn { background-color: #d98218; background: linear-gradient(135deg, #d98218, #9c4c08); border-color: #ffe67a; color: #fffdf2; }
 .pqBtn.sellBtn { background-color: #8c262b; background: linear-gradient(135deg, #8c262b, #5c161a); border-color: #f0959a; }
 .pqBtn:disabled { opacity: 0.45; filter: grayscale(0.4); cursor: not-allowed; }
-.pqUpGrid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 4px; }
+
 .pqUpPick {
   padding: 8px 5px; border-radius: 11px; border: 1.8px solid #f6c95b;
   background-color: #32493b; background: linear-gradient(145deg, #32493b, #1d2e24); color: #fffdf2;
@@ -2820,34 +2398,12 @@ body.modeB .lootToastBox {
   justify-content: space-between;
   gap: 3px;
 }
-.bTroopCntPill {
-  display: inline-flex;
-  align-items: center;
-  padding: 0 5px;
-  height: 16px;
-  border-radius: 999px;
-  background: rgba(16, 28, 22, 0.85);
-  border: 1px solid #ffe066;
-  color: #ffe885;
-  font-size: 10.5px;
-  font-weight: 900;
-  flex-shrink: 0;
-}
+
 .bTroopBigCard .bTroopSub {
   font-size: 11px;
   font-weight: 900;
   color: #ffe388;
   margin-top: 2px;
-}
-.bTroopBigCard .bTroopUpBtn {
-  width: 100%;
-  min-height: 25px;
-  padding: 2px 6px;
-  flex-direction: row;
-  justify-content: center;
-  gap: 4px;
-  font-size: 11px;
-  border-radius: 7px;
 }
 
 .bHeroStrip {
@@ -3043,8 +2599,7 @@ body:not(.modeB) .padQuickCard {
 .heroName { font-size: 14.5px; }
 .heroCost { font-size: 13px; }
 .roleTag { font-size: 11.5px; }
-.heroTag { font-size: 12.5px; line-height: 1.35; }
-.heroMiniStats { font-size: 12.5px; }
+
 .primaryBtn { min-height: 44px; font-size: 15px; }
 
 /* 模式 B 軍團列文字按鈕同步放大（寬度收斂於 560px 居中，折疊屏展開也不拉扁破版） */
@@ -3066,9 +2621,9 @@ body.modeB #bottomActions {
 .bTroopBigCard .bTroopRecruit { min-height: 48px; }
 .bTroopBigCard .bTroopImg { width: 36px; height: 36px; }
 .bTroopBigCard .bTroopName { font-size: 13.5px; }
-.bTroopCntPill { font-size: 11.5px; height: 18px; padding: 0 6px; }
+
 .bTroopBigCard .bTroopSub { font-size: 12px; }
-.bTroopBigCard .bTroopUpBtn { min-height: 29px; font-size: 12px; }
+
 .bHeroStrip .bHeroBtn { flex: 1 0 64px; min-width: 64px; }
 .bHeroStrip .bHeroThumb { width: 36px; height: 36px; }
 .bHeroStrip .bHeroLbl { font-size: 12.5px; }
@@ -3099,70 +2654,7 @@ body.modeB #bottomActions {
 }
 
 /* ---------- v8.4 軍政科技樹卡片 ＋ 一鍵神裝鈕 ＋ 合體無雙閃耀鈕 ---------- */
-.techGrid {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.techCard {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 13px;
-  background-color: #fffdf4; background: linear-gradient(135deg, #fffdf4, #f4e6c4);
-  border: 1.8px solid #d4a13e;
-}
-.techLeft {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-}
-.techIco {
-  width: 44px;
-  height: 44px;
-  border-radius: 11px;
-  background-color: #275e49; background: linear-gradient(135deg, #275e49, #183d2e);
-  border: 1.6px solid #f6c95b;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 22px;
-  flex-shrink: 0;
-}
-.techMeta b {
-  display: block;
-  font-size: 15px;
-  color: #1d261e;
-}
-.techMeta span {
-  display: block;
-  font-size: 12.5px;
-  font-weight: 800;
-  color: #24684d;
-  margin-top: 2px;
-}
-.techUpBtn {
-  min-width: 92px;
-  min-height: 40px;
-  padding: 5px 10px;
-  border-radius: 10px;
-  border: 1.8px solid #ffe066;
-  background-color: #d97a16; background: linear-gradient(135deg, #d97a16, #964408);
-  color: #fffdf4;
-  font-size: 13px;
-  font-weight: 900;
-  cursor: pointer;
-  flex-shrink: 0;
-}
-.techUpBtn:disabled {
-  opacity: 0.45;
-  background: #6c736d;
-  border-color: #9ba39c;
-  cursor: not-allowed;
-}
+
 .autoEquipBtn {
   width: 100%;
   min-height: 40px;
@@ -3266,11 +2758,7 @@ body:not(.modeB) #bottomActions .actSub {
   font-size: 11px;
   white-space: nowrap;
 }
-.actBtn.modeAFormBtn {
-  background-color: #244a3c; background: linear-gradient(135deg, #244a3c, #152e24);
-  border-color: #d9ab4e;
-  color: #fff8e2;
-}
+
 .actBtn.modeASlotBtn {
   background-color: #3c3424; background: linear-gradient(135deg, #3c3424, #241e14);
   border-color: #d9ab4e;
@@ -3349,22 +2837,11 @@ body:not(.modeB) #bottomActions {
   gap: 2px !important;
   overflow: visible !important;
 }
-.bTroopCntPill {
-  font-size: 10.5px !important;
-  height: 17px !important;
-  padding: 0 5px !important;
-  flex-shrink: 0;
-}
+
 .bTroopBigCard .bTroopSub {
   font-size: 11.5px !important;
   color: #ffe885 !important;
   white-space: nowrap;
-}
-.bTroopBigCard .bTroopUpBtn {
-  min-height: 28px !important;
-  font-size: 11.5px !important;
-  gap: 4px !important;
-  padding: 2px 4px !important;
 }
 
 /* ---------- v8.9 主動救場錦囊列 ＋ 系統隨機天氣標章 ---------- */
@@ -3382,32 +2859,6 @@ body:not(.modeB) #bottomActions {
 body.modeB .rescueKitBar,
 body.pqOpen .rescueKitBar { display: none !important; }
 
-.rescueKitBtn {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 40px;
-  padding: 5px 11px;
-  border-radius: 12px;
-  border: 2px solid #ffe066;
-  background-color: rgba(164, 44, 24, 0.94); background: linear-gradient(135deg, rgba(164, 44, 24, 0.94), rgba(92, 20, 14, 0.96));
-  color: #fffdf4;
-  font-size: 13px;
-  font-weight: 900;
-  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.48), 0 0 10px rgba(255, 214, 72, 0.35);
-  cursor: pointer;
-}
-.rescueKitBtn.kitFreeze {
-  background-color: rgba(24, 96, 138, 0.95); background: linear-gradient(135deg, rgba(24, 96, 138, 0.95), rgba(12, 48, 76, 0.96));
-  border-color: #9eeeff;
-}
-.rescueKitBtn.kitArrows {
-  background-color: rgba(34, 112, 76, 0.95); background: linear-gradient(135deg, rgba(34, 112, 76, 0.95), rgba(18, 62, 42, 0.96));
-  border-color: #9effcc;
-}
-.rescueKitBtn:active { transform: scale(0.95); }
-.rescueKitBtn span { font-size: 17px; line-height: 1; }
-
 .miniChip.weatherChip {
   background-color: rgba(28, 56, 78, 0.92); background: linear-gradient(135deg, rgba(28, 56, 78, 0.92), rgba(16, 32, 48, 0.94));
   border: 1.5px solid #8ceeff;
@@ -3424,10 +2875,7 @@ body.pqOpen .rescueKitBar { display: none !important; }
   filter: grayscale(0.55);
   border-style: dashed;
 }
-.actBtn.lockedTactic {
-  opacity: 0.48;
-  filter: grayscale(0.55);
-}
+
 .bHeroStrip.hidden,
 .bHeroLockNote.hidden {
   display: none !important;
@@ -3683,10 +3131,6 @@ body.modeB.bCompactBar .lootToastBox {
   background: rgba(20, 26, 22, 0.86);
   border: 1px solid rgba(255, 255, 255, 0.22);
 }
-.afxChip.t-common { color: #e2e8df; border-color: #9ba898; }
-.afxChip.t-rare   { color: #7ce0ff; border-color: #4db8e8; }
-.afxChip.t-epic   { color: #e2b0ff; border-color: #b570e8; }
-.afxChip.t-legend { color: #ffe46e; border-color: #f5bc38; background: rgba(68, 38, 8, 0.92); }
 
 /* ⚖️ 換裝「變強▲ vs 變弱▼」即時對比列 */
 .eqDiffRow {
@@ -3759,49 +3203,8 @@ body.modeB.bCompactBar .lootToastBox {
 }
 .pityBarCard b { color: #ffe46e; font-size: 14px; }
 
-.endLootBox {
-  width: 100%;
-  margin-top: 8px;
-  padding: 9px 10px;
-  border-radius: 12px;
-  background: rgba(24, 34, 28, 0.88);
-  border: 1.6px solid #f6c95b;
-  text-align: left;
-}
-.endLootTitle {
-  font-size: 12.5px;
-  font-weight: 900;
-  color: #ffe46e;
-  margin-bottom: 6px;
-}
-.endLootList {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 5px;
-}
-.endLootChip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 3px 8px;
-  border-radius: 999px;
-  font-size: 11.5px;
-  font-weight: 900;
-  background: rgba(255, 248, 224, 0.12);
-  border: 1px solid rgba(246, 201, 91, 0.45);
-  color: #fff6dc;
-}
-.endLootChip.r-legend { border-color: #ffe066; color: #ffe885; background: rgba(140, 80, 12, 0.45); }
-.endLootChip.r-epic   { border-color: #d296ff; color: #edd1ff; background: rgba(92, 36, 138, 0.42); }
-
 /* ---------- v9.3.4 手繪水墨戰場小圖示樣式（戰魂珠 / 救場錦囊 / 模式 B 戰法徽章） ---------- */
-.kitIcoImg {
-  width: 24px;
-  height: 24px;
-  object-fit: contain;
-  flex-shrink: 0;
-  filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.55));
-}
+
 .kitModalImg {
   width: 38px;
   height: 38px;
@@ -4386,9 +3789,7 @@ body.modeB #toastBox       { top: calc(var(--sat) + 104px) !important; }
   border: 1.4px solid rgba(246, 201, 91, 0.35);
 }
 .endLootRow:last-child { margin-bottom: 0; }
-.endLootRow.r-legend { border-color: #ffe066; background: rgba(154, 92, 14, 0.24); }
-.endLootRow.r-epic   { border-color: #c98cff; background: rgba(96, 38, 146, 0.22); }
-.endLootRow.r-rare   { border-color: #6cc4f5; background: rgba(30, 82, 134, 0.20); }
+
 .endLootRow.dismantled { opacity: 0.62; border-style: dashed; }
 .endLootIco {
   width: 40px;
@@ -4963,44 +4364,6 @@ body.modeB.duelOpen #toastBox {
 }
 .stResetBtn:disabled { opacity: 0.40; cursor: default; }
 
-.stDetailCard {
-  padding: 9px 11px;
-  margin-bottom: 10px;
-  border-radius: 13px;
-  background-color: #fffdf4; background: linear-gradient(180deg, #fffdf4, #f5ead0);
-  border: 2px solid #cfa040;
-  box-shadow: 0 4px 12px rgba(24, 20, 10, 0.14);
-}
-.stDetHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-.stDetTitle {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  min-width: 0;
-}
-.stDetIco {
-  width: 34px;
-  height: 34px;
-  border-radius: 10px;
-  background: #233c2e;
-  border: 1.5px solid #f6c95b;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 19px;
-  flex-shrink: 0;
-}
-.stDetTitle b {
-  display: block;
-  font-size: 14px;
-  color: #1c2820;
-  line-height: 1.2;
-}
 .stDetLvPill {
   display: inline-block;
   margin-top: 2px;
@@ -5114,7 +4477,7 @@ body.modeB.duelOpen #toastBox {
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 .stBranchCol.br-wreck { border-color: rgba(255, 102, 102, 0.32); }
-.stBranchCol.br-beg   { border-color: rgba(96, 230, 152, 0.32); }
+
 .stBranchCol.br-drama { border-color: rgba(102, 194, 255, 0.32); }
 .stBranchHead {
   text-align: center;
@@ -5401,8 +4764,7 @@ input[type="checkbox"] {
   background: var(--parch-card);
   border: 1.5px solid rgba(156, 124, 62, 0.42);
 }
-.atRow.st-fail { border-color: #d63031; background: #fff0f0; }
-.atRow.st-warn { border-color: #e69d18; background: #fffbe6; }
+
 .atRowTop {
   display: flex;
   align-items: center;
@@ -5421,7 +4783,7 @@ input[type="checkbox"] {
 }
 .atBadge.pass { background-color: #1f8a58; }
 .atBadge.warn { background-color: #c97a10; }
-.atBadge.fail { background-color: #c92a2a; }
+
 .atRowDet {
   margin-top: 3px;
   font-size: 11.5px;
@@ -5660,7 +5022,7 @@ input[type="checkbox"] {
   border-color: rgba(160, 150, 130, 0.4);
 }
 
-/* ---------- v10.4.4 📱 摺疊手機（展開／摺合雙屏）＋ 🍎 iPhone Safari 全面精修 ---------- */
+/* ---------- v10.5 📱 摺疊手機（展開／摺合雙屏）＋ 🍎 iPhone Safari 全面精修 ---------- */
 html, body {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -5734,7 +5096,7 @@ html, body {
   }
 }
 
-/* ---------- v10.4.4 測試進度條附帶中止鈕 ---------- */
+/* ---------- v10.5 測試進度條附帶中止鈕 ---------- */
 .atProgBox {
   display: flex;
   align-items: center;
