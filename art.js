@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.6.5 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v9.8 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -381,6 +381,7 @@ window.TD_ART = (function () {
     const facHeroes = getFactionHeroes(fid);
     facHeroes.forEach(h => loadSprite(h.sprite || h.id, false, 1));
     loadSprite("lubu", false, 2);
+    loadSprite("demon_guanyu", false, 2);
     // v7.1 小兵與全部 13 種妖獸優先載入，徹底杜絕模式 A/B 出現無圖圓圈！
     Object.keys(SOLDIERS).forEach(k => {
       loadSprite(k, false, 1);
@@ -394,7 +395,7 @@ window.TD_ART = (function () {
     if (fac.chairSprite) loadSprite(fac.chairSprite, false, 2);
     ["prop_altar", "prop_drum", "vfx_dragon", "vfx_bagua", "vfx_phoenix", "vfx_asura",
      "event_delivery", "event_bone", "event_dryer", "event_camera",
-     "boss_bear_max", "boss_tiger_max", "boss_dragon_max", "lubu_max", "dog_bone", "dog_frisbee", "dog_chicken", "dog_cone", "dog_roomba", "dog_wagyu"
+     "boss_bear_max", "boss_tiger_max", "boss_dragon_max", "lubu_max", "demon_guanyu_max", "wpn_demonguandao", "dog_bone", "dog_frisbee", "dog_chicken", "dog_cone", "dog_roomba", "dog_wagyu"
     ].forEach(k => loadSprite(k, false, 3));
     facHeroes.forEach(h => loadSprite((h.sprite || h.id) + "_max", false, 3));
   }
@@ -1851,7 +1852,7 @@ window.TD_ART = (function () {
         const k = Math.sin(ap * Math.PI);
         jumpY -= 14 * k; tilt = Math.sin(ap * Math.PI * 2) * 0.09;
         stretchX = 0.96 + 0.04 * k; stretchY = 1.06 * (1 + 0.04 * k); ghostCount = 1;
-      } else if (t.heroId === "lubu") {
+      } else if (t.heroId === "lubu" || t.heroId === "demon_guanyu") {
         const k = Math.sin(ap * Math.PI);
         jumpY -= 24 * k; lungeX = 16 * k * t.facing; tilt = 0.22 * k * t.facing;
         stretchX = 1 + 0.14 * k; stretchY = 1 - 0.07 * k; ghostCount = 2;
@@ -2175,6 +2176,28 @@ window.TD_ART = (function () {
     else if (fe && fe.id === "empty_fort") stPill = { bg: "rgba(255, 252, 238, 0.94)", bd: "#22a86e", fg: "#1c241d", txt: "😇裝沒事" };
     if (!stPill && isSoldier && (t.panicTimer || 0) > 0) stPill = { bg: "rgba(182, 42, 34, 0.94)", bd: "#ffe082", fg: "#fffdf2", txt: "😱好可怕!" };
     else if (!stPill && isSoldier && state.rallyOrderTimer > 0) stPill = { bg: "rgba(22, 118, 72, 0.92)", bd: "#ffe46b", fg: "#fff", txt: "📣穩住!" };
+    // 🩸 v9.8 魔關羽「血煞魔氣」層數黑紅魔瘴與入魔態光環！
+    if (!isSoldier && t.heroId === "demon_guanyu" && (t.demonStacks || 0) > 0) {
+      const stk = t.demonStacks || 0;
+      const inDemon = stk >= 5;
+      drawGlow(ctx, 0, -baseSize * 0.44, inDemon ? 64 : 44, inDemon ? "#ff1e42" : "#b81c3a", inDemon ? 0.56 : 0.30);
+      if (inDemon) {
+        ctx.save();
+        ctx.strokeStyle = `rgba(255, 42, 75, ${0.58 + 0.30 * Math.sin(time * 9)})`;
+        ctx.lineWidth = 3.0;
+        ctx.setLineDash([8, 6]);
+        ctx.beginPath(); ctx.ellipse(0, 0, 44, 22, 0, 0, Math.PI * 2); ctx.stroke();
+        ctx.restore();
+      }
+      ctx.save();
+      ctx.fillStyle = inDemon ? "rgba(168, 12, 34, 0.94)" : "rgba(42, 16, 26, 0.90)";
+      roundRect(ctx, -28, badgeY - 24, 56, 17, 8); ctx.fill();
+      ctx.strokeStyle = inDemon ? "#ff8899" : "#d64560"; ctx.lineWidth = 1.4; ctx.stroke();
+      ctx.fillStyle = inDemon ? "#fff0a8" : "#ffc2cc";
+      ctx.font = "900 10.5px sans-serif"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(`🩸煞×${stk}`, 0, badgeY - 15.5);
+      ctx.restore();
+    }
     // 🛸 v9.6 恥辱伊莉莎白圈：常駐淡青防舔透明護罩光圈！
     if (!isSoldier && t.equipFxSet && t.equipFxSet.has("dog_cone")) {
       ctx.save();
@@ -2285,7 +2308,7 @@ window.TD_ART = (function () {
     const hasTreasure = !!(e.heldEquipId && getEquipDef(e.heldEquipId));
     if (def.sprite && !spriteCache[def.sprite]) loadSprite(def.sprite, false, 1);
     let eSpKey = def.sprite;
-    if ((def.boss || e.type === "rival_lubu") && (e.enraged || hasTreasure)) {
+    if ((def.boss || e.type === "rival_lubu" || e.type === "rival_demon_guanyu") && (e.enraged || hasTreasure)) {
       const emKey = def.sprite + "_max";
       if (!spriteCache[emKey]) loadSprite(emKey, false, 1);
       if (spriteCache[emKey] && spriteCache[emKey].ready) eSpKey = emKey;
@@ -2884,6 +2907,46 @@ window.TD_ART = (function () {
         if (wSp && wSp.ready && wSp.img) ctx.drawImage(wSp.img, -24, -24, 48, 48);
         ctx.font = "16px sans-serif"; ctx.textAlign = "center";
         ctx.fillText("✨💕✨", 0, -28 - p * 14);
+        ctx.restore();
+      } else if (fx.kind === "demonCrescent") {
+        // 🩸 魔關羽：黑火暗紅血月偃月刀斬！
+        drawGlow(ctx, fx.x, fx.y, fx.radius * 1.35, "#ff1a40", alpha * 0.65);
+        ctx.save(); ctx.translate(fx.x, fx.y); ctx.rotate(fx.angle);
+        ctx.globalAlpha = alpha;
+        const r = fx.radius * (0.58 + p * 0.56);
+        const thick = 26 * (0.45 + 0.55 * alpha);
+        ctx.fillStyle = "rgba(18, 6, 14, 0.72)";
+        ctx.beginPath();
+        ctx.arc(0, 0, r + 6, -1.20, 1.20, false);
+        ctx.arc(-thick * 1.15, 0, r * 0.94, 1.08, -1.08, true);
+        ctx.closePath(); ctx.fill();
+        ctx.globalCompositeOperation = "lighter";
+        const dg = ctx.createRadialGradient(-thick * 0.5, 0, r * 0.60, 0, 0, r + 8);
+        dg.addColorStop(0, "rgba(180, 14, 48, 0.0)");
+        dg.addColorStop(0.55, "rgba(255, 36, 68, 0.85)");
+        dg.addColorStop(0.88, "#ff99a8");
+        dg.addColorStop(1, "#ffffff");
+        ctx.fillStyle = dg;
+        ctx.beginPath();
+        ctx.arc(0, 0, r, -1.16, 1.16, false);
+        ctx.arc(-thick, 0, r * 0.96, 1.05, -1.05, true);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+      } else if (fx.kind === "demonWave") {
+        // 🩸 血月魔龍黑焰貫穿刀浪！
+        const dist = (fx.dist || 235) * p;
+        const wx = fx.x + Math.cos(fx.angle) * dist;
+        const wy = fx.y + Math.sin(fx.angle) * dist;
+        drawGlow(ctx, wx, wy, 64, "#ff1e42", alpha * 0.72);
+        ctx.save(); ctx.translate(wx, wy); ctx.rotate(fx.angle);
+        ctx.globalAlpha = alpha;
+        ctx.strokeStyle = "#1a0812"; ctx.lineWidth = 18 * alpha; ctx.lineCap = "round";
+        ctx.beginPath(); ctx.arc(-20, 0, 48, -1.02, 1.02); ctx.stroke();
+        ctx.globalCompositeOperation = "lighter";
+        ctx.strokeStyle = "#ff2e4d"; ctx.lineWidth = 10 * alpha;
+        ctx.beginPath(); ctx.arc(-18, 0, 48, -0.95, 0.95); ctx.stroke();
+        ctx.strokeStyle = "#ffe6a8"; ctx.lineWidth = 3.5 * alpha;
+        ctx.beginPath(); ctx.arc(-14, 0, 48, -0.78, 0.78); ctx.stroke();
         ctx.restore();
       } else if (fx.kind === "bossClearWave") {
         // 💥 第 7 階段壓軸魔王清場號角金紅衝擊波！

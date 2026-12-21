@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.6.5 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v9.8 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -4539,4 +4539,45 @@ body.modeB .monarchSpeechBar {
   padding: 4px 8px;
   margin-bottom: 6px;
   text-align: center;
+}
+
+/* ---------- v9.7 模式 A 清爽點將台（未出戰置頂 / 已出戰沉底變暗 / 簡潔強弱點） ---------- */
+.heroGrid.v97Grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 7px;
+}
+.heroCard.v97Card {
+  padding: 7px 8px;
+  gap: 4px;
+  border-radius: 12px;
+}
+.heroCard.v97Card.deployedSink {
+  opacity: 0.48;
+  filter: grayscale(0.55);
+  border-style: dashed;
+  background: #e9e0cc;
+}
+.heroWeakLine {
+  font-size: 11px;
+  font-weight: 800;
+  color: #2f4a3c;
+  line-height: 1.32;
+}
+.heroDividerLbl {
+  grid-column: 1 / -1;
+  font-size: 11.5px;
+  font-weight: 900;
+  color: #7a6640;
+  padding: 3px 4px 1px;
+  border-top: 1px dashed rgba(156, 120, 55, 0.42);
+  margin-top: 2px;
+}
+
+/* ---------- v9.8 魔關羽次終極試煉紫紅高亮卡 ---------- */
+.stageCard.demonTrialCard {
+  border-width: 2.2px !important;
+  border-color: #c92242 !important;
+  background: linear-gradient(135deg, #fff0f4, #fad1dc) !important;
+  box-shadow: 0 0 14px rgba(201, 34, 66, 0.28);
 }

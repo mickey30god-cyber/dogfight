@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v9.6.5 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
+   犬關羽：墨影塔防 v9.8 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -102,6 +102,18 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v9.8", items: [
+      "🩸 全新次終極隱藏客卿【魔煞貴賓・關羽】（巧克力灰貴賓 Rocky 魔化造型）與滿級深淵魔龍 MAX 形態正式實裝！未解鎖前徹底隱身，需「原版關羽練武堂 Lv.10 ＋ 通關模式 A 第 3 章」解封試煉，並於模式 B 🟣 菁英以上難度親手斬殺【🩸 血月魔聖・關羽】後方可收服！",
+      "🗡️ 同步實裝本命傳說魔武【魔龍血月偃月刀】（擊殺雙倍疊血煞魔氣並強化斬殺），以及 3 張全新高精去背水墨透明圖資（一般戰損黑火版、Lv.5 滿級深淵魔龍 MAX 版、血月魔刀）",
+      "🔥 魔關羽專屬「血煞魔氣」雙模式機制與獨立二選一技能樹：模式 A 專司後半段路徑倍傷處決（不搶原版關羽前場清海飯碗）；模式 B 疊滿 5 層進入「入魔態」燃血自燒換取 42% 吸血＋40% 穿甲＋血月刀浪，滿級 Lv.5 戰場上直接變身深淵魔龍 MAX 外觀！",
+      "☯️ 新增專屬隱藏羈絆【正邪武聖】與合體無雙【青龍血月斬】：原版關羽與魔關羽同場時，原版負責打殘、魔關羽對其砍過敵軍傷 +35%，雙聖同時滿怒可一鍵合斬全場！"
+    ]},
+    { ver: "v9.7", items: [
+      "🌳 七大獨立純化技能樹＋硬性弱點分工：拔除「暴擊無視護盾」與關羽隱藏破甲／碎盾（範圍將打藍盾僅 25% 效）；張飛／許褚獨立拆出「💫 暈控封療樹」、趙雲／張遼專攻「💎 極速碎盾」、馬超／夏侯惇／呂蒙專攻「🛡️ 破甲斬王」、黃忠／孫尚香專攻「🏹 遠程對空」，並補齊曹魏雙法師對空(+50%)與東吳甘寧暈控／呂蒙封療，確保蜀魏吳三國都能過關！",
+      "💚 補血機能雙模式分流：模式 A 徹底移除主公補血改 100% 純戰術光環＆經濟增益；模式 B 完整保留主公回血與護盾救場",
+      "🧹 模式 A 介面與操作大幅瘦身：點鎖定石座「免確認直接擴充並開點將台」；重設計點將台（未出戰置頂、已出戰沉底變暗、每將一句白話強弱點）；移除擋畫面的右下角救場錦囊，全場 20 波僅於打贏第 8／14 波大王時彈 2 次 3 選 1，平常直接給軍餉零干擾！",
+      "⚖️ 模式 A 怪海拉大拉寬＋第 10 波新手考驗牆：單波小兵 +40% 且拉大間距、修掉 W11 異常 9 奶媽海；新增「首通里程碑大獎」（首通 A 第一章即贈 +🍖110 鮮肉 ＋ 🔩12 玄鐵），剛好讓玩家練將後順利挑戰模式 B 普通（裸裝 Lv.1 小白直衝模式 B 仍會吃癟）！"
+    ]},
     { ver: "v9.6.5", items: [
       "🔒 模式 A 無雙改為「滿級 Lv.5 正式解鎖」：Lv.1～Lv.4 怒氣上限鎖在 95%（快捷卡與軍帳清楚標示「🔒 Lv.5解鎖無雙」），杜絕前期滿場開大作弊清屏；升滿 Lv.5 立即覺醒解鎖無雙與合體無雙！",
       "⚖️ 模式 A 中後期防單將通吃：第 9 波起拉陡敵軍血量與護盾階梯，第 8 波起頭目與宿敵加入單擊承傷上限（普攻 8.5%／無雙 18%），逼出多武將兵種分工與控場配合"
@@ -363,6 +375,7 @@ window.TD_DATA = (function () {
     sunshangxiang: "assets/heroes/wu/sunshangxiang",   sunshangxiang_max: "assets/heroes/wu/sunshangxiang_max",
     // 中立宿敵 & 三營 1/3/5 階犬兵
     lubu: "assets/heroes/neutral/lubu",                lubu_max: "assets/heroes/neutral/lubu_max",
+    demon_guanyu: "assets/heroes/neutral/demon_guanyu", demon_guanyu_max: "assets/heroes/neutral/demon_guanyu_max",
     soldier_shield: "assets/heroes/neutral/soldier_shield",
     soldier_shield_t3: "assets/heroes/neutral/soldier_shield_t3",
     soldier_shield_t5: "assets/heroes/neutral/soldier_shield_t5",
@@ -398,6 +411,7 @@ window.TD_DATA = (function () {
     // 神兵武器・坐騎・兵法・貨幣材料（28件）
     wpn_guandao: "assets/items/wpn_guandao",
     wpn_halberd: "assets/items/wpn_halberd",
+    wpn_demonguandao: "assets/items/wpn_demonguandao",
     wpn_zhugefan: "assets/items/wpn_zhugefan",
     wpn_zhouyufan: "assets/items/wpn_zhouyufan",
     wpn_serpentspear: "assets/items/wpn_serpentspear",
@@ -699,6 +713,12 @@ window.TD_DATA = (function () {
       fx: "execute_22", fxName: "鬼神斬殺",
       desc: "呂布本命：小怪血<14%直接斬殺（王/宿敵<6%直斬！）"
     },
+    eq_w_demonguandao: {
+      id: "eq_w_demonguandao", reqClass: "melee", reqStat: { key: "str", val: 86 }, sigHero: ["demon_guanyu"], img: "wpn_demonguandao", slot: "weapon", rarity: "legend", icon: "🩸",
+      name: "魔龍血月偃月刀", stats: { dmgPct: 0.16, crit: 0.06, critMult: 0.18 },
+      fx: "bloodmoon_reap", fxName: "血月噬魂",
+      desc: "魔關羽本命：擊殺額外+2層血煞魔氣・對殘血與後半段敵斬出猩紅真傷！"
+    },
 
     // -------------------- 🐎 坐騎類（6件） --------------------
     eq_m_chitu: {
@@ -925,7 +945,8 @@ window.TD_DATA = (function () {
     ganning:       { cls: "melee",   str: 78, int: 58, ldr: 68 },
     taishici:      { cls: "ranged",  str: 78, int: 62, ldr: 70 },
     sunshangxiang: { cls: "ranged",  str: 72, int: 66, ldr: 68 },
-    lubu:          { cls: "melee",   str: 90, int: 48, ldr: 72 }
+    lubu:          { cls: "melee",   str: 90, int: 48, ldr: 72 },
+    demon_guanyu:  { cls: "melee",   str: 89, int: 62, ldr: 74 }
   };
 
   const CLASS_LABELS = { melee: "近戰猛將", ranged: "遠程神射", mage: "軍師法系", monarch: "純輔君主", any: "全職業" };
@@ -984,7 +1005,7 @@ window.TD_DATA = (function () {
     };
   }
 
-  function getEquipImgUrl(eqOrId) { const e = typeof eqOrId === "string" ? EQUIPMENTS[eqOrId] : eqOrId; return (e && e.img && SPRITE_PATHS[e.img]) ? (SPRITE_PATHS[e.img] + ".png?img=960") : ""; }
+  function getEquipImgUrl(eqOrId) { const e = typeof eqOrId === "string" ? EQUIPMENTS[eqOrId] : eqOrId; return (e && e.img && SPRITE_PATHS[e.img]) ? (SPRITE_PATHS[e.img] + ".png?img=980") : ""; }
 
   // 三大三國犬兵營（模式 B 專用）
   const SOLDIERS = {
@@ -1493,6 +1514,27 @@ window.TD_DATA = (function () {
         6: { A: { name: "赤兔奔雷", stat: "攻速+25%" },     B: { name: "破軍斬殺", stat: "斬殺線提升" } },
         9: { A: { name: "人中呂布", stat: "全傷+30%" },     B: { name: "修羅降世", stat: "無雙範圍+40%" } }
       }
+    },
+    // 🩸 v9.8 次終極隱藏客卿：魔煞貴賓・關羽（Rocky 魔化覺醒！A模式後半段終局處決／B模式燃血吸血狂戰）
+    demon_guanyu: {
+      id: "demon_guanyu", faction: "neutral", isGuest: true,
+      name: "魔關羽", fullName: "魔煞貴賓・關羽",
+      row: "front", rowLabel: "🩸 魔聖・血煞", sprite: "demon_guanyu",
+      maxHp: 1320, dmgRed: 0.34, moveSpeed: 174, idealDist: 50, retreatDist: 0,
+      tag: "🩸 血煞獻祭・入魔燃血吸血＋終局處決", tdTag: "🩸 血煞收割｜周遭敵亡疊魔氣・後半段路徑倍傷斬殺",
+      commanderBuff: "血煞威壓：全營暴傷+22%・殘血收割",
+      ult: { name: "血月滅世斬", stat: "[🌊血焰橫掃] 喚血月魔龍斬出黑焰刀浪 580%真傷＋24%斬殺！" },
+      ults: {
+        A: { name: "血月滅世斬", stat: "[🌊清兵技] 喚血月魔龍斬出黑焰刀浪 580%真傷＋24%斬殺！" },
+        B: { name: "魔聖斷魂刀", stat: "[👑打王技] 飛斬最強頭目 1120% 血煞真傷＋回 45% 血！" }
+      },
+      cost: 160, color: "#d61c38", block: 5,
+      dmg: 70, range: 214, rate: 0.78, crit: 0.24, splash: 102, maxTargets: 5, executePct: 0.18, dmgType: "phys",
+      skills: {
+        3: { A: { name: "血月處決", stat: "後半段路徑倍傷＋高斬殺" }, B: { name: "魔氣狂潮", stat: "加速疊層＋血焰刀浪" } },
+        6: { A: { name: "終點死神", stat: "對王與殘血極致收割" },     B: { name: "瘴氣震懾", stat: "血焰降雙抗＋緩速" } },
+        9: { A: { name: "血月終審", stat: "斬殺線升至 26%(王 11%)" }, B: { name: "紅蓮魔龍", stat: "滿層黑焰半真傷橫掃" } }
+      }
     }
   };
 
@@ -1535,6 +1577,15 @@ window.TD_DATA = (function () {
       title: "威震逍遙津",
       triggerDesc: "孫權在場時高機率引來張遼極速突陣！",
       trophy: { id: "tr_zhangliao", icon: "⚡", name: "逍遙威名", stat: "全軍攻擊力 +14%" }
+    },
+    rival_demon_guanyu: {
+      id: "rival_demon_guanyu", name: "🩸 血月魔聖・關羽", sprite: "demon_guanyu", faction: "neutral",
+      hp: 3150, shield: 960, speed: 54, gold: 76, meatVal: 25, exp: 250, pts: 680, dmg: 6,
+      heroAtkDmg: 138, dropEquip: ["eq_w_demonguandao", "eq_m_chitu"], heroAtkRange: 220, heroAtkCd: 1.65, heroAtkAoe: 115, campDmg: 52, blockWeight: 3,
+      armor: 0.38, magRes: 0.30, scale: 1.42, color: "#d61c38",
+      title: "血月魔聖降世",
+      triggerDesc: "次終極隱藏試煉魔王（需原版關羽 Lv.10 ＋ 通關第 3 章後解封）",
+      trophy: { id: "tr_demon_guanyu", icon: "🩸", name: "血月魔魂", stat: "全軍暴傷 +25%・斬殺強化" }
     },
     rival_guanyu: {
       id: "rival_guanyu", name: "🐉 武聖・關羽", sprite: "guanyu", faction: "shu",
@@ -1650,35 +1701,39 @@ window.TD_DATA = (function () {
     const midBoss2 = theme === "classic" ? "boss_bear" : "boss_tiger";
     const endBoss = theme === "classic" ? "boss_tiger" : "boss_dragon";
     const isAllStar = theme === "allstar";
-    // v8.9 混合波次設計：人海怪數量多、重甲隻數少(2~5隻)、空軍初見只混4隻(容錯不暴斃)、每波打完都有金幣選擇壓力！
+    // ⚖️ v9.7 拉大怪海數量與間距（小兵變多、拉開距離不再擠成 2 刀坨）、提早考驗兵種分工、W10 設為新手大考牆、修復 W11 奶媽海！
     return [
-      /* W01 鼠狼先鋒（打完剛好夠升Lv.2或湊第3將！） */ { groups: [{ t: "rat", n: 22, iv: 0.78 }, { t: "wolf", n: 6, iv: 0.96 }] },
-      /* W02 怪海加壓 */ { groups: [{ t: "rat", n: 26, iv: 0.70 }, { t: "wolf", n: 10, iv: 0.88 }] },
-      /* W03 盾兵初現(少數)+鼠海 */ { groups: [{ t: "boar", n: 2, iv: 1.45 }, { t: "rat", n: 24, iv: 0.68 }, { t: "snake", n: 7, iv: 0.92 }] },
-      /* W04 空軍混編警告(僅4隻蝙蝠不判死刑!) */ { groups: [{ t: "rat", n: 20, iv: 0.70 }, { t: "bat", n: 4, iv: 1.15 }, { t: "wolf", n: 10, iv: 0.86 }] },
-      /* W05 隨機天象1・雙坦護衛 */ { groups: [{ t: "boar", n: 3, iv: 1.35 }, { t: "raccoon", n: 4, iv: 1.15 }, { t: "rat", n: 26, iv: 0.64 }] },
-      /* W06 重甲鐵龜考題(少隻高防) */ { groups: [{ t: "turtle", n: 3, iv: 1.40 }, { t: "boar", n: 4, iv: 1.25 }, { t: "wolf", n: 12, iv: 0.80 }] },
-      /* W07 高速潛行黑貓混入 */ { groups: [{ t: "rat", n: 22, iv: 0.62 }, { t: "cat", n: 6, iv: 0.98 }, { t: "bat", n: 5, iv: 1.05 }] },
-      /* W08 首王壓境＋護衛混編 */ { groups: [{ t: "boar", n: 2, iv: 1.35 }, { t: midBoss, n: 1, iv: 1.8 }, { t: "fox", n: 3, iv: 1.20 }, { t: "rat", n: 26, iv: 0.58 }] },
-      /* W09 隨機天象2・重甲掩護黑貓 */ { groups: [{ t: "boar", n: 4, iv: 1.20 }, { t: "cat", n: 9, iv: 0.84 }, { t: "snake", n: 10, iv: 0.80 }] },
-      /* W10 鼠海配空軍 */ { groups: [{ t: "rat", n: 34, iv: 0.50 }, { t: "bat", n: 7, iv: 0.92 }, { t: "turtle", n: 3, iv: 1.30 }] },
-      /* W11 法抗奶媽保重甲 */ { groups: [{ t: "turtle", n: 4, iv: 1.25 }, { t: "fox", n: 5, iv: 1.10 }, { t: "crow", n: 4, iv: 1.15 }, { t: "wolf", n: 14, iv: 0.70 }] },
-      /* W12 疾速突襲混編 */ { groups: [{ t: "cat", n: 10, iv: 0.78 }, { t: "wolf", n: 18, iv: 0.64 }, { t: "bat", n: 7, iv: 0.88 }, { t: "raccoon", n: 5, iv: 0.98 }] },
-      /* W13 隨機天象3・鋼鐵緩推 */ { groups: [{ t: "turtle", n: 5, iv: 1.18 }, { t: "boar", n: 5, iv: 1.12 }, { t: "fox", n: 5, iv: 1.05 }, { t: "rat", n: 30, iv: 0.50 }] },
-      /* W14 二王決戰 */ { groups: [{ t: midBoss2, n: 1, iv: 2.0 }, { t: "boar", n: 4, iv: 1.15 }, { t: "bat", n: 8, iv: 0.82 }, { t: "crow", n: 4, iv: 1.08 }, { t: "wolf", n: 18, iv: 0.62 }] },
-      /* W15 暗影空襲 */ { groups: [{ t: "cat", n: 12, iv: 0.70 }, { t: "bat", n: 9, iv: 0.78 }, { t: "crow", n: 5, iv: 1.00 }, { t: "rat", n: 32, iv: 0.48 }] },
-      /* W16 重盾奶媽鐵桶陣 */ { groups: [{ t: "turtle", n: 5, iv: 1.12 }, { t: "boar", n: 6, iv: 1.02 }, { t: "fox", n: 6, iv: 0.98 }, { t: "raccoon", n: 6, iv: 0.92 }] },
-      /* W17 隨機天象4・狂潮奔襲 */ { groups: [{ t: "rat", n: 38, iv: 0.44 }, { t: "wolf", n: 22, iv: 0.56 }, { t: "cat", n: 12, iv: 0.68 }, { t: "bat", n: 9, iv: 0.76 }] },
-      /* W18 雙王前哨 */ { groups: [{ t: "boss_bear", n: 1, iv: 1.8 }, { t: "turtle", n: 5, iv: 1.08 }, { t: "boar", n: 5, iv: 1.02 }, { t: "crow", n: 6, iv: 0.95 }, { t: "fox", n: 5, iv: 0.98 }] },
-      /* W19 全兵種總攻 */ { groups: [{ t: "turtle", n: 5, iv: 1.05 }, { t: "boar", n: 6, iv: 0.98 }, { t: "cat", n: 13, iv: 0.64 }, { t: "bat", n: 10, iv: 0.72 }, { t: "fox", n: 6, iv: 0.92 }, { t: "rat", n: 36, iv: 0.44 }] },
+      /* W01 鼠狼開胃（剛好夠打！） */ { groups: [{ t: "rat", n: 26, iv: 0.96 }, { t: "wolf", n: 8, iv: 1.12 }] },
+      /* W02 怪海拉長線 */ { groups: [{ t: "rat", n: 36, iv: 0.88 }, { t: "wolf", n: 12, iv: 1.05 }] },
+      /* W03 重甲初考(考破甲/法師) */ { groups: [{ t: "boar", n: 4, iv: 1.55 }, { t: "rat", n: 34, iv: 0.88 }, { t: "snake", n: 9, iv: 1.08 }] },
+      /* W04 空軍考題(考弓手/對空法) */ { groups: [{ t: "rat", n: 28, iv: 0.90 }, { t: "bat", n: 7, iv: 1.18 }, { t: "wolf", n: 14, iv: 1.00 }] },
+      /* W05 藍盾鐵龜初現(考碎盾手!) */ { groups: [{ t: "turtle", n: 4, iv: 1.65 }, { t: "raccoon", n: 5, iv: 1.35 }, { t: "rat", n: 36, iv: 0.84 }] },
+      /* W06 重甲＋藍盾雙考 */ { groups: [{ t: "turtle", n: 5, iv: 1.50 }, { t: "boar", n: 6, iv: 1.40 }, { t: "wolf", n: 16, iv: 0.96 }] },
+      /* W07 潛行＋奶媽初登場 */ { groups: [{ t: "rat", n: 34, iv: 0.82 }, { t: "cat", n: 8, iv: 1.10 }, { t: "fox", n: 2, iv: 1.80 }, { t: "bat", n: 6, iv: 1.12 }] },
+      /* W08 首王壓境（打贏送流派3選1！） */ { groups: [{ t: "boar", n: 3, iv: 1.45 }, { t: midBoss, n: 1, iv: 2.2 }, { t: "fox", n: 2, iv: 1.85 }, { t: "rat", n: 36, iv: 0.78 }] },
+      /* W09 雙線快慢混編 */ { groups: [{ t: "turtle", n: 4, iv: 1.45 }, { t: "cat", n: 11, iv: 0.98 }, { t: "snake", n: 14, iv: 0.95 }, { t: "rat", n: 34, iv: 0.76 }] },
+      /* W10 🧱 新手大考牆（多兵種混編＋雙重壓力，裸裝 Lv.1 須回練武堂養將！） */ { groups: [
+        { t: "turtle", n: 5, iv: 1.40 }, { t: "boar", n: 6, iv: 1.30 },
+        { t: "bat", n: 10, iv: 0.98 }, { t: "fox", n: 3, iv: 1.75 },
+        { t: "wolf", n: 20, iv: 0.85 }, { t: "rat", n: 42, iv: 0.72 }
+      ] },
+      /* W11 修正奶媽數（3 奶媽合理編制） */ { groups: [{ t: "turtle", n: 5, iv: 1.40 }, { t: "fox", n: 2, iv: 1.90 }, { t: "crow", n: 1, iv: 2.00 }, { t: "wolf", n: 20, iv: 0.84 }, { t: "rat", n: 36, iv: 0.72 }] },
+      /* W12 疾速突襲長線 */ { groups: [{ t: "cat", n: 13, iv: 0.92 }, { t: "wolf", n: 24, iv: 0.80 }, { t: "bat", n: 10, iv: 0.96 }, { t: "raccoon", n: 6, iv: 1.25 }] },
+      /* W13 鋼鐵重裝推進 */ { groups: [{ t: "turtle", n: 6, iv: 1.35 }, { t: "boar", n: 7, iv: 1.28 }, { t: "fox", n: 3, iv: 1.75 }, { t: "rat", n: 44, iv: 0.68 }] },
+      /* W14 二王決戰（打贏送流派3選1！） */ { groups: [{ t: midBoss2, n: 1, iv: 2.2 }, { t: "boar", n: 5, iv: 1.30 }, { t: "bat", n: 10, iv: 0.94 }, { t: "crow", n: 2, iv: 1.85 }, { t: "wolf", n: 22, iv: 0.78 }] },
+      /* W15 暗影空襲海 */ { groups: [{ t: "cat", n: 15, iv: 0.88 }, { t: "bat", n: 12, iv: 0.90 }, { t: "crow", n: 3, iv: 1.70 }, { t: "rat", n: 44, iv: 0.66 }] },
+      /* W16 重盾雙坦聯軍 */ { groups: [{ t: "turtle", n: 6, iv: 1.30 }, { t: "boar", n: 8, iv: 1.20 }, { t: "fox", n: 3, iv: 1.65 }, { t: "raccoon", n: 7, iv: 1.15 }] },
+      /* W17 狂潮長陣奔襲 */ { groups: [{ t: "rat", n: 50, iv: 0.62 }, { t: "wolf", n: 26, iv: 0.74 }, { t: "cat", n: 14, iv: 0.86 }, { t: "bat", n: 12, iv: 0.88 }] },
+      /* W18 雙王前哨 */ { groups: [{ t: "boss_bear", n: 1, iv: 2.0 }, { t: "turtle", n: 6, iv: 1.28 }, { t: "boar", n: 6, iv: 1.22 }, { t: "crow", n: 3, iv: 1.65 }, { t: "fox", n: 2, iv: 1.80 }] },
+      /* W19 全兵種總攻 */ { groups: [{ t: "turtle", n: 6, iv: 1.25 }, { t: "boar", n: 7, iv: 1.18 }, { t: "cat", n: 15, iv: 0.82 }, { t: "bat", n: 12, iv: 0.86 }, { t: "fox", n: 3, iv: 1.65 }, { t: "rat", n: 46, iv: 0.64 }] },
       /* W20 終極決戰 */ { groups: [
-        { t: "turtle", n: 5, iv: 1.05 },
-        { t: endBoss, n: 1, iv: 2.0 },
-        ...(isAllStar ? [{ t: "boss_tiger", n: 1, iv: 2.5 }] : [{ t: "boss_bear", n: 1, iv: 2.5 }]),
-        { t: "crow", n: 6, iv: 0.92 },
-        { t: "bat", n: 9, iv: 0.74 },
-        { t: "cat", n: 12, iv: 0.64 },
-        { t: "rat", n: 36, iv: 0.44 }
+        { t: "turtle", n: 6, iv: 1.22 },
+        { t: endBoss, n: 1, iv: 2.4 },
+        ...(isAllStar ? [{ t: "boss_tiger", n: 1, iv: 2.8 }] : [{ t: "boss_bear", n: 1, iv: 2.8 }]),
+        { t: "crow", n: 3, iv: 1.65 },
+        { t: "bat", n: 11, iv: 0.88 },
+        { t: "cat", n: 14, iv: 0.82 },
+        { t: "rat", n: 46, iv: 0.64 }
       ] }
     ];
   }
@@ -1785,36 +1840,36 @@ window.TD_DATA = (function () {
   // =========================================================
   const HERO_ROLES = {
     // 蜀漢
-    liubei:        { type: "support", badge: "💚純輔助", cls: "role-sup",    desc: "戰術輔・主動灌無雙怒氣＋懸賞生財（遇宿敵切急救）" },
-    guanyu:        { type: "aoe",     badge: "🌊範圍清兵", cls: "role-aoe",  desc: "大範圍刀氣清兵破甲（單打頭目偏慢）" },
-    zhangfei:      { type: "aoe",     badge: "🌊範圍控場", cls: "role-aoe",  desc: "震地群暈＋封療（傷害低、專控怪海）" },
-    zhaoyun:       { type: "single",  badge: "🎯單體打王", cls: "role-sgl",  desc: "純單體極速連刺破盾（無範圍清兵）" },
-    machao:        { type: "single",  badge: "🎯單體打王", cls: "role-sgl",  desc: "純單體重槍高暴破甲（專捅大怪與王）" },
-    huangzhong:    { type: "single",  badge: "🎯單體狙王", cls: "role-sgl",  desc: "超遠純單體必暴狙擊（打王＆防空核心）" },
-    zhuge:         { type: "multi",   badge: "⚡多體連鎖", cls: "role-mul",  desc: "連鎖 5 敵天雷＋破魔防 50%＋每3擊破隱脈衝" },
+    liubei:        { type: "support", badge: "👑純輔光環", cls: "role-sup",  desc: "不攻擊｜灌怒＋懸賞金（B模式可補血）" },
+    guanyu:        { type: "aoe",     badge: "🌊純清怪海", cls: "role-aoe",  desc: "大範圍掃脆皮｜弱點：打藍盾＆重甲刮痧" },
+    zhangfei:      { type: "cc",      badge: "💫暈控封療", cls: "role-mul",  desc: "群暈擊退＋封療｜弱點：傷害低需隊友收" },
+    zhaoyun:       { type: "shred",   badge: "💎極速碎盾", cls: "role-sgl",  desc: "單體連刺爆藍盾｜弱點：清不動大片怪海" },
+    machao:        { type: "breaker", badge: "🛡️破甲斬王", cls: "role-sgl",  desc: "單體扒重甲斬王｜弱點：一次只打一隻" },
+    huangzhong:    { type: "ranged",  badge: "🏹超遠對空", cls: "role-sgl",  desc: "全場狙飛怪與王｜弱點：打地面重甲較弱" },
+    zhuge:         { type: "mage",    badge: "🔮雷緩破隱", cls: "role-mul",  desc: "連鎖感電緩速破隱｜弱點：直傷低靠狀態" },
     // 曹魏
-    caocao:        { type: "support", badge: "💚純輔助", cls: "role-sup",    desc: "戰術輔・主動賜必暴擊＋全敵易傷（遇宿敵切護盾）" },
-    dianwei:       { type: "aoe",     badge: "🌊範圍清兵", cls: "role-aoe",  desc: "雙鐵戟大範圍橫掃（抗傷清雜魚主力）" },
-    xuchu:         { type: "aoe",     badge: "🌊範圍控場", cls: "role-aoe",  desc: "巨錘震地群暈封療（重控坦）" },
-    xiahoudun:     { type: "single",  badge: "🎯單體打王", cls: "role-sgl",  desc: "純單體剛烈重斬破甲（專劈頭目宿敵）" },
-    zhangliao:     { type: "single",  badge: "🎯單體打王", cls: "role-sgl",  desc: "純單體極速連突碎盾（切王專家）" },
-    simayi:        { type: "multi",   badge: "⚡多體連鎖", cls: "role-mul",  desc: "連鎖 4 敵暗影真傷咒＋每3擊破隱脈衝" },
-    guojia:        { type: "aoe",     badge: "🌊範圍控場", cls: "role-aoe",  desc: "大範圍寒冰緩速＋破魔防 55%（破魔控場法師）" },
+    caocao:        { type: "support", badge: "👑純輔光環", cls: "role-sup",  desc: "不攻擊｜賜必暴＋敵易傷（B模式套盾）" },
+    dianwei:       { type: "aoe",     badge: "🌊純清怪海", cls: "role-aoe",  desc: "雙戟狂掃怪海｜弱點：打藍盾＆重甲刮痧" },
+    xuchu:         { type: "cc",      badge: "💫重錘暈控", cls: "role-mul",  desc: "高率群暈＋封療｜弱點：攻速慢傷害偏低" },
+    xiahoudun:     { type: "breaker", badge: "🛡️破甲重斬", cls: "role-sgl",  desc: "單體重劈扒重甲｜弱點：遇怪海容易漏" },
+    zhangliao:     { type: "shred",   badge: "💎極速碎盾", cls: "role-sgl",  desc: "極速連斬爆藍盾｜弱點：單體清海吃力" },
+    simayi:        { type: "mage",    badge: "🔮毒咒對空", cls: "role-mul",  desc: "暗影真傷＋對空反隱｜弱點：爆發較慢" },
+    guojia:        { type: "mage",    badge: "🔮寒冰對空", cls: "role-mul",  desc: "強緩凍結＋對空破防｜弱點：直傷極低" },
     // 東吳
-    sunquan:       { type: "support", badge: "💚純輔助", cls: "role-sup",    desc: "戰術輔・主動賜疾速＋普攻傳火（遇宿敵切急救）" },
-    zhouyu:        { type: "aoe",     badge: "🌊範圍點火", cls: "role-aoe",  desc: "大範圍赤壁傳火＋燃燒破魔防 45%" },
-    luxun:         { type: "multi",   badge: "⚡多體引爆", cls: "role-mul",  desc: "雙劍引爆著火敵人（中量爆發收割）" },
-    lumeng:        { type: "single",  badge: "🎯單體斬王", cls: "role-sgl",  desc: "純單體碎盾斬殺＋每3擊破隱（專切奶媽與王）" },
-    ganning:       { type: "aoe",     badge: "🌊範圍清兵", cls: "role-aoe",  desc: "高速鋸刀範圍破甲 45%＋劫銅錢（東吳破甲清兵）" },
-    taishici:      { type: "single",  badge: "🎯單體連射", cls: "role-sgl",  desc: "超遠雙箭專打頭目與空中飛怪" },
-    sunshangxiang: { type: "multi",   badge: "⚡多體彈射", cls: "role-mul",  desc: "日月火輪 4 連彈射兼傳火" },
-    lubu:          { type: "aoe",     badge: "👹客卿鬼神", cls: "role-sgl",  desc: "方天畫戟大範圍橫掃＋殘血斬殺（三國通用）" }
+    sunquan:       { type: "support", badge: "👑純輔光環", cls: "role-sup",  desc: "不攻擊｜賜疾速傳火賺錢（B模式可補血）" },
+    zhouyu:        { type: "mage",    badge: "🔮烈焰傳火", cls: "role-mul",  desc: "點火無視物防＋對空｜弱點：單下直傷低" },
+    luxun:         { type: "mage",    badge: "🔮連營引爆", cls: "role-mul",  desc: "引爆著火敵真傷｜弱點：需先點火才痛" },
+    lumeng:        { type: "breaker", badge: "🛡️破甲封療", cls: "role-sgl",  desc: "單體斬王＋100%封療反隱｜弱點：無範圍" },
+    ganning:       { type: "aoe",     badge: "🌊掃海震暈", cls: "role-aoe",  desc: "快刀掃海＋鐵錨暈控｜弱點：打藍盾刮痧" },
+    taishici:      { type: "shred",   badge: "💎雙矢碎盾", cls: "role-sgl",  desc: "遠距雙連爆藍盾對空｜弱點：打重甲吃力" },
+    sunshangxiang: { type: "ranged",  badge: "🏹彈射對空", cls: "role-sgl",  desc: "火輪彈射對空傳火｜弱點：打重甲刮痧" },
+    lubu:          { type: "legend",  badge: "👹傳奇孤狼", cls: "role-sgl",  desc: "震懾橫掃斬殺｜弱點：造價高不吃羈絆" },
+    demon_guanyu:  { type: "demon",   badge: "🩸血煞收割", cls: "role-sgl",  desc: "A後半段倍傷處決｜B入魔燃血狂吸" }
   };
-
 
   // 🎯 v7.8 模式 A 專屬平衡射程（與模式 B 寬場風箏脫鉤，防止遠程在塔防打全場！）
   const MODE_A_RANGE = {
-    guanyu: 184, zhangfei: 178, dianwei: 180, xuchu: 176, ganning: 182, lubu: 188,
+    guanyu: 184, zhangfei: 178, dianwei: 180, xuchu: 176, ganning: 182, lubu: 188, demon_guanyu: 192,
     zhaoyun: 204, machao: 202, xiahoudun: 198, zhangliao: 204, luxun: 212, lumeng: 208,
     zhuge: 248, simayi: 248, guojia: 242, zhouyu: 245, sunshangxiang: 245,
     huangzhong: 298, taishici: 282,
@@ -1849,7 +1904,8 @@ window.TD_DATA = (function () {
     taishici:      { label: "神射連矢", rangeAdd: 0.07, rateAdd: 0.08, bossDmgAdd: 0.08 },
     sunshangxiang: { label: "梟姬火輪", rateAdd: 0.08, rangeAdd: 0.05, dmgAdd: 0.10 },
     // 客卿
-    lubu:          { label: "鬼神無雙", dmgAdd: 0.15, critAdd: 0.04, critMAdd: 0.16 }
+    lubu:          { label: "鬼神無雙", dmgAdd: 0.15, critAdd: 0.04, critMAdd: 0.16 },
+    demon_guanyu:  { label: "血煞收割", dmgAdd: 0.14, critAdd: 0.04, critMAdd: 0.18 }
   };
 
   // Lv.2 → Lv.3 專屬深化（按武將定位分流，絕不全員塞同一套通用卡！）
@@ -1877,198 +1933,276 @@ window.TD_DATA = (function () {
 
 
   // 🌳 v8.9 五大職業純化階梯式二選一技能樹（＋傳奇孤狼呂布）：絕不跨界破壞武將特色！
+  // 🌳 v9.7 七大獨立純化技能樹（＋傳奇孤狼）：每個定位專屬手感，徹底消滅假分化！
   const HERO_ARCHETYPES = {
-    // 範圍清兵型（專清怪海，絕不跨界給破甲！）
-    guanyu: "aoe", zhangfei: "aoe", dianwei: "aoe", xuchu: "aoe",
-    // 單體爆發型（專劈重甲厚盾與斬王）
-    machao: "single", huangzhong: "single", xiahoudun: "single", lumeng: "single",
-    // 高速連擊型（Lv.2 分流極速 vs 暴擊，暴擊線再分暴率 vs 暴傷！）
-    zhaoyun: "speed", zhangliao: "speed", ganning: "speed", taishici: "speed", sunshangxiang: "speed",
-    // 法師控場型（低直傷、專職強控或深層減益）
+    // 🌊 純範圍清海（不給破甲、打藍盾極弱）
+    guanyu: "aoe", dianwei: "aoe", ganning: "aoe",
+    // 💫 純控場暈眩（專職群暈、擊退、封療，低傷害）
+    zhangfei: "cc", xuchu: "cc",
+    // 💎 極速碎盾（單體高頻爆藍盾與回怒）
+    zhaoyun: "shred", zhangliao: "shred", taishici: "shred",
+    // 🛡️ 破甲斬王（單體深度破防、流血與處決）
+    machao: "breaker", xiahoudun: "breaker", lumeng: "breaker",
+    // 🏹 遠程對空狙擊（專打飛怪與超遠狙殺）
+    huangzhong: "ranged", sunshangxiang: "ranged",
+    // 🔮 異常法師（低直傷、專職狀態異常與削抗）
     zhuge: "mage", simayi: "mage", guojia: "mage", zhouyu: "mage", luxun: "mage",
-    // 主公輔助型（Lv.2 分流加攻 vs 加速）
+    // 👑 純輔主公（模式 A 純光環經濟／模式 B 保留補血）
     liubei: "support", caocao: "support", sunquan: "support",
-    // 傳奇孤狼型（多面向攻擊＋鬼神震懾，高造價不吃陣營羈絆）
-    lubu: "legend"
+    // 👹 傳奇孤狼 / 🩸 血煞魔聖
+    lubu: "legend",
+    demon_guanyu: "demon"
   };
 
   const ARCHETYPE_TREES = {
     aoe: {
-      roleLabel: "🌊 範圍清兵（不給破甲・專清怪海）",
+      roleLabel: "🌊 純範圍清海（不給破甲・專清脆皮怪海）",
       lv2: [
-        { key: "A", icon: "🌀", name: "多段橫掃", stat: "掃擊目標 +2 · 攻速 +12%", fx: { extraTargets: 2, rateAdd: 0.12 } },
-        { key: "B", icon: "💥", name: "重刃猛擊", stat: "單下攻擊 +26%", fx: { dmgAdd: 0.26 } }
+        { key: "A", icon: "🌀", name: "廣域橫掃", stat: "掃擊目標 +2 · 揮砍範圍 +18%", fx: { extraTargets: 2, splashAdd: 0.18 } },
+        { key: "B", icon: "💥", name: "連斬收割", stat: "攻速 +18% · 擊殺炸出 35% 濺射", fx: { rateAdd: 0.18, killSplashPct: 0.35 } }
       ],
       A: {
         3: [
-          { key: "A3_1", icon: "⚡", name: "連斬追擊", stat: "24% 機率瞬發二連掃", fx: { doubleHitChance: 0.24 } },
-          { key: "A3_2", icon: "🌊", name: "大弧揮砍", stat: "攻擊範圍 +20% · 目標 +1", fx: { splashAdd: 0.20, extraTargets: 1 } }
+          { key: "A3_1", icon: "🌊", name: "半月巨弧", stat: "範圍再 +22% · 目標 +1", fx: { splashAdd: 0.22, extraTargets: 1 } },
+          { key: "A3_2", icon: "⚔️", name: "割草重刃", stat: "對無甲脆皮怪海傷害 +38%", fx: { unarmoredDmgAdd: 0.38 } }
         ],
         4: [
-          { key: "A4_1", icon: "🌪️", name: "疾風快刀", stat: "攻速 +20% · 二連掃機率 +14%", fx: { rateAdd: 0.20, doubleHitChance: 0.14 } },
-          { key: "A4_2", icon: "🌀", name: "橫掃千軍", stat: "目標再 +2 · 範圍 +18%", fx: { extraTargets: 2, splashAdd: 0.18 } }
+          { key: "A4_1", icon: "🌀", name: "橫掃千軍", stat: "目標再 +2 · 攻 +22%", fx: { extraTargets: 2, dmgAdd: 0.22 } },
+          { key: "A4_2", icon: "🌪️", name: "旋風連掃", stat: "26% 機率瞬發二連掃", fx: { doubleHitChance: 0.26 } }
         ],
         5: [
-          { key: "A5_1", icon: "🔥", name: "無盡連環掃", stat: "二連掃機率 +22% · 攻速 +22%", fx: { doubleHitChance: 0.22, rateAdd: 0.22 } },
-          { key: "A5_2", icon: "👑", name: "覆野霸斬", stat: "目標再 +3 · 範圍 +25% · 攻 +18%", fx: { extraTargets: 3, splashAdd: 0.25, dmgAdd: 0.18 } }
+          { key: "A5_1", icon: "👑", name: "覆野霸斬", stat: "目標再 +3 · 範圍 +26% · 攻 +24%", fx: { extraTargets: 3, splashAdd: 0.26, dmgAdd: 0.24 } },
+          { key: "A5_2", icon: "🔥", name: "無雙割草", stat: "二連掃機率 +28% · 無甲怪海再 +35%", fx: { doubleHitChance: 0.28, unarmoredDmgAdd: 0.35 } }
         ]
       },
       B: {
         3: [
-          { key: "B3_1", icon: "⚔️", name: "割草重創", stat: "對無甲怪海傷害 +34%", fx: { unarmoredDmgAdd: 0.34 } },
-          { key: "B3_2", icon: "💥", name: "擊殺爆裂", stat: "擊殺敵人對周圍炸出 40% 濺射傷", fx: { killSplashPct: 0.40 } }
+          { key: "B3_1", icon: "⚡", name: "狂風快斬", stat: "攻速再 +24% · 20% 機率二連斬", fx: { rateAdd: 0.24, doubleHitChance: 0.20 } },
+          { key: "B3_2", icon: "💥", name: "連環屍爆", stat: "擊殺濺射升至 75%（範圍擴大）", fx: { killSplashPct: 0.40, splashAdd: 0.16 } }
         ],
         4: [
-          { key: "B4_1", icon: "🪓", name: "開山猛力", stat: "單下攻擊再 +28%", fx: { dmgAdd: 0.28 } },
-          { key: "B4_2", icon: "🔥", name: "連環濺射", stat: "擊殺濺射 +35%（並小幅擴大爆裂圈）", fx: { killSplashPct: 0.35, splashAdd: 0.15 } }
+          { key: "B4_1", icon: "🔥", name: "嗜血狂攻", stat: "攻速 +22% · 單下攻 +24%", fx: { rateAdd: 0.22, dmgAdd: 0.24 } },
+          { key: "B4_2", icon: "🌋", name: "爆裂餘震", stat: "擊殺濺射再 +40% 並附 0.5s 震暈", fx: { killSplashPct: 0.40, splashStun: 0.5 } }
         ],
         5: [
-          { key: "B5_1", icon: "👑", name: "萬鈞霸擊", stat: "單下攻擊 +38% · 無甲怪海再 +25%", fx: { dmgAdd: 0.38, unarmoredDmgAdd: 0.25 } },
-          { key: "B5_2", icon: "🌋", name: "屍橫遍野", stat: "擊殺濺射 +45% · 濺射附 0.5s 震暈", fx: { killSplashPct: 0.45, splashStun: 0.5 } }
+          { key: "B5_1", icon: "👑", name: "疾刃風暴", stat: "攻速 +32% · 二連斬再 +24%", fx: { rateAdd: 0.32, doubleHitChance: 0.24 } },
+          { key: "B5_2", icon: "💥", name: "屍橫遍野", stat: "擊殺濺射再 +55% · 濺射暈 0.8s", fx: { killSplashPct: 0.55, splashStun: 0.3 } }
         ]
       }
     },
 
-    single: {
-      roleLabel: "🎯 單體爆發（專劈重甲厚盾與頭目）",
+    cc: {
+      roleLabel: "💫 純硬控暈眩（低傷害・專職留人、擊退與封療）",
       lv2: [
-        { key: "A", icon: "⚔️", name: "極致重擊", stat: "單體傷害 +30%", fx: { dmgAdd: 0.30 } },
-        { key: "B", icon: "🛡️", name: "破甲碎盾", stat: "無視 42% 物防 · 命中破甲 45% · 碎盾 +75%", fx: { penAdd: 0.42, armorBreakSet: 0.45, shieldDmgAdd: 0.75 } }
+        { key: "A", icon: "💫", name: "重壓長暈", stat: "暈眩機率 +18% · 控場時間 +40%", fx: { stunChanceAdd: 0.18, ccDurAdd: 0.40 } },
+        { key: "B", icon: "🚫", name: "震地封療", stat: "震地範圍 +24% · 命中 100% 封療", fx: { splashAdd: 0.24, antiHealSet: 1.00 } }
       ],
       A: {
         3: [
-          { key: "A3_1", icon: "👑", name: "獵王專精", stat: "對頭目與菁英傷害 +32%", fx: { bossDmgAdd: 0.32 } },
-          { key: "A3_2", icon: "💀", name: "殘血處決", stat: "直接斬殺 <14% 血敵（頭目 <6%）", fx: { execAdd: 0.14 } }
+          { key: "A3_1", icon: "💨", name: "斷橋擊退", stat: "每 3 擊重錘震退範圍敵 42px", fx: { ccKnockback: 42 } },
+          { key: "A3_2", icon: "💔", name: "震盪易傷", stat: "被暈眩敵軍受全隊傷害 +28%", fx: { vulnOnHit: 1.28 } }
         ],
         4: [
-          { key: "A4_1", icon: "🔥", name: "屠王重殺", stat: "對頭目與菁英再 +36% · 單體攻 +18%", fx: { bossDmgAdd: 0.36, dmgAdd: 0.18 } },
-          { key: "A4_2", icon: "🩸", name: "絕命追擊", stat: "斬殺線提升至 18%（頭目 8%）", fx: { execAdd: 0.04, critMAdd: 0.35 } }
+          { key: "A4_1", icon: "💫", name: "連環定身", stat: "暈眩機率再 +20% · 攻速 +18%", fx: { stunChanceAdd: 0.20, rateAdd: 0.18 } },
+          { key: "A4_2", icon: "⛓️", name: "泥沼重壓", stat: "命中附加 48% 強緩速 4 秒", fx: { mageSlowSet: 0.48 } }
         ],
         5: [
-          { key: "A5_1", icon: "🐉", name: "一擊斬將", stat: "單體傷害 +40% · 暴傷 +50%", fx: { dmgAdd: 0.40, critMAdd: 0.50 } },
-          { key: "A5_2", icon: "💀", name: "鬼斬必殺", stat: "對王再 +42% · 斬殺線升至 22%（王 10%）", fx: { bossDmgAdd: 0.42, execAdd: 0.04 } }
+          { key: "A5_1", icon: "👑", name: "長坂絕響", stat: "震退升至 68px · 控場時間再 +50%", fx: { ccKnockback: 26, ccDurAdd: 0.50 } },
+          { key: "A5_2", icon: "💥", name: "暈傷翻倍", stat: "易傷升至 +46% · 暈率再 +18%", fx: { vulnOnHit: 1.46, stunChanceAdd: 0.18 } }
         ]
       },
       B: {
         3: [
-          { key: "B3_1", icon: "🔨", name: "深度破防", stat: "命中破甲升至 65%（全隊打重甲都變痛！）", fx: { armorBreakSet: 0.65, penAdd: 0.18 } },
-          { key: "B3_2", icon: "💎", name: "碎盾爆破", stat: "擊碎護盾額外炸出 220% 真傷！", fx: { shieldBurstMul: 2.2 } }
+          { key: "B3_1", icon: "🌊", name: "大震波紋", stat: "震地範圍再 +26% · 目標 +3", fx: { splashAdd: 0.26, extraTargets: 3 } },
+          { key: "B3_2", icon: "👁️", name: "怒吼破隱", stat: "震地強制揭露潛行並緩速 40%", fx: { trueSight: true, mageSlowSet: 0.40 } }
         ],
         4: [
-          { key: "B4_1", icon: "🛡️", name: "瓦解重甲", stat: "無視防禦再 +25% · 命中附易傷 +18%", fx: { penAdd: 0.25, vulnOnHit: 1.18 } },
-          { key: "B4_2", icon: "⚡", name: "破盾震盪", stat: "碎盾傷再 +90% · 破盾暈眩 1.0s", fx: { shieldDmgAdd: 0.90, shieldStun: 1.0 } }
+          { key: "B4_1", icon: "🚫", name: "絕育封域", stat: "封療延長 +50% · 附全隊易傷 +30%", fx: { ccDurAdd: 0.50, vulnOnHit: 1.30 } },
+          { key: "B4_2", icon: "⚡", name: "疾速重踏", stat: "攻速 +28% · 暈眩機率 +15%", fx: { rateAdd: 0.28, stunChanceAdd: 0.15 } }
         ],
         5: [
-          { key: "B5_1", icon: "👑", name: "徹底崩甲", stat: "命中破甲 85% · 單體攻 +28%", fx: { armorBreakSet: 0.85, dmgAdd: 0.28 } },
-          { key: "B5_2", icon: "💥", name: "天崩碎盾", stat: "碎盾爆破升至 340% 真傷 · 無視 80% 物防", fx: { shieldBurstMul: 3.4, penAdd: 0.30 } }
+          { key: "B5_1", icon: "👑", name: "撼岳天威", stat: "全範圍大震(+30%) · 必緩 55% ＋ 100%封療", fx: { splashAdd: 0.30, mageSlowSet: 0.55, antiHealSet: 1.00 } },
+          { key: "B5_2", icon: "🔥", name: "控場反噬", stat: "攻速 +25% · 暈眩觸發 35% 額外真傷餘震", fx: { rateAdd: 0.25, killSplashPct: 0.45, splashStun: 0.6 } }
         ]
       }
     },
 
-    speed: {
-      roleLabel: "⚡ 高速連擊（極速連打 vs 暴擊分化）",
+    shred: {
+      roleLabel: "💎 極速碎盾（單體連擊・專爆藍條護盾與高速收割）",
       lv2: [
-        { key: "A", icon: "⚡", name: "極速連打", stat: "攻速 +28%", fx: { rateAdd: 0.28 } },
-        { key: "B", icon: "💥", name: "轉走暴擊", stat: "暴擊率 +15% · 暴擊傷害 +25%", fx: { critAdd: 0.15, critMAdd: 0.25 } }
+        { key: "A", icon: "💎", name: "專精碎盾", stat: "對藍條護盾傷害 +120% · 破盾回 20% 怒", fx: { shieldDmgAdd: 1.20, critRage: 3 } },
+        { key: "B", icon: "⚡", name: "疾影連刺", stat: "攻速 +32% · 22% 機率二連刺", fx: { rateAdd: 0.32, doubleHitChance: 0.22 } }
       ],
       A: {
         3: [
-          { key: "A3_1", icon: "🌀", name: "越打越快", stat: "連續攻擊同一目標疊加攻速（最高 +38%）", fx: { rampSpdMax: 0.38 } },
-          { key: "A3_2", icon: "⚔️", name: "雙重連擊", stat: "24% 機率瞬發追加一擊（80% 傷）", fx: { doubleHitChance: 0.24 } }
+          { key: "A3_1", icon: "💥", name: "碎盾爆破", stat: "敲破護盾當場炸出 240% 真傷！", fx: { shieldBurstMul: 2.4 } },
+          { key: "A3_2", icon: "⚡", name: "破盾震暈", stat: "碎盾傷再 +90% · 破盾額外暈 1.2s", fx: { shieldDmgAdd: 0.90, shieldStun: 1.2 } }
         ],
         4: [
-          { key: "A4_1", icon: "💨", name: "疾影神速", stat: "攻速再 +30% · 疊速上限升至 +58%", fx: { rateAdd: 0.30, rampSpdMax: 0.58 } },
-          { key: "A4_2", icon: "⚡", name: "連環快刺", stat: "雙連擊機率再 +18% · 攻速 +14%", fx: { doubleHitChance: 0.18, rateAdd: 0.14 } }
+          { key: "A4_1", icon: "🌀", name: "越刺越快", stat: "連打同目標疊攻速（上限 +52%）", fx: { rampSpdMax: 0.52 } },
+          { key: "A4_2", icon: "💥", name: "暴擊碎甲", stat: "暴率 +18% · 暴傷 +55%", fx: { critAdd: 0.18, critMAdd: 0.55 } }
         ],
         5: [
-          { key: "A5_1", icon: "👑", name: "極限殘影", stat: "攻速 +38% · 每 3 擊必追加一次追擊", fx: { rateAdd: 0.38, doubleHitChance: 0.22 } },
-          { key: "A5_2", icon: "🔥", name: "狂風暴雨", stat: "雙連擊機率再 +22% · 攻 +20%", fx: { doubleHitChance: 0.22, dmgAdd: 0.20 } }
+          { key: "A5_1", icon: "👑", name: "天崩碎盾", stat: "碎盾爆破升至 380% 真傷 · 攻速 +28%", fx: { shieldBurstMul: 3.8, rateAdd: 0.28 } },
+          { key: "A5_2", icon: "🔥", name: "七進狂瀾", stat: "對有盾目標必暴 · 二連刺 +26%", fx: { shieldDmgAdd: 1.40, doubleHitChance: 0.26 } }
         ]
       },
       B: {
         3: [
-          { key: "B3_1", icon: "🎯", name: "高暴機率", stat: "暴擊機率 +18%", fx: { critAdd: 0.18 } },
-          { key: "B3_2", icon: "💥", name: "致命暴傷", stat: "暴擊傷害 +70%", fx: { critMAdd: 0.70 } }
+          { key: "B3_1", icon: "🌀", name: "極限疊速", stat: "連打同目標疊速上限 +55% · 攻速 +18%", fx: { rampSpdMax: 0.55, rateAdd: 0.18 } },
+          { key: "B3_2", icon: "🎯", name: "高頻會心", stat: "暴擊率 +22% · 暴擊額外 +3% 怒", fx: { critAdd: 0.22, critRage: 3 } }
         ],
         4: [
-          { key: "B4_1", icon: "🎯", name: "百發百暴", stat: "暴擊機率再 +20% · 攻速 +12%", fx: { critAdd: 0.20, rateAdd: 0.12 } },
-          { key: "B4_2", icon: "🔥", name: "裂魂暴傷", stat: "暴擊傷害再 +85%", fx: { critMAdd: 0.85 } }
+          { key: "B4_1", icon: "⚡", name: "三連幻影", stat: "二連刺機率再 +24% · 碎盾傷 +80%", fx: { doubleHitChance: 0.24, shieldDmgAdd: 0.80 } },
+          { key: "B4_2", icon: "💥", name: "致命連刺", stat: "暴擊傷害 +95% · 攻 +18%", fx: { critMAdd: 0.95, dmgAdd: 0.18 } }
         ],
         5: [
-          { key: "B5_1", icon: "⚡", name: "必暴狂潮", stat: "暴擊機率 +22% · 每次暴擊額外 +3% 怒", fx: { critAdd: 0.22, critRage: 3 } },
-          { key: "B5_2", icon: "👑", name: "毀滅會心", stat: "暴擊傷害 +115% · 暴擊碎盾 +60%", fx: { critMAdd: 1.15, shieldDmgAdd: 0.60 } }
+          { key: "B5_1", icon: "👑", name: "無影神速", stat: "攻速 +40% · 二連刺再 +26%", fx: { rateAdd: 0.40, doubleHitChance: 0.26 } },
+          { key: "B5_2", icon: "🔥", name: "暴走處決", stat: "暴率 +22% · 暴傷 +110% · 碎盾 +90%", fx: { critAdd: 0.22, critMAdd: 1.10, shieldDmgAdd: 0.90 } }
+        ]
+      }
+    },
+
+    breaker: {
+      roleLabel: "🛡️ 破甲斬王（單體重殺・專扒重甲物防與處決魔王）",
+      lv2: [
+        { key: "A", icon: "🛡️", name: "深度破甲", stat: "無視 48% 物防 · 命中扒甲 55%（全隊受益！）", fx: { penAdd: 0.48, armorBreakSet: 0.55 } },
+        { key: "B", icon: "👑", name: "斬將屠王", stat: "單體攻 +28% · 對頭目與菁英傷 +34%", fx: { dmgAdd: 0.28, bossDmgAdd: 0.34 } }
+      ],
+      A: {
+        3: [
+          { key: "A3_1", icon: "🔨", name: "徹底碎甲", stat: "命中扒甲升至 72% · 無視物防再 +20%", fx: { armorBreakSet: 0.72, penAdd: 0.20 } },
+          { key: "A3_2", icon: "💔", name: "破防易傷", stat: "破甲同時附加全隊易傷 +24%", fx: { vulnOnHit: 1.24 } }
+        ],
+        4: [
+          { key: "A4_1", icon: "⚔️", name: "重刃穿透", stat: "單體攻 +30% · 對王傷 +28%", fx: { dmgAdd: 0.30, bossDmgAdd: 0.28 } },
+          { key: "A4_2", icon: "💀", name: "重甲處決", stat: "直接斬殺 <16% 血敵（頭目 <7%）", fx: { execAdd: 0.16 } }
+        ],
+        5: [
+          { key: "A5_1", icon: "👑", name: "萬甲皆崩", stat: "命中扒甲 90% · 無視 85% 物防 · 攻 +32%", fx: { armorBreakSet: 0.90, penAdd: 0.30, dmgAdd: 0.32 } },
+          { key: "A5_2", icon: "🔥", name: "鬼神斬將", stat: "對王傷再 +48% · 斬殺線升至 22%（王 10%）", fx: { bossDmgAdd: 0.48, execAdd: 0.06 } }
+        ]
+      },
+      B: {
+        3: [
+          { key: "B3_1", icon: "💥", name: "一擊必殺", stat: "暴傷 +80% · 暴率 +14%", fx: { critMAdd: 0.80, critAdd: 0.14 } },
+          { key: "B3_2", icon: "💀", name: "冷血收頭", stat: "直接斬殺 <18% 血敵（頭目 <8%）", fx: { execAdd: 0.18 } }
+        ],
+        4: [
+          { key: "B4_1", icon: "👑", name: "獵王無雙", stat: "對王與菁英再 +42% · 破防 +35%", fx: { bossDmgAdd: 0.42, penAdd: 0.35 } },
+          { key: "B4_2", icon: "🩸", name: "剛烈重劈", stat: "單體攻 +38% · 暴傷 +60%", fx: { dmgAdd: 0.38, critMAdd: 0.60 } }
+        ],
+        5: [
+          { key: "B5_1", icon: "🐉", name: "絕命一斬", stat: "單體攻 +46% · 暴傷 +100% · 無視 55% 防", fx: { dmgAdd: 0.46, critMAdd: 1.00, penAdd: 0.55 } },
+          { key: "B5_2", icon: "💀", name: "斬首封喉", stat: "對王再 +50% · 斬殺線升至 24%（王 11%）", fx: { bossDmgAdd: 0.50, execAdd: 0.06 } }
+        ]
+      }
+    },
+
+    ranged: {
+      roleLabel: "🏹 遠程對空狙擊（超遠射程・專剋空中飛怪與遠點狙王）",
+      lv2: [
+        { key: "A", icon: "🎯", name: "百步穿楊", stat: "射程 +20% · 對王與遠距傷 +32%", fx: { rangeAdd: 0.20, bossDmgAdd: 0.32 } },
+        { key: "B", icon: "🦅", name: "防空天網", stat: "對空中飛怪傷害 +75% · 攻速 +22%", fx: { airDmgAdd: 0.75, rateAdd: 0.22 } }
+      ],
+      A: {
+        3: [
+          { key: "A3_1", icon: "💥", name: "鷹眼致命", stat: "暴擊率 +20% · 暴擊傷害 +65%", fx: { critAdd: 0.20, critMAdd: 0.65 } },
+          { key: "A3_2", icon: "🎯", name: "千里鎖定", stat: "射程再 +24% · 攻 +24%", fx: { rangeAdd: 0.24, dmgAdd: 0.24 } }
+        ],
+        4: [
+          { key: "A4_1", icon: "👑", name: "定軍狙王", stat: "對頭目與宿敵再 +44% · 無視 35% 防", fx: { bossDmgAdd: 0.44, penAdd: 0.35 } },
+          { key: "A4_2", icon: "🔥", name: "裂空爆矢", stat: "暴傷再 +90% · 暴擊額外 +4% 怒", fx: { critMAdd: 0.90, critRage: 4 } }
+        ],
+        5: [
+          { key: "A5_1", icon: "🐉", name: "神弓貫日", stat: "全圖極遠狙擊(+28%) · 單矢攻 +45% · 暴傷 +85%", fx: { rangeAdd: 0.28, dmgAdd: 0.45, critMAdd: 0.85 } },
+          { key: "A5_2", icon: "💀", name: "絕殺飛將", stat: "對王傷再 +48% · 斬殺 <20% 殘血（王 9%）", fx: { bossDmgAdd: 0.48, execAdd: 0.20 } }
+        ]
+      },
+      B: {
+        3: [
+          { key: "B3_1", icon: "⚡", name: "連珠快箭", stat: "攻速再 +26% · 26% 機率雙發連射", fx: { rateAdd: 0.26, doubleHitChance: 0.26 } },
+          { key: "B3_2", icon: "🦅", name: "落雁震落", stat: "對空傷再 +85% · 擊中空軍附 45% 緩速", fx: { airDmgAdd: 0.85, mageSlowSet: 0.45 } }
+        ],
+        4: [
+          { key: "B4_1", icon: "🌪️", name: "暴雨箭幕", stat: "雙發機率再 +22% · 暴率 +18%", fx: { doubleHitChance: 0.22, critAdd: 0.18 } },
+          { key: "B4_2", icon: "💥", name: "破空爆裂", stat: "擊殺敵人炸出 50% 空中濺射傷", fx: { killSplashPct: 0.50 } }
+        ],
+        5: [
+          { key: "B5_1", icon: "👑", name: "遮天矢雨", stat: "攻速 +36% · 雙發再 +26% · 對空傷 +90%", fx: { rateAdd: 0.36, doubleHitChance: 0.26, airDmgAdd: 0.90 } },
+          { key: "B5_2", icon: "🔥", name: "穿雲絕空", stat: "暴傷 +100% · 擊殺濺射 +55% · 射程 +20%", fx: { critMAdd: 1.00, killSplashPct: 0.55, rangeAdd: 0.20 } }
         ]
       }
     },
 
     mage: {
-      roleLabel: "🔮 法師控場（低直傷・專職強控或深層減益）",
+      roleLabel: "🔮 異常法師（低直傷・專職強控、破隱與削抗元素）",
       lv2: [
-        { key: "A", icon: "❄️", name: "強控緩速", stat: "命中緩速升至 44% · 破隱偵測擴大", fx: { mageSlowSet: 0.44, rangeAdd: 0.10, trueSight: true } },
-        { key: "B", icon: "☠️", name: "深層減益", stat: "命中附易傷 +24% · 雙抗 -32% · 封療 75%", fx: { vulnOnHit: 1.24, shredRes: 0.32, antiHealSet: 0.75 } }
+        { key: "A", icon: "❄️", name: "強控緩速", stat: "命中緩速升至 46% · 破隱偵測擴大", fx: { mageSlowSet: 0.46, rangeAdd: 0.12, trueSight: true } },
+        { key: "B", icon: "☠️", name: "深層減益", stat: "命中附易傷 +26% · 雙抗 -35% · 封療 75%", fx: { vulnOnHit: 1.26, shredRes: 0.35, antiHealSet: 0.75 } }
       ],
       A: {
         3: [
-          { key: "A3_1", icon: "⏳", name: "控場延長", stat: "所有緩速與定身持續時間 +50%", fx: { ccDurAdd: 0.50 } },
-          { key: "A3_2", icon: "🌀", name: "術法擴散", stat: "攻擊範圍 +22% · 攻速 +14%", fx: { rangeAdd: 0.22, rateAdd: 0.14 } }
+          { key: "A3_1", icon: "⏳", name: "控場延長", stat: "所有緩速與定身持續時間 +55%", fx: { ccDurAdd: 0.55 } },
+          { key: "A3_2", icon: "🌀", name: "術法擴散", stat: "攻擊範圍 +24% · 攻速 +16%", fx: { rangeAdd: 0.24, rateAdd: 0.16 } }
         ],
         4: [
-          { key: "A4_1", icon: "🧊", name: "禁足凍結", stat: "每 3 擊強制定身敵軍 1.1 秒", fx: { mageFreezeEvery3: 1.1 } },
-          { key: "A4_2", icon: "🌩️", name: "廣域覆蓋", stat: "緩速升至 52% · 範圍再 +18%", fx: { mageSlowSet: 0.52, rangeAdd: 0.18 } }
+          { key: "A4_1", icon: "🧊", name: "禁足凍結", stat: "每 3 擊強制定身敵軍 1.2 秒", fx: { mageFreezeEvery3: 1.2 } },
+          { key: "A4_2", icon: "🌩️", name: "廣域覆蓋", stat: "緩速升至 54% · 範圍再 +18%", fx: { mageSlowSet: 0.54, rangeAdd: 0.18 } }
         ],
         5: [
-          { key: "A5_1", icon: "❄️", name: "絕對凍域", stat: "定身升至 1.5s · 緩速 58% · 永久全距反隱", fx: { mageFreezeEvery3: 1.5, mageSlowSet: 0.58, trueSight: true } },
-          { key: "A5_2", icon: "🌀", name: "天羅地網", stat: "攻速 +26% · 控場持續再 +50% · 範圍 +20%", fx: { rateAdd: 0.26, ccDurAdd: 0.50, rangeAdd: 0.20 } }
+          { key: "A5_1", icon: "❄️", name: "絕對凍域", stat: "定身升至 1.6s · 緩速 60% · 永久全距反隱", fx: { mageFreezeEvery3: 1.6, mageSlowSet: 0.60, trueSight: true } },
+          { key: "A5_2", icon: "🌀", name: "天羅地網", stat: "攻速 +28% · 控場持續再 +50% · 範圍 +22%", fx: { rateAdd: 0.28, ccDurAdd: 0.50, rangeAdd: 0.22 } }
         ]
       },
       B: {
         3: [
-          { key: "B3_1", icon: "💔", name: "易傷加深", stat: "命中易傷升至 +36% · 雙抗削弱至 48%", fx: { vulnOnHit: 1.36, shredRes: 0.48 } },
+          { key: "B3_1", icon: "💔", name: "易傷加深", stat: "命中易傷升至 +38% · 雙抗削弱至 50%", fx: { vulnOnHit: 1.38, shredRes: 0.50 } },
           { key: "B3_2", icon: "🚫", name: "徹底封療", stat: "100% 封療 5 秒（奶媽完全奶不動！）", fx: { antiHealSet: 1.00, ccDurAdd: 0.35 } }
         ],
         4: [
-          { key: "B4_1", icon: "☠️", name: "蝕骨破軍", stat: "雙抗削弱升至 62% · 易傷升至 +44%", fx: { shredRes: 0.62, vulnOnHit: 1.44 } },
+          { key: "B4_1", icon: "☠️", name: "蝕骨破軍", stat: "雙抗削弱升至 65% · 易傷升至 +46%", fx: { shredRes: 0.65, vulnOnHit: 1.46 } },
           { key: "B4_2", icon: "🔥", name: "瘟疫傳染", stat: "帶減益敵軍陣亡時，把易傷與破防傳染周圍 2 敵", fx: { spreadDebuff: 2 } }
         ],
         5: [
-          { key: "B5_1", icon: "👑", name: "瓦解軍心", stat: "雙抗削弱 72% · 易傷 +54% · 攻速 +18%", fx: { shredRes: 0.72, vulnOnHit: 1.54, rateAdd: 0.18 } },
-          { key: "B5_2", icon: "💥", name: "災厄連環", stat: "死亡傳染 4 敵並引爆周圍 16% 最大血真傷", fx: { spreadDebuff: 4, debuffExplodePct: 0.16 } }
+          { key: "B5_1", icon: "👑", name: "瓦解軍心", stat: "雙抗削弱 75% · 易傷 +56% · 攻速 +20%", fx: { shredRes: 0.75, vulnOnHit: 1.56, rateAdd: 0.20 } },
+          { key: "B5_2", icon: "💥", name: "災厄連環", stat: "死亡傳染 4 敵並引爆周圍 18% 最大血真傷", fx: { spreadDebuff: 4, debuffExplodePct: 0.18 } }
         ]
       }
     },
 
     support: {
-      roleLabel: "👑 主公光環（專職加攻或加速輔助全軍）",
+      roleLabel: "👑 純輔光環（A模式純增益無補血｜B模式保留急救）",
       lv2: [
-        { key: "A", icon: "⚔️", name: "號令加攻", stat: "光環內全軍攻擊 +20%", fx: { auraAtkAdd: 0.20 } },
-        { key: "B", icon: "⚡", name: "急行加速", stat: "光環內全軍攻速 +18%", fx: { auraSpdAdd: 0.18 } }
+        { key: "A", icon: "⚔️", name: "號令強攻", stat: "光環內全軍攻擊 +22% · 暴傷 +20%", fx: { auraAtkAdd: 0.22, auraCritMAdd: 0.20 } },
+        { key: "B", icon: "⚡", name: "急行聚怒", stat: "光環內全軍攻速 +20% · 集怒 +22%", fx: { auraSpdAdd: 0.20, auraRageAdd: 0.22 } }
       ],
       A: {
         3: [
-          { key: "A3_1", icon: "🎯", name: "廣域仁政", stat: "光環覆蓋半徑 +28%", fx: { auraAdd: 0.28 } },
-          { key: "A3_2", icon: "💥", name: "奮威暴傷", stat: "光環附帶全軍暴擊傷害 +32%", fx: { auraCritMAdd: 0.32 } }
+          { key: "A3_1", icon: "🎯", name: "廣域仁政", stat: "光環覆蓋半徑 +32%", fx: { auraAdd: 0.32 } },
+          { key: "A3_2", icon: "💥", name: "奮威暴傷", stat: "光環暴傷再 +36% · 暴率 +8%", fx: { auraCritMAdd: 0.36, auraCritAdd: 0.08 } }
         ],
         4: [
-          { key: "A4_1", icon: "🔥", name: "三軍猛攻", stat: "光環攻擊再 +18%", fx: { auraAtkAdd: 0.18 } },
-          { key: "A4_2", icon: "🎯", name: "致命號令", stat: "光環附帶暴擊率 +10% · 暴傷 +28%", fx: { auraCritAdd: 0.10, auraCritMAdd: 0.28 } }
+          { key: "A4_1", icon: "🔥", name: "三軍猛攻", stat: "光環攻擊再 +20%", fx: { auraAtkAdd: 0.20 } },
+          { key: "A4_2", icon: "🎯", name: "致命號令", stat: "光環暴率再 +12% · 暴傷 +32%", fx: { auraCritAdd: 0.12, auraCritMAdd: 0.32 } }
         ],
         5: [
-          { key: "A5_1", icon: "👑", name: "皇威全圖", stat: "光環覆蓋全地圖 · 全軍攻擊再 +22%", fx: { auraGlobal: true, auraAtkAdd: 0.22 } },
-          { key: "A5_2", icon: "⚔️", name: "霸主軍令", stat: "光環暴傷再 +48% · 暴率 +10%", fx: { auraCritMAdd: 0.48, auraCritAdd: 0.10 } }
+          { key: "A5_1", icon: "👑", name: "皇威全圖", stat: "光環覆蓋全地圖 · 全軍攻擊再 +24%", fx: { auraGlobal: true, auraAtkAdd: 0.24 } },
+          { key: "A5_2", icon: "⚔️", name: "霸主軍令", stat: "光環暴傷再 +52% · 暴率 +10%", fx: { auraCritMAdd: 0.52, auraCritAdd: 0.10 } }
         ]
       },
       B: {
         3: [
-          { key: "B3_1", icon: "🎯", name: "廣域急行", stat: "光環覆蓋半徑 +28%", fx: { auraAdd: 0.28 } },
-          { key: "B3_2", icon: "🔥", name: "戰鼓聚怒", stat: "光環內全軍無雙集怒速度 +28%", fx: { auraRageAdd: 0.28 } }
+          { key: "B3_1", icon: "🎯", name: "廣域急行", stat: "光環覆蓋半徑 +32%", fx: { auraAdd: 0.32 } },
+          { key: "B3_2", icon: "🔥", name: "戰鼓聚怒", stat: "光環內全軍無雙集怒再 +30%", fx: { auraRageAdd: 0.30 } }
         ],
         4: [
-          { key: "B4_1", icon: "💨", name: "疾風行軍", stat: "光環攻速再 +18%", fx: { auraSpdAdd: 0.18 } },
-          { key: "B4_2", icon: "⚡", name: "怒潮連發", stat: "光環集怒再 +32% · 療盾 +25%", fx: { auraRageAdd: 0.32, healAdd: 0.25 } }
+          { key: "B4_1", icon: "💨", name: "疾風行軍", stat: "光環攻速再 +20%", fx: { auraSpdAdd: 0.20 } },
+          { key: "B4_2", icon: "⚡", name: "怒潮連發", stat: "光環集怒再 +35% · 攻速 +10%", fx: { auraRageAdd: 0.35, auraSpdAdd: 0.10 } }
         ],
         5: [
-          { key: "B5_1", icon: "👑", name: "雷霆全軍", stat: "光環覆蓋全地圖 · 全軍攻速再 +22%", fx: { auraGlobal: true, auraSpdAdd: 0.22 } },
-          { key: "B5_2", icon: "🥁", name: "無雙總號", stat: "光環集怒再 +42% · 攻速 +12%", fx: { auraRageAdd: 0.42, auraSpdAdd: 0.12 } }
+          { key: "B5_1", icon: "👑", name: "雷霆全軍", stat: "光環覆蓋全地圖 · 全軍攻速再 +24%", fx: { auraGlobal: true, auraSpdAdd: 0.24 } },
+          { key: "B5_2", icon: "🥁", name: "無雙總號", stat: "光環集怒再 +45% · 攻速 +14%", fx: { auraRageAdd: 0.45, auraSpdAdd: 0.14 } }
         ]
       }
     },
@@ -2105,6 +2239,42 @@ window.TD_DATA = (function () {
         5: [
           { key: "B5_1", icon: "👑", name: "人中呂布", stat: "全傷 +38% · 攻速 +24% · 目標 +2", fx: { dmgAdd: 0.38, rateAdd: 0.24, extraTargets: 2 } },
           { key: "B5_2", icon: "👹", name: "修羅降世", stat: "暴傷 +85% · 斬殺升至 22%（王 10%）", fx: { critMAdd: 0.85, execAdd: 0.04 } }
+        ]
+      }
+    },
+
+    demon: {
+      roleLabel: "🩸 血煞獻祭（A後半段處決收割｜B入魔燃血吸血）",
+      lv2: [
+        { key: "A", icon: "💀", name: "血月處決流", stat: "後半段路徑敵傷 +34% · 斬殺線升至 20%（王 8%）", fx: { demonPathAmp: 0.34, execAdd: 0.02 } },
+        { key: "B", icon: "🔥", name: "魔氣狂潮",   stat: "敵亡雙倍疊魔氣 · 攻擊 +22%", fx: { demonFastStack: 1, dmgAdd: 0.22 } }
+      ],
+      A: {
+        3: [
+          { key: "A3_1", icon: "🩸", name: "絕命收割", stat: "斬殺線再 +3% · 暴傷 +60%", fx: { execAdd: 0.03, critMAdd: 0.60 } },
+          { key: "A3_2", icon: "⚔️", name: "終點死神", stat: "後半段敵傷再 +42% · 無視 35% 物防", fx: { demonPathAmp: 0.42, penAdd: 0.35 } }
+        ],
+        4: [
+          { key: "A4_1", icon: "👑", name: "屠王魔刃", stat: "對頭目與菁英傷 +44% · 暴率 +18%", fx: { bossDmgAdd: 0.44, critAdd: 0.18 } },
+          { key: "A4_2", icon: "🛡️", name: "血獄破甲", stat: "命中扒甲 60% · 附全隊易傷 +24%", fx: { armorBreakSet: 0.60, vulnOnHit: 1.24 } }
+        ],
+        5: [
+          { key: "A5_1", icon: "💀", name: "血月終審", stat: "斬殺線升至 26%（王 11%）· 後半段總傷翻倍！", fx: { execAdd: 0.03, demonPathAmp: 0.45 } },
+          { key: "A5_2", icon: "🐉", name: "魔聖一刀", stat: "單刀攻 +44% · 暴傷 +95% · 無視 55% 防", fx: { dmgAdd: 0.44, critMAdd: 0.95, penAdd: 0.25 } }
+        ]
+      },
+      B: {
+        3: [
+          { key: "B3_1", icon: "🌊", name: "血煞刀浪", stat: "滿 5 層魔氣普攻追加黑焰血月浪 · 目標 +2", fx: { demonWaveOn: 1, extraTargets: 2 } },
+          { key: "B3_2", icon: "⚡", name: "狂血加速", stat: "攻速 +26% · 每層魔氣額外 +2% 攻速", fx: { rateAdd: 0.26, demonStackSpd: 0.02 } }
+        ],
+        4: [
+          { key: "B4_1", icon: "☠️", name: "瘴氣震懾", stat: "血焰降敵雙抗 38% ＋ 緩速 40%", fx: { shredRes: 0.38, mageSlowSet: 0.40 } },
+          { key: "B4_2", icon: "💥", name: "魔焰連斬", stat: "28% 機率瞬發二連斬 · 擊殺炸 45% 濺射", fx: { doubleHitChance: 0.28, killSplashPct: 0.45 } }
+        ],
+        5: [
+          { key: "B5_1", icon: "🐉", name: "紅蓮魔龍", stat: "目標再 +3 · 範圍 +28% · 滿層全改真傷！", fx: { extraTargets: 3, splashAdd: 0.28, demonTrueDmg: 1 } },
+          { key: "B5_2", icon: "🔥", name: "永恆入魔", stat: "攻速 +36% · 魔氣上限升至 14 層 · 暴傷 +80%", fx: { rateAdd: 0.36, demonMaxStackAdd: 4, critMAdd: 0.80 } }
         ]
       }
     }
@@ -2148,6 +2318,11 @@ window.TD_DATA = (function () {
 
   // ⚡🔥 v8.4 招牌「羈絆合體無雙」（陣上 2 位以上對應名將同時滿怒時可一鍵施放！）
   const BOND_COMBO_ULTS = [
+    {
+      id: "combo_twinguanyu", name: "正邪武聖・青龍血月斬", icon: "☯️", color: "#e63956",
+      requireAll: ["guanyu", "demon_guanyu"], minReady: 2,
+      desc: "原版關羽與魔關羽雙聖合擊！翡翠青龍與猩紅血月雙刀浪斬穿全場・1700%真傷＋24%斬殺！"
+    },
     {
       id: "combo_lubu", name: "天下無雙・鬼神聯手", icon: "👹", color: "#ff3355",
       requireAny: ["lubu"], minReady: 2,
@@ -2210,7 +2385,7 @@ window.TD_DATA = (function () {
   // 🎯 v7.6 模式 B「指定討伐獵場」＆ 三階難度（普通／菁英／修羅）
   // =========================================================
   const MODE_B_DIFFS = {
-    normal: { id: "normal", name: "普通", badge: "🟢 普通", hpMul: 1.00, dmgMul: 1.00, treasChance: 0.12, pityMax: 6, rivalDrop: 0.03, legEggChance: 0.01, matMul: 1.0, scoreMul: 1.0, desc: "農過渡/狗狗裝與材料・6場保底・1%專武彩蛋" },
+    normal: { id: "normal", name: "普通", badge: "🟢 普通", hpMul: 1.14, dmgMul: 1.10, treasChance: 0.12, pityMax: 6, rivalDrop: 0.03, legEggChance: 0.01, matMul: 1.0, scoreMul: 1.0, desc: "農過渡/狗狗裝與材料・6場保底・1%專武彩蛋" },
     elite:  { id: "elite",  name: "菁英", badge: "🟣 菁英", hpMul: 1.65, dmgMul: 1.25, treasChance: 0.10, pityMax: 7, rivalDrop: 0.04, legEggChance: 1.00, matMul: 1.5, scoreMul: 1.5, desc: "專武主力獵場・持寶10%・7場保底・敵攻1.25x" },
     asura:  { id: "asura",  name: "修羅", badge: "🔴 修羅", hpMul: 2.55, dmgMul: 1.55, treasChance: 0.18, pityMax: 5, rivalDrop: 0.06, legEggChance: 1.00, matMul: 2.2, scoreMul: 2.2, desc: "持寶18%・5場必出・高金詞條・敵攻1.55x" }
   };
@@ -2219,6 +2394,7 @@ window.TD_DATA = (function () {
     { id: "boss_bear",      name: "🐻 黑熊魔將",   unlockBy: "default",             drops: ["eq_b_dog_bone", "eq_b_dog_frisbee", "eq_b_dog_chicken", "eq_m_dog_cone", "eq_m_dog_roomba", "eq_m_dog_wagyu"],  desc: "預設開放・農 6 件狗狗奇趣裝備與過渡神兵" },
     { id: "boss_tiger",     name: "🐯 金虎魔將",   unlockBy: "stage:2",             drops: ["eq_w_serpent", "eq_w_machao", "eq_w_pierce", "eq_w_xuchu"],                   desc: "通關 A 第2關・農張飛/馬超/黃忠/許褚專武" },
     { id: "boss_dragon",    name: "🐉 墨焰魔龍王", unlockBy: "stage:3",             drops: ["eq_w_liubei", "eq_w_caocao", "eq_w_sunquan", "eq_w_feather"],                 desc: "通關 A 第3關・農三國主公劍＆諸葛天雷扇" },
+    { id: "rival_demon_guanyu", name: "🩸 血月魔聖・關羽", unlockBy: "demon_guanyu_trial", requireDiff: "elite", drops: ["eq_w_demonguandao", "eq_m_chitu", "eq_b_shadow"], desc: "次終極隱藏試煉（限 🟣 菁英／🔴 修羅難度）・斬殺後方正式收服魔關羽並解封魔龍血月偃月刀！" },
     { id: "rival_lubu",     name: "👹 虎牢鬼神・呂布", unlockBy: "lubu_trial", requireDiff: "asura", drops: ["eq_w_halberd", "eq_m_chitu", "eq_b_sunzi"],               desc: "終極隱藏試煉（限 🔴 修羅難度）・斬殺後方正式解鎖傳奇客卿與方天鬼神戟！" },
     { id: "rival_lumeng",   name: "🦊 白衣・呂蒙", unlockBy: "rival:rival_lumeng",  drops: ["eq_w_lumeng", "eq_w_ganning", "eq_w_taishici", "eq_b_jinfan"],                desc: "擊退宿敵呂蒙・農呂蒙/甘寧/太史慈專武" },
     { id: "rival_simayi",   name: "🌑 冢虎・司馬懿",unlockBy: "rival:rival_simayi", drops: ["eq_w_simayi", "eq_w_frost", "eq_b_shadow", "eq_b_bagua"],                     desc: "擊退宿敵司馬懿・農司馬/郭嘉專武＆狼顧" },
