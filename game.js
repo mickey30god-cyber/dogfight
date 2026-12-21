@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.6.1";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.6.2";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -3679,7 +3679,7 @@
     const stay = keepBurn || state.wuThreeViceroys || (owner && owner.heroId === "luxun" && hasSkill(owner, 9, "A"));
     if (!stay) e.burnTimer = 0;
     const rad = (owner && owner.heroId === "luxun" && hasSkill(owner, 3, "A")) ? 140 : 98;
-    const modeAMul = state.gameMode === "A" ? 0.56 : 1.0;
+    const modeAMul = state.gameMode === "A" ? 0.48 : 1.0;
     const dmgMul = (mul || 1.65) * modeAMul * (owner && owner.heroId === "luxun" && hasSkill(owner, 3, "A") ? 1.50 : 1.0) * (hasRelic("r_thunder") ? 1.50 : 1.0);
     const burst = Math.max(owner ? owner.effDmg : 45, e.burnDps || 30) * dmgMul;
     state.skillFx.push({ kind: "fireNova", x: e.x, y: e.y - 20, radius: rad, life: 0.34, maxLife: 0.34 });
@@ -5026,7 +5026,11 @@
     const heldMul = heldEquipId ? ((state.gameMode === "B" && getActiveModeBDiff().id === "normal") ? 1.12 : 1.20) : 1.0;
     const bDiffHp = state.gameMode === "B" ? (getActiveModeBDiff().hpMul || 1.0) : 1.0;
     const maxHp = Math.round(def.hp * waveScale * hpMul * heldMul * bDiffHp * (devCfg.hpMul || 1.0));
-    const maxShield = def.shield ? Math.round(def.shield * waveScale * hpMul * heldMul) : 0;
+    // ⚖️ v10.6.2 模式 A 前期護盾平滑階梯（W1~W6 0.68x → W7 0.82x → W8 0.90x → W9+ 1.00x 全額；模式 B 完全不動！）
+    const _earlyShMulA = (state.gameMode === "A")
+      ? (state.waveIdx <= 5 ? 0.68 : (state.waveIdx === 6 ? 0.82 : (state.waveIdx === 7 ? 0.90 : 1.00)))
+      : 1.00;
+    const maxShield = def.shield ? Math.round(def.shield * waveScale * hpMul * heldMul * _earlyShMulA) : 0;
 
     let sx, sy, siegeTargetX = 400;
     let laneX = 400, tacticRole = "center";
@@ -6545,7 +6549,7 @@
     if (e.burnTimer > 0 && (state.wuRedCliffActive || (e.burnSource && hasEquipFx(e.burnSource, "fire_spread")))) {
       const bRad = state.gameMode === "A" ? 96 : 108;
       state.skillFx.push({ kind: "fireNova", x: e.x, y: e.y - 18, radius: bRad, life: 0.30, maxLife: 0.30 });
-      const bDmg = Math.max(24, (e.burnDps || 30) * (state.gameMode === "A" ? 0.45 : 0.65));
+      const bDmg = Math.max(20, (e.burnDps || 30) * (state.gameMode === "A" ? 0.36 : 0.65));
       const maxBoom = state.gameMode === "A" ? 2 : 5;
       let boomHits = 0;
       for (const oe of state.enemies) {

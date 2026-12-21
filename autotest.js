@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.6.1 — 獨立自動戰鬥回歸測試引擎 autotest.js
+   犬國無雙 v10.6.2 — 獨立自動戰鬥回歸測試引擎 autotest.js
    ・方案 A：開發者後台一鍵啟動，於沙盒中 500x 速實跑真實 game.js 引擎（零存檔污染）
    ・方案 B 對接：直接暴露 window.TD_AUTOTEST.runHeadlessForCI(mode) 供 GitHub Actions Playwright 呼叫！
    ========================================================= */
@@ -469,10 +469,15 @@ window.TD_AUTOTEST = (function () {
       const heroes = st.towers.filter(t => !t.isSoldier);
       const maxHeroLv = heroes.reduce((m, h) => Math.max(m, h.level || 1), 1);
 
-      // 2) 規劃擴編節奏：W2→4將、W4→5將、W6→6將、W10→7將（存錢擴編，不被 $90 小升級搶花光！）
-      const expandWaveNeed = curCap === 3 ? 1 : (curCap === 4 ? 3 : (curCap === 5 ? 5 : 9));
-      const needCoreLv = curCap >= 6 ? 3 : 1;
-      const wantExpand = curCap < 7 && st.waveIdx >= expandWaveNeed && maxHeroLv >= needCoreLv;
+      // 2) 貼近真人節奏：W2 先鋪 4 將 → W3~W5 先把前 2 位核心升 Lv.2（穩守 W5 藍盾）→ 再依序開 5/6/7 格！（防掛機模式維持不卡等，開滿 7 隻 Lv.1 實測！）
+      const expandWaveNeed = curCap === 3 ? 1 : (curCap === 4 ? 4 : (curCap === 5 ? 5 : 8));
+      const h0 = heroes.find(h => h.heroId === facOrder[0]);
+      const h1 = heroes.find(h => h.heroId === facOrder[1]);
+      const corePairReady = !!((!h0 || (h0.level || 1) >= 2) && (!h1 || (h1.level || 1) >= 2));
+      const lvGateOk = extraOpts.noUpgrade
+        ? true
+        : (curCap === 3 ? true : (curCap === 4 ? corePairReady : (curCap === 5 ? maxHeroLv >= 3 : maxHeroLv >= 4)));
+      const wantExpand = curCap < 7 && st.waveIdx >= expandWaveNeed && lvGateOk;
       if (wantExpand) {
         const expCost = sim.getNextPadUnlockCost();
         if (st.gold >= expCost) {
@@ -489,6 +494,7 @@ window.TD_AUTOTEST = (function () {
           const ia = facOrder.indexOf(a.heroId);
           const ib = facOrder.indexOf(b.heroId);
           const pri = (h, idx) => {
+            if (st.waveIdx <= 5 && (idx === 0 || idx === 1) && h.level < 2) return -1; // W1~W6 先把主C＋副核(碎盾/破甲)拉到 Lv.2！
             if (idx === 0) return 0; // 1號主C優先滿級開無雙
             if ((idx === 3 || idx === 4) && h.level < 3) return 1; // 對空／法師／後排至少拉到 Lv.3 不掛機！
             if (idx === 1 || idx === 2) return 2;
@@ -496,6 +502,7 @@ window.TD_AUTOTEST = (function () {
           };
           const pa = pri(a, ia), pb = pri(b, ib);
           if (pa !== pb) return pa - pb;
+          if (pa === -1) return (ia - ib);
           if (pa === 0 || pa === 2) return (b.level - a.level) || (ia - ib);
           return (a.level - b.level) || (ia - ib);
         });
@@ -816,7 +823,7 @@ window.TD_AUTOTEST = (function () {
     const warnings = results.filter(r => r.status === "WARN").length;
     const failed = results.filter(r => r.status === "FAIL").length;
     lastReport = {
-      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.6.1",
+      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.6.2",
       mode: mode === "full" ? "full" : "quick",
       elapsedMs,
       total: results.length,
