@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.0.2 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v10.0.4 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -914,11 +914,18 @@ window.TD_ART = (function () {
     // 6. 9 座符文戰術石座（直接標示 ⚔️破陣 / 👁️瞭望 / 💨疾風 / ✨聚靈 / 🔥孤峰 / 💥咽喉）
     drawPads(ctx, state, time);
 
-    // 7. Y 軸深度排序
+    // 7. 分層 Y 軸深度排序：v10.0.4 小兵與雜魚恆在下層(0)、武將與敵將魔王恆在上層(1)，小兵絕不再擋住武將！
     const drawList = [];
-    for (const t of state.towers) if (!(t.respawnTimer > 0)) drawList.push({ y: t.y, kind: "tower", obj: t });
-    for (const e of state.enemies) if (!e.dead) drawList.push({ y: e.y, kind: "enemy", obj: e });
-    drawList.sort((a, b) => a.y - b.y);
+    for (const t of state.towers) {
+      if (!(t.respawnTimer > 0)) drawList.push({ layer: t.isSoldier ? 0 : 1, y: t.y, kind: "tower", obj: t });
+    }
+    for (const e of state.enemies) {
+      if (!e.dead) {
+        const isBigE = !!(e.isRival || (getEnemyDef(e.type) || {}).boss);
+        drawList.push({ layer: isBigE ? 1 : 0, y: e.y, kind: "enemy", obj: e });
+      }
+    }
+    drawList.sort((a, b) => (a.layer - b.layer) || (a.y - b.y));
 
     for (const item of drawList) {
       if (item.kind === "tower") drawTower(ctx, item.obj, state, time);
@@ -2056,7 +2063,9 @@ window.TD_ART = (function () {
     const isMaxLv = !isSoldier && (isMaxHero || t.level >= 5);
     if (!t.isEscort) {
       const bigBadge = !isSoldier;
-      const bw = isSoldier ? 56 : (isModeA ? (isMaxLv ? 114 : 110) : (isMaxLv ? 86 : 82));
+      const rkTitle = isMaxHero ? "武聖" : ["", "什", "校", "偏", "鎮", "聖"][t.meritRank || 1];
+      const badgeTxt = isSoldier ? `Lv.${t.tier || 1}` : `${rkTitle}·Lv.${t.level}`;
+      const bw = isSoldier ? 56 : (isModeA ? (isMaxHero ? 136 : 114) : (isMaxHero ? 108 : 88));
       const bh = isSoldier ? 23 : (isModeA ? 34 : 27);
       if (isMaxLv) {
         const mg = ctx.createLinearGradient(-bw / 2, badgeY - bh / 2, bw / 2, badgeY + bh / 2);
@@ -2070,14 +2079,6 @@ window.TD_ART = (function () {
         ? ((t.tier || 1) >= 3 ? "#ffe066" : ((t.tier || 1) === 2 ? "#7ce8ff" : "#b5965a"))
         : "#ffe066");
       ctx.lineWidth = bigBadge ? 2.8 : 1.8; ctx.stroke();
-
-      const badgeTxt = isSoldier
-        ? `Lv.${t.tier || 1}`
-        : (isMaxHero
-          ? "武聖滿"
-          : (t.level >= 5
-            ? `${["","什","校","偏","鎮","聖"][t.meritRank || 1]}·滿級`
-            : `${["","什","校","偏","鎮","聖"][t.meritRank || 1]}·Lv.${t.level}`));
 
       ctx.font = isSoldier ? "900 15px sans-serif" : (isModeA ? "900 22px sans-serif" : "900 19px sans-serif");
       ctx.textAlign = "center"; ctx.textBaseline = "middle";

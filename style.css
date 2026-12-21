@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.0.2 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v10.0.4 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -4890,3 +4890,19 @@ body.modeB.duelOpen #toastBox {
 }
 .endStarHelp.hidden { display: none !important; }
 .endStarHelp b { color: #ffe680; }
+
+/* ---------- v10.0.4 點將台即時亮燈發光邊框（有錢馬上亮、沒錢清楚暗） ---------- */
+.heroCard.v97Card.canAffordReady {
+  opacity: 1 !important;
+  filter: none !important;
+  border-color: #2aa36b !important;
+  background: linear-gradient(180deg, #fffef6, #f4fbf6) !important;
+  box-shadow: 0 2px 10px rgba(34, 152, 98, 0.24), inset 0 0 0 1px rgba(246, 201, 91, 0.45);
+}
+.heroCard.v97Card.canAffordReady .heroCost {
+  color: #167a4b;
+}
+.heroCard.v97Card.cantAfford:not(.deployedSink) {
+  opacity: 0.50;
+  filter: grayscale(0.45);
+}
