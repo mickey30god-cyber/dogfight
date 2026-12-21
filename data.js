@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.5.7 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
+   犬關羽：墨影塔防 v10.5.8 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -48,8 +48,8 @@ window.TD_DATA = (function () {
     musouWindupSec: 2.8,
     initModeASlots: 3,
     maxModeASlots: 7,
-    modeASlotCosts: [0, 0, 0, 90, 135, 185, 240],
-    padUnlockCosts: [90, 135, 185, 240],
+    modeASlotCosts: [0, 0, 0, 110, 170, 240, 320],
+    padUnlockCosts: [110, 170, 240, 320],
     waveStartGold: [0, 18, 22, 26, 30, 34, 38, 42, 46, 50, 54, 58, 62, 66, 70, 74, 78, 84, 92, 105],
     fireOilCost: 65,
     fireOilCd: 14,
@@ -65,10 +65,10 @@ window.TD_DATA = (function () {
   // =========================================================
   const MERIT_RANKS = [
     { rank: 1, name: "什長",       short: "什", merit: 0,   guards: 0, guardTier: 1, dmgMul: 1.00, critAdd: 0.00, rangeAdd: 0.00, spdAdd: 0.00, penAdd: 0.00, ultMul: 1.00, desc: "單槍匹馬（請花銅錢升級技能樹變強）" },
-    { rank: 2, name: "校尉",       short: "校", merit: 75,  guards: 1, guardTier: 1, dmgMul: 1.02, critAdd: 0.02, rangeAdd: 0.03, spdAdd: 0.00, penAdd: 0.00, ultMul: 1.05, desc: "解鎖 1 名親衛兵・微幅增距" },
-    { rank: 3, name: "偏將軍",     short: "偏", merit: 195, guards: 2, guardTier: 1, dmgMul: 1.05, critAdd: 0.04, rangeAdd: 0.05, spdAdd: 0.02, penAdd: 0.00, ultMul: 1.12, desc: "解鎖 2 名親衛兵・無雙+12%" },
-    { rank: 4, name: "鎮國大將軍", short: "鎮", merit: 360, guards: 2, guardTier: 3, dmgMul: 1.08, critAdd: 0.06, rangeAdd: 0.06, spdAdd: 0.04, penAdd: 0.05, ultMul: 1.20, desc: "親衛晉升 3 階鐵甲・無雙+20%" },
-    { rank: 5, name: "武聖封頂",   short: "聖", merit: 560, guards: 2, guardTier: 5, dmgMul: 1.12, critAdd: 0.08, rangeAdd: 0.08, spdAdd: 0.06, penAdd: 0.08, ultMul: 1.30, desc: "親衛晉升 5 階金甲＋金輪・免驚慌" }
+    { rank: 2, name: "校尉",       short: "校", merit: 95,  guards: 1, guardTier: 1, dmgMul: 1.02, critAdd: 0.02, rangeAdd: 0.03, spdAdd: 0.00, penAdd: 0.00, ultMul: 1.05, desc: "解鎖 1 名親衛兵・微幅增距" },
+    { rank: 3, name: "偏將軍",     short: "偏", merit: 240, guards: 2, guardTier: 1, dmgMul: 1.05, critAdd: 0.04, rangeAdd: 0.05, spdAdd: 0.02, penAdd: 0.00, ultMul: 1.12, desc: "解鎖 2 名親衛兵・無雙+12%" },
+    { rank: 4, name: "鎮國大將軍", short: "鎮", merit: 430, guards: 2, guardTier: 3, dmgMul: 1.08, critAdd: 0.06, rangeAdd: 0.06, spdAdd: 0.04, penAdd: 0.05, ultMul: 1.20, desc: "親衛晉升 3 階鐵甲・無雙+20%" },
+    { rank: 5, name: "武聖封頂",   short: "聖", merit: 660, guards: 2, guardTier: 5, dmgMul: 1.12, critAdd: 0.08, rangeAdd: 0.08, spdAdd: 0.06, penAdd: 0.08, ultMul: 1.30, desc: "親衛晉升 5 階金甲＋金輪・免驚慌" }
   ];
 
   // 🔓 模式 A 通關後解鎖進「模式 B 刷寶池」的對應裝備
@@ -103,6 +103,11 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v10.5.8", items: [
+      "🚨 緊急修復武聖封頂觸發的 Canvas 崩潰（gold55 顏色語法錯誤與無限鏡像破圖）：修正 art.js 武聖柔光色碼（gold→#ffd859）、為 getGlowStamp 加上色碼防呆，並在 ART.render 外層套上 try/finally 畫布保護，徹底杜絕渲染異常！",
+      "⚖️ 徹底修補「全 Lv.1 堵門爽刷 W1～W9＋剩 464 金」的早期平衡漏洞：① 收斂「五虎封神(5/5)」常駐加成（+35%→+22%），「五虎齊鳴合擊斬」改為每 12 秒、模式 A 限 6 目標並依五虎平均等級縮放（全 Lv.1 僅 1.35x、滿 Lv.5 達 2.87x，不再 Lv.1 白嫖全屏核彈！）；② 調整擴編費至 110/170/240/320，鼓勵先升級核心武將；③ 趙雲基傷 50→45、龍膽錦騎碎盾 +100%→+55%、第一章倍率拉回 1.10；④ 戰功分配改為擊殺 78%＋全軍均分 38% 並調高晉升門檻，杜絕門口 1 人獨佔武聖！",
+      "🤖 自動回歸測試新增 2 項鐵血防線（共 35 項）：① 實繪 Canvas 渲染煙霧測試（驗證武聖封頂 isMaxHero 零拋錯）；②「全 Lv.1 不升級」反掛機堵門檢核！"
+    ]},
     { ver: "v10.5.7", items: [
       "⚖️ 曹魏許褚攻速對齊蜀漢張飛（0.46→0.52）：提升魏軍前排群暈與禁療穩定度，補強秋楓十字與寒松冰匯中後段控場容錯（第一章竹林寬道、模式 B 全 10 場與 7 項核心機制完全不動）",
       "🤖 精進 autotest.js 依地圖幾何站位策略：寒松冰匯改守左下匯流黃金位（6 號位覆蓋達 767px／中 3 號位），秋楓十字優先搶進中路十字樞紐（4 號位近戰覆蓋 340px），竹林寬道東吳回歸長弓後排配置，讓測試結果更貼近真人高玩站位，衝刺 33/33 全綠鎖定！"
@@ -1262,7 +1267,7 @@ window.TD_DATA = (function () {
         B: { name: "龍膽破王槍", stat: "[👑打王技] 衝臉頭目 5 連刺 920%・碎盾" }
       },
       cost: 105, color: "#3888db", block: 2,
-      dmg: 50, range: 235, rate: 1.29, crit: 0.18, pierce: 4, dmgType: "phys",
+      dmg: 45, range: 235, rate: 1.29, crit: 0.18, pierce: 4, dmgType: "phys",
       skills: {
         3: { A: { name: "百鳥朝鳳", stat: "每4擊化出扇形3道銀槍虛影" },         B: { name: "銀槍碎甲", stat: "碎盾+120%・破盾立回25%怒" } },
         6: { A: { name: "七進幻影", stat: "連刺5層喚分身補刺65%傷" },           B: { name: "龍鳴穿雲", stat: "程+16%・易傷+35%・疊速上限16" } },
@@ -2530,7 +2535,7 @@ window.TD_DATA = (function () {
     {
       id: "bamboo_zig", index: 1, name: "第一關・竹林寬道", shortName: "竹林寬道",
       mapSprite: "map_bamboo_arena", unlocked: true, startGold: 225,
-      layoutType: "s_curve", mechanicLabel: "🌀 庭園寬道三折", mechanicType: "bamboo", hpScale: 1.04, recPower: 100, enemyTraits: [],
+      layoutType: "s_curve", mechanicLabel: "🌀 庭園寬道三折", mechanicType: "bamboo", hpScale: 1.10, recPower: 100, enemyTraits: [],
       initPads: [1, 4, 7],
       paths: [[
         { x: 400, y: 222 }, { x: 400, y: 305 }, { x: 156, y: 305 }, { x: 156, y: 565 },
