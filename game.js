@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.1.1";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.2.1";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -75,7 +75,7 @@
   }
 
   function persistLordsLocal() {
-    if (isWipingAll) return;
+    if (isWipingAll || (typeof state !== "undefined" && state && state._simHeadless)) return;
     try {
       localStorage.setItem(LORDS_KEY, JSON.stringify(lordsMap));
       if (activeLordName) localStorage.setItem(ACTIVE_LORD_KEY, activeLordName);
@@ -2010,6 +2010,7 @@
   }
 
   function showBossAlert(bossName) {
+    if (state && state._simHeadless) return;
     const el = document.getElementById("bossAlert");
     if (!el) return;
     clearToastBox();
@@ -2350,6 +2351,7 @@
   }
 
   function showToast(msg, cls, force) {
+    if (state && state._simHeadless) return;
     const box = document.getElementById("toastBox");
     if (!box) return;
     const bEl = document.getElementById("bossAlert");
@@ -3099,6 +3101,28 @@
       for (let k = 0; k < w; k++) weighted.push(id);
     }
     return weighted[Math.floor(Math.random() * weighted.length)];
+  }
+
+  // 🎁 v10.2 模式 B 嚴格分階掉寶池（絕不浮誇跳級・對應難度掉剛好能過下一階的裝備！）
+  function getModeBTieredDropPool(diffId, bountyObj) {
+    const bountyPool = (bountyObj && bountyObj.drops && bountyObj.drops.length) ? bountyObj.drops : DOG_FUN_IDS;
+    if (diffId === "normal") {
+      // 🟢 普通：只掉藍裝進階／紫裝史詩／6件搞笑狗狗裝（0% 傳說！刷 2~3 場穩拿武裝推 A2~A3）
+      return [
+        ...DOG_FUN_IDS,
+        "eq_w_blood", "eq_w_jade",
+        "eq_m_zhuafeng", "eq_m_ironhorse", "eq_m_dilu", "eq_m_jueying",
+        "eq_b_jinfan", "eq_b_mengde", "eq_b_taiping", "eq_b_firebook", "eq_b_shadow"
+      ].filter(id => { const eq = getEquipDef(id); return eq && (eq.rarity === "rare" || eq.rarity === "epic"); });
+    }
+    if (diffId === "asura") {
+      // 🔴 修羅：100% 純傳說神兵（討伐目標傳說池；若打黑熊則鎖定赤兔／孫子／八卦等頂級傳說！）
+      const legOnly = bountyPool.filter(id => { const eq = getEquipDef(id); return eq && eq.rarity === "legend"; });
+      return legOnly.length ? legOnly : ["eq_m_chitu", "eq_b_sunzi", "eq_b_bagua"];
+    }
+    // 🟣 菁英：討伐目標的史詩＋傳說專武（過濾普通／稀有裝，對應 A4~A5 與魔關羽試煉）
+    const elitePool = bountyPool.filter(id => { const eq = getEquipDef(id); return eq && (eq.rarity === "epic" || eq.rarity === "legend"); });
+    return elitePool.length ? elitePool : ["eq_w_jade", "eq_m_dilu", "eq_b_taiping", "eq_b_firebook"];
   }
 
   // 🤖 v9.6 自主巡航掃地機器人 AI（吸彈幕、撞小怪、偶爾發呆轉圈賣萌！）
@@ -6167,6 +6191,11 @@
   }
 
   function openTacticChoiceModal(clearedWaveNum) {
+    if (state && state._simHeadless) {
+      const pool = Object.values(TACTIC_CARDS || {}).filter(c => !(state.tactics || []).includes(c.id));
+      if (pool.length) { state.tactics.push(pool[0].id); recalcBondsAndStats(); }
+      return;
+    }
     const pool = TACTIC_CARDS.filter(c => !state.tactics.includes(c.id));
     if (!pool.length) return;
     const picked = [...pool].sort(() => Math.random() - 0.5).slice(0, 3);
@@ -8623,15 +8652,8 @@
 
         let heldEq = null;
         if (isTreasure) {
-          const bountyPool = (bounty && bounty.drops && bounty.drops.length) ? bounty.drops : DOG_FUN_IDS;
-          if (bDiff.id === "normal") {
-            // 普通難度專出狗狗奇趣裝／過渡裝與史詩坐騎兵法（僅 3% 極低彩蛋出本命專武！）
-            const normalPool = [...DOG_FUN_IDS, "eq_w_shred", "eq_w_blood", "eq_w_bow_std", "eq_w_fan_std", "eq_m_zhuafeng", "eq_m_ironhorse", "eq_b_jinfan", "eq_b_mengde"];
-            heldEq = (Math.random() < (bDiff.legEggChance || 0.03)) ? pickWeightedEquipFromPool(bountyPool) : pickWeightedEquipFromPool(normalPool);
-          } else {
-            // 菁英／修羅：鎖定討伐池專武＋未擁有 ×3 權重！
-            heldEq = pickWeightedEquipFromPool(bountyPool);
-          }
+          const tieredPool = getModeBTieredDropPool(bDiff.id, bounty);
+          heldEq = pickWeightedEquipFromPool(tieredPool);
         }
         if (hitPity && heldEq) showToast("🍀 保底氣運爆發！本場壓軸魔王持寶登場（斬殺必掉・戰敗不扣保底）！", "cardDrop", true);
         else showToast("🔥 壓軸決戰！雜魚清場，全軍集火圍毆大魔王！", "cardDrop", true);
@@ -9838,6 +9860,7 @@
   function finishGame(win) {
     if (state.phase === "over") return;
     state.phase = "over";
+    if (state._simHeadless) { state._simWin = !!win; return; }
     state.pendingChoiceQueue = []; state.modalLockedChoice = false;
     state.duel = null; state.shieldWallOn = false; state.volleyChargeTimer = 0; state.volleyWavesLeft = 0; const _dbFg = document.getElementById("duelBanner"); if (_dbFg) _dbFg.classList.add("hidden"); const _taFg = document.getElementById("tacticAlertBar"); if (_taFg) _taFg.classList.add("hidden"); document.body.classList.remove("topAlertOpen", "bossAlertOpen", "tacticBarOpen");
     cancelActionModes(); closeDrawer();
@@ -9857,10 +9880,10 @@
       const firstClearMeatA = _isFirstClearA ? (55 + state.stage.index * 10) : 0;
       const firstClearIronA = _isFirstClearA ? (5 + state.stage.index * 1) : 0;
       const mWin = state.gameMode === "B"
-        ? Math.round((22 + state.stage.index * 5) * bMatM)
+        ? Math.round(42 * bMatM)
         : (14 + state.stage.index * 5 + firstClearMeatA);
-      const shWin = state.gameMode === "B" ? Math.max(1, Math.round(2 * bMatM)) : (_isFirstClearA ? 2 : 0);
-      const irWin = state.gameMode === "B" ? Math.max(2, Math.round(4 * bMatM)) : (2 + firstClearIronA);
+      const shWin = state.gameMode === "B" ? Math.max(2, Math.round(2 * bMatM)) : (_isFirstClearA ? 2 : 0);
+      const irWin = state.gameMode === "B" ? Math.max(6, Math.round(6 * bMatM)) : (2 + firstClearIronA);
       addLordMeat(mWin); if (shWin > 0) addLordShards(shWin); if (irWin > 0) addLordIron(irWin);
       if (_isFirstClearA) {
         showToast(`🎉 首通獎勵！+🍖${firstClearMeatA}鮮肉 · +🔩${firstClearIronA}玄鐵 · +🧩2殘片（別忘了去【📜征途】領里程碑！）`, "cardDrop", true);
@@ -10120,6 +10143,7 @@
   }
 
   function updateHud() {
+    if (state && state._simHeadless) return;
     const lord = getActiveLord();
     const stTag = document.getElementById("stageNameShort");
     if (stTag) stTag.textContent = `📍 [${(FACTIONS[state.faction] || FACTIONS.shu).shortName}·${state.gameMode === "B" ? "野戰" : "塔防"}] ${state.stage.shortName}`;
@@ -10492,6 +10516,7 @@
   }
 
   function renderModeBBar(forceRebuild) {
+    if (state && state._simHeadless) return;
     const bar = document.getElementById("modeBBar");
     if (!bar) return;
     if (state.gameMode !== "B" || state.inTitle) { bar.classList.add("hidden"); return; }
@@ -12301,6 +12326,7 @@
         <button id="devTrigEvent" class="primaryBtn" style="background:#6c3b8e">🎭 觸發搞笑事件</button>
         <button id="devTrigRival" class="primaryBtn" style="background:#9e2a2b">⚔️ 召喚呂布踢館</button>
       </div>
+      <button id="devOpenAutoTest" class="primaryBtn" style="margin-top:8px;background-color:#1c5f8a;background-image:linear-gradient(135deg,#2579b0,#144668);border-color:#8ceeff">🤖 自動戰鬥回歸測試（方案 A・500x速）</button>
       <button id="devWipeLbOnly" class="primaryBtn" style="margin-top:8px;background:linear-gradient(135deg,#8c4a12,#592c08);border-color:#ffd57a">🧹 僅清空排行榜（保留本機主公與神兵）</button>
       <button id="devWipeAll" class="devDangerBtn">💥 清除所有資料（含清空全球排行榜）</button>
     `;
@@ -12334,6 +12360,11 @@
     document.getElementById("devTrigRival").onclick = () => {
       modalOverlay.classList.add("hidden");
       spawnEnemy("rival_lubu", { isRival: true });
+    };
+    const _bAt = document.getElementById("devOpenAutoTest");
+    if (_bAt) _bAt.onclick = () => {
+      if (window.TD_AUTOTEST) window.TD_AUTOTEST.openModal();
+      else showToast("⚠️ autotest.js 尚未載入", "", true);
     };
     const sendCloudWipeSignal = async (actionName, tsVal) => {
       if (!CLOUD_LB_URL) return;
@@ -13012,6 +13043,85 @@
       startStage("bamboo_zig", true, state.gameMode, state.faction);
       updateTitleScreenUI();
       updateHud();
+    },
+    sim: {
+      getState: () => state,
+      MODE_B_DIFFS,
+      BOUNTY_TARGETS,
+      FACTIONS,
+      SOLDIERS,
+      ECON,
+      RIVALS,
+      HERO_ROLES,
+      HERO_ARCHETYPES,
+      getStage: (id) => DATA.getStage(id),
+      getEnemyDef,
+      getEquipDef,
+      getModeBTieredDropPool,
+      startStage,
+      launchWave,
+      updateSimulation,
+      recalcBondsAndStats,
+      syncHeroEscorts,
+      createUnitInstance,
+      tryUnlockPad,
+      getHeroDeployCost,
+      getHeroUpgradeCost,
+      getHeroUpgradeOptions,
+      applyHeroUpgradeChoice,
+      getNextPadUnlockCost,
+      getModeADeployedCount,
+      getPlayableFactionHeroes,
+      recruitSoldierB,
+      summonHeroB,
+      getHeroSoulSummonCostB,
+      getHeroSoulUpgradeCostB,
+      triggerLeftTacticBtn,
+      triggerRightTacticBtn,
+      triggerGuardOrderB,
+      triggerWarDrumB,
+      castUltimate,
+      spawnEnemy,
+      damageEnemy,
+      makeFreshLord,
+      enterSandbox: () => {
+        const snap = {
+          lordsMap: JSON.parse(JSON.stringify(lordsMap)),
+          activeLordName,
+          stageId: state.stageId,
+          gameMode: state.gameMode,
+          faction: state.faction,
+          inTitle: state.inTitle
+        };
+        state._simHeadless = true;
+        state.inTitle = false;
+        state.paused = false;
+        return snap;
+      },
+      setSandboxLord: (lordObj) => {
+        const nm = "__autotest__";
+        lordObj.name = nm;
+        ensureLordEquipData(lordObj);
+        lordsMap[nm] = lordObj;
+        activeLordName = nm;
+      },
+      exitSandbox: (snap) => {
+        state._simHeadless = false;
+        delete lordsMap["__autotest__"];
+        if (snap) {
+          Object.keys(lordsMap).forEach(k => delete lordsMap[k]);
+          Object.assign(lordsMap, snap.lordsMap || {});
+          activeLordName = snap.activeLordName || "";
+          state.gameMode = snap.gameMode || "A";
+          state.faction = snap.faction || "shu";
+          startStage(snap.stageId || "bamboo_zig", true, state.gameMode, state.faction);
+          state.inTitle = !!snap.inTitle;
+          if (state.inTitle) titleScreen.classList.remove("hidden");
+        }
+        recalcBondsAndStats();
+        updateHud();
+        updateTitleScreenUI();
+      }
     }
   };
   if (window.TD_META && typeof window.TD_META.init === "function") window.TD_META.init();
