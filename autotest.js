@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.5.7 — 獨立自動戰鬥回歸測試引擎 autotest.js
+   犬國無雙 v10.5.8 — 獨立自動戰鬥回歸測試引擎 autotest.js
    ・方案 A：開發者後台一鍵啟動，於沙盒中 500x 速實跑真實 game.js 引擎（零存檔污染）
    ・方案 B 對接：直接暴露 window.TD_AUTOTEST.runHeadlessForCI(mode) 供 GitHub Actions Playwright 呼叫！
    ========================================================= */
@@ -327,6 +327,41 @@ window.TD_AUTOTEST = (function () {
       out.push({ id: "mech_b_shield_boss", name: "🛡️ B模式機制：盾兵不擋王", status: "FAIL", detail: String(err) });
     }
 
+    // 斷言 8（渲染防崩潰）：實繪 TD_ART.render() 並強制測試武聖封頂(isMaxHero)與受擊閃白零拋錯！
+    try {
+      const lR = buildProgressionLord("starter", "shu");
+      sim.setSandboxLord(lR);
+      sim.startStage("bamboo_zig", true, "A", "shu");
+      const st = sim.getState();
+      st.phase = "battle";
+      const zy = sim.createUnitInstance(st.activePads[0], "zhaoyun");
+      zy.merit = 9999; zy.meritRank = 5; zy.hitFlash = 0.2;
+      st.towers.push(zy);
+      const rat = sim.spawnEnemy("rat", {});
+      if (rat) { rat.spawnInvuln = 0; rat.hitFlash = 0.2; }
+      const offC = document.createElement("canvas");
+      offC.width = 400; offC.height = 720;
+      const offCtx = offC.getContext("2d");
+      const mockCam = { x: 0, y: 0, scale: 0.5, baseScale: 0.5, zoom: 1, viewW: 400, viewH: 720 };
+      if (window.TD_ART && window.TD_ART.render) {
+        window.TD_ART.render(offCtx, st, mockCam, 400, 720);
+      }
+      offC.width = 0; offC.height = 0;
+      out.push({
+        id: "mech_render_smoke",
+        name: "🎨 渲染防崩潰：武聖封頂柔光＋受擊實繪零報錯",
+        status: "PASS",
+        detail: "離屏實繪 TD_ART.render()（含武聖 rank=5 與閃白）通過，零 CanvasGradient 錯誤！"
+      });
+    } catch (err) {
+      out.push({
+        id: "mech_render_smoke",
+        name: "🎨 渲染防崩潰：武聖封頂柔光＋受擊實繪零報錯",
+        status: "FAIL",
+        detail: "❌ 渲染拋錯: " + String(err)
+      });
+    }
+
     return out;
   }
 
@@ -404,6 +439,7 @@ window.TD_AUTOTEST = (function () {
         return false; // 專心存錢擴編，避免卡死 5 將！
       }
 
+      if (extraOpts.noUpgrade) return false;
       // 3) 貼近真人養將節奏：先把 1 號主C衝上 Lv.5 開無雙 → 同步把對空／後排主力(4、5號)拉上 Lv.3 守飛怪 → 再補升其餘主力！
       const upgradable = heroes
         .filter(h => h.level < (sim.ECON.maxLevel || 5))
@@ -662,6 +698,7 @@ window.TD_AUTOTEST = (function () {
       jobs.push({ kind: "modeB", diffId: "asura",  bountyId: "boss_dragon", faction: "wu",  tierKey: "post_b_elite", expect: "clear" });
     }
     jobs.push({ kind: "tree_ab" });
+    jobs.push({ kind: "lv1_check" });
     return jobs;
   }
 
@@ -701,6 +738,15 @@ window.TD_AUTOTEST = (function () {
             status: better ? "PASS" : "WARN",
             detail: `0天賦(${noTree.win ? "通關" : "W" + noTree.waveReached}/血${noTree.hp}) vs 單線天賦(${withTree.win ? "通關" : "W" + withTree.waveReached}/血${withTree.hp}) · 總傷變化 ${dmgPct >= 0 ? "+" : ""}${dmgPct}%`
           });
+        } else if (j.kind === "lv1_check") {
+          const lv1Run = await simulateModeABattle("bamboo_zig", "shu", "starter", "any", { noUpgrade: true });
+          const ok = !lv1Run.win || (lv1Run.hp || 0) < (lv1Run.maxHp || 20);
+          results.push({
+            id: "anti_lv1_afk",
+            name: "⚖️ 升級必要性：第一章全 Lv.1 不升級不可滿血爽通",
+            status: ok ? "PASS" : "WARN",
+            detail: `全Lv.1不升級結果：${lv1Run.win ? `通關(剩血${lv1Run.hp}/${lv1Run.maxHp})` : `止步W${lv1Run.waveReached}`}（${ok ? "符合：不升級會承受壓力／無法無腦掛機" : "⚠️全Lv.1竟滿血過關，前期過軟！"}）`
+          });
         }
       }
     } finally {
@@ -713,7 +759,7 @@ window.TD_AUTOTEST = (function () {
     const warnings = results.filter(r => r.status === "WARN").length;
     const failed = results.filter(r => r.status === "FAIL").length;
     lastReport = {
-      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.5.7",
+      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.5.8",
       mode: mode === "full" ? "full" : "quick",
       elapsedMs,
       total: results.length,

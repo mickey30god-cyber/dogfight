@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.5.7 — 滿版 HD 2.5D 渲染引擎
+   犬關羽：墨影塔防 v10.5.8 — 滿版 HD 2.5D 渲染引擎
    單一清晰箭頭路線 / 符文戰術石座 / 實質輔助金線 / 招式連攜特效
    ========================================================= */
 window.TD_ART = (function () {
@@ -11,19 +11,27 @@ window.TD_ART = (function () {
   const glowStampCache = {};
 
   // 預渲染柔光貼圖（免用吃效能的 shadowBlur，手機穩跑 60FPS 網遊級發光！）
+  function normalizeHexColor(col) {
+    const s = String(col || "").trim();
+    if (/^#[0-9a-fA-F]{6}$/.test(s)) return s;
+    if (/^#[0-9a-fA-F]{3}$/.test(s)) return `#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}`;
+    return "#ffe066";
+  }
+
   function getGlowStamp(color) {
-    if (glowStampCache[color]) return glowStampCache[color];
+    const hex = normalizeHexColor(color);
+    if (glowStampCache[hex]) return glowStampCache[hex];
     const c = document.createElement("canvas");
     c.width = 128; c.height = 128;
     const gctx = c.getContext("2d");
     const g = gctx.createRadialGradient(64, 64, 2, 64, 64, 64);
     g.addColorStop(0, "#ffffff");
-    g.addColorStop(0.22, color);
-    g.addColorStop(0.55, color + "55");
+    g.addColorStop(0.22, hex);
+    g.addColorStop(0.55, hex + "55");
     g.addColorStop(1, "rgba(0,0,0,0)");
     gctx.fillStyle = g;
     gctx.fillRect(0, 0, 128, 128);
-    glowStampCache[color] = c;
+    glowStampCache[hex] = c;
     return c;
   }
 
@@ -134,7 +142,7 @@ window.TD_ART = (function () {
     const out = document.createElement("canvas");
     out.width = rw; out.height = rh;
     out.getContext("2d").drawImage(c, rx, ry, rw, rh, 0, 0, rw, rh);
-    // 📱 v10.5.7 立刻釋放暫存畫布，避免 iOS Safari GPU 記憶體溢位清空貼圖！
+    // 📱 v10.5.8 立刻釋放暫存畫布，避免 iOS Safari GPU 記憶體溢位清空貼圖！
     c.width = 0; c.height = 0;
     return out;
   }
@@ -169,7 +177,7 @@ window.TD_ART = (function () {
   const downloadQueue = [];
   let activeDownloads = 0;
 
-  // 🧹 v10.5.7 自動清理手機 IndexedDB 裡殘留的舊版圖片垃圾（v780_ / v1002_ 等過期孤兒快取，避免越積越肥！）
+  // 🧹 v10.5.8 自動清理手機 IndexedDB 裡殘留的舊版圖片垃圾（v780_ / v1002_ 等過期孤兒快取，避免越積越肥！）
   function pruneStaleIdbBlobs(db) {
     if (!db || idbPrunedOnce) return;
     idbPrunedOnce = true;
@@ -284,7 +292,7 @@ window.TD_ART = (function () {
       } else {
         c.width = iw; c.height = ih;
         c.getContext("2d").drawImage(processedCanvasOrImg, 0, 0, iw, ih);
-        // 📱 v10.5.7 iOS 相容：角色貼圖一律存標準 PNG，停用會導致 iPhone 變空白的 WebP！
+        // 📱 v10.5.8 iOS 相容：角色貼圖一律存標準 PNG，停用會導致 iPhone 變空白的 WebP！
         c.toBlob((b) => {
           if (b && b.size > 0) idbPut(cacheKey, b);
           try { c.width = 0; c.height = 0; } catch (e) {}
@@ -420,7 +428,7 @@ window.TD_ART = (function () {
       return;
     }
 
-    // 📱 v10.5.7 換新快取鍵自動跳過舊版在 iPhone 存壞的 WebP 貼圖！
+    // 📱 v10.5.8 換新快取鍵自動跳過舊版在 iPhone 存壞的 WebP 貼圖！
     const cacheKey = `${ACTIVE_IDB_PREFIX}${key}`;
     spriteCache[key] = { img: null, rawSrc: null, ready: false, failed: false, isMap: !!isMap, priority: prio };
 
@@ -917,6 +925,8 @@ window.TD_ART = (function () {
   }
 
   function render(ctx, state, cam, viewW, viewH) {
+    ctx.save();
+    try {
     const time = state.time;
     const stage = state.stage;
 
@@ -1137,6 +1147,9 @@ window.TD_ART = (function () {
     }
     if (state.gameMode === "B" && (state.comboCount || 0) >= 5 && (state.comboTimer || 0) > 0) {
       drawComboHud(ctx, state, viewW, time);
+    }
+    } finally {
+      ctx.restore();
     }
   }
 
@@ -2122,14 +2135,14 @@ window.TD_ART = (function () {
       const iw = sp.img.naturalWidth || sp.img.width || 100, ih = sp.img.naturalHeight || sp.img.height || 100;
       const sc = baseSize / Math.max(iw, ih);
       const dw = iw * sc, dh = ih * sc;
-      // 🔋 v10.5.7 徹底拔除極耗電的每幀濾鏡通道，改用預渲染柔光與輕量高光疊加！
+      // 🔋 v10.5.8 徹底拔除極耗電的每幀濾鏡通道，改用預渲染柔光與輕量高光疊加！
       if (!isSoldier && (t.downTimer || 0) > 0) {
         ctx.globalAlpha = 0.42;
         ctx.drawImage(sp.img, -dw / 2, -dh + 12, dw, dh);
       } else {
         if (isMaxHero) {
           const glowR = Math.max(dw, dh) * (0.64 + 0.05 * Math.sin(time * 5.2 + t.id));
-          drawGlow(ctx, 0, -dh * 0.44 + 10, glowR, "gold", 0.34);
+          drawGlow(ctx, 0, -dh * 0.44 + 10, glowR, "#ffd859", 0.34);
         }
         ctx.drawImage(sp.img, -dw / 2, -dh + 12, dw, dh);
         if (t.hitFlash > 0) {
@@ -2511,7 +2524,7 @@ window.TD_ART = (function () {
       const dw = iw * sc, dh = ih * sc;
       ctx.drawImage(sp.img, -dw / 2, -dh + 10, dw, dh);
       if (e.hitFlash > 0) {
-        // 🔋 v10.5.7 零濾鏡受擊閃白（省去每隻怪的離屏濾鏡通道，怪海團戰不卡頓不發燙！）
+        // 🔋 v10.5.8 零濾鏡受擊閃白（省去每隻怪的離屏濾鏡通道，怪海團戰不卡頓不發燙！）
         ctx.save();
         ctx.globalCompositeOperation = "lighter";
         ctx.globalAlpha = 0.48;

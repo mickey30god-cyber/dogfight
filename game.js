@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.5.7";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.5.8";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -4390,7 +4390,7 @@
     const fiveTigersCount = fiveTigersIds.filter(id => hasHero(id)).length;
     state.fiveTigersActive = fiveTigersCount >= 5;
     if (fiveTigersCount >= 5) {
-      activeBadges.push({ text: "🐯 五虎封神(5/5)｜五虎攻+35% 暴+15% 破甲+30%・每10秒齊鳴斬！", gold: true });
+      activeBadges.push({ text: "🐯 五虎封神(5/5)｜五虎攻+22% 暴+10% 破甲+20%・每12秒齊鳴斬(隨等級成長)！", gold: true });
       linkHeroPair(fiveTigersIds, "#4dffaa", 4.0);
     } else if (fiveTigersCount >= 3) {
       activeBadges.push({ text: `🐯 五虎初聚(${fiveTigersCount}/5)｜五虎攻+15% 速+10%`, gold: false });
@@ -4413,7 +4413,7 @@
     }
     const dragonSteed = hasHero("zhaoyun") && hasHero("machao");
     if (dragonSteed) {
-      activeBadges.push({ text: "⚡ 龍膽錦騎｜趙雲馬超碎盾翻倍・貫穿+2", gold: false });
+      activeBadges.push({ text: "⚡ 龍膽錦騎｜趙雲馬超碎盾+55%・B模式貫穿+2", gold: false });
       linkHeroPair(["zhaoyun", "machao"], "#5bc0ff", 3.4);
     }
     state.shuYuShuiActive = hasHero("liubei") && hasHero("zhuge");
@@ -4776,7 +4776,7 @@
       }
 
       if (fiveTigersIds.includes(t.heroId)) {
-        if (fiveTigersCount >= 5) { dmgAdd += 0.35; crit += 0.15; armorPen = Math.min(0.85, armorPen + 0.30); buffs.push({ cls: "jade", text: "🐯五虎封神" }); }
+        if (fiveTigersCount >= 5) { dmgAdd += 0.22; crit += 0.10; armorPen = Math.min(0.85, armorPen + 0.20); buffs.push({ cls: "jade", text: "🐯五虎封神" }); }
         else if (fiveTigersCount >= 3) { dmgAdd += 0.15; rateAdd += 0.10; buffs.push({ cls: "jade", text: "🐯五虎初聚" }); }
       }
       if (taoyuanAll && ["liubei", "guanyu", "zhangfei"].includes(t.heroId)) {
@@ -4785,7 +4785,7 @@
         buffs.push({ cls: "", text: "🍑桃園三結義" });
       }
       t.adjTaoyuan = taoyuanAdj && (t.heroId === "guanyu" || t.heroId === "zhangfei");
-      if (dragonSteed && (t.heroId === "zhaoyun" || t.heroId === "machao")) { shieldBonusMult += 1.0; buffs.push({ cls: "blue", text: "⚡龍膽錦騎" }); }
+      if (dragonSteed && (t.heroId === "zhaoyun" || t.heroId === "machao")) { shieldBonusMult += 0.55; buffs.push({ cls: "blue", text: "⚡龍膽錦騎" }); }
       if (tigerGuardDuo && (t.heroId === "dianwei" || t.heroId === "xuchu")) {
         dmgAdd += 0.25; rangeAdd += 0.20;
         if (tigerGuardKing) rateAdd += 0.25;
@@ -6579,7 +6579,7 @@
       const baseMerit = ((def.boss || e.isRival) ? 18 : (def.special ? 2.5 : 1.0)) * (hasRelic("r_merit") ? 1.55 : 1.0) * (1 + (getTechBonuses().meatMeritAdd || 0));
       const killerHeroId = killer ? (killer.isEscort ? killer.ownerHeroId : (!killer.isSoldier ? killer.id : null)) : null;
       const heroes = state.towers.filter(u => !u.isSoldier);
-      const shareM = (baseMerit * 0.15) / Math.max(1, heroes.length);
+      const shareM = (baseMerit * 0.38) / Math.max(1, heroes.length);
       const killerUnitObj = killerHeroId ? heroes.find(x => x.id === killerHeroId) : null;
       for (const h of heroes) {
         const isSupM = !!(HEROES[h.heroId] && HEROES[h.heroId].isSupport);
@@ -6589,7 +6589,7 @@
           Math.hypot(h.x - killerUnitObj.x, h.y - killerUnitObj.y) <= (h.effAuraRange || h.effRange || 260) ||
           (killerUnitObj.monCritTimer || 0) > 0 || (killerUnitObj.monFireTimer || 0) > 0
         );
-        if (killerHeroId && h.id === killerHeroId) grantMerit(h, baseMerit * 1.0);
+        if (killerHeroId && h.id === killerHeroId) grantMerit(h, baseMerit * 0.78);
         else if (supAssisted) grantMerit(h, baseMerit * 0.60);
         else if (e.hitByIds && e.hitByIds.has(h.id)) grantMerit(h, baseMerit * 0.50);
         else grantMerit(h, shareM);
@@ -7788,18 +7788,23 @@
     // 🐯 五虎封神（5/5）：每 10 秒自動發動一次全場「五虎齊鳴合擊斬」！
     if (state.fiveTigersActive && state.phase === "battle" && state.enemies.length > 0) {
       state.fiveTigersTimer += step;
-      if (state.fiveTigersTimer >= 8.0) {
+      if (state.fiveTigersTimer >= 12.0) {
         state.fiveTigersTimer = 0;
         const tigers = state.towers.filter(t => !t.isSoldier && ["guanyu", "zhangfei", "zhaoyun", "machao", "huangzhong"].includes(t.heroId) && !(t.downTimer > 0) && !(t.respawnTimer > 0));
         if (tigers.length >= 3) {
           const avgDmg = tigers.reduce((s, x) => s + x.effDmg, 0) / tigers.length;
-          const tgts = state.enemies.filter(e => !e.dead && e.spawnInvuln <= 0).slice(0, 12);
+          const avgLv = tigers.reduce((s, x) => s + (x.level || 1), 0) / tigers.length;
+          const ftMul = state.gameMode === "B" ? (2.20 + (avgLv - 1) * 0.32) : (1.35 + (avgLv - 1) * 0.38);
+          const ftCap = state.gameMode === "B" ? 12 : 6;
+          const tgts = state.enemies.filter(e => !e.dead && e.spawnInvuln <= 0).slice(0, ftCap);
           if (tgts.length) {
             addFloatText(400, 560, "🐯 五虎齊鳴合擊斬！", "#ffe066", 20, true);
             playSfx("combo");
-            for (const e of tgts) {
+            for (let ti = 0; ti < tgts.length; ti++) {
+              const e = tgts[ti];
+              const creditTiger = tigers[ti % tigers.length];
               state.skillFx.push({ kind: "crescent", x: e.x, y: e.y - 22, angle: Math.random() * 3, radius: 75, dragon: true, life: 0.34, maxLife: 0.34 });
-              damageEnemy(e, avgDmg * 3.4, "true", tigers[0], true, { silent: true, shredShield: true });
+              damageEnemy(e, avgDmg * ftMul, "true", creditTiger, avgLv >= 3, { silent: true, shredShield: true });
             }
           }
         }
