@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.5.4 — 獨立外圍模組 skilltree.js
+   犬國無雙 v10.5.5 — 獨立專屬天賦視窗模組 skilltree.js
    🌳 23 位武將專屬「三國幽默天賦樹」× 🎈 節點彈出泡泡介面
    ・每位武將皆有專屬 6 節點 Y 型天賦樹（1起點 → 左右雙分支各2招 → 1終極頂點，滿點 17 級）
    ・138 招全數融入三國典故＋犬國惡搞梗，零重複！
@@ -8,11 +8,13 @@
    ========================================================= */
 window.TD_SKILLTREE = (function () {
   let activeHeroId = "guanyu";
+  let activeFacFilter = "shu";
   let openBubbleNodeId = null;
+  let returnToBarracks = false;
 
   function B() { return window.TD_BRIDGE || null; }
 
-  // 🎯 v10.5.4 練武堂升級贈送天賦點（完全不扣鮮肉！每將單路線滿點 = 3+3+3+2 = 11 點，Lv.28 剛好拿滿！）
+  // 🎯 v10.5.5 練武堂升級贈送天賦點（完全不扣鮮肉！每將單路線滿點 = 3+3+3+2 = 11 點，Lv.28 剛好拿滿！）
   const SP_MILESTONES = [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 28];
 
   const SLOT_META = {
@@ -555,13 +557,80 @@ window.TD_SKILLTREE = (function () {
     return list;
   }
 
-  function openHeroTree(heroId) {
+  function getHeroGroupKey(heroObj) {
+    if (!heroObj) return "shu";
+    if (heroObj.id === "lubu" || heroObj.id === "demon_guanyu") return "guest";
+    return (heroObj.faction === "wei" || heroObj.faction === "wu") ? heroObj.faction : "shu";
+  }
+
+  function getTotalAvailSp(lord) {
+    const br = B();
+    if (!br || !lord) return 0;
+    const list = getPlayableHeroListForTree(br);
+    let tot = 0;
+    for (const h of list) tot += getHeroAvailSp(lord, h.id);
+    return tot;
+  }
+
+  function syncTitleBadge() {
+    const el = document.getElementById("titleSkillTreeBadge");
+    if (!el) return;
+    const br = B();
+    const lord = br && br.getActiveLord ? br.getActiveLord() : null;
+    if (!lord) { el.classList.add("hidden"); return; }
+    const tot = getTotalAvailSp(lord);
+    if (tot > 0) {
+      el.textContent = tot > 99 ? "99+" : `+${tot}`;
+      el.classList.remove("hidden");
+    } else {
+      el.classList.add("hidden");
+    }
+  }
+
+  function openModal(heroId, fromBarracks) {
     const br = B();
     if (!br) return;
-    if (heroId && HERO_TREE_DEFS[heroId]) activeHeroId = heroId;
-    openBubbleNodeId = null;
-    if (br.setBarracksTab) br.setBarracksTab("tech");
-    br.openBarracksModal();
+    const lord = br.getActiveLord();
+    br.ensureLordEquipData(lord);
+    const refunded = migrateOldTechs(lord, false);
+    if (refunded > 0) {
+      br.persistLordsLocal();
+      br.updateHud();
+      br.updateTitleScreenUI();
+    }
+
+    if (typeof fromBarracks === "boolean") returnToBarracks = fromBarracks;
+    const playable = getPlayableHeroListForTree(br);
+
+    if (heroId && HERO_TREE_DEFS[heroId] && playable.some(h => h.id === heroId)) {
+      activeHeroId = heroId;
+      activeFacFilter = getHeroGroupKey(br.HEROES[heroId]);
+      openBubbleNodeId = null;
+    } else if (!playable.some(h => h.id === activeHeroId)) {
+      // 優先自動聚焦到「目前有未分配天賦點」或當前陣營首位武將！
+      const curFac = (br.sim && br.sim.getState && br.sim.getState().faction) || "shu";
+      const withSp = playable.find(h => getHeroAvailSp(lord, h.id) > 0);
+      const inFac = playable.find(h => getHeroGroupKey(h) === curFac);
+      const pick = withSp || inFac || playable[0];
+      activeHeroId = (pick && pick.id) || "guanyu";
+      activeFacFilter = getHeroGroupKey(pick);
+      openBubbleNodeId = null;
+    } else {
+      activeFacFilter = getHeroGroupKey(br.HEROES[activeHeroId]);
+    }
+
+    const totalAvail = getTotalAvailSp(lord);
+    const titleStr = totalAvail > 0
+      ? `🌳 犬國天賦樹（✨全軍待配 ${totalAvail} 點）`
+      : "🌳 犬國天賦樹（23將專屬・免費點）";
+
+    br.openModalCustom(titleStr, `<div id="stStandaloneHost"></div>`, (modalBody) => {
+      renderStandaloneContent(modalBody, lord, playable);
+    });
+  }
+
+  function openHeroTree(heroId, fromBarracks) {
+    openModal(heroId, fromBarracks !== false);
   }
 
   function renderNodeBtn(lord, heroId, slot, nodeDef, availSp) {
@@ -669,25 +738,28 @@ window.TD_SKILLTREE = (function () {
     bubbleEl.classList.toggle("arrowTop", topPos >= btnTop);
   }
 
-  function renderIntoBarracks(container, tabsHtml, onRefresh) {
+  function renderStandaloneContent(container, lord, playable) {
     const br = B();
     if (!br || !container) return;
-    const lord = br.getActiveLord();
-    br.ensureLordEquipData(lord);
-    const refunded = migrateOldTechs(lord, false);
-    if (refunded > 0) {
-      br.persistLordsLocal();
-      br.updateHud();
-      br.updateTitleScreenUI();
-    }
 
-    const playable = getPlayableHeroListForTree(br);
-    if (!playable.some(h => h.id === activeHeroId)) {
-      activeHeroId = (playable[0] && playable[0].id) || "guanyu";
+    const groups = [
+      { id: "shu",   label: "🟢 蜀漢", heroes: playable.filter(h => getHeroGroupKey(h) === "shu") },
+      { id: "wei",   label: "🔵 曹魏", heroes: playable.filter(h => getHeroGroupKey(h) === "wei") },
+      { id: "wu",    label: "🔴 東吳", heroes: playable.filter(h => getHeroGroupKey(h) === "wu") },
+      { id: "guest", label: "👹 客卿", heroes: playable.filter(h => getHeroGroupKey(h) === "guest") }
+    ].filter(g => g.heroes.length > 0);
+
+    if (!groups.some(g => g.id === activeFacFilter)) {
+      activeFacFilter = (groups[0] && groups[0].id) || "shu";
+    }
+    const curGroup = groups.find(g => g.id === activeFacFilter) || groups[0];
+    const groupHeroes = (curGroup && curGroup.heroes) || playable;
+    if (!groupHeroes.some(h => h.id === activeHeroId)) {
+      activeHeroId = (groupHeroes[0] && groupHeroes[0].id) || "guanyu";
       openBubbleNodeId = null;
     }
 
-    const hero = br.HEROES[activeHeroId] || playable[0];
+    const hero = br.HEROES[activeHeroId] || groupHeroes[0];
     const treeDef = HERO_TREE_DEFS[activeHeroId] || HERO_TREE_DEFS.guanyu;
     const hPts = getHeroTotalPoints(lord, activeHeroId);
     const earnedSp = getEarnedSpForHero(lord, activeHeroId);
@@ -702,7 +774,24 @@ window.TD_SKILLTREE = (function () {
     const r2Unl = isSlotUnlocked(lord, activeHeroId, "r2");
     const apexUnl = isSlotUnlocked(lord, activeHeroId, "apex");
 
-    const heroStripHtml = playable.map(h => {
+    const facTabsHtml = `
+      <div class="stFacStickyBar">
+        <div class="stFacTabs" style="grid-template-columns:repeat(${groups.length},minmax(0,1fr))">
+          ${groups.map(g => {
+            const gSp = g.heroes.reduce((s, h) => s + getHeroAvailSp(lord, h.id), 0);
+            return `
+              <button type="button" class="stFacTab f-${g.id} ${g.id === activeFacFilter ? "active" : ""}" data-st-fac="${g.id}">
+                <span>${g.label}</span>
+                ${gSp > 0 ? `<em class="stFacDot">${gSp}</em>` : ""}
+              </button>
+            `;
+          }).join("")}
+        </div>
+        ${returnToBarracks ? `<button type="button" id="btnStBackBarracks" class="stBackBarBtn">← 回練武堂</button>` : ""}
+      </div>
+    `;
+
+    const heroStripHtml = groupHeroes.map(h => {
       const pts = getHeroTotalPoints(lord, h.id);
       const av = getHeroAvailSp(lord, h.id);
       const isAct = h.id === activeHeroId;
@@ -719,7 +808,7 @@ window.TD_SKILLTREE = (function () {
     }).join("");
 
     container.innerHTML = `
-      ${tabsHtml}
+      ${facTabsHtml}
       <div class="stHeroStrip" id="stHeroStrip">${heroStripHtml}</div>
 
       <div class="stTopBar">
@@ -774,6 +863,31 @@ window.TD_SKILLTREE = (function () {
 
     const treeCanvas = container.querySelector("#stTreeCanvas");
     const bubbleEl = container.querySelector("#stPopBubble");
+    const refreshSelf = () => openModal(activeHeroId, returnToBarracks);
+
+    const bBack = container.querySelector("#btnStBackBarracks");
+    if (bBack) {
+      bBack.onclick = () => {
+        openBubbleNodeId = null;
+        returnToBarracks = false;
+        br.playSfx("coin");
+        if (br.openBarracksModal) br.openBarracksModal();
+      };
+    }
+
+    container.querySelectorAll("[data-st-fac]").forEach(btn => {
+      btn.onclick = () => {
+        activeFacFilter = btn.dataset.stFac;
+        const nextGrp = groups.find(g => g.id === activeFacFilter);
+        if (nextGrp && nextGrp.heroes.length) {
+          const spPick = nextGrp.heroes.find(h => getHeroAvailSp(lord, h.id) > 0) || nextGrp.heroes[0];
+          activeHeroId = spPick.id;
+        }
+        openBubbleNodeId = null;
+        br.playSfx("coin");
+        refreshSelf();
+      };
+    });
 
     const showBubbleFor = (slot) => {
       openBubbleNodeId = slot;
@@ -807,10 +921,11 @@ window.TD_SKILLTREE = (function () {
           br.playSfx("meat");
           br.updateHud();
           br.updateTitleScreenUI();
+          syncTitleBadge();
           if (window.TD_META) window.TD_META.onProgressChanged(true);
           const nDef = treeDef.nodes[slot];
           br.showToast(`${nDef.icon} ${hero.name}【${nDef.name}】升至 Lv.${res.newLv}！`, "cardDrop", true);
-          if (typeof onRefresh === "function") onRefresh();
+          refreshSelf();
         };
       }
     };
@@ -820,7 +935,7 @@ window.TD_SKILLTREE = (function () {
         activeHeroId = btn.dataset.stHero;
         openBubbleNodeId = null;
         br.playSfx("coin");
-        if (typeof onRefresh === "function") onRefresh();
+        refreshSelf();
       };
     });
 
@@ -864,14 +979,19 @@ window.TD_SKILLTREE = (function () {
         br.playSfx("coin");
         br.updateHud();
         br.updateTitleScreenUI();
+        syncTitleBadge();
         br.showToast(`🔄 【${hero.name}】已免費洗點！可重新挑選左／右路線！`, "cardDrop", true);
-        if (typeof onRefresh === "function") onRefresh();
+        refreshSelf();
       };
     }
 
     if (openBubbleNodeId && treeDef.nodes[openBubbleNodeId]) {
       setTimeout(() => showBubbleFor(openBubbleNodeId), 0);
     }
+  }
+
+  function renderIntoBarracks(container, tabsHtml, onRefresh) {
+    openModal(activeHeroId, false);
   }
 
   return {
@@ -884,6 +1004,7 @@ window.TD_SKILLTREE = (function () {
     getNextSpMilestoneLv,
     getHeroTotalPoints,
     getHeroAvailSp,
+    getTotalAvailSp,
     getHeroMaxPoints,
     getTotalPoints,
     isBranchBlocked,
@@ -892,6 +1013,8 @@ window.TD_SKILLTREE = (function () {
     migrateOldTechs,
     computeHeroBonuses,
     computeBonuses,
+    syncTitleBadge,
+    openModal,
     openHeroTree,
     renderIntoBarracks
   };

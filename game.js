@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.5.4";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.5.5";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -1688,6 +1688,7 @@
       if (stageTxtEl) stageTxtEl.textContent = `選關 ${unlockedCnt}/${STAGES.length}`;
     }
       if (window.TD_META) { window.TD_META.syncJourneyBadges(); if (window.TD_META.syncPrankGiftUI) window.TD_META.syncPrankGiftUI(); }
+      if (window.TD_SKILLTREE && window.TD_SKILLTREE.syncTitleBadge) window.TD_SKILLTREE.syncTitleBadge();
   }
 
   function dismissTitleScreen() {
@@ -10770,26 +10771,19 @@
     setModalChoiceLock(false);
     const lord = getActiveLord();
     ensureLordEquipData(lord);
-    const bTab = (state.barracksTab === "armory" || state.barracksTab === "tech" || FACTIONS[state.barracksTab]) ? state.barracksTab : state.faction;
+    const bTab = (state.barracksTab === "armory" || FACTIONS[state.barracksTab]) ? state.barracksTab : state.faction;
 
     modalTitle.textContent = `🗡️ 練武堂＆神兵庫（🍖${Math.floor(lord.meat || 0)}）`;
     const tabsHtml = `
-      <div class="barracksTabs" style="grid-template-columns:repeat(5,1fr)">
+      <div class="barracksTabs" style="grid-template-columns:repeat(4,1fr)">
         ${Object.values(FACTIONS).map(f => `
           <button class="barracksTab f-${f.id} ${bTab === f.id ? "active" : ""}" data-btab="${f.id}">${f.shortName}軍${isFactionUnlocked(f.id) ? "" : "🔒"}</button>
         `).join("")}
-        <button class="barracksTab ${bTab === "armory" ? "active" : ""}" style="${bTab === "armory" ? "background:#a85b0b;color:#fff;border-color:#ffe066" : ""}" data-btab="armory">🗡️神兵</button>
-        <button class="barracksTab ${bTab === "tech" ? "active" : ""}" style="${bTab === "tech" ? "background:#1e6e52;color:#fff;border-color:#8effca" : ""}" data-btab="tech">🌳天賦</button>
+        <button class="barracksTab ${bTab === "armory" ? "active" : ""}" style="${bTab === "armory" ? "background:#a85b0b;color:#fff;border-color:#ffe066" : ""}" data-btab="armory">🗡️ 神兵庫</button>
       </div>
     `;
 
-    if (bTab === "tech") {
-      if (window.TD_SKILLTREE) {
-        window.TD_SKILLTREE.renderIntoBarracks(modalBody, tabsHtml, openBarracksModal);
-      } else {
-        modalBody.innerHTML = `${tabsHtml}<div class="stageFeat">🌳 天賦技能樹模組載入中…</div>`;
-      }
-    } else if (bTab === "armory") {
+    if (bTab === "armory") {
       const rarityOrder = { legend: 4, epic: 3, rare: 2, common: 1 };
       const allBag = lord.bag
         .map(b => ({ def: getEquipDef(b.id), star: b.star || 1, affixes: Array.isArray(b.affixes) ? b.affixes : [] }))
@@ -11001,7 +10995,7 @@
       modalBody.querySelectorAll("[data-hero-tree]").forEach(btn => {
         btn.onclick = () => {
           playSfx("coin");
-          if (window.TD_SKILLTREE) window.TD_SKILLTREE.openHeroTree(btn.dataset.heroTree);
+          if (window.TD_SKILLTREE) window.TD_SKILLTREE.openHeroTree(btn.dataset.heroTree, true);
         };
       });
       modalBody.querySelectorAll("[data-meta-hid]").forEach(btn => {
@@ -11895,7 +11889,7 @@
   document.getElementById("btnModeB").onclick = () => setGameMode("B");
   document.getElementById("btnTitleLord").onclick = () => { unlockAudio(); openLordManagerModal(false); };
   const _bLordMgr = document.getElementById("btnTitleLordMgr"); if (_bLordMgr) _bLordMgr.onclick = () => { unlockAudio(); openLordManagerModal(false); };
-  document.getElementById("btnTitleBarracks").onclick = () => { unlockAudio(); openBarracksModal(); };
+  document.getElementById("btnTitleBarracks").onclick = () => { unlockAudio(); if (!FACTIONS[state.barracksTab] && state.barracksTab !== "armory") state.barracksTab = state.faction; openBarracksModal(); };
   document.getElementById("btnTitleStages").onclick = () => { unlockAudio(); openStageModal(); };
   let _verTaps = 0, _verTapTimer = null;
   const _updPill = document.getElementById("titleUpdatePill");
@@ -11933,8 +11927,11 @@
   if (_bTitleSt) {
     _bTitleSt.onclick = () => {
       unlockAudio();
-      state.barracksTab = "tech";
-      openBarracksModal();
+      if (window.TD_SKILLTREE && window.TD_SKILLTREE.openModal) {
+        window.TD_SKILLTREE.openModal(null, false);
+      } else {
+        showToast("🌳 天賦樹模組載入中…", "", true);
+      }
     };
   }
 

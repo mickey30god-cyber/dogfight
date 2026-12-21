@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.5.4 — 獨立自動戰鬥回歸測試引擎 autotest.js
+   犬國無雙 v10.5.5 — 獨立自動戰鬥回歸測試引擎 autotest.js
    ・方案 A：開發者後台一鍵啟動，於沙盒中 500x 速實跑真實 game.js 引擎（零存檔污染）
    ・方案 B 對接：直接暴露 window.TD_AUTOTEST.runHeadlessForCI(mode) 供 GitHub Actions Playwright 呼叫！
    ========================================================= */
@@ -353,7 +353,7 @@ window.TD_AUTOTEST = (function () {
 
     // 貼近真人佈陣：近戰主C站前中、遠程長手站後排收尾、主公站中排中央覆蓋三排光環！
     const isDualPath = !!(st.stage.paths && st.stage.paths.length > 1);
-    const padOrder = isDualPath ? [0, 2, 3, 5, 6, 4, 8, 1, 7] : [0, 3, 1, 6, 7, 4, 8, 2, 5];
+    const padOrder = isDualPath ? [0, 2, 3, 5, 7, 4, 6, 8, 1] : [0, 3, 1, 6, 7, 4, 8, 2, 5];
 
     let nanCount = 0;
     let errMsg = "";
@@ -708,7 +708,7 @@ window.TD_AUTOTEST = (function () {
     const warnings = results.filter(r => r.status === "WARN").length;
     const failed = results.filter(r => r.status === "FAIL").length;
     lastReport = {
-      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.5.4",
+      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.5.5",
       mode: mode === "full" ? "full" : "quick",
       elapsedMs,
       total: results.length,
