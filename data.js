@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.5.9 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
+   犬關羽：墨影塔防 v10.6 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -103,6 +103,17 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v10.6", items: [
+      "⚔️ 雙模式（A＆B）全面落實「真・硬核職業分化」：徹底拔除馬超／黃忠／許褚／夏侯惇／呂蒙／關羽刀波與所有非碎盾將大招的越界 shredShield: true、拔除典韋與全法師普攻自動破甲、拔除 isWeakHit 免費破甲 0.50、修正護盾分支誤揭露潛行！現在【清海】專打輕怪海(1.30x)、【碎盾】專爆藍盾(2.15x)、【破甲】專斬重甲頭目(1.45x)、【對空】專射飛怪(1.90x)、【控場】專暈禁療(低傷)、【法師】專破魔抗控場！",
+      "🐦 鬼火烏鴉妖道（crow）正式升空（flying: true）！不再能被近戰攔截，必須靠神射／法師／弓兵優先擊落！",
+      "👑 模式 A 回歸「純武將塔防」＋「主公絕境增兵」：拔除平時武將晉升自帶的免費親衛小兵（不再堵死大門口！）；改為主公在場且防線危機（氣血 ≤45% 或 W14+ 漏怪）時發動【📣 主公急援・增兵助戰】（每場 2 次，自動叫出 2 盾拉怪＋2 弓對空＋2 槍物理輸出，助戰 28 秒，全數純物理且不越界碎盾／破甲！）",
+      "🤝 全面收斂陣營羈絆（僅加基本素質與小特色，不再一家獨大）：五虎封神(5/5) 改為攻+14% 暴+6% 破甲+10%（每 16 秒物理齊鳴 0.9x/4目標）、桃園三結義改為攻+12% 暴傷+18%、龍膽錦騎碎盾 +25% 且僅給趙雲、虎衛護主攻+14% 速+12%、江東三都督燃燒 +20%、赤壁火海死後小火環（0.45x/2目標）、曹魏霸業每負面 +6%（上限+24%）！"
+    ]},
+    { ver: "v10.5.10", items: [
+      "⚖️ 模式 A 導入「局內等級乘算曲線（Lv.1 0.82x → Lv.5 1.38x）」徹底杜絕全五章『全 Lv.1 不升級掛機通關』：解決後期高練武堂＋滿星傳說裝稀釋局內升級感、害後段關卡也能 Lv.1 混過的問題；現在第 1～5 章每一關升到 Lv.5 都實打實有 2.0x～2.3x 爆發飛躍，且不影響模式 B！",
+      "🔥 收斂東吳模式 A「江東三都督」燃燒增幅（+50%→+28%，模式 B 不動）並讓周瑜灼燒改吃局內等級乘算，拉平蜀・魏・吳在秋楓十字與赤壁十字的通關體驗",
+      "🤖 自動回歸測試升級至 39 項：把「⚖️ 防全 Lv.1 不升級掛機」從僅測第 1 章全面擴編至【第 1～5 章全覆蓋】（含東吳實測秋楓與赤壁），確保每一章都必須真正升級武將才能過關！"
+    ]},
     { ver: "v10.5.9", items: [
       "🎯 取消全圖經驗＆戰功「白嫖均分」：尾刀獨得 100% 經驗與戰功、實際打到怪（hitByIds）或光環覆蓋主攻手的輔助獲得 45% 助攻、完全沒摸到怪的後排不再躺著吃經驗升軍階，一眼就能看出防線前後排到底有沒有全部發揮作用！"
     ]},
@@ -1805,7 +1816,7 @@ window.TD_DATA = (function () {
     },
     crow: {
       id: "crow", name: "🐦‍⬛ 鬼火烏鴉妖道", sprite: "enemy_crow",
-      hp: 310, shield: 190, speed: 70, gold: 5, meatRate: 0.16, meatVal: 2, exp: 24, pts: 50, dmg: 2, atkDmg: 24, campDmg: 14, blockWeight: 1, magRes: 0.65, healer: true, scale: 1.06, special: "medic",
+      hp: 310, shield: 190, speed: 70, gold: 5, meatRate: 0.16, meatVal: 2, exp: 24, pts: 50, dmg: 2, atkDmg: 24, campDmg: 14, blockWeight: 0, magRes: 0.65, flying: true, healer: true, scale: 1.06, special: "medic",
       tag: "58%魔抗・鬼火護符回血", counter: "物理穿透＋封療＋真傷剋制"
     },
     boss_bear: {
@@ -2538,7 +2549,7 @@ window.TD_DATA = (function () {
     {
       id: "bamboo_zig", index: 1, name: "第一關・竹林寬道", shortName: "竹林寬道",
       mapSprite: "map_bamboo_arena", unlocked: true, startGold: 225,
-      layoutType: "s_curve", mechanicLabel: "🌀 庭園寬道三折", mechanicType: "bamboo", hpScale: 1.10, recPower: 100, enemyTraits: [],
+      layoutType: "s_curve", mechanicLabel: "🌀 庭園寬道三折", mechanicType: "bamboo", hpScale: 1.08, recPower: 100, enemyTraits: [],
       initPads: [1, 4, 7],
       paths: [[
         { x: 400, y: 222 }, { x: 400, y: 305 }, { x: 156, y: 305 }, { x: 156, y: 565 },
@@ -2561,7 +2572,7 @@ window.TD_DATA = (function () {
     {
       id: "bamboo_coil", index: 2, name: "第二關・盤龍雙匯", shortName: "盤龍雙匯",
       mapSprite: "map_bamboo_arena", unlocked: true, startGold: 230,
-      layoutType: "y_merge", mechanicLabel: "🔱 雙路庭園寬道", initPads: [1, 4, 7], mechanicType: "bamboo", hpScale: 1.04, recPower: 145, enemyTraits: ["sprint_low"],
+      layoutType: "y_merge", mechanicLabel: "🔱 雙路庭園寬道", initPads: [1, 4, 7], mechanicType: "bamboo", hpScale: 1.10, recPower: 145, enemyTraits: ["sprint_low"],
       paths: [
         [
           { x: 156, y: 222 }, { x: 156, y: 515 }, { x: 400, y: 675 },
@@ -2587,7 +2598,7 @@ window.TD_DATA = (function () {
     {
       id: "maple_fort", index: 3, name: "第三關・秋楓十字", shortName: "秋楓十字",
       mapSprite: "map_maple_fort", unlocked: true, startGold: 240,
-      layoutType: "x_cross", mechanicLabel: "⚔️ X字寬道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 0.88, recPower: 205, enemyTraits: ["sprint_low", "ward_shield"],
+      layoutType: "x_cross", mechanicLabel: "⚔️ X字寬道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 0.89, recPower: 205, enemyTraits: ["sprint_low", "ward_shield"],
       paths: [
         [
           { x: 148, y: 222 }, { x: 148, y: 415 }, { x: 305, y: 415 }, { x: 400, y: 665 },
@@ -2613,7 +2624,7 @@ window.TD_DATA = (function () {
     {
       id: "snow_pass", index: 4, name: "第四關・寒松冰匯", shortName: "寒松冰匯",
       mapSprite: "map_snow_pass", unlocked: true, startGold: 250,
-      layoutType: "y_merge", mechanicLabel: "❄️ 冰道雙匯", initPads: [1, 4, 7], mechanicType: "snow", hpScale: 0.94, recPower: 260, enemyTraits: ["sprint_low", "ward_shield", "frost_bite"],
+      layoutType: "y_merge", mechanicLabel: "❄️ 冰道雙匯", initPads: [1, 4, 7], mechanicType: "snow", hpScale: 1.00, recPower: 260, enemyTraits: ["sprint_low", "ward_shield", "frost_bite"],
       paths: [
         [
           { x: 156, y: 222 }, { x: 156, y: 515 }, { x: 400, y: 675 },
@@ -2643,7 +2654,7 @@ window.TD_DATA = (function () {
     {
       id: "red_cliff", index: 5, name: "第五關・赤壁十字", shortName: "赤壁十字",
       mapSprite: "map_maple_fort", unlocked: true, startGold: 260,
-      layoutType: "x_cross", mechanicLabel: "🔥 赤壁火船X道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 1.12, recPower: 340, enemyTraits: ["sprint_low", "ward_shield", "frost_bite", "war_cleanse"],
+      layoutType: "x_cross", mechanicLabel: "🔥 赤壁火船X道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 1.24, recPower: 340, enemyTraits: ["sprint_low", "ward_shield", "frost_bite", "war_cleanse"],
       paths: [
         [
           { x: 148, y: 222 }, { x: 148, y: 415 }, { x: 305, y: 415 }, { x: 400, y: 665 },
