@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.5.5";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.5.6";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -4793,7 +4793,7 @@
       }
       t.twinStratBonus = weiTwinStrat && (t.heroId === "simayi" || t.heroId === "guojia");
       if (t.twinStratBonus) { canSee = true; buffs.push({ cls: "purple", text: "❄️魏武雙謀" }); }
-      if (state.wuSailArcherActive && (t.heroId === "ganning" || t.heroId === "taishici")) { rateAdd += 0.25; shieldBonusMult += 0.45; buffs.push({ cls: "red", text: "⚓錦帆神射" }); }
+      if (state.wuSailArcherActive && (t.heroId === "ganning" || t.heroId === "taishici")) { rateAdd += (state.gameMode === "A" ? 0.16 : 0.25); shieldBonusMult += 0.45; buffs.push({ cls: "red", text: "⚓錦帆神射" }); }
 
       let healMul = 1 + (metaLv - 1) * 0.08 + (t.level - 1) * 0.14 + eqHealAdd + (hasRelic("r_medic") ? 0.45 : 0);
       let shMul = 1 + (metaLv - 1) * 0.08 + (t.level - 1) * 0.14 + eqShieldAdd + (hasRelic("r_medic") ? 0.45 : 0);
@@ -8441,8 +8441,8 @@
 
       const baguaSlow = 1.0;
       const stormMud = (state.gameMode === "A" && state.weatherId === "storm" && !(getEnemyDef(e.type) || {}).flying) ? 0.82 : 1.0;
-      const effSlow = stageHasEnemyTrait("frost_bite") ? (e.slowFactor * 0.75) : e.slowFactor;
-      const spd = e.speed * (1 - effSlow) * stormMud * (state.weiWhipActive ? 0.85 : 1.0) * (e.onSlip ? 1.22 : 1.0) * (e.hasteTimer > 0 ? 1.35 : 1.0);
+      const effSlow = stageHasEnemyTrait("frost_bite") ? (e.slowFactor * 0.86) : e.slowFactor;
+      const spd = e.speed * (1 - effSlow) * stormMud * (state.weiWhipActive ? 0.85 : 1.0) * (e.onSlip ? 1.15 : 1.0) * (e.hasteTimer > 0 ? 1.35 : 1.0);
       const def = (getEnemyDef(e.type) || {});
 
       if (state.gameMode === "B") {
@@ -8515,7 +8515,8 @@
               targetUnit.blockingCount += bw;
               e.blockedById = targetUnit.id;
             }
-            e.atkCd -= step * chituSpd * (isDuelBoss ? 1.25 : 1.0);
+            const _enrSpd = (state.gameMode === "B" && e.isArenaBoss && (state.arenaBossEnrageLv || 0) >= 2) ? (1 + (state.arenaBossEnrageLv || 0) * 0.20) : 1.0;
+            e.atkCd -= step * chituSpd * (isDuelBoss ? 1.25 : 1.0) * _enrSpd;
             if (e.atkCd <= 0) {
               e.atkCd = (def.boss || e.isRival) ? 1.65 : 1.42;
               const rawAtk = def.heroAtkDmg || def.atkDmg || 18;
@@ -8525,7 +8526,8 @@
               if ((e.panicTimer || 0) > 0 || (e.musouWindup || 0) > 0) continue;
               const eMoraleMul = state.gameMode === "B" ? (0.86 + ((state.enemyMoraleTier || 2) - 1) * 0.12) : 1.0;
               const _bHeroAtkM = state.gameMode === "B" ? (1 + Math.max(0, getAliveCombatHeroesB().length - 1) * 0.12) : 1.0;
-              const _enrMul = (state.gameMode === "B" && e.isArenaBoss) ? (1 + (state.arenaBossEnrageLv || 0) * 0.34) : 1.0;
+              const _enrLv = (state.gameMode === "B" && e.isArenaBoss) ? (state.arenaBossEnrageLv || 0) : 0;
+              const _enrMul = _enrLv >= 2 ? (1 + _enrLv * 0.62) : (1 + _enrLv * 0.34);
               const eDmg = Math.round(rawAtk * (1 + state.stage.index * 0.14) * vsSoldierMul * bDiffDmg * eMoraleMul * _bHeroAtkM * _enrMul);
               let actualVictim = targetUnit;
               if (isRangedEnemy && !isDuelBoss && state.shieldWallOn && ((getUnitDef(targetUnit.heroId) || {}).row !== "front")) {
