@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.5.8";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.5.9";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -6574,38 +6574,45 @@
       }
     }
 
-    // 🎖️ v7.5 戰功分配：擊殺 100%・助攻(曾攻擊/負面/破隱) 50%・出戰保底分潤 15%！
-    if (state.gameMode === "A") {
-      const baseMerit = ((def.boss || e.isRival) ? 18 : (def.special ? 2.5 : 1.0)) * (hasRelic("r_merit") ? 1.55 : 1.0) * (1 + (getTechBonuses().meatMeritAdd || 0));
-      const killerHeroId = killer ? (killer.isEscort ? killer.ownerHeroId : (!killer.isSoldier ? killer.id : null)) : null;
-      const heroes = state.towers.filter(u => !u.isSoldier);
-      const shareM = (baseMerit * 0.38) / Math.max(1, heroes.length);
-      const killerUnitObj = killerHeroId ? heroes.find(x => x.id === killerHeroId) : null;
-      for (const h of heroes) {
-        const isSupM = !!(HEROES[h.heroId] && HEROES[h.heroId].isSupport);
-        const supAssisted = isSupM && killerUnitObj && (
-          hasEquipFx(h, "global_aura") ||
-          (h.treeFx && h.treeFx.auraGlobal) ||
-          Math.hypot(h.x - killerUnitObj.x, h.y - killerUnitObj.y) <= (h.effAuraRange || h.effRange || 260) ||
-          (killerUnitObj.monCritTimer || 0) > 0 || (killerUnitObj.monFireTimer || 0) > 0
-        );
-        if (killerHeroId && h.id === killerHeroId) grantMerit(h, baseMerit * 0.78);
-        else if (supAssisted) grantMerit(h, baseMerit * 0.60);
-        else if (e.hitByIds && e.hitByIds.has(h.id)) grantMerit(h, baseMerit * 0.50);
-        else grantMerit(h, shareM);
+    // 🎖️ v10.5.9 取消全圖白嫖分潤！戰功與經驗嚴格依實際參戰結算（尾刀 100%・實際摸到怪/光環助攻 45%・沒打到就是 0，一眼看出前後排誰在摸魚！）
+    const killerHeroId = killer ? (killer.isEscort ? killer.ownerHeroId : (!killer.isSoldier ? killer.id : null)) : null;
+    const heroes = state.towers.filter(u => !u.isSoldier);
+    const killerUnitObj = killerHeroId ? heroes.find(x => x.id === killerHeroId) : null;
+    const assistedHeroIds = new Set();
+    for (const h of heroes) {
+      if (killerHeroId && h.id === killerHeroId) continue;
+      if (e.hitByIds && e.hitByIds.has(h.id)) {
+        assistedHeroIds.add(h.id);
+        continue;
+      }
+      const isSupM = !!(HEROES[h.heroId] && HEROES[h.heroId].isSupport);
+      if (isSupM && killerUnitObj && (
+        hasEquipFx(h, "global_aura") ||
+        (h.treeFx && h.treeFx.auraGlobal) ||
+        Math.hypot(h.x - killerUnitObj.x, h.y - killerUnitObj.y) <= (h.effAuraRange || h.effRange || 260) ||
+        (killerUnitObj.monCritTimer || 0) > 0 || (killerUnitObj.monFireTimer || 0) > 0
+      )) {
+        assistedHeroIds.add(h.id);
       }
     }
-    // v4.0 徹底解決「前面練得到、後面打不到」：65% 給擊殺者 ＋ 55% 全圖均分給所有已部署單位！
+
+    if (state.gameMode === "A") {
+      const baseMerit = ((def.boss || e.isRival) ? 18 : (def.special ? 2.5 : 1.0)) * (hasRelic("r_merit") ? 1.55 : 1.0) * (1 + (getTechBonuses().meatMeritAdd || 0));
+      for (const h of heroes) {
+        if (killerHeroId && h.id === killerHeroId) grantMerit(h, baseMerit * 1.0);
+        else if (assistedHeroIds.has(h.id)) grantMerit(h, baseMerit * 0.45);
+      }
+    }
+
     const baseExp = def.exp || 10;
     let expMul = 1.0;
     if (state.shuYuShuiActive) expMul += 0.25;
     if (state.towers.some(lb => !lb.isSoldier && ((lb.heroId === "liubei" && hasSkill(lb, 9, "B")) || (lb.heroId === "sunquan" && hasSkill(lb, 9, "B"))))) expMul += 0.55;
     if (state.towers.some(lb => !lb.isSoldier && lb.heroId === "caocao" && hasSkill(lb, 6, "B"))) expMul += 0.35;
-    if (killer) grantUnitExp(killer, Math.max(1, Math.round(baseExp * 0.65 * expMul)));
-    if (state.towers.length > 0) {
-      const sharePerUnit = Math.max(1, Math.round((baseExp * 0.55 * expMul) / Math.max(1, state.towers.length * 0.65)));
-      for (const u of state.towers) {
-        if (!killer || u.id !== killer.id) grantUnitExp(u, sharePerUnit);
+    if (killer) grantUnitExp(killer, Math.max(1, Math.round(baseExp * expMul)));
+    for (const h of heroes) {
+      if (assistedHeroIds.has(h.id)) {
+        grantUnitExp(h, Math.max(1, Math.round(baseExp * 0.45 * expMul)));
       }
     }
 
