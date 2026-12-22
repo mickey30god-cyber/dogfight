@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.6.7 — 獨立排行榜與雲端同步模組 leaderboard.js (window.TD_LB)
+   犬國無雙 v10.6.8 — 獨立排行榜與雲端同步模組 leaderboard.js (window.TD_LB)
    ・從 game.js 拆出：本機／雲端排行同步、日期正規化防重複、全體清空偵測、排行彈窗渲染
    ========================================================= */
 window.TD_LB = (function () {
@@ -58,7 +58,13 @@ window.TD_LB = (function () {
     const cutoff = getLbCutoffTs();
     if (cutoff > 0) {
       const ets = extractEntryTs(r);
-      if (ets <= 0 || ets < cutoff) return false;
+      if (ets > 0) {
+        if (ets < cutoff) return false;
+      } else {
+        const dStr = normalizeLbDateStr(r.date);
+        const dt = dStr ? Date.parse(dStr + "T23:59:59Z") : 0;
+        if (dt > 0 && dt < cutoff) return false;
+      }
     }
     return true;
   }
@@ -79,10 +85,10 @@ window.TD_LB = (function () {
     return s.slice(0, 10);
   }
 
+  // 🏆 v10.6.8 每人每榜（關卡通關榜／無盡試煉榜）嚴格只留最高分 1 筆，杜絕同人洗版擠掉朋友！
   function dedupAndSortLb(list) {
     const c = C(); if (!c) return [];
-    const byKey = new Map();
-    const byId = new Set();
+    const byPlayerBoard = new Map();
     for (const r of list) {
       if (!isValidSubmittedEntry(r)) continue;
       const cleanNick = String(r.nick).trim().replace(/^輸不起的/, "").slice(0, 18) || "無名主公";
@@ -91,31 +97,35 @@ window.TD_LB = (function () {
       const cleanStage = String(r.stageName).trim();
       const cleanDate = normalizeLbDateStr(r.date);
       const entryId = String(r.id || "").trim();
-      if (entryId && byId.has(entryId)) continue;
-      const sigKey = `${cleanNick}|${cleanScore}|${cleanWave}|${cleanStage}`;
+      const isEndless = r.endless === true || r.endless === "true" || r.endless === "TRUE";
+      const boardKey = `${cleanNick.toLowerCase()}|${isEndless ? "E" : "S"}`;
       const norm = {
-        id: entryId || sigKey,
+        id: entryId || `${boardKey}|${cleanScore}|${cleanWave}`,
         nick: cleanNick,
         stageId: r.stageId || "",
         stageName: cleanStage,
         score: cleanScore,
         wave: cleanWave,
-        endless: r.endless === true || r.endless === "true" || r.endless === "TRUE",
+        endless: isEndless,
         heroes: Math.max(0, Number(r.heroes) || 0),
         grade: String(r.grade || "A"),
         date: cleanDate,
         ts: extractEntryTs(r),
         season: c.LB_SEASON_TAG
       };
-      const prev = byKey.get(sigKey);
+      const prev = byPlayerBoard.get(boardKey);
       if (!prev) {
-        byKey.set(sigKey, norm);
-        if (entryId) byId.add(entryId);
-      } else if (/^\d{4}-\d{2}-\d{2}$/.test(norm.date) && !/^\d{4}-\d{2}-\d{2}$/.test(prev.date)) {
-        byKey.set(sigKey, norm);
+        byPlayerBoard.set(boardKey, norm);
+      } else {
+        const better = isEndless
+          ? (norm.wave > prev.wave || (norm.wave === prev.wave && norm.score > prev.score))
+          : (norm.score > prev.score || (norm.score === prev.score && norm.ts > prev.ts));
+        if (better) byPlayerBoard.set(boardKey, norm);
       }
     }
-    return Array.from(byKey.values()).sort((a, b) => b.score - a.score).slice(0, 60);
+    return Array.from(byPlayerBoard.values())
+      .sort((a, b) => (b.score - a.score) || (b.wave - a.wave))
+      .slice(0, 120);
   }
 
   function saveLeaderboard() {
@@ -210,12 +220,32 @@ window.TD_LB = (function () {
     leaderboard = dedupAndSortLb([...leaderboard, entry]);
     saveLeaderboard();
     if (c.CLOUD_LB_URL) {
-      fetch(c.CLOUD_LB_URL, {
-        method: "POST",
-        mode: "no-cors",
-        headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify(entry)
-      }).then(() => setTimeout(() => syncCloudLeaderboard(false), 1400)).catch(() => {});
+      // 📡 v10.6.8 POST＋GET 雙通道備援（同 id 後端自動去重，避免 LINE 內建瀏覽器漏送！）
+      const qs = new URLSearchParams({
+        action: "submit",
+        id: entry.id,
+        ts: String(entry.ts),
+        season: entry.season,
+        nick: entry.nick,
+        stageId: entry.stageId,
+        stageName: entry.stageName,
+        score: String(entry.score),
+        wave: String(entry.wave),
+        endless: entry.endless ? "true" : "false",
+        heroes: String(entry.heroes),
+        grade: entry.grade,
+        date: entry.date
+      }).toString();
+      Promise.allSettled([
+        fetch(c.CLOUD_LB_URL, {
+          method: "POST",
+          mode: "no-cors",
+          keepalive: true,
+          headers: { "Content-Type": "text/plain;charset=utf-8" },
+          body: JSON.stringify(entry)
+        }),
+        fetch(`${c.CLOUD_LB_URL}?${qs}`, { method: "GET", mode: "no-cors", keepalive: true })
+      ]).then(() => setTimeout(() => syncCloudLeaderboard(false), 1500)).catch(() => {});
     }
     return entry;
   }
@@ -225,8 +255,8 @@ window.TD_LB = (function () {
     const st = c.getState();
     if (c.CLOUD_LB_URL && !skipFetch) syncCloudLeaderboard(true);
     const isEndlessTab = st.lbTab === "endless";
-    const list = leaderboard.filter(x => isEndlessTab ? x.endless : !x.endless).slice(0, 15);
-    const statusTxt = cloudLbLoading ? "⏳ 同步雲端戰績中…" : "過關自動寫入";
+    const list = leaderboard.filter(x => isEndlessTab ? x.endless : !x.endless).sort((a, b) => isEndlessTab ? ((b.wave - a.wave) || (b.score - a.score)) : (b.score - a.score)).slice(0, 50);
+    const statusTxt = cloudLbLoading ? "⏳ 同步雲端戰績中…" : "每人取最高分 1 筆・前 50 名";
     const html = `
       <div class="dpsTabs">
         <button class="dpsTab ${!isEndlessTab ? "active" : ""}" data-lbt="stage">🗺️ 關卡通關榜</button>
@@ -266,6 +296,7 @@ window.TD_LB = (function () {
     syncCloudLeaderboard,
     openLeaderboardModal,
     clearLocal,
+    dedupAndSortLb,
     getLastCloudSyncTs: () => lastCloudSyncTs
   };
 })();

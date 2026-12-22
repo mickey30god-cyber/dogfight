@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.6.7 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
+   犬關羽：墨影塔防 v10.6.8 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -40,12 +40,12 @@ window.TD_DATA = (function () {
     modeBUnlockSec: { soldier_shield: 0, soldier_spear: 0, soldier_archer: 0 },
     tigerMax: 3.0,
     tigerStart: 1.0,
-    tigerRegenSec: 14.0,
+    tigerRegenSec: 11.0,
     tacticAntiSpamCd: 8.0,
     shieldWallDur: 6.5,
     spearBreakDur: 5.5,
     sniperVolleyDur: 4.8,
-    musouWindupSec: 2.8,
+    musouWindupSec: 4.2,
     initModeASlots: 3,
     maxModeASlots: 7,
     modeASlotCosts: [0, 0, 0, 75, 115, 165, 225],
@@ -89,11 +89,11 @@ window.TD_DATA = (function () {
 
   // 📖 名詞解釋（極簡扼要）
   const GLOSSARY_TERMS = [
-    ["⚔️ 硬核六大職責（A＆B 通用）", "【🌊清海】關羽／典韋／甘寧專斬無甲怪海（1.52x），打藍盾僅 0.15x；【💎碎盾】趙雲／張遼／太史慈專爆藍盾（2.15x），打輕怪僅 0.38x；【🛡️破甲】馬超／夏侯惇／呂蒙專斬重甲頭目（1.52x）；【🏹對空】專擊落飛蝠與升空烏鴉；【💫控場】群暈禁療；【🔮法師】破魔抗緩速破隱！"],
+    ["⚔️ 硬核六大職責（A＆B 通用）", "【🌊清海】關羽／典韋／甘寧專斬無甲怪海（1.52x），打藍盾僅 0.15x；【💎碎盾】趙雲／張遼直線穿 2 敵專爆藍盾（2.15x＋破盾失衡補刀），打輕怪僅 0.54x 不搶清海；【🛡️破甲】馬超／夏侯惇／呂蒙專斬重甲頭目（1.52x）；【🏹對空】專擊落飛蝠與升空烏鴉；【💫控場】群暈禁療；【🔮法師】破魔抗緩速破隱！"],
     ["💰 寬進嚴升經濟（模式 A）", "下調全武將召喚費（75～95）與帥位擴編費（75/115/165/225），開局即可順利招出各職責對應兵種；局內升等費提升（115/195/295/425）且吃獨立乘算曲線，升滿 Lv.5 解鎖無雙與合體無雙！"],
     ["📣 主公純支援＆絕境增兵", "模式 A 回歸純武將塔防（平時 0 免費親衛）；三國主公無雙皆為 100% 純隊友支援零攻擊！氣血 ≤45% 或 W14+ 漏怪時，在場主公自動發動【絕境增兵】（每場 2 次，召 2 盾拉怪＋2 槍物攻＋2 弓對空助戰 28 秒）。"],
     ["🎖️ 戰功軍階（不躺平制度）", "取消全圖白嫖經驗／戰功均分！尾刀得 100%、實際參戰助攻得 45%、沒打到就是 0；累積戰功晉升什長→武聖封頂，強化自身素質與無雙威力。"],
-    ["⚔️ 模式 B 五階交錯（B1～B5）", "B1初戰／B2征戰／B3菁英／B4霸王／B5修羅一對一銜接 A1～A5 推圖進度！打不過 A 關就來對應 B 階農裝；全裝備依難度品質隨機掉落（不限角色與討伐王），2～3 場必出持寶魔王保底。"],
+    ["⚔️ 雙模式掉裝與 B1～B5 自動補兵", "模式 A 推圖也會掉裝（大王 10%／宿敵 18%／通關 28% 章節寶箱）；模式 B（B1～B5）掉寶率高達 52%～62% 且全五階 2 場必保底！內建【🤖自動補兵】解放雙手，專心招將與抓準底部閃光按兵法反制。"],
     ["🛵 3 連敗廢物救星盲盒", "同一關卡有效連敗 3 次，將彈出毒舌反省確認書並由柴犬外送員送上【廢物救星盲盒】——保證贈送 1 件依當前進程決定品質、且 100% 不與倉庫重複的全新裝備！"],
     ["🌳 犬國天賦樹（免費贈點）", "練武堂升級自動免費贈送天賦點（共 11 點，不搶鮮肉），每將 6 節點單線互斥且可免費洗點。除光環主公外，戰將個人天賦 100% 強化自身、不影響全軍。"],
     ["🔱 長柄射程＆名將共鳴", "裝備只要職業相符即可無條件穿戴（零負重懲罰）；長柄兵器（長槍／偃月刀／矛／方天戟）額外提供 +6%～+11% 攻擊範圍；武將三維達標再享副詞條 +25% 名將共鳴！"],
@@ -103,6 +103,12 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v10.6.8", items: [
+      "🏆 排行榜三大修復：① 改為【每人每榜只留最高分 1 筆】並將顯示上限從 15 名擴至 50 名，徹底解決朋友名字被洗版擠掉的問題；② 修復【無盡試煉】打到 21 波以上戰敗無法寫入無盡榜的 Bug；③ 送出改採 POST＋GET 雙通道備援並放寬時間戳防呆，LINE 瀏覽器也能穩穩上榜！",
+      "⚡ 模式 A 趙雲＆碎盾系平衡重校（方案 A・純打最前、絕不單槍清海）：維持正統塔防「打最前」，恢復趙雲／張遼模式 A 長槍直線穿刺 2 敵（但穿刺第 2 隻若為無甲輕怪只吃 0.42x、僅對藍盾全額破盾！），輕怪倍率溫和回調至 0.54x、趙雲基傷 45→50；新增【💎破盾失衡】戳爆藍盾 4 秒內減物防 35%＋碎盾手補刀 +40%！",
+      "🎁 雙模式掉裝全面有感＋模式 B 降難度：模式 B 五階血攻下修 12%～15%（狂暴延後 +5s），持寶王掉率提升至 52%～62%（全五階統一 2 場必保底）、中途名將 12%～22%；模式 A 同步開放掉裝（大王 10%／宿敵 18%／完整通關 20 波額外 28% 章節分階寶箱，B 模式仍是最高效刷裝主場）！",
+      "🤖 模式 B 操作解放（專心玩陣法兵法！）：軍團列新增【🤖自動兵】開關（預設開啟、隨時可關），有錢自動按缺口均衡補兵；敵方無雙蓄力預警拉寬至 4.2 秒、虎符回復加速至 11 秒、底部對應反制鈕直接脈動閃金光並標示「⚡反制!」，完美反制再送全軍 4 秒爆發加速！"
+    ]},
     { ver: "v10.6.7", items: [
       "🚨 緊急熱修：修正 v10.6.6 返回首頁（openTitleScreen）時誤觸 3 連敗偵測導致「Uncaught ReferenceError: win is not defined (行 1741)」紅字報錯，並將 3 連敗「柴犬外送・廢物救星盲盒」正確歸位至戰局結算函式 finishGame(win) 內！"
     ]},
@@ -1327,7 +1333,7 @@ window.TD_DATA = (function () {
         B: { name: "龍膽破王槍", stat: "[👑打王技] 衝臉頭目 5 連刺 920%・碎盾" }
       },
       cost: 80, color: "#3888db", block: 2,
-      dmg: 45, range: 235, rate: 1.29, crit: 0.18, pierce: 4, dmgType: "phys",
+      dmg: 50, range: 235, rate: 1.29, crit: 0.18, pierce: 4, dmgType: "phys",
       skills: {
         3: { A: { name: "百鳥朝鳳", stat: "每4擊化出扇形3道銀槍虛影" },         B: { name: "銀槍碎甲", stat: "碎盾+120%・破盾立回25%怒" } },
         6: { A: { name: "七進幻影", stat: "連刺5層喚分身補刺65%傷" },           B: { name: "龍鳴穿雲", stat: "程+16%・易傷+35%・疊速上限16" } },
@@ -2570,13 +2576,13 @@ window.TD_DATA = (function () {
   // =========================================================
   // 🎯 v7.6 模式 B「指定討伐獵場」＆ 三階難度（普通／菁英／修羅）
   // =========================================================
-  // ⚔️ v10.6.6 模式 B 完整五階（B1～B5 一對一對接 A1～A5，全裝備隨機分階掉落、不限角色！）
+  // ⚔️ v10.6.8 模式 B 完整五階（溫和降難度 12～15% ＋ 掉寶率大幅提升 52%～62%・全五階 2 場必保底！）
   const MODE_B_DIFFS = {
-    b1: { id: "b1", tier: 1, name: "B1·初戰", badge: "🟢 B1初戰", unlockStages: 0, hpMul: 1.12, dmgMul: 1.12, enrSec: 52, treasChance: 0.42, pityMax: 2, rivalDrop: 0.03, matMul: 0.90, scoreMul: 0.90, dropWeights: { rare: 80, epic: 20 }, desc: "A1後刷裝｜藍80%／紫20%・2場保底" },
-    b2: { id: "b2", tier: 2, name: "B2·征戰", badge: "🔵 B2征戰", unlockStages: 1, hpMul: 1.42, dmgMul: 1.32, enrSec: 46, treasChance: 0.36, pityMax: 3, rivalDrop: 0.04, matMul: 1.15, scoreMul: 1.15, dropWeights: { rare: 35, epic: 65 }, desc: "A2刷裝｜藍35%／紫65%・3場保底" },
-    b3: { id: "b3", tier: 3, name: "B3·菁英", badge: "🟣 B3菁英", unlockStages: 2, hpMul: 1.85, dmgMul: 1.56, enrSec: 42, treasChance: 0.34, pityMax: 3, rivalDrop: 0.05, matMul: 1.55, scoreMul: 1.45, dropWeights: { epic: 75, legend: 25 }, desc: "A3刷裝｜紫75%／傳說25%・3場保底" },
-    b4: { id: "b4", tier: 4, name: "B4·霸王", badge: "🟠 B4霸王", unlockStages: 3, hpMul: 2.42, dmgMul: 1.82, enrSec: 38, treasChance: 0.36, pityMax: 3, rivalDrop: 0.06, matMul: 1.95, scoreMul: 1.80, dropWeights: { epic: 35, legend: 65 }, desc: "A4刷裝｜紫35%／傳說65%・3場保底" },
-    b5: { id: "b5", tier: 5, name: "B5·修羅", badge: "🔴 B5修羅", unlockStages: 4, hpMul: 3.12, dmgMul: 2.05, enrSec: 35, treasChance: 0.42, pityMax: 3, rivalDrop: 0.07, matMul: 2.45, scoreMul: 2.25, dropWeights: { legend: 100 }, desc: "A5終局｜100%純傳說＋海量玄鐵" }
+    b1: { id: "b1", tier: 1, name: "B1·初戰", badge: "🟢 B1初戰", unlockStages: 0, hpMul: 1.00, dmgMul: 1.00, enrSec: 57, treasChance: 0.52, pityMax: 2, rivalDrop: 0.12, matMul: 0.92, scoreMul: 0.90, dropWeights: { rare: 80, epic: 20 }, desc: "A1後刷裝｜藍80%／紫20%・2場必掉" },
+    b2: { id: "b2", tier: 2, name: "B2·征戰", badge: "🔵 B2征戰", unlockStages: 1, hpMul: 1.25, dmgMul: 1.18, enrSec: 51, treasChance: 0.54, pityMax: 2, rivalDrop: 0.14, matMul: 1.18, scoreMul: 1.15, dropWeights: { rare: 35, epic: 65 }, desc: "A2刷裝｜藍35%／紫65%・2場必掉" },
+    b3: { id: "b3", tier: 3, name: "B3·菁英", badge: "🟣 B3菁英", unlockStages: 2, hpMul: 1.62, dmgMul: 1.38, enrSec: 47, treasChance: 0.56, pityMax: 2, rivalDrop: 0.16, matMul: 1.58, scoreMul: 1.45, dropWeights: { epic: 75, legend: 25 }, desc: "A3刷裝｜紫75%／傳說25%・2場必掉" },
+    b4: { id: "b4", tier: 4, name: "B4·霸王", badge: "🟠 B4霸王", unlockStages: 3, hpMul: 2.10, dmgMul: 1.60, enrSec: 43, treasChance: 0.58, pityMax: 2, rivalDrop: 0.19, matMul: 1.98, scoreMul: 1.80, dropWeights: { epic: 35, legend: 65 }, desc: "A4刷裝｜紫35%／傳說65%・2場必掉" },
+    b5: { id: "b5", tier: 5, name: "B5·修羅", badge: "🔴 B5修羅", unlockStages: 4, hpMul: 2.68, dmgMul: 1.80, enrSec: 40, treasChance: 0.62, pityMax: 2, rivalDrop: 0.22, matMul: 2.50, scoreMul: 2.25, dropWeights: { legend: 100 }, desc: "A5終局｜100%純傳說・2場必掉" }
   };
 
   const BOUNTY_TARGETS = [

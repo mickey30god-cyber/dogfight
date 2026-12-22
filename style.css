@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.6.7 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v10.6.8 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -5029,7 +5029,7 @@ input[type="checkbox"] {
   border-color: rgba(160, 150, 130, 0.4);
 }
 
-/* ---------- v10.6.7 📱 摺疊手機（展開／摺合雙屏）＋ 🍎 iPhone Safari 全面精修 ---------- */
+/* ---------- v10.6.8 📱 摺疊手機（展開／摺合雙屏）＋ 🍎 iPhone Safari 全面精修 ---------- */
 html, body {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -5103,7 +5103,7 @@ html, body {
   }
 }
 
-/* ---------- v10.6.7 測試進度條附帶中止鈕 ---------- */
+/* ---------- v10.6.8 測試進度條附帶中止鈕 ---------- */
 .atProgBox {
   display: flex;
   align-items: center;
@@ -5123,7 +5123,7 @@ html, body {
   cursor: pointer;
 }
 
-/* ---------- v10.6.7 🎁 限量傳說盲盒（惡搞「輸不起的」稱號 × 輪盤轉輪動畫） ---------- */
+/* ---------- v10.6.8 🎁 限量傳說盲盒（惡搞「輸不起的」稱號 × 輪盤轉輪動畫） ---------- */
 .prankGiftBanner {
   width: 100%;
   margin: 5px 0 2px;
@@ -5355,7 +5355,7 @@ html, body {
   margin-top: 2px !important;
 }
 
-/* ---------- v10.6.7 🌳 獨立天賦樹視窗（陣營快篩凍結列＋首頁待點紅點） ---------- */
+/* ---------- v10.6.8 🌳 獨立天賦樹視窗（陣營快篩凍結列＋首頁待點紅點） ---------- */
 .titleCta.skillTreeHomeBtn { position: relative; }
 .stHomeBadge {
   position: absolute;
@@ -5451,7 +5451,7 @@ html, body {
   flex-shrink: 0;
 }
 
-/* ---------- v10.6.7 修復動態稀有度／狀態樣式 ＋ 未解鎖陣營鎖定卡 ---------- */
+/* ---------- v10.6.8 修復動態稀有度／狀態樣式 ＋ 未解鎖陣營鎖定卡 ---------- */
 .heroCard.lockedHero { opacity: 0.52; background: #ede4cf; border-style: dashed; }
 .heroCard.deployedHero { opacity: 0.58; background: #e5f2eb; border-color: #59b389; }
 .bHeroBtn.respawning { border-color: #ff8c8c; background: rgba(96, 28, 28, 0.82); opacity: 0.78; }
@@ -5514,7 +5514,7 @@ html, body {
   font-weight: 700;
 }
 
-/* ---------- v10.6.7 🍎 iPhone Safari 觸控強化 ＋ 全站圖示統一 ＋ B1~B5五階 ＋ 😭廢物救星盲盒 ---------- */
+/* ---------- v10.6.8 🍎 iPhone Safari 觸控強化 ＋ 全站圖示統一 ＋ B1~B5五階 ＋ 😭廢物救星盲盒 ---------- */
 button, [role="button"], .bHeroBtn, .bRecBtn, .bUpBtn, .pqBtn, .stNode, .barracksTab, .stFacTab, .bountyDiffBtn, .shameChkRow, .shameBaitCard {
   touch-action: manipulation;
 }
@@ -5708,3 +5708,33 @@ button > img, .menuIcoImg, .chipIcoImg, .tacIcoImg, .pqIcoImg, .bMiniIcoImg, .so
 .shameEqName { font-size: 16.5px; font-weight: 900; color: #ffe885; }
 .shameEqDesc { margin-top: 4px; font-size: 12px; font-weight: 700; color: #e8eef0; line-height: 1.42; }
 .shameEqMeta { margin-top: 6px; font-size: 11px; font-weight: 800; color: #8effca; }
+
+/* ---------- v10.6.8 🤖 模式 B 自動補兵鈕 ＋ 底部反制強脈動提示 ---------- */
+.bAutoRecBtn {
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1.4px solid #96a89b;
+  background-color: #29362e;
+  color: #cfe0d4;
+  -webkit-text-fill-color: #cfe0d4;
+  font-size: 10.5px;
+  font-weight: 900;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.bAutoRecBtn.on {
+  border-color: #6ef0b4;
+  background-color: #1c5c43;
+  color: #e8fff4;
+  -webkit-text-fill-color: #e8fff4;
+  box-shadow: 0 0 8px rgba(110, 240, 180, 0.38);
+}
+.actBtn.counterGlow {
+  border: 2.4px solid #fff07a !important;
+  box-shadow: 0 0 0 3px rgba(255, 232, 102, 0.92), 0 0 24px rgba(255, 198, 52, 0.98) !important;
+  animation: btnCounterFlashV1068 0.52s ease-in-out infinite !important;
+}
+@keyframes btnCounterFlashV1068 {
+  0%, 100% { filter: brightness(1.08); transform: scale(1); }
+  50% { filter: brightness(1.34); transform: scale(1.055); }
+}

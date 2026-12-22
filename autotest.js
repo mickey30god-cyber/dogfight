@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.6.7 — 獨立自動戰鬥回歸測試引擎 autotest.js
+   犬國無雙 v10.6.8 — 獨立自動戰鬥回歸測試引擎 autotest.js
    ・方案 A：開發者後台一鍵啟動，於沙盒中 500x 速實跑真實 game.js 引擎（零存檔污染）
    ・方案 B 對接：直接暴露 window.TD_AUTOTEST.runHeadlessForCI(mode) 供 GitHub Actions Playwright 呼叫！
    ========================================================= */
@@ -283,15 +283,15 @@ window.TD_AUTOTEST = (function () {
         sim.updateSimulation(0.2);
         return st.arenaBossEnrageLv || 0;
       };
-      const enrB1_45 = checkEnr("b1", 45);
-      const enrB1_106 = checkEnr("b1", 106);
-      const enrB5_72 = checkEnr("b5", 72);
-      const pass = (enrB1_45 === 0 && enrB1_106 === 2 && enrB5_72 === 2);
+      const enrB1_50 = checkEnr("b1", 50);
+      const enrB1_116 = checkEnr("b1", 116);
+      const enrB5_82 = checkEnr("b5", 82);
+      const pass = (enrB1_50 === 0 && enrB1_116 === 2 && enrB5_82 === 2);
       out.push({
         id: "mech_b_enrage",
-        name: "🔥 B模式機制：五階壓軸魔王分層狂暴（B1 52s／B5 35s）",
+        name: "🔥 B模式機制：五階壓軸魔王分層狂暴（B1 57s／B5 40s）",
         status: pass ? "PASS" : "FAIL",
-        detail: `B1@45s=${enrB1_45}層(應0) · B1@106s=${enrB1_106}層(應2) · B5@72s=${enrB5_72}層(應2)`
+        detail: `B1@50s=${enrB1_50}層(應0) · B1@116s=${enrB1_116}層(應2) · B5@82s=${enrB5_82}層(應2)`
       });
     } catch (err) {
       out.push({ id: "mech_b_enrage", name: "🔥 B模式機制：壓軸魔王狂暴", status: "FAIL", detail: String(err) });
@@ -505,12 +505,24 @@ window.TD_AUTOTEST = (function () {
       const r2 = sim.spawnEnemy("rat", {}); r2.spawnInvuln = 0; r2.hp = 5000; r2.maxHp = 5000;
       sim.damageEnemy(r2, 100, "phys", zy, false, { noCombo: true });
       const zyLight = 5000 - r2.hp;
-      const pass = gotCount === 12 && !anyDup && gyLight >= zyLight * 3.5;
+      // 驗證排行榜「每人只留最高分 1 筆」不洗版擠掉朋友
+      let lbOnePerNickOk = true;
+      if (window.TD_LB && window.TD_LB.dedupAndSortLb) {
+        const nowT = Date.now();
+        const mockRows = [
+          { id: "v96_" + nowT + "_1", ts: nowT, season: "v9.6", nick: "老王", stageName: "[蜀·塔防]竹林·v9.6", score: 12000, wave: 20, endless: false },
+          { id: "v96_" + nowT + "_2", ts: nowT + 1, season: "v9.6", nick: "老王", stageName: "[蜀·塔防]盤龍·v9.6", score: 18500, wave: 20, endless: false },
+          { id: "v96_" + nowT + "_3", ts: nowT + 2, season: "v9.6", nick: "朋友A", stageName: "[蜀·塔防]竹林·v9.6", score: 9500, wave: 20, endless: false }
+        ];
+        const dRes = window.TD_LB.dedupAndSortLb(mockRows);
+        lbOnePerNickOk = dRes.length === 2 && dRes[0].nick === "老王" && dRes[0].score === 18500 && dRes[1].nick === "朋友A";
+      }
+      const pass = gotCount === 12 && !anyDup && gyLight >= zyLight * 2.5 && lbOnePerNickOk;
       out.push({
         id: "mech_shame_nodup_and_gy_mob",
-        name: "🛵 機制：廢物盲盒絕不重複＆關羽清怪海輾壓趙雲",
+        name: "🛵 機制：盲盒不重複・關羽清海勝趙雲・排行每人1筆",
         status: pass ? "PASS" : "FAIL",
-        detail: `盲盒12抽重複=${anyDup}(應false) · 打老鼠(關羽${Math.round(gyLight)} vs 趙雲${Math.round(zyLight)}, ${(gyLight/Math.max(1,zyLight)).toFixed(1)}x)`
+        detail: `盲盒重複=${anyDup} · 打老鼠(關羽${Math.round(gyLight)} vs 趙雲${Math.round(zyLight)}, ${(gyLight/Math.max(1,zyLight)).toFixed(1)}x) · 排行每人1筆=${lbOnePerNickOk}`
       });
     } catch (err) {
       out.push({ id: "mech_shame_nodup_and_gy_mob", name: "🛵 機制：廢物盲盒不重複＆關羽清怪海", status: "FAIL", detail: String(err) });
@@ -535,7 +547,7 @@ window.TD_AUTOTEST = (function () {
 
     // 貼近真人佈陣：依單路／雙路幾何特性分配站位，避免法師塞入口搶光後排戲份，雙路則守匯流黃金樞紐！
     const isDualPath = !!(st.stage.paths && st.stage.paths.length > 1);
-    // 🦅 v10.6.7 貼近真人答題節奏：前 4 位必備「清海＋碎盾＋對空＋破甲」，杜絕 W4 飛蝠 0 防空直接灌家！
+    // 🦅 v10.6.8 貼近真人答題節奏：前 4 位必備「清海＋碎盾＋對空＋破甲」，杜絕 W4 飛蝠 0 防空直接灌家！
     const facOrder = {
       shu: ["guanyu", "zhaoyun", "huangzhong", "machao", "zhangfei", "liubei", "zhuge"],
       wei: ["dianwei", "zhangliao", "simayi", "xiahoudun", "xuchu", "caocao", "guojia"],
@@ -873,7 +885,7 @@ window.TD_AUTOTEST = (function () {
       jobs.push({ kind: "lv1_check", stageId: "maple_fort",  faction: "wu",  tierKey: "post_b_norm",       chLabel: "第3章·秋楓十字" });
       jobs.push({ kind: "lv1_check", stageId: "red_cliff",   faction: "wu",  tierKey: "post_b_elite",      chLabel: "第5章·赤壁十字" });
     }
-    // 🚧 v10.6.7 防跳級門檻檢核：不練等不刷模式 B（starter），禁止直接打穿第 2 關盤龍雙匯！
+    // 🚧 v10.6.8 防跳級門檻檢核：不練等不刷模式 B（starter），禁止直接打穿第 2 關盤龍雙匯！
     jobs.push({ kind: "no_skip_ch2" });
     return jobs;
   }
@@ -948,7 +960,7 @@ window.TD_AUTOTEST = (function () {
     const warnings = results.filter(r => r.status === "WARN").length;
     const failed = results.filter(r => r.status === "FAIL").length;
     lastReport = {
-      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.6.7",
+      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.6.8",
       mode: mode === "full" ? "full" : "quick",
       elapsedMs,
       total: results.length,

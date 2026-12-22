@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.6.7";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.6.8";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -1389,6 +1389,8 @@
     autoUltMode: "auto",    // "auto" | "off"
     showCutIn: true,
     autoWave: false,
+    autoRecruitB: (function(){ try { const v = localStorage.getItem("dogGuanyu_autoRecruitB"); return v === null ? true : v === "1"; } catch(e) { return true; } })(),
+    autoRecruitTickB: 0,
     autoWaveTimer: 0,
     relics: [],
     endlessMode: false,
@@ -1580,7 +1582,7 @@
       showUiQuickTip(anchorEl, "🐕 場上兵力 / 上限", `目前小兵 ${state.towers.filter(t => t.isSoldier).length}/${getMaxSoldiersB()}。每多召喚 1 位本國武將，小兵上限自動 +2！`);
     } else if (key === "tiger") {
       const curT = (state.tigerTokens || 0).toFixed(1);
-      showUiQuickTip(anchorEl, `🐯 共用虎符（現有 ${curT} / 3 枚）`, "每 14 秒自動回 1 枚。底部三大兵法（突陣／齊射／固守）各耗 1 枚；成功反制敵兵法或擋下無雙立回 +0.5 枚＋士氣+8！");
+      showUiQuickTip(anchorEl, `🐯 共用虎符（現有 ${curT} / 3 枚）`, "每 11 秒自動回 1 枚。底部三大兵法（突陣／齊射／固守）各耗 1 枚；看到底部閃金光「⚡反制!」按下立回 +0.5 枚＋士氣+10＋全軍 4 秒爆發！");
     } else if (key === "gold") {
       showUiQuickTip(anchorEl, "💰 局內銅錢（軍費）", isB ? "模式 B 專用招兵費（重盾34／長槍38／弓兵38）與鼓舞(💰90)。殺敵與每 3 秒自動進帳！" : "模式 A 採【寬進嚴升】：召喚與擴編便宜（先招齊各職業剋制將），升等較貴（精準投資核心衝 Lv.5 開無雙）；無漏怪享連勝利息！");
     } else if (key === "meat") {
@@ -2398,6 +2400,13 @@
     return pickWeightedEquipFromPool(fullPool);
   }
 
+  // 🎁 v10.6.8 模式 A 依章節分階抽裝（讓推 A 圖也有感掉裝，但掉率低於模式 B、絕不跳級！）
+  function pickModeAStageEquip(stageIndex) {
+    const idx = Math.max(1, Math.min(5, Number(stageIndex) || 1));
+    const diffAlias = ["b1", "b2", "b3", "b4", "b5"][idx - 1] || "b1";
+    return pickModeBTieredEquip(diffAlias, null);
+  }
+
   // 🤖 v9.6 自主巡航掃地機器人 AI（吸彈幕、撞小怪、偶爾發呆轉圈賣萌！）
   function updateDogRoombasAndDrops(step) {
     // 1) 更新地板掉寶光柱
@@ -2528,7 +2537,12 @@
   function refundTigerTally(amt, reasonTxt) {
     const cap = (ECON && ECON.tigerMax) || 3.0;
     state.tigerTokens = Math.min(cap, (state.tigerTokens || 0) + (amt || 0.5));
-    shiftMoraleB(8, "counter");
+    shiftMoraleB(10, "counter");
+    for (const ally of state.towers) {
+      if (!ally.isSidelineMonarch && !(ally.respawnTimer > 0)) {
+        ally.moveBoostTimer = Math.max(ally.moveBoostTimer || 0, 4.0);
+      }
+    }
     playSfx("meat");
     if (reasonTxt) showToast(reasonTxt, "cardDrop", true);
   }
@@ -2746,7 +2760,7 @@
     if (state.gameMode !== "B" || state.phase !== "battle") return;
 
     const maxT = (ECON && ECON.tigerMax) || 3.0;
-    const regSec = (ECON && ECON.tigerRegenSec) || 14.0;
+    const regSec = (ECON && ECON.tigerRegenSec) || 11.0;
     if ((state.tigerTokens || 0) < maxT) {
       state.tigerTokens = Math.min(maxT, (state.tigerTokens || 0) + step / regSec);
     }
@@ -2776,6 +2790,24 @@
     }
     if ((state.monarchRallyCd || 0) > 0) state.monarchRallyCd = Math.max(0, state.monarchRallyCd - step);
     if ((state.warDrumCdB || 0) > 0) state.warDrumCdB = Math.max(0, state.warDrumCdB - step);
+    // 🤖 v10.6.8 模式 B【自動補兵】解放雙手（預設開啟，隨時可關！依三營人數缺口均衡補兵，專心招將與按兵法！）
+    if (!state._simHeadless && state.autoRecruitB) {
+      state.autoRecruitTickB = (state.autoRecruitTickB || 0) + step;
+      if (state.autoRecruitTickB >= 1.15) {
+        state.autoRecruitTickB = 0;
+        const curSolB = state.towers.filter(u => u.isSoldier).length;
+        const maxSolB = getMaxSoldiersB();
+        if (curSolB < maxSolB) {
+          const cSh = state.towers.filter(u => u.isSoldier && u.heroId === "soldier_shield").length;
+          const cSp = state.towers.filter(u => u.isSoldier && u.heroId === "soldier_spear").length;
+          const cAr = state.towers.filter(u => u.isSoldier && u.heroId === "soldier_archer").length;
+          const pickSid = (cSh <= cSp && cSh <= cAr) ? "soldier_shield" : (cSp <= cAr ? "soldier_spear" : "soldier_archer");
+          const sObj = SOLDIERS[pickSid];
+          const sCost = sObj ? (sObj.singleCost || sObj.cost) : 38;
+          if (sObj && state.gold >= sCost) recruitSoldierB(pickSid, true);
+        }
+      }
+    }
     if ((state.sniperVolleyTimer || 0) > 0) state.sniperVolleyTimer = Math.max(0, state.sniperVolleyTimer - step);
     if ((state.shieldWallTimer || 0) > 0) {
       state.shieldWallTimer = Math.max(0, state.shieldWallTimer - step);
@@ -2815,7 +2847,7 @@
         const pool = ["shield", "charge", "volley"];
         const pick = pool[Math.floor(Math.random() * pool.length)];
         state.enemyTacticActive = pick;
-        state.enemyTacticTimer = 5.5;
+        state.enemyTacticTimer = 6.5;
         state.enemyTacticCountered = false;
         state._eVolleyTick = 0.7;
         playSfx("panic");
@@ -2842,11 +2874,11 @@
         e.musouCd = (typeof e.musouCd === "number" ? e.musouCd : (16 + Math.random() * 6)) - step;
         if (e.musouCd <= 0 && !activeWindupEnemy) {
           e.musouCd = 26 + Math.random() * 8;
-          e.musouWindup = (ECON && ECON.musouWindupSec) || 2.8;
+          e.musouWindup = (ECON && ECON.musouWindupSec) || 4.2;
           activeWindupEnemy = e;
           playSfx("panic");
           const nm = (getEnemyDef(e.type) || {}).name || "敵將";
-          showToast(`🔥 警報！${nm} 蓄力無雙（2.8s）！快按 🛡️【固守】擋招！`, "cardDrop", true);
+          showToast(`🔥 警報！${nm} 蓄力無雙（4.2s）！快按右下 🛡️【固守】擋招！`, "cardDrop", true);
         }
       }
     }
@@ -3138,7 +3170,7 @@
   }
 
   // 模式 B：點一次兵就出 2 隻（1隊＝2兵，有機散落絕不排排站！）
-  function recruitSoldierB(soldierId) {
+  function recruitSoldierB(soldierId, silentAuto) {
     const s = SOLDIERS[soldierId];
     if (!s || state.phase === "over") return;
     if (!isSoldierUnlockedB(soldierId)) {
@@ -3168,10 +3200,10 @@
     }
     recalcBondsAndStats();
     for (const t of state.towers.slice(-spawnCnt)) t.hp = t.maxHp;
-    playSfx("build");
+    if (!silentAuto) playSfx("build");
     updateHud();
     renderModeBBar();
-    autoSave();
+    if (!silentAuto) autoSave();
   }
 
   // 模式 B：迎請戰鬥犬武將（上限 4 位・有機散落出場・自帶 1 隊兵名額！）
@@ -5875,8 +5907,9 @@
         if (_isLightMob) dmg *= 1.52;
         else if (_isHeavy && !(e.armorBrokenTimer > 0)) dmg *= 0.46;
       } else if (_rArch === "shred") {
-        if (_isLightMob) dmg *= 0.38;
-        else if (_isHeavy && !(e.armorBrokenTimer > 0)) dmg *= 0.56;
+        if (_isLightMob) dmg *= 0.54;
+        else if (_isHeavy && !(e.armorBrokenTimer > 0)) dmg *= 0.60;
+        if ((e.shieldBrokenVulnTimer || 0) > 0) dmg *= 1.40;
       } else if (_rArch === "breaker") {
         if (_isLightMob) dmg *= 0.42;
         else if (_isHeavy) dmg *= 1.52;
@@ -6053,8 +6086,14 @@
       if (e.shield <= 0) {
         const overflow = -e.shield;
         e.shield = 0; applyStun(e, 0.72);
+        if (isDedicatedShred) {
+          // 💎 v10.6.8 碎盾失衡：碎盾專職手親手戳爆藍盾，4 秒內減目標 35% 物防並讓碎盾手補刀 +40%！
+          e.shieldBrokenVulnTimer = Math.max(e.shieldBrokenVulnTimer || 0, 4.0);
+          e.armorBrokenTimer = Math.max(e.armorBrokenTimer || 0, 4.0);
+          e.armorBreakVal = Math.max(e.armorBreakVal || 0, 0.35);
+        }
         addRing(e.x, e.y - 32, 58, "#7be0ff", 4.5);
-        addFloatText(e.x, e.y - 68, "💥 碎盾!", "#7be0ff", 16, true);
+        addFloatText(e.x, e.y - 68, isDedicatedShred ? "💥 碎盾失衡!" : "💥 碎盾!", "#7be0ff", 16, true);
         if (overflow > 0) e.hp -= overflow * 0.5;
         if (tower && !tower.isSoldier && hasEquipFx(tower, "shield_shred") && (state.time - (tower._lastShredRageT || -99)) >= 3.0) {
           tower._lastShredRageT = state.time;
@@ -6822,26 +6861,28 @@
         }
       } else {
         if (Math.random() < 0.10) addLordIron(1);
-        if (Math.random() < 0.002) {
-          const dropId = rollRandomEquip("boss", def.dropEquip);
-          const dropRes = grantEquipItem(dropId, { diffBias: "b1" });
+        if (!state._simHeadless && Math.random() < (0.18 * (devCfg.dropMul || 1.0))) {
+          const dropId = pickModeAStageEquip(state.stage.index || 1);
+          const diffAliasA = ["b1", "b2", "b3", "b4", "b5"][Math.max(0, Math.min(4, (state.stage.index || 1) - 1))];
+          const dropRes = grantEquipItem(dropId, { diffBias: diffAliasA, dropX: e.x, dropY: e.y });
           if (dropRes) {
-            const tag = dropRes.dismantled ? "拆🧩2🔩8" : (dropRes.isNew ? "NEW!" : `★${dropRes.star}`);
-            showLootToast(dropRes.def, tag, "🌟 彩蛋掉寶！");
+            const tag = dropRes.dismantled ? "滿★自動拆" : (dropRes.isNew ? "NEW!" : `★${dropRes.star}`);
+            showLootToast(dropRes.def, tag, "🎁 宿敵戰利品掉寶！");
           }
         } else {
-          showToast(`🏆 擊退 ${def.name}！已解鎖 B 模式刷寶池`);
+          showToast(`🏆 擊退 ${def.name}！`);
         }
       }
     } else if (def.boss) {
-      if (state.gameMode === "B") { if (Math.random() < 0.65) { addLordShards(1); addLordIron(1); } } else if (Math.random() < 0.10) { addLordIron(1); }
-      const _bDropP = state.gameMode === "A" ? 0.001 : 0;
+      if (state.gameMode === "B") { if (Math.random() < 0.65) { addLordShards(1); addLordIron(1); } } else if (Math.random() < 0.15) { addLordIron(1); }
+      const _bDropP = (state.gameMode === "A" && !state._simHeadless) ? (0.10 * (devCfg.dropMul || 1.0)) : 0;
       if (Math.random() < _bDropP) {
-        const dropId = rollRandomEquip("boss");
-        const dropRes = grantEquipItem(dropId);
+        const dropId = pickModeAStageEquip(state.stage.index || 1);
+        const diffAliasA = ["b1", "b2", "b3", "b4", "b5"][Math.max(0, Math.min(4, (state.stage.index || 1) - 1))];
+        const dropRes = grantEquipItem(dropId, { diffBias: diffAliasA, dropX: e.x, dropY: e.y });
         if (dropRes) {
-          const tag = dropRes.maxedMeat ? `換🍖+${dropRes.maxedMeat}` : (dropRes.isNew ? "新!" : `★${dropRes.star}`);
-          showLootToast(dropRes.def, tag, "🏆 彩蛋！頭目掉寶！");
+          const tag = dropRes.dismantled ? "滿★自動拆" : (dropRes.isNew ? "NEW!" : `★${dropRes.star}`);
+          showLootToast(dropRes.def, tag, "🎁 頭目掉寶！");
         }
       } else {
         showToast(`🏆 斬殺 ${def.name}！+💰${goldReward}`);
@@ -7166,9 +7207,9 @@
       const distT = Math.hypot(target.x - t.x, (target.y - 28) - (t.y - 44));
       const pierceExt = hasSkill(t, 9, "B") ? 1.40 : 1.0;
       const _zyTgtLight = !(target.shield > 0) && (target.armor || 0) <= 0.10 && !((getEnemyDef(target.type) || {}).boss || target.isRival || target.isArenaBoss);
-      const maxP = state.gameMode === "A" ? 1 : (_zyTgtLight ? 2 : ((u.pierce || 4) + (t.level >= 8 ? 2 : 0) + (t.ultFrenzyTimer > 0 ? 3 : 0)));
+      const maxP = state.gameMode === "A" ? 2 : (_zyTgtLight ? 2 : ((u.pierce || 4) + (t.level >= 8 ? 2 : 0) + (t.ultFrenzyTimer > 0 ? 3 : 0)));
       const doSpearLine = (ang, dmgMul, silentAll) => {
-        const len = Math.max(95, (distT + 48) * pierceExt);
+        const len = Math.max(95, (distT + 62) * pierceExt);
         state.skillFx.push({ kind: "spearThrust", x: t.x, y: t.y - 44, angle: ang, len, life: 0.18, maxLife: 0.18 });
         let hc = 0; const ux = Math.cos(ang), uy = Math.sin(ang);
         for (const e of state.enemies) {
@@ -7177,7 +7218,9 @@
           const proj = rx * ux + ry * uy, perp = Math.abs(rx * (-uy) + ry * ux);
           if ((ang === aimAngle && e.id === target.id) || (proj > 0 && proj <= len + 25 && perp <= 40)) {
             if (hasSkill(t, 6, "B")) { e.vulnTimer = Math.max(e.vulnTimer, 3.0); e.vulnMult = Math.max(e.vulnMult, 1.35); }
-            damageEnemy(e, baseDmg * dmgMul * (hc === 0 ? 1 : 0.78), "phys", t, isCrit && hc === 0 && !silentAll, { silent: silentAll || hc > 0, shredShield: true });
+            const _eIsLightP = !(e.shield > 0) && (e.armor || 0) <= 0.10 && !((getEnemyDef(e.type) || {}).boss || e.isRival || e.isArenaBoss);
+            const _pMul = hc === 0 ? 1.0 : (e.shield > 0 ? 1.0 : (_eIsLightP ? 0.42 : 0.78));
+            damageEnemy(e, baseDmg * dmgMul * _pMul, "phys", t, isCrit && hc === 0 && !silentAll, { silent: silentAll || hc > 0, shredShield: true });
             if (hasSkill(t, 9, "A")) damageEnemy(e, baseDmg * 0.30, "lightning", t, false, { silent: true, noCombo: true });
             hc++;
           }
@@ -7394,9 +7437,9 @@
       const dmgVal = t.effDmg * (effC ? t.effCritMult : 1);
       const distT = Math.hypot(target.x - t.x, (target.y - 26) - (t.y - 42));
       const _zlTgtLight = !(target.shield > 0) && (target.armor || 0) <= 0.10 && !((getEnemyDef(target.type) || {}).boss || target.isRival || target.isArenaBoss);
-      const maxP = state.gameMode === "A" ? 1 : (_zlTgtLight ? 2 : ((u.pierce || 4) + (hasSkill(t, 3, "B") ? 2 : 0)));
+      const maxP = state.gameMode === "A" ? 2 : (_zlTgtLight ? 2 : ((u.pierce || 4) + (hasSkill(t, 3, "B") ? 2 : 0)));
       const doLiaoSlash = (ang, mul, silent) => {
-        const len = Math.max(95, distT + 48);
+        const len = Math.max(95, distT + 62);
         state.skillFx.push({ kind: "spearThrust", x: t.x, y: t.y - 42, angle: ang, len, life: 0.18, maxLife: 0.18 });
         let hc = 0; const ux = Math.cos(ang), uy = Math.sin(ang);
         for (const e of state.enemies) {
@@ -7405,7 +7448,9 @@
           const proj = rx * ux + ry * uy, perp = Math.abs(rx * (-uy) + ry * ux);
           if ((ang === aimAngle && e.id === target.id) || (proj > 0 && proj <= len + 25 && perp <= 40)) {
             if (hasSkill(t, 3, "A") && t.atkCount % 4 === 0) { knockbackEnemy(e, 42); e.slowTimer = Math.max(e.slowTimer, 3.0); e.slowFactor = Math.max(e.slowFactor, 0.40); }
-            damageEnemy(e, dmgVal * mul * (hc === 0 ? 1 : 0.78), "phys", t, effC && hc === 0 && !silent, { silent: silent || hc > 0, shredShield: true });
+            const _eIsLightZ = !(e.shield > 0) && (e.armor || 0) <= 0.10 && !((getEnemyDef(e.type) || {}).boss || e.isRival || e.isArenaBoss);
+            const _pMulZ = hc === 0 ? 1.0 : (e.shield > 0 ? 1.0 : (_eIsLightZ ? 0.42 : 0.78));
+            damageEnemy(e, dmgVal * mul * _pMulZ, "phys", t, effC && hc === 0 && !silent, { silent: silent || hc > 0, shredShield: true });
             hc++;
           }
         }
@@ -8449,6 +8494,7 @@
       if (e.hitFlash > 0) e.hitFlash = Math.max(0, e.hitFlash - dt);
       if (e.slowTimer > 0) { e.slowTimer -= step; if (e.slowTimer <= 0) e.slowFactor = 0; }
       if (e.armorBrokenTimer > 0) { e.armorBrokenTimer -= step; if (e.armorBrokenTimer <= 0) e.armorBreakVal = 0; }
+      if (e.shieldBrokenVulnTimer > 0) e.shieldBrokenVulnTimer = Math.max(0, e.shieldBrokenVulnTimer - step);
       if (e.magBrokenTimer > 0) { e.magBrokenTimer -= step; if (e.magBrokenTimer <= 0) e.magBreakVal = 0; }
       if (e.shockProcCd > 0) e.shockProcCd = Math.max(0, e.shockProcCd - step);
       if (e.shockTimer > 0) { e.shockTimer -= step; if (e.shockTimer <= 0) e.shockSource = null; }
@@ -9193,7 +9239,17 @@
         if (newUnl > 0) showToast(`🔓 已解鎖 ${newUnl} 件神兵進 B 模式刷寶池！`, "cardDrop", true);
         if (window.TD_META) window.TD_META.onProgressChanged(true);
       }
-      showToast(state.gameMode === "A" ? `🏆 破關成功！+🍖${mWin} · +🔩${irWin}玄鐵（刷寶請進模式 B！）` : `🏆 討伐大豐收：+🍖${mWin} · +🧩${shWin}殘片 · +🔩${irWin}玄鐵`, "cardDrop", true);
+      if (state.gameMode === "A" && !state._simHeadless && Math.random() < (0.28 * (devCfg.dropMul || 1.0))) {
+        const stIdxA = Math.max(1, Math.min(5, (state.stage && state.stage.index) || 1));
+        const clrEqId = pickModeAStageEquip(stIdxA);
+        const clrBias = ["b1", "b2", "b3", "b4", "b5"][stIdxA - 1];
+        const clrRes = grantEquipItem(clrEqId, { diffBias: clrBias });
+        if (clrRes) {
+          const tag = clrRes.dismantled ? "滿★自動拆" : (clrRes.isNew ? "NEW!" : `★${clrRes.star}`);
+          showLootToast(clrRes.def, tag, "🎁 通關寶箱掉寶！");
+        }
+      }
+      showToast(state.gameMode === "A" ? `🏆 破關成功！+🍖${mWin} · +🔩${irWin}玄鐵（模式 B 掉寶率更高！）` : `🏆 討伐大豐收：+🍖${mWin} · +🧩${shWin}殘片 · +🔩${irWin}玄鐵`, "cardDrop", true);
     }
     updateHud();
 
@@ -9372,11 +9428,12 @@
     }
 
     const rankBox = document.getElementById("endRankSubmit");
-    if (win && !state.scoreSubmitted) {
+    const canSubmitEndless = !!(state.endlessMode && state.waveIdx >= (state.stage && state.stage.waves ? state.stage.waves.length : 20));
+    if ((win || canSubmitEndless) && !state.scoreSubmitted) {
       const _lbDispNick = (window.TD_META && window.TD_META.getDisplayLordName) ? window.TD_META.getDisplayLordName(getActiveLord()) : (activeLordName || "無名主公");
-      submitLeaderboardEntry(_lbDispNick, finalScore, true);
+      submitLeaderboardEntry(_lbDispNick, finalScore, !!win);
       state.scoreSubmitted = true;
-      rankBox.innerHTML = `<div class="stageFeat" style="width:100%;margin:0;text-align:center">🏆 已自動登榜：${_lbDispNick}</div>`;
+      rankBox.innerHTML = `<div class="stageFeat" style="width:100%;margin:0;text-align:center">🏆 已自動登榜${canSubmitEndless ? "（無盡試煉榜）" : ""}：${_lbDispNick}</div>`;
     } else if (state.scoreSubmitted) {
       rankBox.innerHTML = `<div class="stageFeat" style="width:100%;margin:0;text-align:center">🏆 已自動登榜</div>`;
     } else {
@@ -9700,12 +9757,12 @@
       btnDrum.className = "actBtn drum" + (state.chargeOrderTimer > 0 ? " tacticActive" : "") + (recC === "spear" && hasTally && state.chargeOrderCd <= 0 ? " counterGlow" : "");
       if (state.chargeOrderTimer > 0) { btnDrum.disabled = true; setTacMain(dMain, "ico_tac_charge", "⚔️", `${state.chargeOrderTimer.toFixed(1)}s`); dSub.textContent = "切後排中"; }
       else if (state.chargeOrderCd > 0) { btnDrum.disabled = true; setTacMain(dMain, "ico_tac_charge", "⚔️", `${Math.ceil(state.chargeOrderCd)}s`); dSub.textContent = "冷卻"; }
-      else { btnDrum.disabled = state.phase !== "battle" || !hasTally; setTacMain(dMain, "ico_tac_charge", "⚔️", "突陣"); dSub.textContent = hasTally ? "切後|剋盾" : "需1虎符"; }
+      else { btnDrum.disabled = state.phase !== "battle" || !hasTally; setTacMain(dMain, "ico_tac_charge", "⚔️", (recC === "spear" && hasTally) ? "⚡反制!" : "突陣"); dSub.textContent = (recC === "spear" && hasTally) ? "破敵盾牆!" : (hasTally ? "切後|剋盾" : "需1虎符"); }
 
       btnFeast.className = "actBtn snack" + ((state.sniperVolleyTimer || 0) > 0 ? " tacticActive" : "") + (recC === "volley" && hasTally && state.volleyOrderCd <= 0 ? " counterGlow" : "");
       if ((state.sniperVolleyTimer || 0) > 0) { btnFeast.disabled = true; setTacMain(fMain, "ico_tac_volley", "🏹", `${state.sniperVolleyTimer.toFixed(1)}s`); fSub.textContent = "雙倍士氣"; }
       else if (state.volleyOrderCd > 0) { btnFeast.disabled = true; setTacMain(fMain, "ico_tac_volley", "🏹", `${Math.ceil(state.volleyOrderCd)}s`); fSub.textContent = "冷卻"; }
-      else { btnFeast.disabled = state.phase !== "battle" || !hasTally; setTacMain(fMain, "ico_tac_volley", "🏹", "齊射"); fSub.textContent = hasTally ? "狙殺|剋突" : "需1虎符"; }
+      else { btnFeast.disabled = state.phase !== "battle" || !hasTally; setTacMain(fMain, "ico_tac_volley", "🏹", (recC === "volley" && hasTally) ? "⚡反制!" : "齊射"); fSub.textContent = (recC === "volley" && hasTally) ? "狙擊敵突!" : (hasTally ? "狙殺|剋突" : "需1虎符"); }
     } else {
       if (dMain && dMain.dataset.tacSig) delete dMain.dataset.tacSig;
       if (fMain && fMain.dataset.tacSig) delete fMain.dataset.tacSig;
@@ -9755,8 +9812,8 @@
         wSub.textContent = "冷卻";
       } else {
         btnWave.disabled = !hasTallyW;
-        setTacMain(wMain, "ico_tac_shield", "🛡️", "固守");
-        wSub.textContent = hasTallyW ? "扛大|剋箭" : "需1虎符";
+        setTacMain(wMain, "ico_tac_shield", "🛡️", (recCW === "shield" && hasTallyW) ? "⚡反制!" : "固守");
+        wSub.textContent = (recCW === "shield" && hasTallyW) ? "快立盾擋!" : (hasTallyW ? "扛大|剋箭" : "需1虎符");
       }
     } else if (earlyBonus > 0) {
       btnWave.disabled = false; btnWave.className = "actBtn early";
@@ -9779,10 +9836,19 @@
     monStrip.innerHTML = `
       <span class="bArmyInfo" id="bArmyInfoTxt"></span>
       <span class="bStripRight">
+        <button id="btnAutoRecB" type="button" class="bAutoRecBtn ${state.autoRecruitB ? "on" : ""}" title="自動均衡招小兵，解放雙手專心按兵法！">${state.autoRecruitB ? "🤖自動兵:開" : "🤖自動兵:關"}</button>
         <button id="btnWarDrumB" type="button" class="bWarDrumBtn" title="消耗銅錢擊鼓：回+0.75虎符、全軍5秒攻速+24%、回12%血、士氣+6">🥁鼓舞💰90</button>
         <button id="btnCallMonarchB" type="button" class="bMonarchBtn"></button>
       </span>
     `;
+    document.getElementById("btnAutoRecB").onclick = (ev) => {
+      ev.stopPropagation(); unlockAudio();
+      state.autoRecruitB = !state.autoRecruitB;
+      try { localStorage.setItem("dogGuanyu_autoRecruitB", state.autoRecruitB ? "1" : "0"); } catch (e) {}
+      playSfx("coin");
+      showToast(state.autoRecruitB ? "🤖 已開啟自動補兵（專心招將＆抓準底部閃光按兵法！）" : "✋ 已關閉自動補兵（改為手動點招）", "", true);
+      renderModeBBar();
+    };
     document.getElementById("btnWarDrumB").onclick = (ev) => { ev.stopPropagation(); unlockAudio(); triggerWarDrumB(); };
     document.getElementById("btnCallMonarchB").onclick = (ev) => {
       ev.stopPropagation();
@@ -9881,6 +9947,12 @@
         }).join("");
         infoEl.innerHTML = `<span class="bStatTag" data-tip="soldiers">${renderUiIconImg("ico_hud_dog", "🐕", "bMiniIcoImg")}${totalSoldiers}/${maxS}</span><span class="bStatTag soulPill" data-tip="soul">${renderUiIconImg("mat_soul", "🔮", "soulIcoImg")}${Math.floor(state.might)}</span><span class="bTigerPill" data-tip="tiger">🐯${tDots}</span>`;
       }
+    }
+    const bAutoR = document.getElementById("btnAutoRecB");
+    if (bAutoR) {
+      bAutoR.classList.toggle("on", !!state.autoRecruitB);
+      const arTxt = state.autoRecruitB ? "🤖自動兵:開" : "🤖自動兵:關";
+      if (bAutoR.textContent !== arTxt) bAutoR.textContent = arTxt;
     }
     const bDrum = document.getElementById("btnWarDrumB");
     if (bDrum) {
@@ -11539,7 +11611,7 @@
       try { localStorage.setItem("dogGuanyu_tutSeen_v61_" + m, "1"); } catch (e) {}
     }
 
-    modalTitle.textContent = isB ? "⚔️ 模式 B・三國野戰玩法教學（v10.6.7）" : "🗺️ 模式 A・三國武將塔防教學（v10.6.7）";
+    modalTitle.textContent = isB ? "⚔️ 模式 B・三國野戰玩法教學（v10.6.8）" : "🗺️ 模式 A・三國武將塔防教學（v10.6.8）";
     modalBody.innerHTML = isB ? `
       <div class="stageFeat" style="margin-top:0;margin-bottom:8px;text-align:center">
         <b>目標：率領 ${fac.badge} 大軍殺穿 7 階段會戰，斬殺壓軸【🌟持寶魔王】刷全隨機神兵！</b><br>
@@ -11556,14 +11628,14 @@
         <div class="tutNum">2</div>
         <div class="tutBody">
           <b>🐯 共用虎符兵法鐵三角 ＋ 硬核職業分工</b>
-          <span>底部 <b>⚔️突陣 ⇄ 🏹齊射 ⇄ 🛡️固守</b> 互剋（每 14s 回 1 符，反制成功倒退 0.5 符！）；場上同樣嚴格遵守 <b>🌊清海／💎碎盾／🛡️破甲／🏹對空</b> 分工，切記配齊各職責！</span>
+          <span>軍團列預設開啟 <b>🤖自動補兵</b> 解放雙手！敵軍發兵法或大招時有 <b>4.2 秒預警</b>，直接按底部閃金光的 <b>⚡反制!</b>（每 11s 回 1 符，成功反制倒退 0.5 符＋全軍 4s 爆發）！</span>
         </div>
       </div>
       <div class="tutStepCard">
         <div class="tutNum">3</div>
         <div class="tutBody">
           <b>👑 君主純支援督戰 ＋ B1～B5 全隨機分階掉寶</b>
-          <span>達標（或激戰 88 秒保底）免費請 <b>👑${HEROES[fac.monarch].name}</b> 上場拉士氣，無雙為 100% 純隊友支援（零攻擊）。第 7 階段魔王依 <b>B1～B5</b> 難度從全裝備池隨機掉裝（不限角色，2～3 場保底）；同階連敗 3 次觸發 <b>🛵柴犬廢物救星</b> 送不重複新裝！</span>
+          <span>達標（或激戰 88 秒保底）免費請 <b>👑${HEROES[fac.monarch].name}</b> 上場拉士氣，無雙為 100% 純隊友支援（零攻擊）。第 7 階段魔王依 <b>B1～B5</b> 難度從全裝備池隨機掉裝（掉率 52%～62%，全五階 <b>2 場必保底</b>）；同階連敗 3 次觸發 <b>🛵柴犬廢物救星</b> 送不重複新裝！</span>
         </div>
       </div>
       <div class="btnRow2">
@@ -11621,9 +11693,9 @@
     if (tab === "quick") {
       bodyHtml = `
         <div class="manualList">
-          • <b>雙模式交錯推進（A1→B1→A2→B2…）</b>：<b>模式 A（20波純武將塔防）</b>逐章遞增難度並解鎖陣營與 B 階；<b>模式 B（B1初戰～B5修羅五階野戰）</b>全裝備依難度品質隨機掉落（不限角色），2～3 場必出保底！<br>
+          • <b>雙模式掉裝與交錯推進（A1→B1→A2→B2…）</b>：<b>模式 A</b> 打王(10%)／宿敵(18%)／完整通關(28%)皆會依章節掉裝；<b>模式 B（B1～B5）</b>掉寶率高達 52%～62% 且全五階 <b>2 場必保底</b>，並內建 <b>🤖自動補兵</b> 讓你專心操作武將與底部兵法反制！<br>
           • <b>寬進嚴升經濟</b>：召喚武將（💰75～95）與擴編帥位（💰75/115/165/225）門檻友善，方便招齊剋制兵種；局內升等（💰115/195/295/425）吃獨立乘算曲線，升滿 <b>Lv.5</b> 解鎖無雙與合體無雙（全將集怒速率已統一標準化）。<br>
-          • <b>硬核六大職責（A＆B 通用）</b>：<b>🌊清海</b>（關羽／典韋／甘寧）專斬輕怪海(1.52x)並吃滿範圍加成，打藍盾僅 0.15x；<b>💎碎盾</b>（趙雲／張遼／太史慈）爆藍盾 2.15x 但打輕怪僅 0.38x；<b>🛡️破甲</b>（馬超／夏侯惇／呂蒙）專斬重甲頭目(1.52x)；<b>🏹對空</b>專擊飛蝠與升空烏鴉；<b>💫控場</b>群暈禁療；<b>🔮法師</b>破魔抗緩速破隱。<br>
+          • <b>硬核六大職責（A＆B 通用）</b>：<b>🌊清海</b>（關羽／典韋／甘寧）專斬輕怪海(1.52x)並吃滿範圍加成，打藍盾僅 0.15x；<b>💎碎盾</b>（趙雲／張遼直線穿 2 敵、爆藍盾 2.15x＋破盾失衡補刀）打輕怪僅 0.54x 不搶清海；<b>🛡️破甲</b>（馬超／夏侯惇／呂蒙）專斬重甲頭目(1.52x)；<b>🏹對空</b>專擊飛蝠與升空烏鴉；<b>💫控場</b>群暈禁療；<b>🔮法師</b>破魔抗緩速破隱。<br>
           • <b>純武將塔防＆主公絕境增兵</b>：模式 A 取消免費親衛，尾刀／實際參戰才拿經驗戰功；主公無雙 100% 純支援零攻擊；氣血 ≤45% 或 W14+ 漏怪時主公自動發動 <b>📣絕境增兵</b>（2盾＋2槍＋2弓純物理助戰 28s，每場 2 次）。<br>
           • <b>3 連敗廢物救星盲盒</b>：同一關卡有效連敗 3 次，認罪戰敗數據後由鄙視眼神柴犬外送員送上 <b>100% 不與倉庫重複</b>的進程對應新裝備！<br>
           • <b>長柄射程＆免費天賦樹</b>：長柄兵器自帶 <b>+6%～+11%</b> 攻擊範圍，三維達標享副詞條 +25% 名將共鳴；練武堂升級免費贈 11 點天賦點（單線互斥、免費洗點，戰將天賦 100% 強化自身）。<br>
