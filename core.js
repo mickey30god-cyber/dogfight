@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.6.8 — 核心底層架構模組 core.js (window.TD_CORE)
+   犬國無雙 v10.6.10 — 核心底層架構模組 core.js (window.TD_CORE)
    1. 📡 EventBus：解耦戰局事件（wave:start / wave:clear / enemy:kill / stage:finish），方便新模式掛載
    2. 🧩 ModeRegistry：統一管理模式 A / B 與未來遠征／線上合作塔防模式
    3. 🌐 Co-op Action & Seeded RNG：指令封包化與確定性亂數接口，預留未來線上合作同步地基
@@ -178,7 +178,7 @@ window.TD_CORE = (function () {
   window.addEventListener("keydown", () => { lastInteractTs = performance.now(); setTimeout(() => perf.wake(true), 0); }, true);
 
   return {
-    VERSION: "v10.6.8",
+    VERSION: "v10.6.10",
     bus,
     modes,
     rng,

@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.6.8 — 獨立外圍模組 meta.js
+   犬國無雙 v10.6.10 — 獨立外圍模組 meta.js
    1. 📜 主公征途（12 步成長里程碑導引 × 防膨脹精算獎勵）
    2. ☁️ Google 雲端存檔中心（沿用主公 Google 試算表／Apps Script ＋ PIN 防覆蓋 ＋ 自動備份 ＋ 離線存檔碼）
    ========================================================= */
@@ -219,7 +219,7 @@ window.TD_META = (function () {
   // 📜 12 步主公征途（總計 🍖665 鮮肉・🔩64 玄鐵・🧩22 殘片：僅佔單將滿等 4%，導引流暢絕不膨脹！）
 
   // =========================================================
-  // 😭🛵 v10.6.8 同關卡 3 連敗【柴犬外送・廢物救星盲盒】
+  // 😭🛵 v10.6.10 同關卡 3 連敗【柴犬外送・廢物救星盲盒】
   //   1) 鄙視眼神柴犬外送員主持，逐條點選認罪真實戰敗廢物數據
   //   2) 柴犬外送員送上紅金盲盒＋「魔關羽 vs 呂布」終極釣魚二選一
   //   3) 無情羞辱「想得美！」並發送 1 件依進程決定品質、且【保證不與倉庫重複】的新裝備！
@@ -232,21 +232,61 @@ window.TD_META = (function () {
     { minCleared: 0, label: "新手救急池", weights: { common: 20, rare: 80 } }
   ];
 
-  function pickUnownedShameEquip(lord, clearedStagesCount) {
+  // 😭💛 v10.6.10 戰敗盲盒 40% 爆笑空包池（先毒舌虧一下、再補滿高濃度情緒價值，絕不讓朋友心碎！）
+  const SHAME_EMPTY_CHANCE = 0.40;
+  const SHAME_EMPTY_PACKS = [
+    {
+      badge: "🧻 40% 限定空包彈",
+      title: "😭 輸不起愛哭哭",
+      roast: "想得美！神將沒有、裝備也剛好被隔壁黃巾鼠偷叼走了，盒子裡只剩一包【輸不起愛哭哭】衛生紙給你擦眼淚！",
+      comfort: "不過講正經的啦主公，你剛剛的排兵布陣已經很有大將之風了，純粹是這關妖獸太不講武德！擦乾眼淚再戰一把，下一盒肯定出大貨，本柴犬永遠挺你！🐾💛"
+    },
+    {
+      badge: "💨 40% 空氣神兵認證",
+      title: "🧻 頂級舒潔・擦淚空盒",
+      roast: "登愣——打開只有一股香噴噴的台灣空氣！神將飛了、神兵也放假去烤肉了，外送員只能先頒給你一張【空包彈尊榮體驗券】。",
+      comfort: "別氣餒啦！能扛到剛剛那裡其實已經海放一半路人主公了，你只是把歐氣暫時借給別人一下而已～深呼吸一口，等等把對面那群妖獸按在地上摩擦！🔥"
+    },
+    {
+      badge: "🍼 40% 巨嬰特供空包",
+      title: "🍼 巨嬰主公・奶嘴安慰包",
+      roast: "哎呀手氣微黑抽到 40% 空包啦！魔關羽跟呂布都在忙著啃大骨頭沒空理你，今天先塞一顆奶嘴給你止哭～",
+      comfort: "沒關係沒關係，這場打輸絕不是你的錯，絕對是手機螢幕太滑、對面怪太卑鄙！你超棒的，這點小挫折連替你提鞋都不配，馬上就能逆轉勝！✨"
+    },
+    {
+      badge: "🏆 40% 精神勝利大獎",
+      title: "👏 氣勢滿分・空氣神兵 ×1",
+      roast: "恭喜抽中稀有的空氣神兵一把（攻擊力 +0、尊嚴 -10）！裝備這次沒搭上外送車，先領張精神勝利獎狀頂著。",
+      comfort: "但說良心話，剛那場你的指揮節奏超帥，連我這隻柴犬在場邊都看到差點拍掌！就差臨門一腳而已，去練武堂吃口肉再殺回去，這關馬上就是你的囊中物！💪"
+    },
+    {
+      badge: "🫂 40% 暖心空包特派",
+      title: "🫂 柴犬愛的抱抱・尊榮空包",
+      roast: "想得美！呂布跟神兵都翹班去吃和牛了，這個盒子裡只有本柴犬滿滿的嘲笑……跟一個超用力的抱抱！",
+      comfort: "主公辛苦了啦！關卡本來就是拿來挑戰的，每多打一場你對兵種剋制的理解就越神，我看好你下一場直接無傷通關秀給全排行榜看！🌟"
+    },
+    {
+      badge: "🍀 40% 歐氣蓄力空包",
+      title: "🍀 墊刀成功・下次必出大貨",
+      roast: "叮咚！本盒內容物：0 件裝備、100% 嘲諷！外送員剛在路上顛了一下，不小心把你的武器顛進水溝了（才怪）。",
+      comfort: "別難過～這叫「先幫未來的傳說神兵墊刀」！把衰運都在這盒用光了，等等一進去手氣直接起飛，本外送員先幫你預約下一場的凱旋慶功宴！🎉"
+    }
+  ];
+
+  // 🎁 v10.6.10 戰敗盲盒全裝備隨機抽（允許重複！依進程品質分階抽取，抽到後由玩家決定留著升星或當場拆掉換材料！）
+  function pickShameEquip(lord, clearedStagesCount) {
     const br = B();
     const eqMap = (br && br.EQUIPMENTS) || (window.TD_DATA && window.TD_DATA.EQUIPMENTS) || {};
-    const owned = new Set(((lord && lord.bag) || []).map(x => x && x.id));
     const lubuUnl = !!(br && br.sim && br.sim.isGuestLubuUnlocked && br.sim.isGuestLubuUnlocked());
     const demonUnl = !!(br && br.sim && br.sim.isGuestDemonGuanyuUnlocked && br.sim.isGuestDemonGuanyuUnlocked());
 
     const eligible = Object.values(eqMap).filter(eq => {
       if (!eq || !eq.id) return false;
-      if (owned.has(eq.id)) return false; // 🚫 嚴格不與倉庫現有裝備重複！
       if (eq.id === "eq_w_halberd" && !lubuUnl) return false;
       if (eq.id === "eq_w_demonguandao" && !demonUnl) return false;
       return true;
     });
-    if (!eligible.length) return { eq: null, tierLabel: "全圖鑑破產包" };
+    if (!eligible.length) return { eq: null, tierLabel: "全裝備隨機池" };
 
     const tierCfg = SHAME_TIER_WEIGHTS.find(t => (clearedStagesCount || 0) >= t.minCleared) || SHAME_TIER_WEIGHTS[SHAME_TIER_WEIGHTS.length - 1];
     const byRar = { common: [], rare: [], epic: [], legend: [] };
@@ -266,18 +306,9 @@ window.TD_META = (function () {
       const list = byRar[pickedRar];
       return { eq: list[Math.floor(Math.random() * list.length)], tierLabel: tierCfg.label };
     }
-
-    const order = (clearedStagesCount || 0) >= 3
-      ? ["legend", "epic", "rare", "common"]
-      : ["epic", "rare", "legend", "common"];
-    for (const r of order) {
-      if (byRar[r].length > 0) {
-        const list = byRar[r];
-        return { eq: list[Math.floor(Math.random() * list.length)], tierLabel: tierCfg.label };
-      }
-    }
     return { eq: eligible[Math.floor(Math.random() * eligible.length)], tierLabel: tierCfg.label };
   }
+  const pickUnownedShameEquip = pickShameEquip;
 
   function openShameRescueModal(ctx) {
     const br = B();
@@ -286,7 +317,8 @@ window.TD_META = (function () {
     if (!lord) return;
     br.ensureLordEquipData(lord);
 
-    const fails = Math.max(3, Number(ctx.fails) || 3);
+    const fails = Math.max(1, Number(ctx.fails) || 1);
+    const isStreak = fails >= 2;
     const stageName = ctx.stageLabel || "這一關";
     const progTxt = ctx.progressTxt || "開局沒多久";
     const leakTxt = ctx.leakTxt || "防線全面崩盤";
@@ -298,33 +330,41 @@ window.TD_META = (function () {
     const smugImgHtml = `<img class="shibaDeliveryImg" src="assets/props/event_delivery_smug.png?img=1066" alt="鄙視柴犬外送員" onerror="this.onerror=null;this.src='assets/props/event_delivery.png?img=980'">`;
     const boxImgHtml = `<img class="shameBoxMini" src="assets/items/ico_mystery_box.png?img=1066" alt="廢物救星盲盒" onerror="this.style.display='none'">`;
 
+    const line1 = isStreak
+      ? `我雙手承認：我已經在【${stageName}】連續跪了整整 ${fails} 次，這局只撐到【${progTxt}】就慘遭【${leakTxt}】。`
+      : `我雙手承認：剛在【${stageName}】出師不利，這把只撐到【${progTxt}】就慘遭【${leakTxt}】。`;
+
     const line2 = hoardedVal >= 120
       ? `我含淚承認：戰死當下口袋還緊握著【${hoardedUnit} ${hoardedVal}】捨不得花，是打算帶去陰間買頂級罐罐嗎？`
       : `我含淚承認：把家當全砸下去還是被打成狗糧，連對面黃巾鼠兵都轉頭用同情的眼神看我。`;
 
     const line3 = weakDmg <= 50
       ? `我羞愧承認：全隊最高才升到 Lv.${maxLv}，而且【${weakHero}】整場只打了 ${weakDmg} 傷害，根本站在場上吹冷氣逛夜市！`
-      : `我羞愧承認：全隊最高才升到 Lv.${maxLv}，全隊墊底的【${weakHero}】只貢獻了 ${weakDmg.toLocaleString()} 傷害，明顯是我指揮有問題。`;
+      : `我羞愧承認：全隊最高才升到 Lv.${maxLv}，全隊墊底的【${weakHero}】只貢獻了 ${weakDmg.toLocaleString()} 傷害，明顯是我指揮還要再練練。`;
 
     const shameItems = [
-      `我雙手承認：我已經在【${stageName}】連續跪了整整 ${fails} 次，這局只撐到【${progTxt}】就慘遭【${leakTxt}】。`,
+      line1,
       line2,
       line3,
-      `我當眾發誓：我是需要靠柴犬外送急救的菜鳥主公，領完【廢物救星】後會好好看職業分工跟升等，絕不再無腦亂放！`
+      `我當眾發誓：領完柴犬外送【廢物救星盲盒】後（就算抽到空包也不哭哭），會好好看職業分工跟升等再殺回去！`
     ];
 
     const renderStep1 = () => {
+      const stampTxt = isStreak ? `🚨 連跪 ${fails} 次・柴犬外送急救` : "🚨 戰敗即送・柴犬外送關懷";
+      const headTitle = isStreak ? `主公，你已經連輸 ${fails} 次了欸…` : "主公，這把不小心翻車啦？";
+      const headSub = isStreak
+        ? `同一關【<b>${stageName}</b>】連跪 ${fails} 把，柴犬外送員又拎著<b>【廢物救星盲盒】</b>來了（60% 出裝備可留可拆／40% 爆笑空包），先逐條點選認罪：`
+        : `在【<b>${stageName}</b>】戰敗沒關係！柴犬外送員火速送來<b>【廢物救星盲盒】</b>（60% 出進程裝備可留可拆／40% 抽中安慰空包），開盒前請先逐條認罪：`;
+
       const html = `
         <div class="shameWrap">
           <div class="shameHeadBox">
             <div class="shameHeadFlex">
               ${smugImgHtml}
               <div class="shameHeadCopy">
-                <div class="shameStamp">🚨 連跪 ${fails} 次・系統強制關懷</div>
-                <div class="shameRoastTitle">主公，你已經連輸 ${fails} 次了欸…</div>
-                <p class="shameRoastSub">
-                  同一關【<b>${stageName}</b>】能連跪 ${fails} 把，柴犬外送員實在看不下去了。想領<b>【廢物救星】</b>，請先<b>逐條點擊認罪</b>：
-                </p>
+                <div class="shameStamp">${stampTxt}</div>
+                <div class="shameRoastTitle">${headTitle}</div>
+                <p class="shameRoastSub">${headSub}</p>
               </div>
             </div>
           </div>
@@ -338,12 +378,12 @@ window.TD_META = (function () {
             `).join("")}
           </div>
           <button type="button" id="btnCallShibaRescue" class="primaryBtn shameCallBtn" disabled>
-            🔒 請先勾選以上全部 4 條廢物證據 (0/4)
+            🔒 請先勾選以上全部 4 條戰敗證據 (0/4)
           </button>
         </div>
       `;
 
-      br.openModalCustom("😭 廢物主公反省確認書", html, (modalBody) => {
+      br.openModalCustom("😭 戰敗反省・柴犬盲盒領取單", html, (modalBody) => {
         const checked = new Set();
         const btnCall = modalBody.querySelector("#btnCallShibaRescue");
         modalBody.querySelectorAll("[data-shame-idx]").forEach(row => {
@@ -361,9 +401,9 @@ window.TD_META = (function () {
               if (checked.size >= shameItems.length) {
                 btnCall.disabled = false;
                 btnCall.classList.add("ready");
-                btnCall.textContent = "🛵 跪求柴犬外送員送來【廢物救星】！";
+                btnCall.textContent = "🛵 呼叫柴犬外送員開【廢物救星盲盒】！";
               } else {
-                btnCall.textContent = `🔒 請先勾選以上全部 4 條廢物證據 (${checked.size}/${shameItems.length})`;
+                btnCall.textContent = `🔒 請先勾選以上全部 4 條戰敗證據 (${checked.size}/${shameItems.length})`;
               }
             }
           };
@@ -384,7 +424,7 @@ window.TD_META = (function () {
           <div class="shibaHeroCard">
             ${smugImgHtml}
             <div class="shibaSpeech">
-              <b>🛵 柴犬外送員（鄙視斜眼）：</b>「汪！急件送到！看主公剛剛四條全部乖乖認罪跪得這麼標準，外送員破例送你一份${boxImgHtml}<b>【廢物救星終極大禮】</b>——以下兩位頂級隱藏神將，免費任選一位直接帶走！」
+              <b>🛵 柴犬外送員（鄙視斜眼）：</b>「汪！急件送到！看主公剛剛四條全部乖乖認罪跪得這麼標準，外送員破例送你一份${boxImgHtml}<b>【廢物救星終極盲盒】</b>——以下兩位頂級隱藏神將，免費任選一位試試手氣！」
             </div>
           </div>
           <div class="shameBaitGrid">
@@ -401,10 +441,10 @@ window.TD_META = (function () {
               <em>天下無雙・方天破軍</em>
             </button>
           </div>
-          <div style="text-align:center;font-size:11px;font-weight:800;color:#7a4b10">✨ 廢物救星專屬特派・點擊卡片立即領取！</div>
+          <div style="text-align:center;font-size:11px;font-weight:800;color:#7a4b10">✨ 每次戰敗必送盲盒・點擊卡片立即開盒！</div>
         </div>
       `;
-      br.openModalCustom("🛵 柴犬外送・廢物救星特派！", html, (modalBody) => {
+      br.openModalCustom("🛵 柴犬外送・廢物救星盲盒！", html, (modalBody) => {
         modalBody.querySelectorAll("[data-shame-bait]").forEach(btn => {
           btn.onclick = () => renderStep3Reveal(btn.dataset.shameBait);
         });
@@ -413,51 +453,128 @@ window.TD_META = (function () {
 
     const renderStep3Reveal = (pickedBait) => {
       br.playSfx("panic");
-      const pick = pickUnownedShameEquip(lord, ctx.clearedStagesCount || 0);
+      const isEmptyBox = Math.random() < SHAME_EMPTY_CHANCE;
+
+      if (isEmptyBox) {
+        const pack = SHAME_EMPTY_PACKS[Math.floor(Math.random() * SHAME_EMPTY_PACKS.length)];
+        lord.meat = Math.floor((lord.meat || 0) + 5);
+        br.persistLordsLocal();
+        br.updateHud();
+        br.updateTitleScreenUI();
+        scheduleAutoCloudSave();
+        br.showToast(`😭 抽到空包【${pack.title}】！柴犬拍拍請吃 🍖+5 鮮肉壓壓驚！`, "cardDrop", true);
+
+        const html = `
+          <div class="shameWrap">
+            <div class="shameTwistCard pgShakeReveal">
+              <div class="shameTwistTop">
+                ${smugImgHtml}
+                <div>
+                  <div class="shameTwistStamp">🤡 想・得・美！！</div>
+                  <div class="shameTwistQuote">「${pack.roast}」</div>
+                </div>
+              </div>
+            </div>
+            <div class="shameEmptyBox">
+              <div class="shameEmptyBadge">${pack.badge}</div>
+              <div class="shameEmptyTitle">${pack.title}</div>
+              <div class="shameComfortCard">
+                <div class="shameComfortLabel">💛 柴犬外送員・滿格情緒價值補給</div>
+                <div class="shameComfortTxt">${pack.comfort}</div>
+              </div>
+              <div class="shameSnackPill">🍖 安慰小點心：+5 烤鮮肉（空包無裝備・先吃口肉壓壓驚）</div>
+            </div>
+            <button type="button" id="btnShameAccept" class="primaryBtn weaponBtn pgOpenBtn">
+              🥹 好啦有被安慰到，擦乾眼淚再戰！
+            </button>
+          </div>
+        `;
+        br.openModalCustom("😭 盲盒開獎・空包安慰獎！", html, (modalBody) => {
+          const bAcc = modalBody.querySelector("#btnShameAccept");
+          if (bAcc) bAcc.onclick = () => br.closeModal();
+        });
+        return;
+      }
+
+      const pick = pickShameEquip(lord, ctx.clearedStagesCount || 0);
       let rewardHtml = "";
       let toastMsg = "";
+      let grantRes = null;
+      let salvagePreview = null;
       const biasMap = ["b1", "b2", "b3", "b4", "b5"];
       const diffBias = biasMap[Math.min(4, Math.max(0, ctx.clearedStagesCount || 0))];
+      const streakWord = isStreak ? `連跪 ${fails} 次` : "剛翻車";
 
       const roastQuote = pickedBait === "lubu"
-        ? `「想得美！！就你剛剛連跪 ${fails} 次那個排兵布陣，送你呂布他明天就騎著赤兔馬連夜跳槽去對面當大王！別做白日夢了，神將自己去打試煉啦，先拿這件你沒拿過的裝備回家惡補！」`
-        : `「想得美！！魔關羽剛偷看了一眼你的戰績差點氣到原地退魔，寧願回監獄也不想跟你出征！收起你的幻想，廢物救星只配領裝備，拿去穿好再上！」`;
+        ? `「想得美！！就你剛剛${streakWord}那個排兵布陣，送你呂布他明天就騎著赤兔馬連夜跳槽去對面當大王！神將自己去打試煉啦，先拿這件裝備回家惡補（重複不要就當場拆掉）！」`
+        : `「想得美！！魔關羽剛偷看了一眼你的戰績差點氣到原地退魔，寧願回監獄也不想跟你出征！收起你的幻想，廢物救星只配領裝備，想留著升星還是拆材料自己選！」`;
 
       if (pick.eq && br.sim && br.sim.grantEquipItem) {
-        const res = br.sim.grantEquipItem(pick.eq.id, { diffBias, forceNewNoDup: true });
-        const eqDef = (res && res.def) || pick.eq;
+        grantRes = br.sim.grantEquipItem(pick.eq.id, { diffBias, skipRunLootLog: true });
+        const eqDef = (grantRes && grantRes.def) || pick.eq;
         const imgUrl = (window.TD_DATA && window.TD_DATA.getEquipImgUrl) ? window.TD_DATA.getEquipImgUrl(eqDef) : "";
         const rarName = eqDef.rarity === "legend" ? "★ 傳說神兵 ★" : (eqDef.rarity === "epic" ? "◆ 史詩神兵 ◆" : (eqDef.rarity === "rare" ? "● 稀有裝備 ●" : "○ 實用裝備 ○"));
+        const sr = (br.sim.getSalvageReward) ? br.sim.getSalvageReward(eqDef.rarity) : { shards: 0, iron: 2, meat: 6 };
+        salvagePreview = sr;
+        const srTxt = `${sr.shards > 0 ? `🧩+${sr.shards} ` : ""}🔩+${sr.iron} 🍖+${sr.meat}`;
+        const statusTag = grantRes && grantRes.dismantled
+          ? `滿★5自動拆解（${srTxt}）`
+          : (grantRes && grantRes.isNew
+            ? "NEW! 全新入庫"
+            : `重複升星 ★${grantRes.prevStar || 1} → ★${grantRes.star || 2}`);
+        const afxHtml = (grantRes && grantRes.affixes && br.sim.renderAffixChipsHtml)
+          ? `<div class="shameAffixRow">${br.sim.renderAffixChipsHtml(grantRes.affixes, 2)}</div>`
+          : "";
+        const warmNote = grantRes && grantRes.dismantled
+          ? "💛 倉庫這把已經滿 ★5 囉，外送員直接幫你拆成滿滿強化材料！"
+          : (grantRes && !grantRes.isNew
+            ? "💛 抽到重複裝囉～看你要留著升星變更猛，還是直接按右邊拆掉換強化材料！"
+            : "💛 拍拍啦主公～你其實差一點點就贏了，換上這件新神兵（或拆成材料強化主力）回去輾壓對面！");
         rewardHtml = `
-          <div class="shameEquipBox r-${eqDef.rarity}">
-            <div class="shameEqBadge">${rarName} · NEW!（保證不重複）</div>
+          <div class="shameEquipBox r-${eqDef.rarity}" id="shameEquipCard">
+            <div class="shameEqBadge">${rarName} · ${statusTag}</div>
             <div class="shameEqArt">
               ${imgUrl ? `<img src="${imgUrl}" alt="${eqDef.name}" onerror="this.style.display='none'">` : `<span>${eqDef.icon || "🗡️"}</span>`}
             </div>
             <div class="shameEqName">${eqDef.icon || ""} ${eqDef.name}</div>
+            ${afxHtml}
             <div class="shameEqDesc">${eqDef.desc || ""}</div>
-            <div class="shameEqMeta">📦 來源：${pick.tierLabel}（已自動存入神兵庫）</div>
+            <div class="shameEqMeta" id="shameEqMetaTxt">📦 來源：${pick.tierLabel}（已先入庫，可隨時點下方拆解）</div>
+            <div class="shameWarmNote">${warmNote}</div>
           </div>
         `;
-        toastMsg = `🛵 柴犬外送吐槽完塞給你全新裝備【${eqDef.name}】！`;
-      } else {
-        lord.meat = Math.floor((lord.meat || 0) + 150);
-        lord.iron = Math.floor((lord.iron || 0) + 120);
-        br.persistLordsLocal();
-        rewardHtml = `
-          <div class="shameEquipBox r-legend">
-            <div class="shameEqBadge">🤡 全圖鑑破產特供包</div>
-            <div class="shameEqName">🍖 +150 烤鮮肉 ＋ 🔩 +120 百煉玄鐵</div>
-            <div class="shameEqDesc">「連倉庫都被你塞到一件不缺還能連輸 ${fails} 次？柴犬外送員也救不了你的手殘了，拿這些肉跟玄鐵回去把神兵升滿星吧！」</div>
-          </div>
-        `;
-        toastMsg = "🤡 全倉庫已收齊！柴犬外送改發 🍖+150 與 🔩+120！";
+        toastMsg = grantRes && grantRes.dismantled
+          ? `🛵 柴犬盲盒開出滿★【${eqDef.name}】自動拆得 ${srTxt}！`
+          : (grantRes && grantRes.isNew
+            ? `🛵 柴犬盲盒開出新裝備【${eqDef.name}】！`
+            : `🛵 柴犬盲盒開出重複【${eqDef.name}】（★${grantRes.star}，可當場拆解）！`);
       }
 
       br.updateHud();
       br.updateTitleScreenUI();
       scheduleAutoCloudSave();
       br.showToast(toastMsg, "cardDrop", true);
+
+      const canSalvageNow = !!(grantRes && !grantRes.dismantled && br.sim && br.sim.salvageGrantedShameItem);
+      const srBtnTxt = salvagePreview
+        ? `${salvagePreview.shards > 0 ? `🧩${salvagePreview.shards}` : ""}🔩${salvagePreview.iron}🍖${salvagePreview.meat}`
+        : "";
+      const keepLabel = (grantRes && !grantRes.isNew && !grantRes.dismantled)
+        ? `✅ 留著升 ★${grantRes.star}`
+        : "✅ 收下這件裝備";
+
+      const actionHtml = canSalvageNow
+        ? `
+          <div class="shameActRow2">
+            <button type="button" id="btnShameAccept" class="primaryBtn weaponBtn pgOpenBtn">${keepLabel}</button>
+            <button type="button" id="btnShameSalvage" class="primaryBtn shameSalvageBtn">🔨 拆掉換材料<br><small>${srBtnTxt}</small></button>
+          </div>
+        `
+        : `
+          <button type="button" id="btnShameAccept" class="primaryBtn weaponBtn pgOpenBtn">
+            😭 謝謝外送員羞辱與鼓勵，收下材料去練功
+          </button>
+        `;
 
       const html = `
         <div class="shameWrap">
@@ -471,14 +588,42 @@ window.TD_META = (function () {
             </div>
           </div>
           ${rewardHtml}
-          <button type="button" id="btnShameAccept" class="primaryBtn weaponBtn pgOpenBtn">
-            😭 謝謝外送員羞辱，我收下裝備去練功
-          </button>
+          ${actionHtml}
         </div>
       `;
       br.openModalCustom("🤡 柴犬外送・想得美！", html, (modalBody) => {
         const bAcc = modalBody.querySelector("#btnShameAccept");
-        if (bAcc) bAcc.onclick = () => br.closeModal();
+        const bSal = modalBody.querySelector("#btnShameSalvage");
+        const finishAndCompare = () => {
+          br.closeModal();
+          if (br.sim && br.sim.openNextDupAffixCompareModal) {
+            const stNow = br.getState && br.getState();
+            if (stNow && Array.isArray(stNow.dupCompareQueue) && stNow.dupCompareQueue.length > 0) {
+              setTimeout(() => br.sim.openNextDupAffixCompareModal(), 200);
+            }
+          }
+        };
+        if (bAcc) bAcc.onclick = finishAndCompare;
+        if (bSal && canSalvageNow) {
+          let doneSalvage = false;
+          bSal.onclick = () => {
+            if (doneSalvage) return;
+            doneSalvage = true;
+            const srDone = br.sim.salvageGrantedShameItem(grantRes);
+            if (!srDone) return;
+            br.playSfx("coin");
+            scheduleAutoCloudSave();
+            const gotTxt = `${srDone.shards > 0 ? `🧩+${srDone.shards} ` : ""}🔩+${srDone.iron} 🍖+${srDone.meat}`;
+            br.showToast(`🔨 已拆解【${grantRes.def.name}】獲得 ${gotTxt}！`, "cardDrop", true);
+            const metaEl = modalBody.querySelector("#shameEqMetaTxt");
+            if (metaEl) metaEl.textContent = `🔨 已當場拆解！獲得 ${gotTxt}`;
+            const cardEl = modalBody.querySelector("#shameEquipCard");
+            if (cardEl) cardEl.classList.add("salvagedDone");
+            bSal.disabled = true;
+            bSal.innerHTML = `✅ 已拆解<br><small>${gotTxt}</small>`;
+            if (bAcc) bAcc.textContent = "🔥 收工！回去練功再戰";
+          };
+        }
       });
     };
 
@@ -671,7 +816,7 @@ window.TD_META = (function () {
         </div>
         <button type="button" id="btnJourneyGoNext" class="jGoBtn">${js.nextStep.cta ? js.nextStep.cta.label : "前往"}</button>
       </div>
-    ` : `<div class="journeyNextCard doneAll"><b>👑 恭喜主公！12 步犬國征途全數稱霸！</b><span>靜候 v10.6.8 三國混搭終局遠征開啟！</span></div>`;
+    ` : `<div class="journeyNextCard doneAll"><b>👑 恭喜主公！12 步犬國征途全數稱霸！</b><span>靜候 v10.6.10 三國混搭終局遠征開啟！</span></div>`;
 
     const bodyHtml = `
       <div class="journeyHeaderCard">
@@ -814,7 +959,7 @@ window.TD_META = (function () {
       action: "save_lord",
       lord: nm,
       pin: pin,
-      appVer: br.APP_VERSION || "v10.6.8",
+      appVer: br.APP_VERSION || "v10.6.10",
       updatedAt: payload.updatedAt,
       data: payload
     });
@@ -1057,6 +1202,9 @@ window.TD_META = (function () {
     getDisplayLordName,
     syncPrankGiftUI,
     openPrankGiftModal,
+    SHAME_EMPTY_CHANCE,
+    SHAME_EMPTY_PACKS,
+    pickShameEquip,
     pickUnownedShameEquip,
     openShameRescueModal,
     JOURNEY_STEPS,

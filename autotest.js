@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.6.8 — 獨立自動戰鬥回歸測試引擎 autotest.js
+   犬國無雙 v10.6.10 — 獨立自動戰鬥回歸測試引擎 autotest.js
    ・方案 A：開發者後台一鍵啟動，於沙盒中 500x 速實跑真實 game.js 引擎（零存檔污染）
    ・方案 B 對接：直接暴露 window.TD_AUTOTEST.runHeadlessForCI(mode) 供 GitHub Actions Playwright 呼叫！
    ========================================================= */
@@ -478,18 +478,18 @@ window.TD_AUTOTEST = (function () {
       out.push({ id: "mech_rage_and_isolation", name: "⚡ 機制：集怒公平＆個人天賦隔離", status: "FAIL", detail: String(err) });
     }
 
-    // 斷言 12（3連敗廢物盲盒不重複 ＋ 關羽清鼠海輾壓趙雲）：
+    // 斷言 12（戰敗盲盒進程抽裝可重複且不偷洩隱藏神武 ＋ 關羽清鼠海勝趙雲 ＋ 排行每人 1 筆）：
     try {
       const lDup = buildProgressionLord("post_b_norm", "shu");
       sim.setSandboxLord(lDup);
-      const ownedBefore = new Set((lDup.bag || []).map(x => x.id));
-      let anyDup = false, gotCount = 0;
-      if (window.TD_META && window.TD_META.pickUnownedShameEquip) {
+      let leakedSecret = false, gotCount = 0;
+      const pickFn = window.TD_META && (window.TD_META.pickShameEquip || window.TD_META.pickUnownedShameEquip);
+      if (pickFn) {
         for (let k = 0; k < 12; k++) {
-          const p = window.TD_META.pickUnownedShameEquip(lDup, 2);
+          const p = pickFn(lDup, 2);
           if (p && p.eq) {
             gotCount++;
-            if (ownedBefore.has(p.eq.id)) anyDup = true;
+            if (p.eq.id === "eq_w_halberd" || p.eq.id === "eq_w_demonguandao") leakedSecret = true;
           }
         }
       }
@@ -517,12 +517,14 @@ window.TD_AUTOTEST = (function () {
         const dRes = window.TD_LB.dedupAndSortLb(mockRows);
         lbOnePerNickOk = dRes.length === 2 && dRes[0].nick === "老王" && dRes[0].score === 18500 && dRes[1].nick === "朋友A";
       }
-      const pass = gotCount === 12 && !anyDup && gyLight >= zyLight * 2.5 && lbOnePerNickOk;
+      const emptyCfgOk = !!(window.TD_META && Math.abs((window.TD_META.SHAME_EMPTY_CHANCE || 0) - 0.40) < 0.001 && Array.isArray(window.TD_META.SHAME_EMPTY_PACKS) && window.TD_META.SHAME_EMPTY_PACKS.length >= 6);
+      const hasSalvageFn = !!(sim.salvageGrantedShameItem && sim.getSalvageReward);
+      const pass = gotCount === 12 && !leakedSecret && hasSalvageFn && gyLight >= zyLight * 2.5 && lbOnePerNickOk && emptyCfgOk;
       out.push({
         id: "mech_shame_nodup_and_gy_mob",
-        name: "🛵 機制：盲盒不重複・關羽清海勝趙雲・排行每人1筆",
+        name: "🛵 機制：盲盒可重複＆可拆解・關羽清海勝趙雲・排行每人1筆",
         status: pass ? "PASS" : "FAIL",
-        detail: `盲盒重複=${anyDup} · 打老鼠(關羽${Math.round(gyLight)} vs 趙雲${Math.round(zyLight)}, ${(gyLight/Math.max(1,zyLight)).toFixed(1)}x) · 排行每人1筆=${lbOnePerNickOk}`
+        detail: `盲盒12抽有效=${gotCount}/12(洩隱藏=${leakedSecret}) · 當場拆解=${hasSalvageFn} · 40%空包=${emptyCfgOk} · 打老鼠(關羽${Math.round(gyLight)} vs 趙雲${Math.round(zyLight)}, ${(gyLight/Math.max(1,zyLight)).toFixed(1)}x) · 排行每人1筆=${lbOnePerNickOk}`
       });
     } catch (err) {
       out.push({ id: "mech_shame_nodup_and_gy_mob", name: "🛵 機制：廢物盲盒不重複＆關羽清怪海", status: "FAIL", detail: String(err) });
@@ -547,7 +549,7 @@ window.TD_AUTOTEST = (function () {
 
     // 貼近真人佈陣：依單路／雙路幾何特性分配站位，避免法師塞入口搶光後排戲份，雙路則守匯流黃金樞紐！
     const isDualPath = !!(st.stage.paths && st.stage.paths.length > 1);
-    // 🦅 v10.6.8 貼近真人答題節奏：前 4 位必備「清海＋碎盾＋對空＋破甲」，杜絕 W4 飛蝠 0 防空直接灌家！
+    // 🦅 v10.6.10 貼近真人答題節奏：前 4 位必備「清海＋碎盾＋對空＋破甲」，杜絕 W4 飛蝠 0 防空直接灌家！
     const facOrder = {
       shu: ["guanyu", "zhaoyun", "huangzhong", "machao", "zhangfei", "liubei", "zhuge"],
       wei: ["dianwei", "zhangliao", "simayi", "xiahoudun", "xuchu", "caocao", "guojia"],
@@ -885,7 +887,7 @@ window.TD_AUTOTEST = (function () {
       jobs.push({ kind: "lv1_check", stageId: "maple_fort",  faction: "wu",  tierKey: "post_b_norm",       chLabel: "第3章·秋楓十字" });
       jobs.push({ kind: "lv1_check", stageId: "red_cliff",   faction: "wu",  tierKey: "post_b_elite",      chLabel: "第5章·赤壁十字" });
     }
-    // 🚧 v10.6.8 防跳級門檻檢核：不練等不刷模式 B（starter），禁止直接打穿第 2 關盤龍雙匯！
+    // 🚧 v10.6.10 防跳級門檻檢核：不練等不刷模式 B（starter），禁止直接打穿第 2 關盤龍雙匯！
     jobs.push({ kind: "no_skip_ch2" });
     return jobs;
   }
@@ -960,7 +962,7 @@ window.TD_AUTOTEST = (function () {
     const warnings = results.filter(r => r.status === "WARN").length;
     const failed = results.filter(r => r.status === "FAIL").length;
     lastReport = {
-      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.6.8",
+      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.6.10",
       mode: mode === "full" ? "full" : "quick",
       elapsedMs,
       total: results.length,

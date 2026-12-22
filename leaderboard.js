@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.6.8 — 獨立排行榜與雲端同步模組 leaderboard.js (window.TD_LB)
+   犬國無雙 v10.6.10 — 獨立排行榜與雲端同步模組 leaderboard.js (window.TD_LB)
    ・從 game.js 拆出：本機／雲端排行同步、日期正規化防重複、全體清空偵測、排行彈窗渲染
    ========================================================= */
 window.TD_LB = (function () {
@@ -85,7 +85,7 @@ window.TD_LB = (function () {
     return s.slice(0, 10);
   }
 
-  // 🏆 v10.6.8 每人每榜（關卡通關榜／無盡試煉榜）嚴格只留最高分 1 筆，杜絕同人洗版擠掉朋友！
+  // 🏆 v10.6.10 每人每榜（關卡通關榜／無盡試煉榜）嚴格只留最高分 1 筆，杜絕同人洗版擠掉朋友！
   function dedupAndSortLb(list) {
     const c = C(); if (!c) return [];
     const byPlayerBoard = new Map();
@@ -220,7 +220,7 @@ window.TD_LB = (function () {
     leaderboard = dedupAndSortLb([...leaderboard, entry]);
     saveLeaderboard();
     if (c.CLOUD_LB_URL) {
-      // 📡 v10.6.8 POST＋GET 雙通道備援（同 id 後端自動去重，避免 LINE 內建瀏覽器漏送！）
+      // 📡 v10.6.10 POST＋GET 雙通道備援（同 id 後端自動去重，避免 LINE 內建瀏覽器漏送！）
       const qs = new URLSearchParams({
         action: "submit",
         id: entry.id,

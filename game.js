@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.6.8";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.6.10";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -1060,13 +1060,13 @@
       }
       persistLordsLocal();
       recalcBondsAndStats();
-      state.runLootLog.push({ uid: state.nextEntityId++, eqId, def, star: ex.star, prevStar, isNew: false, dismantled, salvaged: dismantled, affixes: newAffixes });
-      return { def, star: ex.star, isNew: false, dismantled, maxedMeat: 0, affixes: newAffixes };
+      if (!opts.skipRunLootLog) state.runLootLog.push({ uid: state.nextEntityId++, eqId, def, star: ex.star, prevStar, isNew: false, dismantled, salvaged: dismantled, affixes: newAffixes });
+      return { def, eqId, star: ex.star, prevStar, isNew: false, dismantled, maxedMeat: 0, affixes: newAffixes };
     } else {
       l.bag.push({ id: eqId, star: 1, affixes: newAffixes });
       persistLordsLocal();
-      state.runLootLog.push({ uid: state.nextEntityId++, eqId, def, star: 1, prevStar: 0, isNew: true, dismantled: false, salvaged: false, affixes: newAffixes });
-      return { def, star: 1, isNew: true, dismantled: false, maxedMeat: 0, affixes: newAffixes };
+      if (!opts.skipRunLootLog) state.runLootLog.push({ uid: state.nextEntityId++, eqId, def, star: 1, prevStar: 0, isNew: true, dismantled: false, salvaged: false, affixes: newAffixes });
+      return { def, eqId, star: 1, prevStar: 0, isNew: true, dismantled: false, maxedMeat: 0, affixes: newAffixes };
     }
   }
   // 🔄 v9.3 副詞條洗鍊視窗（消耗 🍖40 鮮肉 + 🔩6 百煉玄鐵，舊 vs 新詞條二選一！）
@@ -2337,6 +2337,40 @@
     if (rarity === "legend") return { shards: 2, iron: 7, meat: 20 };
     if (rarity === "epic")   return { shards: 1, iron: 4, meat: 12 };
     return { shards: 0, iron: 2, meat: 6 };
+  }
+
+  // 🔨 v10.6.10 盲盒開出裝備後，玩家選擇當場拆解：安全退回剛入庫的新裝或升星，並發放拆解材料！
+  function salvageGrantedShameItem(grantRes) {
+    if (!grantRes || !grantRes.def || grantRes.dismantled) return null;
+    if (!activeLordName || !lordsMap[activeLordName]) return null;
+    const l = lordsMap[activeLordName];
+    ensureLordEquipData(l);
+    const eqId = grantRes.eqId || grantRes.def.id;
+    const bagIdx = l.bag.findIndex(x => x.id === eqId);
+    if (bagIdx !== -1) {
+      if (grantRes.isNew && (l.bag[bagIdx].star || 1) <= 1) {
+        for (const hid of Object.keys(l.equip || {})) {
+          const rec = l.equip[hid];
+          if (rec && rec[grantRes.def.slot] === eqId) rec[grantRes.def.slot] = null;
+        }
+        l.bag.splice(bagIdx, 1);
+      } else if (!grantRes.isNew && (l.bag[bagIdx].star || 1) > 1) {
+        l.bag[bagIdx].star = Math.max(1, (l.bag[bagIdx].star || 1) - 1);
+      }
+    }
+    // 若該次重複裝曾推入待比對副詞條列，拆掉後同步移除
+    if (Array.isArray(state.dupCompareQueue)) {
+      state.dupCompareQueue = state.dupCompareQueue.filter(q => q && q.eqId !== eqId);
+    }
+    const sr = getSalvageReward(grantRes.def.rarity);
+    if (sr.shards > 0) l.shards = Math.floor((l.shards || 0) + sr.shards);
+    l.iron = Math.floor((l.iron || 0) + sr.iron);
+    l.meat = Math.floor((l.meat || 0) + sr.meat);
+    persistLordsLocal();
+    recalcBondsAndStats();
+    updateHud();
+    updateTitleScreenUI();
+    return sr;
   }
 
   // 🌟 v9.6 戰場實體地板掉寶光柱（掉落地板彈跳旋轉，2.8s自動或點擊飛入袋中！）
@@ -9264,7 +9298,7 @@
         if (nxt) newlyUnlocked = nxt;
       }
     }
-    // 😭🛵 v10.6.6 同關卡 3 連敗「柴犬外送・廢物救星盲盒」偵測（防空場秒退洗裝＋保證不重複！）
+    // 😭🛵 v10.6.9 每次戰敗皆發送「柴犬外送・廢物救星盲盒」（60% 不重複進程新裝／40% 輸不起愛哭哭等空包＋滿滿情緒價值！）
     let shameRescueCtx = null;
     if (!state._simHeadless && activeLordName && lordsMap[activeLordName]) {
       const lShame = lordsMap[activeLordName];
@@ -9275,33 +9309,27 @@
       } else {
         const heroesRun = state.towers.filter(u => !u.isSoldier);
         const validAttempt = state.gameMode === "B"
-          ? ((state.arenaTime || 0) >= 40)
-          : (state.waveIdx >= 3 || heroesRun.length >= 3);
+          ? ((state.arenaTime || 0) >= 15)
+          : (state.waveIdx >= 1 || heroesRun.length >= 1);
         if (validAttempt) {
           lShame.failStreaks[streakKey] = (lShame.failStreaks[streakKey] || 0) + 1;
-          const prevClaims = lShame.failPityClaims[streakKey] || 0;
-          const needFails = prevClaims === 0 ? 3 : 5;
-          if (prevClaims < 2 && lShame.failStreaks[streakKey] >= needFails) {
-            const failCntNow = lShame.failStreaks[streakKey];
-            lShame.failStreaks[streakKey] = 0;
-            lShame.failPityClaims[streakKey] = prevClaims + 1;
-            const fightersOnly = heroesRun.filter(u => !(HEROES[u.heroId] && HEROES[u.heroId].isSupport));
-            const sortedLow = [...fightersOnly].sort((a, b) => (a.totalDmg || 0) - (b.totalDmg || 0));
-            const lowU = sortedLow[0];
-            const clearedCnt = STAGES.filter(st => ((lShame.stars && lShame.stars[st.id]) || 0) >= 1).length;
-            shameRescueCtx = {
-              isModeB: state.gameMode === "B",
-              fails: failCntNow,
-              stageLabel: state.gameMode === "B" ? `${getActiveModeBDiff().badge}·${getActiveBountyTarget().name}` : state.stage.name,
-              progressTxt: state.gameMode === "B" ? `階段 ${Math.min(7, (state.arenaStep || 0) + 1)}/7（${Math.round(state.arenaTime || 0)}秒）` : `第 ${state.waveIdx + 1}/${state.stage.waves.length} 波`,
-              leakTxt: state.gameMode === "B" ? "全軍慘遭團滅" : `被怪物啃光全部 ${state.maxHp} 點氣血`,
-              hoardedGold: state.gameMode === "B" ? Math.round((state.gold || 0) + (state.might || 0)) : Math.round(state.gold || 0),
-              maxHeroLv: heroesRun.reduce((mx, u) => Math.max(mx, u.level || 1), 1),
-              lowestHeroName: lowU && HEROES[lowU.heroId] ? HEROES[lowU.heroId].name : "我方後排",
-              lowestHeroDmg: lowU ? Math.round(lowU.totalDmg || 0) : 0,
-              clearedStagesCount: clearedCnt
-            };
-          }
+          const failCntNow = lShame.failStreaks[streakKey];
+          const fightersOnly = heroesRun.filter(u => !(HEROES[u.heroId] && HEROES[u.heroId].isSupport));
+          const sortedLow = [...fightersOnly].sort((a, b) => (a.totalDmg || 0) - (b.totalDmg || 0));
+          const lowU = sortedLow[0];
+          const clearedCnt = STAGES.filter(st => ((lShame.stars && lShame.stars[st.id]) || 0) >= 1).length;
+          shameRescueCtx = {
+            isModeB: state.gameMode === "B",
+            fails: failCntNow,
+            stageLabel: state.gameMode === "B" ? `${getActiveModeBDiff().badge}·${getActiveBountyTarget().name}` : state.stage.name,
+            progressTxt: state.gameMode === "B" ? `階段 ${Math.min(7, (state.arenaStep || 0) + 1)}/7（${Math.round(state.arenaTime || 0)}秒）` : `第 ${state.waveIdx + 1}/${state.stage.waves.length} 波`,
+            leakTxt: state.gameMode === "B" ? "全軍慘遭團滅" : `被怪物啃光全部 ${state.maxHp} 點氣血`,
+            hoardedGold: state.gameMode === "B" ? Math.round((state.gold || 0) + (state.might || 0)) : Math.round(state.gold || 0),
+            maxHeroLv: heroesRun.reduce((mx, u) => Math.max(mx, u.level || 1), 1),
+            lowestHeroName: lowU && HEROES[lowU.heroId] ? HEROES[lowU.heroId].name : "我方後排",
+            lowestHeroDmg: lowU ? Math.round(lowU.totalDmg || 0) : 0,
+            clearedStagesCount: clearedCnt
+          };
         }
       }
       persistLordsLocal();
@@ -11611,7 +11639,7 @@
       try { localStorage.setItem("dogGuanyu_tutSeen_v61_" + m, "1"); } catch (e) {}
     }
 
-    modalTitle.textContent = isB ? "⚔️ 模式 B・三國野戰玩法教學（v10.6.8）" : "🗺️ 模式 A・三國武將塔防教學（v10.6.8）";
+    modalTitle.textContent = isB ? "⚔️ 模式 B・三國野戰玩法教學（v10.6.10）" : "🗺️ 模式 A・三國武將塔防教學（v10.6.10）";
     modalBody.innerHTML = isB ? `
       <div class="stageFeat" style="margin-top:0;margin-bottom:8px;text-align:center">
         <b>目標：率領 ${fac.badge} 大軍殺穿 7 階段會戰，斬殺壓軸【🌟持寶魔王】刷全隨機神兵！</b><br>
@@ -11635,7 +11663,7 @@
         <div class="tutNum">3</div>
         <div class="tutBody">
           <b>👑 君主純支援督戰 ＋ B1～B5 全隨機分階掉寶</b>
-          <span>達標（或激戰 88 秒保底）免費請 <b>👑${HEROES[fac.monarch].name}</b> 上場拉士氣，無雙為 100% 純隊友支援（零攻擊）。第 7 階段魔王依 <b>B1～B5</b> 難度從全裝備池隨機掉裝（掉率 52%～62%，全五階 <b>2 場必保底</b>）；同階連敗 3 次觸發 <b>🛵柴犬廢物救星</b> 送不重複新裝！</span>
+          <span>達標（或激戰 88 秒保底）免費請 <b>👑${HEROES[fac.monarch].name}</b> 上場拉士氣，無雙為 100% 純隊友支援（零攻擊）。第 7 階段魔王依 <b>B1～B5</b> 難度從全裝備池隨機掉裝（掉率 52%～62%，全五階 <b>2 場必保底</b>）；每次戰敗都會收到 <b>🛵柴犬外送盲盒</b>（60% 進程隨機裝・可重複可升星或當場拆材料／40% 輸不起愛哭哭空包＋滿滿情緒價值）！</span>
         </div>
       </div>
       <div class="btnRow2">
@@ -11663,8 +11691,8 @@
       <div class="tutStepCard">
         <div class="tutNum">3</div>
         <div class="tutBody">
-          <b>⚔️ 卡關循環：A1→B1→A2→B2… ＋ 免費天賦樹＆3 連敗救星</b>
-          <span>第 2～5 關難度逐章遞增，推不動就去模式 B 對應階刷全隨機神兵，回 <b>🗡️練武堂</b>升級自動免費拿 <b>🌳天賦點</b>（長柄武器還額外加射程！）；同一關真連輸 3 次還有 <b>🛵柴犬外送・廢物救星</b> 送不重複新裝備！</span>
+          <b>⚔️ 卡關循環：A1→B1→A2→B2… ＋ 免費天賦樹＆戰敗盲盒</b>
+          <span>第 2～5 關難度逐章遞增，推不動就去模式 B 對應階刷全隨機神兵，回 <b>🗡️練武堂</b>升級自動免費拿 <b>🌳天賦點</b>（長柄武器還額外加射程！）；而且每次戰敗都會收到 <b>🛵柴犬外送盲盒</b>（60% 出進程隨機裝備・可重複升星或直接拆掉換材料／40% 爆笑安慰空包＋滿滿情緒價值）！</span>
         </div>
       </div>
       <div class="btnRow2">
@@ -11697,7 +11725,7 @@
           • <b>寬進嚴升經濟</b>：召喚武將（💰75～95）與擴編帥位（💰75/115/165/225）門檻友善，方便招齊剋制兵種；局內升等（💰115/195/295/425）吃獨立乘算曲線，升滿 <b>Lv.5</b> 解鎖無雙與合體無雙（全將集怒速率已統一標準化）。<br>
           • <b>硬核六大職責（A＆B 通用）</b>：<b>🌊清海</b>（關羽／典韋／甘寧）專斬輕怪海(1.52x)並吃滿範圍加成，打藍盾僅 0.15x；<b>💎碎盾</b>（趙雲／張遼直線穿 2 敵、爆藍盾 2.15x＋破盾失衡補刀）打輕怪僅 0.54x 不搶清海；<b>🛡️破甲</b>（馬超／夏侯惇／呂蒙）專斬重甲頭目(1.52x)；<b>🏹對空</b>專擊飛蝠與升空烏鴉；<b>💫控場</b>群暈禁療；<b>🔮法師</b>破魔抗緩速破隱。<br>
           • <b>純武將塔防＆主公絕境增兵</b>：模式 A 取消免費親衛，尾刀／實際參戰才拿經驗戰功；主公無雙 100% 純支援零攻擊；氣血 ≤45% 或 W14+ 漏怪時主公自動發動 <b>📣絕境增兵</b>（2盾＋2槍＋2弓純物理助戰 28s，每場 2 次）。<br>
-          • <b>3 連敗廢物救星盲盒</b>：同一關卡有效連敗 3 次，認罪戰敗數據後由鄙視眼神柴犬外送員送上 <b>100% 不與倉庫重複</b>的進程對應新裝備！<br>
+          • <b>戰敗必送・柴犬外送盲盒</b>：每次有效戰敗都會觸發柴犬外送盲盒！點選反省確認書後有 <b>60% 機率抽中進程對應隨機裝備（可重複升星，也能當場決定直接拆掉換殘片／玄鐵／鮮肉）</b>，另有 <b>40% 機率抽中「😭輸不起愛哭哭」等爆笑安慰空包</b>（附滿滿情緒價值＋🍖5 安慰鮮肉）！<br>
           • <b>長柄射程＆免費天賦樹</b>：長柄兵器自帶 <b>+6%～+11%</b> 攻擊範圍，三維達標享副詞條 +25% 名將共鳴；練武堂升級免費贈 11 點天賦點（單線互斥、免費洗點，戰將天賦 100% 強化自身）。<br>
           • <b>模式 B 虎符兵法＆快捷鍵</b>：共用虎符施放 <b>⚔️突陣 / 🏹齊射 / 🛡️固守</b> 互剋、滿兵按 <b>🥁鼓舞 💰90</b>；電腦鍵盤支援 <code>1/2/3</code> 兵法、<code>Space</code> 開波暫停、<code>Q/E</code> 切石座、<code>Esc</code> 關視窗。
         </div>
@@ -12623,6 +12651,10 @@
       pickModeBTieredEquip,
       isModeBDiffUnlocked,
       grantEquipItem,
+      getSalvageReward,
+      salvageGrantedShameItem,
+      renderAffixChipsHtml,
+      openNextDupAffixCompareModal,
       isGuestLubuUnlocked,
       isGuestDemonGuanyuUnlocked,
       isRivalUnlockedForModeB,
