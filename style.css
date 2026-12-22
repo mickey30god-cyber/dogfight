@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.6.6 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v10.6.7 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -5029,7 +5029,7 @@ input[type="checkbox"] {
   border-color: rgba(160, 150, 130, 0.4);
 }
 
-/* ---------- v10.6.6 📱 摺疊手機（展開／摺合雙屏）＋ 🍎 iPhone Safari 全面精修 ---------- */
+/* ---------- v10.6.7 📱 摺疊手機（展開／摺合雙屏）＋ 🍎 iPhone Safari 全面精修 ---------- */
 html, body {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -5103,7 +5103,7 @@ html, body {
   }
 }
 
-/* ---------- v10.6.6 測試進度條附帶中止鈕 ---------- */
+/* ---------- v10.6.7 測試進度條附帶中止鈕 ---------- */
 .atProgBox {
   display: flex;
   align-items: center;
@@ -5123,7 +5123,7 @@ html, body {
   cursor: pointer;
 }
 
-/* ---------- v10.6.6 🎁 限量傳說盲盒（惡搞「輸不起的」稱號 × 輪盤轉輪動畫） ---------- */
+/* ---------- v10.6.7 🎁 限量傳說盲盒（惡搞「輸不起的」稱號 × 輪盤轉輪動畫） ---------- */
 .prankGiftBanner {
   width: 100%;
   margin: 5px 0 2px;
@@ -5355,7 +5355,7 @@ html, body {
   margin-top: 2px !important;
 }
 
-/* ---------- v10.6.6 🌳 獨立天賦樹視窗（陣營快篩凍結列＋首頁待點紅點） ---------- */
+/* ---------- v10.6.7 🌳 獨立天賦樹視窗（陣營快篩凍結列＋首頁待點紅點） ---------- */
 .titleCta.skillTreeHomeBtn { position: relative; }
 .stHomeBadge {
   position: absolute;
@@ -5451,7 +5451,7 @@ html, body {
   flex-shrink: 0;
 }
 
-/* ---------- v10.6.6 修復動態稀有度／狀態樣式 ＋ 未解鎖陣營鎖定卡 ---------- */
+/* ---------- v10.6.7 修復動態稀有度／狀態樣式 ＋ 未解鎖陣營鎖定卡 ---------- */
 .heroCard.lockedHero { opacity: 0.52; background: #ede4cf; border-style: dashed; }
 .heroCard.deployedHero { opacity: 0.58; background: #e5f2eb; border-color: #59b389; }
 .bHeroBtn.respawning { border-color: #ff8c8c; background: rgba(96, 28, 28, 0.82); opacity: 0.78; }
@@ -5514,7 +5514,7 @@ html, body {
   font-weight: 700;
 }
 
-/* ---------- v10.6.6 🍎 iPhone Safari 觸控強化 ＋ 全站圖示統一 ＋ B1~B5五階 ＋ 😭廢物救星盲盒 ---------- */
+/* ---------- v10.6.7 🍎 iPhone Safari 觸控強化 ＋ 全站圖示統一 ＋ B1~B5五階 ＋ 😭廢物救星盲盒 ---------- */
 button, [role="button"], .bHeroBtn, .bRecBtn, .bUpBtn, .pqBtn, .stNode, .barracksTab, .stFacTab, .bountyDiffBtn, .shameChkRow, .shameBaitCard {
   touch-action: manipulation;
 }

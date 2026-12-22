@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.6.6";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.6.7";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -1732,48 +1732,6 @@
   function openTitleScreen() {
     cancelActionModes();
     closePopovers();
-    // 😭🛵 v10.6.6 同關卡 3 連敗「柴犬外送・廢物救星盲盒」偵測（防空場秒退洗裝＋保證不重複！）
-    let shameRescueCtx = null;
-    if (!state._simHeadless && activeLordName && lordsMap[activeLordName]) {
-      const lShame = lordsMap[activeLordName];
-      ensureLordEquipData(lShame);
-      const streakKey = state.gameMode === "B" ? `B_${getActiveModeBDiff().id}` : `A_${state.stageId}`;
-      if (win) {
-        lShame.failStreaks[streakKey] = 0;
-      } else {
-        const heroesRun = state.towers.filter(u => !u.isSoldier);
-        const validAttempt = state.gameMode === "B"
-          ? ((state.arenaTime || 0) >= 40)
-          : (state.waveIdx >= 3 || heroesRun.length >= 3);
-        if (validAttempt) {
-          lShame.failStreaks[streakKey] = (lShame.failStreaks[streakKey] || 0) + 1;
-          const prevClaims = lShame.failPityClaims[streakKey] || 0;
-          const needFails = prevClaims === 0 ? 3 : 5;
-          if (prevClaims < 2 && lShame.failStreaks[streakKey] >= needFails) {
-            const failCntNow = lShame.failStreaks[streakKey];
-            lShame.failStreaks[streakKey] = 0;
-            lShame.failPityClaims[streakKey] = prevClaims + 1;
-            const fightersOnly = heroesRun.filter(u => !(HEROES[u.heroId] && HEROES[u.heroId].isSupport));
-            const sortedLow = [...fightersOnly].sort((a, b) => (a.totalDmg || 0) - (b.totalDmg || 0));
-            const lowU = sortedLow[0];
-            const clearedCnt = STAGES.filter(st => ((lShame.stars && lShame.stars[st.id]) || 0) >= 1).length;
-            shameRescueCtx = {
-              isModeB: state.gameMode === "B",
-              fails: failCntNow,
-              stageLabel: state.gameMode === "B" ? `${getActiveModeBDiff().badge}·${getActiveBountyTarget().name}` : state.stage.name,
-              progressTxt: state.gameMode === "B" ? `階段 ${Math.min(7, (state.arenaStep || 0) + 1)}/7（${Math.round(state.arenaTime || 0)}秒）` : `第 ${state.waveIdx + 1}/${state.stage.waves.length} 波`,
-              leakTxt: state.gameMode === "B" ? "全軍慘遭團滅" : `被怪物啃光全部 ${state.maxHp} 點氣血`,
-              hoardedGold: state.gameMode === "B" ? Math.round((state.gold || 0) + (state.might || 0)) : Math.round(state.gold || 0),
-              maxHeroLv: heroesRun.reduce((mx, u) => Math.max(mx, u.level || 1), 1),
-              lowestHeroName: lowU && HEROES[lowU.heroId] ? HEROES[lowU.heroId].name : "我方後排",
-              lowestHeroDmg: lowU ? Math.round(lowU.totalDmg || 0) : 0,
-              clearedStagesCount: clearedCnt
-            };
-          }
-        }
-      }
-      persistLordsLocal();
-    }
     autoSave(true);
     state.inTitle = true;
     updateTitleScreenUI();
@@ -9250,6 +9208,48 @@
         if (nxt) newlyUnlocked = nxt;
       }
     }
+    // 😭🛵 v10.6.6 同關卡 3 連敗「柴犬外送・廢物救星盲盒」偵測（防空場秒退洗裝＋保證不重複！）
+    let shameRescueCtx = null;
+    if (!state._simHeadless && activeLordName && lordsMap[activeLordName]) {
+      const lShame = lordsMap[activeLordName];
+      ensureLordEquipData(lShame);
+      const streakKey = state.gameMode === "B" ? `B_${getActiveModeBDiff().id}` : `A_${state.stageId}`;
+      if (win) {
+        lShame.failStreaks[streakKey] = 0;
+      } else {
+        const heroesRun = state.towers.filter(u => !u.isSoldier);
+        const validAttempt = state.gameMode === "B"
+          ? ((state.arenaTime || 0) >= 40)
+          : (state.waveIdx >= 3 || heroesRun.length >= 3);
+        if (validAttempt) {
+          lShame.failStreaks[streakKey] = (lShame.failStreaks[streakKey] || 0) + 1;
+          const prevClaims = lShame.failPityClaims[streakKey] || 0;
+          const needFails = prevClaims === 0 ? 3 : 5;
+          if (prevClaims < 2 && lShame.failStreaks[streakKey] >= needFails) {
+            const failCntNow = lShame.failStreaks[streakKey];
+            lShame.failStreaks[streakKey] = 0;
+            lShame.failPityClaims[streakKey] = prevClaims + 1;
+            const fightersOnly = heroesRun.filter(u => !(HEROES[u.heroId] && HEROES[u.heroId].isSupport));
+            const sortedLow = [...fightersOnly].sort((a, b) => (a.totalDmg || 0) - (b.totalDmg || 0));
+            const lowU = sortedLow[0];
+            const clearedCnt = STAGES.filter(st => ((lShame.stars && lShame.stars[st.id]) || 0) >= 1).length;
+            shameRescueCtx = {
+              isModeB: state.gameMode === "B",
+              fails: failCntNow,
+              stageLabel: state.gameMode === "B" ? `${getActiveModeBDiff().badge}·${getActiveBountyTarget().name}` : state.stage.name,
+              progressTxt: state.gameMode === "B" ? `階段 ${Math.min(7, (state.arenaStep || 0) + 1)}/7（${Math.round(state.arenaTime || 0)}秒）` : `第 ${state.waveIdx + 1}/${state.stage.waves.length} 波`,
+              leakTxt: state.gameMode === "B" ? "全軍慘遭團滅" : `被怪物啃光全部 ${state.maxHp} 點氣血`,
+              hoardedGold: state.gameMode === "B" ? Math.round((state.gold || 0) + (state.might || 0)) : Math.round(state.gold || 0),
+              maxHeroLv: heroesRun.reduce((mx, u) => Math.max(mx, u.level || 1), 1),
+              lowestHeroName: lowU && HEROES[lowU.heroId] ? HEROES[lowU.heroId].name : "我方後排",
+              lowestHeroDmg: lowU ? Math.round(lowU.totalDmg || 0) : 0,
+              clearedStagesCount: clearedCnt
+            };
+          }
+        }
+      }
+      persistLordsLocal();
+    }
     autoSave(true);
 
     const waveNum = win && !state.endlessMode ? state.stage.waves.length : (state.waveIdx + 1);
@@ -11539,7 +11539,7 @@
       try { localStorage.setItem("dogGuanyu_tutSeen_v61_" + m, "1"); } catch (e) {}
     }
 
-    modalTitle.textContent = isB ? "⚔️ 模式 B・三國野戰玩法教學（v10.6.6）" : "🗺️ 模式 A・三國武將塔防教學（v10.6.6）";
+    modalTitle.textContent = isB ? "⚔️ 模式 B・三國野戰玩法教學（v10.6.7）" : "🗺️ 模式 A・三國武將塔防教學（v10.6.7）";
     modalBody.innerHTML = isB ? `
       <div class="stageFeat" style="margin-top:0;margin-bottom:8px;text-align:center">
         <b>目標：率領 ${fac.badge} 大軍殺穿 7 階段會戰，斬殺壓軸【🌟持寶魔王】刷全隨機神兵！</b><br>
