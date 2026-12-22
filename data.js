@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.6.3 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
+   犬關羽：墨影塔防 v10.6.4 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -103,6 +103,12 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v10.6.4", items: [
+      "⚡ 全 23 位武將集怒速率全面拉平（徹底解決趙雲 14 秒無限開大＆主公 30 秒超速！）：① 普攻集怒改依實際攻速 effSpd 動態標準化（自然滿怒統一落在 ~42–46 秒，疊速最多提供 +22% 紅利，且趙雲開大狂熱期間集怒減半防自循環）；② 碎盾裝破盾回怒調順至 +10%（冷卻 3 秒）、暴擊回怒下修為 +1.5%/+2% 且每擊限 1 次；③ 修復主公群奶迴圈重複疊怒 Bug，並收斂劉備(+7)／孫子(+6)／太平(+5)外掛灌怒！",
+      "👑 主公無雙徹底「純支援、零攻擊」：拔除孫權無雙 B（坐斷東南）全圖燒傷與曹操無雙 B（挾天子令）全敵負面，改為全軍 7 秒【江東疾火】與【魏武必暴】純隊友加持！",
+      "🚫 取消非光環角色的「個人升等／天賦 → 全員受惠」：將張飛／諸葛／典韋／郭嘉／陸遜／甘寧／呂布原帶全軍或全圖效果的天賦全改為純強化自身，並限制 computeBonuses 僅採計當前陣營光環主公；同步拔除陸遜／司馬懿全軍加怒與非光環升級樹「全隊易傷」！",
+      "🎯 修復 v10.6.2 蜀漢／曹魏自動回歸 W4～W6 漏飛蝠暴斃問題（修正測試 Bot 出戰順序在 W4 前補齊黃忠／司馬懿對空，並柔化模式 A W1～W7 前期血量階梯），新增 2 項回歸斷言（總計 42 項）！"
+    ]},
     { ver: "v10.6.3", items: [
       "🎨 緊急修復神兵庫副詞條膠囊黑字＆裝備卡稀有度配色消失問題：完整還原 v10.5 瘦身時誤刪的 24 組動態樣式（副詞條白／藍／紫／金亮字、裝備卡與欄位綠／藍／紫／金邊框底色、掉落戰利品與測試報表狀態色）！",
       "🔒 統一「練武堂」與「犬國天賦」鎖定顯示規則：三國頁籤常駐顯示（未解鎖標註 🔒 且僅顯示鎖定解鎖條件、不提前顯示未解鎖武將）；兩位隱藏武將（呂布／魔關羽）與「👹 客卿」頁籤嚴格保密，打到解鎖後才會自動現身！"
@@ -700,7 +706,7 @@ window.TD_DATA = (function () {
       id: "eq_w_shred", reqClass: "melee", img: "wpn_silverspear", slot: "weapon", rarity: "rare", icon: "💎",
       name: "精鋼碎甲槍", stats: { dmgPct: 0.08, ratePct: 0.05 },
       fx: "shield_shred", fxName: "碎盾回怒",
-      desc: "近戰通用：碎盾傷害+85%・擊碎護盾回復20%怒氣"
+      desc: "近戰通用：碎盾傷害+85%・擊碎護盾回復10%怒氣（冷卻3秒）"
     },
     eq_w_blood: {
       id: "eq_w_blood", reqClass: "melee", img: "wpn_cleaver", slot: "weapon", rarity: "rare", icon: "🩸",
@@ -750,7 +756,7 @@ window.TD_DATA = (function () {
       id: "eq_w_zhaoyun", reqClass: "melee", reqStat: { key: "str", val: 80 }, sigHero: ["zhaoyun"], img: "wpn_zhaoyunspear", slot: "weapon", rarity: "legend", icon: "⚡",
       name: "龍膽亮銀槍", stats: { dmgPct: 0.12, ratePct: 0.10, crit: 0.05 },
       fx: "shield_shred", fxName: "七進碎盾",
-      desc: "趙雲本命：碎盾傷害+110%・破盾立回25%無雙怒氣"
+      desc: "趙雲本命：碎盾傷害+110%・破盾回10%怒氣（冷卻3秒）"
     },
     eq_w_machao: {
       id: "eq_w_machao", reqClass: "melee", reqStat: { key: "str", val: 82 }, sigHero: ["machao"], img: "wpn_machaospear", slot: "weapon", rarity: "legend", icon: "🐎",
@@ -800,7 +806,7 @@ window.TD_DATA = (function () {
       id: "eq_w_zhangliao", reqClass: "melee", reqStat: { key: "str", val: 80 }, sigHero: ["zhangliao"], img: "wpn_zhangliaodao", slot: "weapon", rarity: "legend", icon: "⚡",
       name: "黃龍鉤鐮刀", stats: { dmgPct: 0.12, ratePct: 0.10, crit: 0.05 },
       fx: "shield_shred", fxName: "逍遙碎陣",
-      desc: "張遼本命：碎盾傷+110%・破盾回怒25%連斬不斷"
+      desc: "張遼本命：碎盾傷+110%・破盾回10%怒氣（冷卻3秒）"
     },
     eq_w_simayi: {
       id: "eq_w_simayi", reqClass: "mage", reqStat: { key: "int", val: 84 }, sigHero: ["simayi"], img: "wpn_simayifan", slot: "weapon", rarity: "legend", icon: "🌑",
@@ -838,7 +844,7 @@ window.TD_DATA = (function () {
       id: "eq_w_lumeng", reqClass: "melee", reqStat: { key: "str", val: 78 }, sigHero: ["lumeng"], img: "wpn_lumengmodao", slot: "weapon", rarity: "legend", icon: "💎",
       name: "白衣渡江陌刀", stats: { dmgPct: 0.15, crit: 0.06 },
       fx: "shield_shred", fxName: "白衣碎盾",
-      desc: "呂蒙本命：碎盾傷+110%・破盾立回25%無雙怒氣"
+      desc: "呂蒙本命：碎盾傷+110%・破盾回10%怒氣（冷卻3秒）"
     },
     eq_w_ganning: {
       id: "eq_w_ganning", reqClass: "melee", reqStat: { key: "str", val: 80 }, sigHero: ["ganning"], img: "wpn_ganningblade", slot: "weapon", rarity: "legend", icon: "🏴‍☠️",
@@ -922,13 +928,13 @@ window.TD_DATA = (function () {
       id: "eq_b_sunzi", img: "book_suntzu", slot: "book", rarity: "legend", icon: "📜",
       name: "孫子兵法", stats: { dmgPct: 0.10, critMult: 0.20, ragePct: 0.18 },
       fx: "auto_rage", fxName: "兵聖蓄勢",
-      desc: "戰中每4秒自動額外回復12%無雙怒氣！"
+      desc: "戰中每4秒自動額外回復6%無雙怒氣！"
     },
     eq_b_taiping: {
       id: "eq_b_taiping", img: "book_taiping", slot: "book", rarity: "epic", icon: "✨",
       name: "太平要術", stats: { healPct: 0.20, hpPct: 0.14 },
       fx: "global_aura", fxName: "皇威全圖",
-      desc: "君主光環與治療覆蓋全圖！每4秒全軍+10%怒"
+      desc: "君主光環與治療覆蓋全圖！每4秒全軍+5%怒"
     },
     eq_b_firebook: {
       id: "eq_b_firebook", img: "book_firecamp", slot: "book", rarity: "epic", icon: "💥",
@@ -1230,8 +1236,8 @@ window.TD_DATA = (function () {
       commanderBuff: "純輔助君主：不攻擊，提供仁德光環＋持續回血護盾＋急拉負傷隊友",
       ult: { name: "仁德天降", stat: "[全軍急救] 全員滿血＋拉起負傷・攻+40%・+💰55" },
       ults: {
-        A: { name: "仁德天降", stat: "[🌊清兵技] 全員滿血＋拉起負傷・攻+40%・+💰55" },
-        B: { name: "漢帝討逆令", stat: "[👑打王技] 全軍厚盾＋攻+55%速+30%・補40%怒" }
+        A: { name: "仁德天降", stat: "[👑純支援] 全員急救護盾・全軍攻+38%・隊友+12%怒・+💰55" },
+        B: { name: "漢帝討逆令", stat: "[👑純支援] 全軍厚盾急救・攻+38%・隊友+18%怒（零攻擊）" }
       },
       cost: 100, color: "#e09f24", block: 0,
       dmg: 0, healAmt: 165, shieldAmt: 130, range: 295, rate: 0.46, crit: 0, auraAtk: 0.24, auraSpd: 0.16, goldBonus: 1, dmgType: "support",
@@ -1373,8 +1379,8 @@ window.TD_DATA = (function () {
       commanderBuff: "純輔助君主：不攻擊，提供魏武光環＋厚實護盾＋治療速拉負傷隊友",
       ult: { name: "魏武揮鞭", stat: "[全軍統帥] 全員套巨盾＋拉起負傷・攻+50%速+35%" },
       ults: {
-        A: { name: "魏武揮鞭", stat: "[🌊清兵技] 全員套巨盾＋拉起負傷・攻+50%速+35%" },
-        B: { name: "挾天子令", stat: "[👑打王技] 全員回血＋全場敵易傷45%緩50% 7s" }
+        A: { name: "魏武揮鞭", stat: "[👑純支援] 全員巨盾急救・全軍攻+38%疾行・隊友+12%怒" },
+        B: { name: "挾天子令", stat: "[👑純支援] 全員急救護盾＋全軍7s霸道必暴・隊友+14%怒" }
       },
       cost: 105, color: "#3b6fd8", block: 0,
       dmg: 0, healAmt: 140, shieldAmt: 210, range: 295, rate: 0.46, crit: 0, auraAtk: 0.28, auraSpd: 0.18, dmgType: "support",
@@ -1516,8 +1522,8 @@ window.TD_DATA = (function () {
       commanderBuff: "純輔助君主：不攻擊，提供江東制衡光環＋回血護盾＋殺燃燒敵掉錢",
       ult: { name: "江東制衡令", stat: "[全軍急救] 全員滿血厚盾＋拉起負傷・+💰70" },
       ults: {
-        A: { name: "江東制衡令", stat: "[🌊清兵技] 全員滿血厚盾＋拉起負傷・+💰70" },
-        B: { name: "坐斷東南", stat: "[👑打王技] 全軍攻+45%速+35%・全圖敵點燃" }
+        A: { name: "江東制衡令", stat: "[👑純支援] 全員滿血厚盾急救・隊友+12%怒・+💰70" },
+        B: { name: "坐斷東南", stat: "[👑純支援] 全軍7s疾火(+35%速＆附點燃)＋護盾急救（零攻擊）" }
       },
       cost: 100, color: "#d65a24", block: 0,
       dmg: 0, healAmt: 155, shieldAmt: 165, range: 295, rate: 0.46, crit: 0, auraAtk: 0.24, auraSpd: 0.18, goldBonus: 2, dmgType: "support",
@@ -2153,7 +2159,7 @@ window.TD_DATA = (function () {
       A: {
         3: [
           { key: "A3_1", icon: "💨", name: "斷橋擊退", stat: "每 3 擊重錘震退範圍敵 42px", fx: { ccKnockback: 42 } },
-          { key: "A3_2", icon: "💔", name: "震盪易傷", stat: "被暈眩敵軍受全隊傷害 +28%", fx: { vulnOnHit: 1.28 } }
+          { key: "A3_2", icon: "🔨", name: "震盪重壓", stat: "自身控場時長 +35% · 自身攻擊 +24%", fx: { ccDurAdd: 0.35, dmgAdd: 0.24 } }
         ],
         4: [
           { key: "A4_1", icon: "💫", name: "連環定身", stat: "暈眩機率再 +20% · 攻速 +18%", fx: { stunChanceAdd: 0.20, rateAdd: 0.18 } },
@@ -2170,7 +2176,7 @@ window.TD_DATA = (function () {
           { key: "B3_2", icon: "👁️", name: "怒吼破隱", stat: "震地強制揭露潛行並緩速 40%", fx: { trueSight: true, mageSlowSet: 0.40 } }
         ],
         4: [
-          { key: "B4_1", icon: "🚫", name: "絕育封域", stat: "封療延長 +50% · 附全隊易傷 +30%", fx: { ccDurAdd: 0.50, vulnOnHit: 1.30 } },
+          { key: "B4_1", icon: "🚫", name: "絕育封域", stat: "封療達 100% · 自身控場延長 +55%", fx: { ccDurAdd: 0.55, antiHealSet: 1.0 } },
           { key: "B4_2", icon: "⚡", name: "疾速重踏", stat: "攻速 +28% · 暈眩機率 +15%", fx: { rateAdd: 0.28, stunChanceAdd: 0.15 } }
         ],
         5: [
@@ -2183,7 +2189,7 @@ window.TD_DATA = (function () {
     shred: {
       roleLabel: "💎 極速碎盾（單體連擊・專爆藍條護盾與高速收割）",
       lv2: [
-        { key: "A", icon: "💎", name: "專精碎盾", stat: "對藍條護盾傷害 +120% · 破盾回 20% 怒", fx: { shieldDmgAdd: 1.20, critRage: 3 } },
+        { key: "A", icon: "💎", name: "專精碎盾", stat: "對藍條護盾傷害 +120% · 自身暴擊額外 +1.5% 怒", fx: { shieldDmgAdd: 1.20, critRage: 1.5 } },
         { key: "B", icon: "⚡", name: "疾影連刺", stat: "攻速 +32% · 22% 機率二連刺", fx: { rateAdd: 0.32, doubleHitChance: 0.22 } }
       ],
       A: {
@@ -2203,7 +2209,7 @@ window.TD_DATA = (function () {
       B: {
         3: [
           { key: "B3_1", icon: "🌀", name: "極限疊速", stat: "連打同目標疊速上限 +55% · 攻速 +18%", fx: { rampSpdMax: 0.55, rateAdd: 0.18 } },
-          { key: "B3_2", icon: "🎯", name: "高頻會心", stat: "暴擊率 +22% · 暴擊額外 +3% 怒", fx: { critAdd: 0.22, critRage: 3 } }
+          { key: "B3_2", icon: "🎯", name: "高頻會心", stat: "自身暴擊率 +22% · 暴擊額外 +1.5% 怒", fx: { critAdd: 0.22, critRage: 1.5 } }
         ],
         4: [
           { key: "B4_1", icon: "⚡", name: "三連幻影", stat: "二連刺機率再 +24% · 碎盾傷 +80%", fx: { doubleHitChance: 0.24, shieldDmgAdd: 0.80 } },
@@ -2225,7 +2231,7 @@ window.TD_DATA = (function () {
       A: {
         3: [
           { key: "A3_1", icon: "🔨", name: "徹底碎甲", stat: "命中扒甲升至 72% · 無視物防再 +20%", fx: { armorBreakSet: 0.72, penAdd: 0.20 } },
-          { key: "A3_2", icon: "💔", name: "破防易傷", stat: "破甲同時附加全隊易傷 +24%", fx: { vulnOnHit: 1.24 } }
+          { key: "A3_2", icon: "⚔️", name: "重創斬將", stat: "自身對頭目／菁英傷 +28% · 自身穿甲 +16%", fx: { bossDmgAdd: 0.28, penAdd: 0.16 } }
         ],
         4: [
           { key: "A4_1", icon: "⚔️", name: "重刃穿透", stat: "單體攻 +30% · 對王傷 +28%", fx: { dmgAdd: 0.30, bossDmgAdd: 0.28 } },
@@ -2265,7 +2271,7 @@ window.TD_DATA = (function () {
         ],
         4: [
           { key: "A4_1", icon: "👑", name: "定軍狙王", stat: "對頭目與宿敵再 +44% · 無視 35% 防", fx: { bossDmgAdd: 0.44, penAdd: 0.35 } },
-          { key: "A4_2", icon: "🔥", name: "裂空爆矢", stat: "暴傷再 +90% · 暴擊額外 +4% 怒", fx: { critMAdd: 0.90, critRage: 4 } }
+          { key: "A4_2", icon: "🔥", name: "裂空爆矢", stat: "自身暴傷再 +90% · 暴擊額外 +2% 怒", fx: { critMAdd: 0.90, critRage: 2.0 } }
         ],
         5: [
           { key: "A5_1", icon: "🐉", name: "神弓貫日", stat: "全圖極遠狙擊(+28%) · 單矢攻 +45% · 暴傷 +85%", fx: { rangeAdd: 0.28, dmgAdd: 0.45, critMAdd: 0.85 } },
@@ -2409,7 +2415,7 @@ window.TD_DATA = (function () {
         ],
         4: [
           { key: "A4_1", icon: "👑", name: "屠王魔刃", stat: "對頭目與菁英傷 +44% · 暴率 +18%", fx: { bossDmgAdd: 0.44, critAdd: 0.18 } },
-          { key: "A4_2", icon: "🛡️", name: "血獄破甲", stat: "命中扒甲 60% · 附全隊易傷 +24%", fx: { armorBreakSet: 0.60, vulnOnHit: 1.24 } }
+          { key: "A4_2", icon: "🛡️", name: "血獄破甲", stat: "命中扒甲 60% · 自身暴傷 +45%", fx: { armorBreakSet: 0.60, critMAdd: 0.45 } }
         ],
         5: [
           { key: "A5_1", icon: "💀", name: "血月終審", stat: "斬殺線升至 26%（王 11%）· 後半段總傷翻倍！", fx: { execAdd: 0.03, demonPathAmp: 0.45 } },
