@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.6.5 — 獨立自動戰鬥回歸測試引擎 autotest.js
+   犬國無雙 v10.6.6 — 獨立自動戰鬥回歸測試引擎 autotest.js
    ・方案 A：開發者後台一鍵啟動，於沙盒中 500x 速實跑真實 game.js 引擎（零存檔污染）
    ・方案 B 對接：直接暴露 window.TD_AUTOTEST.runHeadlessForCI(mode) 供 GitHub Actions Playwright 呼叫！
    ========================================================= */
@@ -197,25 +197,24 @@ window.TD_AUTOTEST = (function () {
       out.push({ id: "mech_shield_no_boss", name: "🛡️ 機制：盾兵不擋王", status: "FAIL", detail: String(err) });
     }
 
-    // 斷言 3：模式 B 分階掉寶純淨度與保底場數
+    // 斷言 3：模式 B 五階全隨機分階掉寶純淨度與保底場數
     try {
       const diffs = sim.MODE_B_DIFFS;
-      const bear = sim.BOUNTY_TARGETS.find(b => b.id === "boss_bear");
-      const tiger = sim.BOUNTY_TARGETS.find(b => b.id === "boss_tiger");
-      const normPool = sim.getModeBTieredDropPool("normal", tiger);
-      const elitePool = sim.getModeBTieredDropPool("elite", tiger);
-      const asuraPool = sim.getModeBTieredDropPool("asura", bear);
+      const b1Pool = sim.getModeBTieredDropPool("b1", null);
+      const b2Pool = sim.getModeBTieredDropPool("b2", null);
+      const b3Pool = sim.getModeBTieredDropPool("b3", null);
+      const b5Pool = sim.getModeBTieredDropPool("b5", null);
 
-      const normHasLeg = normPool.some(id => (sim.getEquipDef(id) || {}).rarity === "legend");
-      const eliteHasLow = elitePool.some(id => ["common", "rare"].includes((sim.getEquipDef(id) || {}).rarity));
-      const asuraAllLeg = asuraPool.length > 0 && asuraPool.every(id => (sim.getEquipDef(id) || {}).rarity === "legend");
-      const pityOk = diffs.normal.pityMax <= 4 && diffs.elite.pityMax <= 4 && diffs.asura.pityMax <= 4;
-      const pass = !normHasLeg && !eliteHasLow && asuraAllLeg && pityOk;
+      const b12HasLeg = [...b1Pool, ...b2Pool].some(id => (sim.getEquipDef(id) || {}).rarity === "legend");
+      const b3HasLow = b3Pool.some(id => ["common", "rare"].includes((sim.getEquipDef(id) || {}).rarity));
+      const b5AllLeg = b5Pool.length >= 15 && b5Pool.every(id => (sim.getEquipDef(id) || {}).rarity === "legend");
+      const fiveTiersOk = !!(diffs.b1 && diffs.b2 && diffs.b3 && diffs.b4 && diffs.b5);
+      const pass = fiveTiersOk && !b12HasLeg && !b3HasLow && b5AllLeg;
       out.push({
         id: "mech_tiered_drops",
-        name: "🎁 機制：模式 B 不浮誇分階掉寶＆刷幾場保底",
+        name: "🎁 機制：模式 B 五階全隨機分階掉寶（不限角色）",
         status: pass ? "PASS" : "FAIL",
-        detail: `普通含傳說=${normHasLeg}(應false) · 菁英含白藍=${eliteHasLow}(應false) · 修羅純傳說=${asuraAllLeg} · 保底 ${diffs.normal.pityMax}/${diffs.elite.pityMax}/${diffs.asura.pityMax}場`
+        detail: `5階齊全=${fiveTiersOk} · B1/B2含傳說=${b12HasLeg}(應false) · B3含白藍=${b3HasLow}(應false) · B5純傳說池=${b5Pool.length}件`
       });
     } catch (err) {
       out.push({ id: "mech_tiered_drops", name: "🎁 機制：分階掉寶", status: "FAIL", detail: String(err) });
@@ -284,15 +283,15 @@ window.TD_AUTOTEST = (function () {
         sim.updateSimulation(0.2);
         return st.arenaBossEnrageLv || 0;
       };
-      const enrNorm40 = checkEnr("normal", 40); // 普通 48s/層 -> 40s 時應為 0
-      const enrNorm98 = checkEnr("normal", 98); // 普通 48s/層 -> 98s 時應為 2
-      const enrAsura72 = checkEnr("asura", 72); // 修羅 35s/層 -> 72s 時應為 2
-      const pass = (enrNorm40 === 0 && enrNorm98 === 2 && enrAsura72 === 2);
+      const enrB1_45 = checkEnr("b1", 45);
+      const enrB1_106 = checkEnr("b1", 106);
+      const enrB5_72 = checkEnr("b5", 72);
+      const pass = (enrB1_45 === 0 && enrB1_106 === 2 && enrB5_72 === 2);
       out.push({
         id: "mech_b_enrage",
-        name: "🔥 B模式機制：壓軸魔王分層狂暴（普通48s／修羅35s）",
+        name: "🔥 B模式機制：五階壓軸魔王分層狂暴（B1 52s／B5 35s）",
         status: pass ? "PASS" : "FAIL",
-        detail: `普通40s=${enrNorm40}層(應0) · 普通98s=${enrNorm98}層(應2) · 修羅72s=${enrAsura72}層(應2)`
+        detail: `B1@45s=${enrB1_45}層(應0) · B1@106s=${enrB1_106}層(應2) · B5@72s=${enrB5_72}層(應2)`
       });
     } catch (err) {
       out.push({ id: "mech_b_enrage", name: "🔥 B模式機制：壓軸魔王狂暴", status: "FAIL", detail: String(err) });
@@ -479,6 +478,44 @@ window.TD_AUTOTEST = (function () {
       out.push({ id: "mech_rage_and_isolation", name: "⚡ 機制：集怒公平＆個人天賦隔離", status: "FAIL", detail: String(err) });
     }
 
+    // 斷言 12（3連敗廢物盲盒不重複 ＋ 關羽清鼠海輾壓趙雲）：
+    try {
+      const lDup = buildProgressionLord("post_b_norm", "shu");
+      sim.setSandboxLord(lDup);
+      const ownedBefore = new Set((lDup.bag || []).map(x => x.id));
+      let anyDup = false, gotCount = 0;
+      if (window.TD_META && window.TD_META.pickUnownedShameEquip) {
+        for (let k = 0; k < 12; k++) {
+          const p = window.TD_META.pickUnownedShameEquip(lDup, 2);
+          if (p && p.eq) {
+            gotCount++;
+            if (ownedBefore.has(p.eq.id)) anyDup = true;
+          }
+        }
+      }
+      sim.startStage("bamboo_zig", true, "A", "shu");
+      const st = sim.getState();
+      const gy = sim.createUnitInstance(st.activePads[0], "guanyu");
+      const zy = sim.createUnitInstance(st.activePads[1], "zhaoyun");
+      st.towers.push(gy, zy);
+      sim.recalcBondsAndStats();
+      const r1 = sim.spawnEnemy("rat", {}); r1.spawnInvuln = 0; r1.hp = 5000; r1.maxHp = 5000;
+      sim.damageEnemy(r1, 100, "phys", gy, false, { noCombo: true });
+      const gyLight = 5000 - r1.hp;
+      const r2 = sim.spawnEnemy("rat", {}); r2.spawnInvuln = 0; r2.hp = 5000; r2.maxHp = 5000;
+      sim.damageEnemy(r2, 100, "phys", zy, false, { noCombo: true });
+      const zyLight = 5000 - r2.hp;
+      const pass = gotCount === 12 && !anyDup && gyLight >= zyLight * 3.5;
+      out.push({
+        id: "mech_shame_nodup_and_gy_mob",
+        name: "🛵 機制：廢物盲盒絕不重複＆關羽清怪海輾壓趙雲",
+        status: pass ? "PASS" : "FAIL",
+        detail: `盲盒12抽重複=${anyDup}(應false) · 打老鼠(關羽${Math.round(gyLight)} vs 趙雲${Math.round(zyLight)}, ${(gyLight/Math.max(1,zyLight)).toFixed(1)}x)`
+      });
+    } catch (err) {
+      out.push({ id: "mech_shame_nodup_and_gy_mob", name: "🛵 機制：廢物盲盒不重複＆關羽清怪海", status: "FAIL", detail: String(err) });
+    }
+
     return out;
   }
 
@@ -498,7 +535,7 @@ window.TD_AUTOTEST = (function () {
 
     // 貼近真人佈陣：依單路／雙路幾何特性分配站位，避免法師塞入口搶光後排戲份，雙路則守匯流黃金樞紐！
     const isDualPath = !!(st.stage.paths && st.stage.paths.length > 1);
-    // 🦅 v10.6.5 貼近真人答題節奏：前 4 位必備「清海＋碎盾＋對空＋破甲」，杜絕 W4 飛蝠 0 防空直接灌家！
+    // 🦅 v10.6.6 貼近真人答題節奏：前 4 位必備「清海＋碎盾＋對空＋破甲」，杜絕 W4 飛蝠 0 防空直接灌家！
     const facOrder = {
       shu: ["guanyu", "zhaoyun", "huangzhong", "machao", "zhangfei", "liubei", "zhuge"],
       wei: ["dianwei", "zhangliao", "simayi", "xiahoudun", "xuchu", "caocao", "guojia"],
@@ -809,18 +846,19 @@ window.TD_AUTOTEST = (function () {
       jobs.push({ kind: "modeA", stageId: "maple_fort", faction: "wu", tierKey: "post_b_norm", expect: "clear" });
       jobs.push({ kind: "modeA", stageId: "red_cliff", faction: "shu", tierKey: "post_b_elite", expect: "clear" });
     }
-    // 模式 B 完整三國階梯驗收（裸裝小白必翻車 ＋ 蜀/魏/吳三國實戰通關普通・菁英・修羅！）
-    jobs.push({ kind: "modeB", diffId: "normal", bountyId: "boss_bear", faction: "shu", tierKey: "starter", expect: "hard_rookie" });
+    // 模式 B 五階交錯驗收（裸裝小白必敗於 B2 ＋ 蜀/魏/吳實戰通關 B1→B2→B3→B5！）
+    jobs.push({ kind: "modeB", diffId: "b2", bountyId: "boss_bear", faction: "shu", tierKey: "starter", expect: "hard_rookie" });
     if (mode === "full") {
       for (const fac of ["shu", "wei", "wu"]) {
-        jobs.push({ kind: "modeB", diffId: "normal", bountyId: "boss_bear",   faction: fac, tierKey: "post_a1", expect: "clear" });
-        jobs.push({ kind: "modeB", diffId: "elite",  bountyId: "boss_tiger",  faction: fac, tierKey: "post_a3_for_elite", expect: "clear" });
-        jobs.push({ kind: "modeB", diffId: "asura",  bountyId: "boss_dragon", faction: fac, tierKey: "post_b_elite", expect: "clear" });
+        jobs.push({ kind: "modeB", diffId: "b1", bountyId: "boss_bear",   faction: fac, tierKey: "post_a1",           expect: "clear" });
+        jobs.push({ kind: "modeB", diffId: "b2", bountyId: "boss_bear",   faction: fac, tierKey: "post_b_norm",       expect: "clear" });
+        jobs.push({ kind: "modeB", diffId: "b3", bountyId: "boss_tiger",  faction: fac, tierKey: "post_a3_for_elite", expect: "clear" });
+        jobs.push({ kind: "modeB", diffId: "b5", bountyId: "boss_dragon", faction: fac, tierKey: "post_b_elite",      expect: "clear" });
       }
     } else {
-      jobs.push({ kind: "modeB", diffId: "normal", bountyId: "boss_bear",   faction: "shu", tierKey: "post_a1", expect: "clear" });
-      jobs.push({ kind: "modeB", diffId: "elite",  bountyId: "boss_tiger",  faction: "wei", tierKey: "post_a3_for_elite", expect: "clear" });
-      jobs.push({ kind: "modeB", diffId: "asura",  bountyId: "boss_dragon", faction: "wu",  tierKey: "post_b_elite", expect: "clear" });
+      jobs.push({ kind: "modeB", diffId: "b1", bountyId: "boss_bear",   faction: "shu", tierKey: "post_a1",           expect: "clear" });
+      jobs.push({ kind: "modeB", diffId: "b3", bountyId: "boss_tiger",  faction: "wei", tierKey: "post_a3_for_elite", expect: "clear" });
+      jobs.push({ kind: "modeB", diffId: "b5", bountyId: "boss_dragon", faction: "wu",  tierKey: "post_b_elite",      expect: "clear" });
     }
     jobs.push({ kind: "tree_ab" });
     // ⚖️ 全章節防「全 Lv.1 不升級掛機通關」檢核（覆蓋第 1～5 章與蜀／魏／吳，含東吳強勢圖！）
@@ -835,7 +873,7 @@ window.TD_AUTOTEST = (function () {
       jobs.push({ kind: "lv1_check", stageId: "maple_fort",  faction: "wu",  tierKey: "post_b_norm",       chLabel: "第3章·秋楓十字" });
       jobs.push({ kind: "lv1_check", stageId: "red_cliff",   faction: "wu",  tierKey: "post_b_elite",      chLabel: "第5章·赤壁十字" });
     }
-    // 🚧 v10.6.5 防跳級門檻檢核：不練等不刷模式 B（starter），禁止直接打穿第 2 關盤龍雙匯！
+    // 🚧 v10.6.6 防跳級門檻檢核：不練等不刷模式 B（starter），禁止直接打穿第 2 關盤龍雙匯！
     jobs.push({ kind: "no_skip_ch2" });
     return jobs;
   }
@@ -910,7 +948,7 @@ window.TD_AUTOTEST = (function () {
     const warnings = results.filter(r => r.status === "WARN").length;
     const failed = results.filter(r => r.status === "FAIL").length;
     lastReport = {
-      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.6.5",
+      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.6.6",
       mode: mode === "full" ? "full" : "quick",
       elapsedMs,
       total: results.length,

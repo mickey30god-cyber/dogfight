@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.6.5 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v10.6.6 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -23,6 +23,7 @@
   -webkit-tap-highlight-color: transparent;
   user-select: none;
   -webkit-user-select: none;
+  -webkit-touch-callout: none;
 }
 
 html, body {
@@ -5028,7 +5029,7 @@ input[type="checkbox"] {
   border-color: rgba(160, 150, 130, 0.4);
 }
 
-/* ---------- v10.6.5 📱 摺疊手機（展開／摺合雙屏）＋ 🍎 iPhone Safari 全面精修 ---------- */
+/* ---------- v10.6.6 📱 摺疊手機（展開／摺合雙屏）＋ 🍎 iPhone Safari 全面精修 ---------- */
 html, body {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -5102,7 +5103,7 @@ html, body {
   }
 }
 
-/* ---------- v10.6.5 測試進度條附帶中止鈕 ---------- */
+/* ---------- v10.6.6 測試進度條附帶中止鈕 ---------- */
 .atProgBox {
   display: flex;
   align-items: center;
@@ -5122,7 +5123,7 @@ html, body {
   cursor: pointer;
 }
 
-/* ---------- v10.6.5 🎁 限量傳說盲盒（惡搞「輸不起的」稱號 × 輪盤轉輪動畫） ---------- */
+/* ---------- v10.6.6 🎁 限量傳說盲盒（惡搞「輸不起的」稱號 × 輪盤轉輪動畫） ---------- */
 .prankGiftBanner {
   width: 100%;
   margin: 5px 0 2px;
@@ -5354,7 +5355,7 @@ html, body {
   margin-top: 2px !important;
 }
 
-/* ---------- v10.6.5 🌳 獨立天賦樹視窗（陣營快篩凍結列＋首頁待點紅點） ---------- */
+/* ---------- v10.6.6 🌳 獨立天賦樹視窗（陣營快篩凍結列＋首頁待點紅點） ---------- */
 .titleCta.skillTreeHomeBtn { position: relative; }
 .stHomeBadge {
   position: absolute;
@@ -5450,7 +5451,7 @@ html, body {
   flex-shrink: 0;
 }
 
-/* ---------- v10.6.5 修復動態稀有度／狀態樣式 ＋ 未解鎖陣營鎖定卡 ---------- */
+/* ---------- v10.6.6 修復動態稀有度／狀態樣式 ＋ 未解鎖陣營鎖定卡 ---------- */
 .heroCard.lockedHero { opacity: 0.52; background: #ede4cf; border-style: dashed; }
 .heroCard.deployedHero { opacity: 0.58; background: #e5f2eb; border-color: #59b389; }
 .bHeroBtn.respawning { border-color: #ff8c8c; background: rgba(96, 28, 28, 0.82); opacity: 0.78; }
@@ -5512,3 +5513,198 @@ html, body {
   color: #5d5543;
   font-weight: 700;
 }
+
+/* ---------- v10.6.6 🍎 iPhone Safari 觸控強化 ＋ 全站圖示統一 ＋ B1~B5五階 ＋ 😭廢物救星盲盒 ---------- */
+button, [role="button"], .bHeroBtn, .bRecBtn, .bUpBtn, .pqBtn, .stNode, .barracksTab, .stFacTab, .bountyDiffBtn, .shameChkRow, .shameBaitCard {
+  touch-action: manipulation;
+}
+.titleContent { touch-action: pan-y; }
+button > img, .menuIcoImg, .chipIcoImg, .tacIcoImg, .pqIcoImg, .bMiniIcoImg, .soulIcoImg, .miniCoinImg {
+  pointer-events: none;
+}
+.miniCoinImg {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+  vertical-align: -2px;
+  margin-right: 1px;
+  display: inline-block;
+}
+.shameBoxMini {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+  vertical-align: -3px;
+  margin: 0 2px;
+  display: inline-block;
+}
+
+.bountyDiffRow.fiveTiers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 5px;
+  margin-bottom: 10px;
+}
+.bountyDiffRow.fiveTiers .bountyDiffBtn { padding: 6px 4px; }
+.bountyDiffRow.fiveTiers .bountyDiffBtn b { font-size: 12.2px; }
+.bountyDiffRow.fiveTiers .bountyDiffBtn span { font-size: 9.5px; line-height: 1.25; }
+.bountyDiffBtn.locked {
+  opacity: 0.56;
+  border-style: dashed;
+  background: #e6dfd0;
+  color: #6b6659;
+}
+
+.shameWrap { display: flex; flex-direction: column; gap: 9px; }
+.shameHeadBox {
+  padding: 10px 11px;
+  border-radius: 14px;
+  background-color: #361016;
+  background-image: linear-gradient(135deg, #5e1722, #2b0c12);
+  border: 2px solid #f6c95b;
+  color: #fff6e0;
+}
+.shameHeadFlex, .shameTwistTop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-align: left;
+}
+.shameHeadCopy { flex: 1; min-width: 0; }
+.shameStamp {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background-color: #ffe066;
+  color: #5c1018;
+  -webkit-text-fill-color: #5c1018;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+.shameRoastTitle { margin-top: 5px; font-size: 16.5px; font-weight: 900; color: #ffe885; }
+.shameRoastSub { margin: 4px 0 0; font-size: 11.8px; line-height: 1.44; color: #ffdce0; font-weight: 700; }
+.shameCheckList { display: flex; flex-direction: column; gap: 6px; }
+.shameChkRow {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 9px 10px;
+  border-radius: 12px;
+  border: 1.8px solid #cfa048;
+  background-color: #fffaf0;
+  color: #2b2419;
+  -webkit-text-fill-color: #2b2419;
+  text-align: left;
+  cursor: pointer;
+}
+.shameChkRow.checked {
+  border-color: #26785b;
+  background-color: #e6f5ed;
+  color: #1c4a36;
+  -webkit-text-fill-color: #1c4a36;
+}
+.shameBox { font-size: 18px; line-height: 1.1; flex-shrink: 0; }
+.shameTxt { flex: 1; font-size: 12px; font-weight: 800; line-height: 1.42; }
+.shameTag {
+  flex-shrink: 0;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background-color: #d9483b;
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+  font-size: 10px;
+  font-weight: 900;
+}
+.shameChkRow.checked .shameTag { background-color: #1f7a56; }
+.shameCallBtn { min-height: 44px !important; font-size: 13.5px !important; }
+.shameCallBtn.ready {
+  background-color: #b82534 !important;
+  background-image: linear-gradient(135deg, #d93848, #8c1824) !important;
+  border-color: #ffe46e !important;
+  color: #fffef0 !important;
+  -webkit-text-fill-color: #fffef0 !important;
+}
+.shibaHeroCard {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 14px;
+  background-color: #fff6db;
+  border: 2px solid #d99b26;
+}
+.shibaDeliveryImg {
+  width: 74px;
+  height: 74px;
+  object-fit: contain;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.82);
+  border: 1.5px solid #f0c25c;
+}
+.shibaSpeech { font-size: 12.2px; font-weight: 800; line-height: 1.48; color: #3d2809; }
+.shameBaitGrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.shameBaitCard {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 8px;
+  border-radius: 15px;
+  border: 2.2px solid #ffe066;
+  background-color: #2b141b;
+  background-image: radial-gradient(circle at 50% 30%, #631c2e, #1f0d12 78%);
+  color: #fff6dc;
+  -webkit-text-fill-color: #fff6dc;
+  cursor: pointer;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
+}
+.shameBaitCard.lubu { background-image: radial-gradient(circle at 50% 30%, #5e380b, #201206 78%); }
+.shameBaitCard img { width: 74px; height: 74px; object-fit: contain; pointer-events: none; }
+.baitBadge {
+  padding: 1.5px 8px;
+  border-radius: 999px;
+  background-color: #ffe066;
+  color: #4f1218;
+  -webkit-text-fill-color: #4f1218;
+  font-size: 10.5px;
+  font-weight: 900;
+}
+.shameBaitCard b { font-size: 13.5px; color: #ffe885; -webkit-text-fill-color: #ffe885; }
+.shameBaitCard em { font-style: normal; font-size: 10.5px; color: #ffd6dc; -webkit-text-fill-color: #ffd6dc; }
+.shameTwistCard {
+  padding: 11px;
+  border-radius: 15px;
+  background-color: #361016;
+  background-image: radial-gradient(circle at 50% 30%, #6e1824, #240a0e 80%);
+  border: 2.2px solid #ffe066;
+}
+.shameTwistStamp { font-size: 22px; font-weight: 900; letter-spacing: 2px; color: #ffe875; text-shadow: 0 2px 0 #7a121c; }
+.shameTwistQuote { margin-top: 4px; font-size: 12px; font-weight: 800; line-height: 1.46; color: #ffe0e4; }
+.shameEquipBox {
+  padding: 12px;
+  border-radius: 15px;
+  border: 2.2px solid #d4a13e;
+  background-color: #2b1d0b;
+  color: #fff8e2;
+  text-align: center;
+}
+.shameEquipBox.r-rare   { border-color: #5bc0f8; background-color: #14283d; }
+.shameEquipBox.r-epic   { border-color: #c58cff; background-color: #28153d; }
+.shameEquipBox.r-legend { border-color: #ffe066; background-color: #38240a; }
+.shameEqBadge {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background-color: rgba(255, 224, 102, 0.22);
+  border: 1px solid #ffe066;
+  color: #ffe885;
+  font-size: 11px;
+  font-weight: 900;
+}
+.shameEqArt { height: 82px; margin: 6px 0; display: flex; align-items: center; justify-content: center; font-size: 48px; }
+.shameEqArt img { width: 78px; height: 78px; object-fit: contain; }
+.shameEqName { font-size: 16.5px; font-weight: 900; color: #ffe885; }
+.shameEqDesc { margin-top: 4px; font-size: 12px; font-weight: 700; color: #e8eef0; line-height: 1.42; }
+.shameEqMeta { margin-top: 6px; font-size: 11px; font-weight: 800; color: #8effca; }

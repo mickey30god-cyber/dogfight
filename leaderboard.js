@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.6.5 — 獨立排行榜與雲端同步模組 leaderboard.js (window.TD_LB)
+   犬國無雙 v10.6.6 — 獨立排行榜與雲端同步模組 leaderboard.js (window.TD_LB)
    ・從 game.js 拆出：本機／雲端排行同步、日期正規化防重複、全體清空偵測、排行彈窗渲染
    ========================================================= */
 window.TD_LB = (function () {
@@ -85,7 +85,7 @@ window.TD_LB = (function () {
     const byId = new Set();
     for (const r of list) {
       if (!isValidSubmittedEntry(r)) continue;
-      const cleanNick = String(r.nick).trim().slice(0, 18);
+      const cleanNick = String(r.nick).trim().replace(/^輸不起的/, "").slice(0, 18) || "無名主公";
       const cleanScore = Math.round(Number(r.score));
       const cleanWave = Math.round(Number(r.wave));
       const cleanStage = String(r.stageName).trim();

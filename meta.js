@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.6.5 — 獨立外圍模組 meta.js
+   犬國無雙 v10.6.6 — 獨立外圍模組 meta.js
    1. 📜 主公征途（12 步成長里程碑導引 × 防膨脹精算獎勵）
    2. ☁️ Google 雲端存檔中心（沿用主公 Google 試算表／Apps Script ＋ PIN 防覆蓋 ＋ 自動備份 ＋ 離線存檔碼）
    ========================================================= */
@@ -12,7 +12,7 @@ window.TD_META = (function () {
   // 所有人的「輸不起的」稱號與首頁禮物盒會瞬間消失，100% 無損恢復原本的主公名字！）
   const EVENT_GIFT_CFG = {
     id: "prank_sore_loser_2026",
-    enabled: true,
+    enabled: false,
     prefix: "輸不起的",
     title: "🎁 全服補償・傳說神兵隨機盲盒"
   };
@@ -217,6 +217,274 @@ window.TD_META = (function () {
   function B() { return window.TD_BRIDGE || null; }
 
   // 📜 12 步主公征途（總計 🍖665 鮮肉・🔩64 玄鐵・🧩22 殘片：僅佔單將滿等 4%，導引流暢絕不膨脹！）
+
+  // =========================================================
+  // 😭🛵 v10.6.6 同關卡 3 連敗【柴犬外送・廢物救星盲盒】
+  //   1) 鄙視眼神柴犬外送員主持，逐條點選認罪真實戰敗廢物數據
+  //   2) 柴犬外送員送上紅金盲盒＋「魔關羽 vs 呂布」終極釣魚二選一
+  //   3) 無情羞辱「想得美！」並發送 1 件依進程決定品質、且【保證不與倉庫重複】的新裝備！
+  // =========================================================
+  const SHAME_TIER_WEIGHTS = [
+    { minCleared: 4, label: "終局傳說池", weights: { epic: 20, legend: 80 } },
+    { minCleared: 3, label: "菁英進階池", weights: { epic: 55, legend: 45 } },
+    { minCleared: 2, label: "中期史詩池", weights: { rare: 15, epic: 70, legend: 15 } },
+    { minCleared: 1, label: "雙路開荒池", weights: { rare: 55, epic: 45 } },
+    { minCleared: 0, label: "新手救急池", weights: { common: 20, rare: 80 } }
+  ];
+
+  function pickUnownedShameEquip(lord, clearedStagesCount) {
+    const br = B();
+    const eqMap = (br && br.EQUIPMENTS) || (window.TD_DATA && window.TD_DATA.EQUIPMENTS) || {};
+    const owned = new Set(((lord && lord.bag) || []).map(x => x && x.id));
+    const lubuUnl = !!(br && br.sim && br.sim.isGuestLubuUnlocked && br.sim.isGuestLubuUnlocked());
+    const demonUnl = !!(br && br.sim && br.sim.isGuestDemonGuanyuUnlocked && br.sim.isGuestDemonGuanyuUnlocked());
+
+    const eligible = Object.values(eqMap).filter(eq => {
+      if (!eq || !eq.id) return false;
+      if (owned.has(eq.id)) return false; // 🚫 嚴格不與倉庫現有裝備重複！
+      if (eq.id === "eq_w_halberd" && !lubuUnl) return false;
+      if (eq.id === "eq_w_demonguandao" && !demonUnl) return false;
+      return true;
+    });
+    if (!eligible.length) return { eq: null, tierLabel: "全圖鑑破產包" };
+
+    const tierCfg = SHAME_TIER_WEIGHTS.find(t => (clearedStagesCount || 0) >= t.minCleared) || SHAME_TIER_WEIGHTS[SHAME_TIER_WEIGHTS.length - 1];
+    const byRar = { common: [], rare: [], epic: [], legend: [] };
+    for (const eq of eligible) {
+      if (byRar[eq.rarity]) byRar[eq.rarity].push(eq);
+    }
+
+    const availEntries = Object.entries(tierCfg.weights).filter(([r, w]) => w > 0 && byRar[r] && byRar[r].length > 0);
+    if (availEntries.length > 0) {
+      const totW = availEntries.reduce((s, [, w]) => s + w, 0);
+      let roll = Math.random() * totW;
+      let pickedRar = availEntries[0][0];
+      for (const [r, w] of availEntries) {
+        roll -= w;
+        if (roll <= 0) { pickedRar = r; break; }
+      }
+      const list = byRar[pickedRar];
+      return { eq: list[Math.floor(Math.random() * list.length)], tierLabel: tierCfg.label };
+    }
+
+    const order = (clearedStagesCount || 0) >= 3
+      ? ["legend", "epic", "rare", "common"]
+      : ["epic", "rare", "legend", "common"];
+    for (const r of order) {
+      if (byRar[r].length > 0) {
+        const list = byRar[r];
+        return { eq: list[Math.floor(Math.random() * list.length)], tierLabel: tierCfg.label };
+      }
+    }
+    return { eq: eligible[Math.floor(Math.random() * eligible.length)], tierLabel: tierCfg.label };
+  }
+
+  function openShameRescueModal(ctx) {
+    const br = B();
+    if (!br || !ctx) return;
+    const lord = br.getActiveLord();
+    if (!lord) return;
+    br.ensureLordEquipData(lord);
+
+    const fails = Math.max(3, Number(ctx.fails) || 3);
+    const stageName = ctx.stageLabel || "這一關";
+    const progTxt = ctx.progressTxt || "開局沒多久";
+    const leakTxt = ctx.leakTxt || "防線全面崩盤";
+    const hoardedVal = Math.floor(Number(ctx.hoardedGold) || 0);
+    const hoardedUnit = ctx.isModeB ? "戰魂／軍餉" : "銅錢";
+    const maxLv = Math.max(1, Number(ctx.maxHeroLv) || 1);
+    const weakHero = ctx.lowestHeroName || "自家後排";
+    const weakDmg = Math.round(Number(ctx.lowestHeroDmg) || 0);
+    const smugImgHtml = `<img class="shibaDeliveryImg" src="assets/props/event_delivery_smug.png?img=1066" alt="鄙視柴犬外送員" onerror="this.onerror=null;this.src='assets/props/event_delivery.png?img=980'">`;
+    const boxImgHtml = `<img class="shameBoxMini" src="assets/items/ico_mystery_box.png?img=1066" alt="廢物救星盲盒" onerror="this.style.display='none'">`;
+
+    const line2 = hoardedVal >= 120
+      ? `我含淚承認：戰死當下口袋還緊握著【${hoardedUnit} ${hoardedVal}】捨不得花，是打算帶去陰間買頂級罐罐嗎？`
+      : `我含淚承認：把家當全砸下去還是被打成狗糧，連對面黃巾鼠兵都轉頭用同情的眼神看我。`;
+
+    const line3 = weakDmg <= 50
+      ? `我羞愧承認：全隊最高才升到 Lv.${maxLv}，而且【${weakHero}】整場只打了 ${weakDmg} 傷害，根本站在場上吹冷氣逛夜市！`
+      : `我羞愧承認：全隊最高才升到 Lv.${maxLv}，全隊墊底的【${weakHero}】只貢獻了 ${weakDmg.toLocaleString()} 傷害，明顯是我指揮有問題。`;
+
+    const shameItems = [
+      `我雙手承認：我已經在【${stageName}】連續跪了整整 ${fails} 次，這局只撐到【${progTxt}】就慘遭【${leakTxt}】。`,
+      line2,
+      line3,
+      `我當眾發誓：我是需要靠柴犬外送急救的菜鳥主公，領完【廢物救星】後會好好看職業分工跟升等，絕不再無腦亂放！`
+    ];
+
+    const renderStep1 = () => {
+      const html = `
+        <div class="shameWrap">
+          <div class="shameHeadBox">
+            <div class="shameHeadFlex">
+              ${smugImgHtml}
+              <div class="shameHeadCopy">
+                <div class="shameStamp">🚨 連跪 ${fails} 次・系統強制關懷</div>
+                <div class="shameRoastTitle">主公，你已經連輸 ${fails} 次了欸…</div>
+                <p class="shameRoastSub">
+                  同一關【<b>${stageName}</b>】能連跪 ${fails} 把，柴犬外送員實在看不下去了。想領<b>【廢物救星】</b>，請先<b>逐條點擊認罪</b>：
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="shameCheckList">
+            ${shameItems.map((txt, idx) => `
+              <button type="button" class="shameChkRow" data-shame-idx="${idx}">
+                <span class="shameBox">☐</span>
+                <span class="shameTxt">${txt}</span>
+                <span class="shameTag">點我認罪</span>
+              </button>
+            `).join("")}
+          </div>
+          <button type="button" id="btnCallShibaRescue" class="primaryBtn shameCallBtn" disabled>
+            🔒 請先勾選以上全部 4 條廢物證據 (0/4)
+          </button>
+        </div>
+      `;
+
+      br.openModalCustom("😭 廢物主公反省確認書", html, (modalBody) => {
+        const checked = new Set();
+        const btnCall = modalBody.querySelector("#btnCallShibaRescue");
+        modalBody.querySelectorAll("[data-shame-idx]").forEach(row => {
+          row.onclick = () => {
+            const idx = Number(row.dataset.shameIdx);
+            if (checked.has(idx)) return;
+            checked.add(idx);
+            br.playSfx("coin");
+            row.classList.add("checked");
+            const box = row.querySelector(".shameBox");
+            const tag = row.querySelector(".shameTag");
+            if (box) box.textContent = "☑";
+            if (tag) tag.textContent = "已認罪";
+            if (btnCall) {
+              if (checked.size >= shameItems.length) {
+                btnCall.disabled = false;
+                btnCall.classList.add("ready");
+                btnCall.textContent = "🛵 跪求柴犬外送員送來【廢物救星】！";
+              } else {
+                btnCall.textContent = `🔒 請先勾選以上全部 4 條廢物證據 (${checked.size}/${shameItems.length})`;
+              }
+            }
+          };
+        });
+        if (btnCall) {
+          btnCall.onclick = () => {
+            if (checked.size < shameItems.length) return;
+            br.playSfx("ult");
+            renderStep2Choice();
+          };
+        }
+      });
+    };
+
+    const renderStep2Choice = () => {
+      const html = `
+        <div class="shameWrap">
+          <div class="shibaHeroCard">
+            ${smugImgHtml}
+            <div class="shibaSpeech">
+              <b>🛵 柴犬外送員（鄙視斜眼）：</b>「汪！急件送到！看主公剛剛四條全部乖乖認罪跪得這麼標準，外送員破例送你一份${boxImgHtml}<b>【廢物救星終極大禮】</b>——以下兩位頂級隱藏神將，免費任選一位直接帶走！」
+            </div>
+          </div>
+          <div class="shameBaitGrid">
+            <button type="button" class="shameBaitCard demon" data-shame-bait="demon_guanyu">
+              <img src="assets/heroes/neutral/demon_guanyu.png?img=500" alt="魔關羽" onerror="this.style.display='none'">
+              <span class="baitBadge">🩸 隱藏魔聖</span>
+              <b>免費領取【魔關羽】</b>
+              <em>血煞收割・一刀清屏</em>
+            </button>
+            <button type="button" class="shameBaitCard lubu" data-shame-bait="lubu">
+              <img src="assets/heroes/neutral/lubu.png?img=500" alt="呂布" onerror="this.style.display='none'">
+              <span class="baitBadge">👹 傳奇鬼神</span>
+              <b>免費領取【呂布】</b>
+              <em>天下無雙・方天破軍</em>
+            </button>
+          </div>
+          <div style="text-align:center;font-size:11px;font-weight:800;color:#7a4b10">✨ 廢物救星專屬特派・點擊卡片立即領取！</div>
+        </div>
+      `;
+      br.openModalCustom("🛵 柴犬外送・廢物救星特派！", html, (modalBody) => {
+        modalBody.querySelectorAll("[data-shame-bait]").forEach(btn => {
+          btn.onclick = () => renderStep3Reveal(btn.dataset.shameBait);
+        });
+      });
+    };
+
+    const renderStep3Reveal = (pickedBait) => {
+      br.playSfx("panic");
+      const pick = pickUnownedShameEquip(lord, ctx.clearedStagesCount || 0);
+      let rewardHtml = "";
+      let toastMsg = "";
+      const biasMap = ["b1", "b2", "b3", "b4", "b5"];
+      const diffBias = biasMap[Math.min(4, Math.max(0, ctx.clearedStagesCount || 0))];
+
+      const roastQuote = pickedBait === "lubu"
+        ? `「想得美！！就你剛剛連跪 ${fails} 次那個排兵布陣，送你呂布他明天就騎著赤兔馬連夜跳槽去對面當大王！別做白日夢了，神將自己去打試煉啦，先拿這件你沒拿過的裝備回家惡補！」`
+        : `「想得美！！魔關羽剛偷看了一眼你的戰績差點氣到原地退魔，寧願回監獄也不想跟你出征！收起你的幻想，廢物救星只配領裝備，拿去穿好再上！」`;
+
+      if (pick.eq && br.sim && br.sim.grantEquipItem) {
+        const res = br.sim.grantEquipItem(pick.eq.id, { diffBias, forceNewNoDup: true });
+        const eqDef = (res && res.def) || pick.eq;
+        const imgUrl = (window.TD_DATA && window.TD_DATA.getEquipImgUrl) ? window.TD_DATA.getEquipImgUrl(eqDef) : "";
+        const rarName = eqDef.rarity === "legend" ? "★ 傳說神兵 ★" : (eqDef.rarity === "epic" ? "◆ 史詩神兵 ◆" : (eqDef.rarity === "rare" ? "● 稀有裝備 ●" : "○ 實用裝備 ○"));
+        rewardHtml = `
+          <div class="shameEquipBox r-${eqDef.rarity}">
+            <div class="shameEqBadge">${rarName} · NEW!（保證不重複）</div>
+            <div class="shameEqArt">
+              ${imgUrl ? `<img src="${imgUrl}" alt="${eqDef.name}" onerror="this.style.display='none'">` : `<span>${eqDef.icon || "🗡️"}</span>`}
+            </div>
+            <div class="shameEqName">${eqDef.icon || ""} ${eqDef.name}</div>
+            <div class="shameEqDesc">${eqDef.desc || ""}</div>
+            <div class="shameEqMeta">📦 來源：${pick.tierLabel}（已自動存入神兵庫）</div>
+          </div>
+        `;
+        toastMsg = `🛵 柴犬外送吐槽完塞給你全新裝備【${eqDef.name}】！`;
+      } else {
+        lord.meat = Math.floor((lord.meat || 0) + 150);
+        lord.iron = Math.floor((lord.iron || 0) + 120);
+        br.persistLordsLocal();
+        rewardHtml = `
+          <div class="shameEquipBox r-legend">
+            <div class="shameEqBadge">🤡 全圖鑑破產特供包</div>
+            <div class="shameEqName">🍖 +150 烤鮮肉 ＋ 🔩 +120 百煉玄鐵</div>
+            <div class="shameEqDesc">「連倉庫都被你塞到一件不缺還能連輸 ${fails} 次？柴犬外送員也救不了你的手殘了，拿這些肉跟玄鐵回去把神兵升滿星吧！」</div>
+          </div>
+        `;
+        toastMsg = "🤡 全倉庫已收齊！柴犬外送改發 🍖+150 與 🔩+120！";
+      }
+
+      br.updateHud();
+      br.updateTitleScreenUI();
+      scheduleAutoCloudSave();
+      br.showToast(toastMsg, "cardDrop", true);
+
+      const html = `
+        <div class="shameWrap">
+          <div class="shameTwistCard pgShakeReveal">
+            <div class="shameTwistTop">
+              ${smugImgHtml}
+              <div>
+                <div class="shameTwistStamp">🤡 想・得・美！！</div>
+                <div class="shameTwistQuote">${roastQuote}</div>
+              </div>
+            </div>
+          </div>
+          ${rewardHtml}
+          <button type="button" id="btnShameAccept" class="primaryBtn weaponBtn pgOpenBtn">
+            😭 謝謝外送員羞辱，我收下裝備去練功
+          </button>
+        </div>
+      `;
+      br.openModalCustom("🤡 柴犬外送・想得美！", html, (modalBody) => {
+        const bAcc = modalBody.querySelector("#btnShameAccept");
+        if (bAcc) bAcc.onclick = () => br.closeModal();
+      });
+    };
+
+    renderStep1();
+  }
+
   const JOURNEY_STEPS = [
     {
       id: "j_a1_clear", step: 1, icon: "🚩", title: "初試啼聲",
@@ -241,12 +509,12 @@ window.TD_META = (function () {
     },
     {
       id: "j_b_norm", step: 4, icon: "⚔️", title: "野戰初捷",
-      desc: "通關模式 B「🟢 普通（含以上）」討伐 1 次",
+      desc: "通關模式 B「🟢 B1初戰（含以上）」討伐 1 次",
       reward: { meat: 40, iron: 5, shards: 1 },
       cta: { label: "🎯 去模式 B", act: "stages_b" },
       check: (l) => {
         const mc = l.modeBClears || {};
-        return ((mc.normal || 0) + (mc.elite || 0) + (mc.asura || 0)) >= 1;
+        return ((mc.b1 || 0) + (mc.b2 || 0) + (mc.b3 || 0) + (mc.b4 || 0) + (mc.b5 || 0) + (mc.normal || 0) + (mc.elite || 0) + (mc.asura || 0)) >= 1;
       }
     },
     {
@@ -272,12 +540,12 @@ window.TD_META = (function () {
     },
     {
       id: "j_b_elite", step: 8, icon: "🟣", title: "菁英獵手",
-      desc: "通關模式 B「🟣 菁英（含以上）」討伐 1 次",
+      desc: "通關模式 B「🟣 B3菁英（含以上）」討伐 1 次",
       reward: { meat: 60, iron: 6, shards: 2 },
-      cta: { label: "🎯 挑戰菁英", act: "stages_b" },
+      cta: { label: "🎯 挑戰 B3 菁英", act: "stages_b" },
       check: (l) => {
         const mc = l.modeBClears || {};
-        return ((mc.elite || 0) + (mc.asura || 0)) >= 1;
+        return ((mc.b3 || 0) + (mc.b4 || 0) + (mc.b5 || 0) + (mc.elite || 0) + (mc.asura || 0)) >= 1;
       }
     },
     {
@@ -289,7 +557,7 @@ window.TD_META = (function () {
     },
     {
       id: "j_demon_gy", step: 10, icon: "🩸", title: "血月臣服",
-      desc: "於模式 B 菁英以上斬殺試煉魔王，收服【魔煞貴賓・關羽】",
+      desc: "於模式 B【🟣 B3菁英】以上斬殺試煉魔王，收服【魔煞貴賓・關羽】",
       reward: { meat: 85, iron: 7, shards: 3 },
       cta: { label: "🩸 挑戰魔聖", act: "stages_b" },
       check: (l) => !!l.demonGuanyuTrialCleared
@@ -309,7 +577,7 @@ window.TD_META = (function () {
     },
     {
       id: "j_lubu", step: 12, icon: "👹", title: "天下無雙",
-      desc: "於模式 B「🔴 修羅難度」正面斬殺鬼神，收服【呂布】",
+      desc: "於模式 B「🔴 B5修羅」正面斬殺鬼神，收服【呂布】",
       reward: { meat: 110, iron: 7, shards: 5 },
       cta: { label: "👹 終極試煉", act: "stages_b" },
       check: (l) => !!l.lubuTrialCleared
@@ -403,7 +671,7 @@ window.TD_META = (function () {
         </div>
         <button type="button" id="btnJourneyGoNext" class="jGoBtn">${js.nextStep.cta ? js.nextStep.cta.label : "前往"}</button>
       </div>
-    ` : `<div class="journeyNextCard doneAll"><b>👑 恭喜主公！12 步犬國征途全數稱霸！</b><span>靜候 v10.6.5 三國混搭終局遠征開啟！</span></div>`;
+    ` : `<div class="journeyNextCard doneAll"><b>👑 恭喜主公！12 步犬國征途全數稱霸！</b><span>靜候 v10.6.6 三國混搭終局遠征開啟！</span></div>`;
 
     const bodyHtml = `
       <div class="journeyHeaderCard">
@@ -488,7 +756,7 @@ window.TD_META = (function () {
       "v", "name", "meat", "iron", "shards", "heroMetaLv", "stars", "bestEndless",
       "mode", "faction", "equip", "bag", "techs", "skillTree", "oldTechMigrated", "heroTrees", "heroTreeMigrated", "heroTreeSpMigrated", "clearedFactions", "unlockedEquips",
       "defeatedRivals", "seenRivalsA", "bountyTargetId", "modeBDiff", "pityB", "lubuTrialCleared",
-      "demonGuanyuTrialCleared", "journeyClaimed", "modeBClears", "prankGiftId", "skinPref",
+      "demonGuanyuTrialCleared", "journeyClaimed", "modeBClears", "failStreaks", "failPityClaims", "skinPref",
       "previewMaxSkins", "autoCloudSync", "updatedAt"
     ];
     for (const k of keepKeys) {
@@ -546,7 +814,7 @@ window.TD_META = (function () {
       action: "save_lord",
       lord: nm,
       pin: pin,
-      appVer: br.APP_VERSION || "v10.6.5",
+      appVer: br.APP_VERSION || "v10.6.6",
       updatedAt: payload.updatedAt,
       data: payload
     });
@@ -789,6 +1057,8 @@ window.TD_META = (function () {
     getDisplayLordName,
     syncPrankGiftUI,
     openPrankGiftModal,
+    pickUnownedShameEquip,
+    openShameRescueModal,
     JOURNEY_STEPS,
     getJourneyStats,
     syncJourneyBadges,
