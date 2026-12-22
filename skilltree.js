@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.6.2 — 獨立專屬天賦視窗模組 skilltree.js
+   犬國無雙 v10.6.3 — 獨立專屬天賦視窗模組 skilltree.js
    🌳 23 位武將專屬「三國幽默天賦樹」× 🎈 節點彈出泡泡介面
    ・每位武將皆有專屬 6 節點 Y 型天賦樹（1起點 → 左右雙分支各2招 → 1終極頂點，滿點 17 級）
    ・138 招全數融入三國典故＋犬國惡搞梗，零重複！
@@ -14,7 +14,7 @@ window.TD_SKILLTREE = (function () {
 
   function B() { return window.TD_BRIDGE || null; }
 
-  // 🎯 v10.6.2 練武堂升級贈送天賦點（完全不扣鮮肉！每將單路線滿點 = 3+3+3+2 = 11 點，Lv.28 剛好拿滿！）
+  // 🎯 v10.6.3 練武堂升級贈送天賦點（完全不扣鮮肉！每將單路線滿點 = 3+3+3+2 = 11 點，Lv.28 剛好拿滿！）
   const SP_MILESTONES = [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 28];
 
   const SLOT_META = {
@@ -622,7 +622,7 @@ window.TD_SKILLTREE = (function () {
     const totalAvail = getTotalAvailSp(lord);
     const titleStr = totalAvail > 0
       ? `🌳 犬國天賦樹（✨全軍待配 ${totalAvail} 點）`
-      : "🌳 犬國天賦樹（23將專屬・免費點）";
+      : "🌳 犬國天賦樹（各將專屬・免費點）";
 
     br.openModalCustom(titleStr, `<div id="stStandaloneHost"></div>`, (modalBody) => {
       renderStandaloneContent(modalBody, lord, playable);
@@ -742,19 +742,25 @@ window.TD_SKILLTREE = (function () {
     const br = B();
     if (!br || !container) return;
 
+    const isUnl = (fid) => !br.isFactionUnlocked || br.isFactionUnlocked(fid);
+    const guestHeroes = playable.filter(h => getHeroGroupKey(h) === "guest");
+    // 🔒 三國頁籤固定列示（未解鎖僅標 🔒 不顯示武將與天賦）；隱藏雙將（呂布／魔關羽）打到解鎖才出現「👹 客卿」頁籤！
     const groups = [
-      { id: "shu",   label: "🟢 蜀漢", heroes: playable.filter(h => getHeroGroupKey(h) === "shu") },
-      { id: "wei",   label: "🔵 曹魏", heroes: playable.filter(h => getHeroGroupKey(h) === "wei") },
-      { id: "wu",    label: "🔴 東吳", heroes: playable.filter(h => getHeroGroupKey(h) === "wu") },
-      { id: "guest", label: "👹 客卿", heroes: playable.filter(h => getHeroGroupKey(h) === "guest") }
-    ].filter(g => g.heroes.length > 0);
+      { id: "shu", label: "🟢 蜀漢", locked: false,         heroes: playable.filter(h => getHeroGroupKey(h) === "shu") },
+      { id: "wei", label: "🔵 曹魏", locked: !isUnl("wei"), heroes: isUnl("wei") ? playable.filter(h => getHeroGroupKey(h) === "wei") : [] },
+      { id: "wu",  label: "🔴 東吳", locked: !isUnl("wu"),  heroes: isUnl("wu")  ? playable.filter(h => getHeroGroupKey(h) === "wu")  : [] }
+    ];
+    if (guestHeroes.length > 0) {
+      groups.push({ id: "guest", label: "👹 客卿", locked: false, heroes: guestHeroes });
+    }
 
     if (!groups.some(g => g.id === activeFacFilter)) {
-      activeFacFilter = (groups[0] && groups[0].id) || "shu";
+      activeFacFilter = "shu";
     }
     const curGroup = groups.find(g => g.id === activeFacFilter) || groups[0];
-    const groupHeroes = (curGroup && curGroup.heroes) || playable;
-    if (!groupHeroes.some(h => h.id === activeHeroId)) {
+    const isCurLocked = !!(curGroup && curGroup.locked);
+    const groupHeroes = isCurLocked ? [] : ((curGroup && curGroup.heroes) || playable);
+    if (!isCurLocked && !groupHeroes.some(h => h.id === activeHeroId)) {
       activeHeroId = (groupHeroes[0] && groupHeroes[0].id) || "guanyu";
       openBubbleNodeId = null;
     }
@@ -778,10 +784,10 @@ window.TD_SKILLTREE = (function () {
       <div class="stFacStickyBar">
         <div class="stFacTabs" style="grid-template-columns:repeat(${groups.length},minmax(0,1fr))">
           ${groups.map(g => {
-            const gSp = g.heroes.reduce((s, h) => s + getHeroAvailSp(lord, h.id), 0);
+            const gSp = g.locked ? 0 : g.heroes.reduce((s, h) => s + getHeroAvailSp(lord, h.id), 0);
             return `
-              <button type="button" class="stFacTab f-${g.id} ${g.id === activeFacFilter ? "active" : ""}" data-st-fac="${g.id}">
-                <span>${g.label}</span>
+              <button type="button" class="stFacTab f-${g.id} ${g.locked ? "locked" : ""} ${g.id === activeFacFilter ? "active" : ""}" data-st-fac="${g.id}">
+                <span>${g.label}${g.locked ? "🔒" : ""}</span>
                 ${gSp > 0 ? `<em class="stFacDot">${gSp}</em>` : ""}
               </button>
             `;
@@ -806,6 +812,43 @@ window.TD_SKILLTREE = (function () {
         </button>
       `;
     }).join("");
+
+    if (isCurLocked) {
+      const unlockHint = curGroup.id === "wei"
+        ? "通關模式 A 第 1 關（取得 1 顆星）或通關蜀漢戰役即可解鎖曹魏陣營！"
+        : "累計取得 4 顆模式 A 關卡星數或通關曹魏戰役即可解鎖東吳陣營！";
+      container.innerHTML = `
+        ${facTabsHtml}
+        <div class="facLockedCard">
+          <div class="flIco">🔒</div>
+          <b>${curGroup.label} 陣營尚未解鎖</b>
+          <p>${unlockHint}<br>解鎖後即可開啟本國專屬天賦樹並自由配點。</p>
+        </div>
+      `;
+      const bBackL = container.querySelector("#btnStBackBarracks");
+      if (bBackL) {
+        bBackL.onclick = () => {
+          openBubbleNodeId = null;
+          returnToBarracks = false;
+          br.playSfx("coin");
+          if (br.openBarracksModal) br.openBarracksModal();
+        };
+      }
+      container.querySelectorAll("[data-st-fac]").forEach(btn => {
+        btn.onclick = () => {
+          activeFacFilter = btn.dataset.stFac;
+          const nextGrp = groups.find(g => g.id === activeFacFilter);
+          if (nextGrp && !nextGrp.locked && nextGrp.heroes.length) {
+            const spPick = nextGrp.heroes.find(h => getHeroAvailSp(lord, h.id) > 0) || nextGrp.heroes[0];
+            activeHeroId = spPick.id;
+          }
+          openBubbleNodeId = null;
+          br.playSfx("coin");
+          renderStandaloneContent(container, lord, playable);
+        };
+      });
+      return;
+    }
 
     container.innerHTML = `
       ${facTabsHtml}
@@ -879,13 +922,13 @@ window.TD_SKILLTREE = (function () {
       btn.onclick = () => {
         activeFacFilter = btn.dataset.stFac;
         const nextGrp = groups.find(g => g.id === activeFacFilter);
-        if (nextGrp && nextGrp.heroes.length) {
+        if (nextGrp && !nextGrp.locked && nextGrp.heroes.length) {
           const spPick = nextGrp.heroes.find(h => getHeroAvailSp(lord, h.id) > 0) || nextGrp.heroes[0];
           activeHeroId = spPick.id;
         }
         openBubbleNodeId = null;
         br.playSfx("coin");
-        refreshSelf();
+        renderStandaloneContent(container, lord, playable);
       };
     });
 

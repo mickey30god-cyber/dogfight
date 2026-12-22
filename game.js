@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.6.2";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.6.3";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -11020,6 +11020,18 @@
           openBarracksModal();
         };
       });
+    } else if (!isFactionUnlocked(bTab)) {
+      const facObjL = FACTIONS[bTab] || { name: "該陣營" };
+      const unlockHintB = bTab === "wei"
+        ? "通關模式 A 第 1 關（取得 1 顆星）或通關蜀漢戰役即可解鎖曹魏陣營！"
+        : "累計取得 4 顆模式 A 關卡星數或通關曹魏戰役即可解鎖東吳陣營！";
+      modalBody.innerHTML = tabsHtml + `
+        <div class="facLockedCard">
+          <div class="flIco">🔒</div>
+          <b>${facObjL.badge || facObjL.name} 陣營尚未解鎖</b>
+          <p>${unlockHintB}<br>解鎖後即可在此練武升級、穿戴神兵與查看專屬天賦。</p>
+        </div>
+      `;
     } else {
       const fList = getPlayableFactionHeroes(bTab);
       if (ART.ensureSprites) {
