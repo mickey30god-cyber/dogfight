@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.6.4 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
+   犬關羽：墨影塔防 v10.6.5 — 犬國無雙：22把一人一命專武 × B模式保底打寶與隨機副詞條洗鍊 × 雙分頁換裝頁與紅綠強弱即時對比
    三大陣營 21 位犬武將 × 8 位宿敵踢館名將 × 13 種三國妖獸 × 3營5階犬兵
    ========================================================= */
 window.TD_DATA = (function () {
@@ -103,6 +103,11 @@ window.TD_DATA = (function () {
 
   // 🕒 版本紀錄（方便對照回退）
   const CHANGELOG = [
+    { ver: "v10.6.5", items: [
+      "🗺️ 全面優化雙路與十字地圖石座站位：調整盤龍雙匯／寒松冰匯（0/1/2/4 號座）與秋楓十字／赤壁十字（1/3/4/5/7 號座）座標向道路靠攏 25～50px，徹底消除中排與後中 7 號座近戰打不到路的盲區！",
+      "🔱 長柄武器專屬射程加成：精鋼碎甲槍（程+6%）、青龍真焰刀／丈八赤焰矛／龍膽亮銀槍／虎頭湛金槍／黃龍鉤鐮刀／白衣渡江陌刀（程+9%）、魔龍血月偃月刀（程+10%）、方天鬼神戟（程+11%），短兵戰刀與錘戟維持無射程凸顯兵器特色！",
+      "📈 全面拉開第 2～5 章真實難度階梯（蜀・魏・吳三國完全一視同仁）：竹林 0.90 → 盤龍 1.08 → 秋楓 0.98(短雙路) → 寒松 1.24 → 赤壁 1.34，杜絕不練武、不刷模式 B 裝備就直接一路跳過第二關，並新增自動回歸「防跳級門檻」檢核（總計 43 項）！"
+    ]},
     { ver: "v10.6.4", items: [
       "⚡ 全 23 位武將集怒速率全面拉平（徹底解決趙雲 14 秒無限開大＆主公 30 秒超速！）：① 普攻集怒改依實際攻速 effSpd 動態標準化（自然滿怒統一落在 ~42–46 秒，疊速最多提供 +22% 紅利，且趙雲開大狂熱期間集怒減半防自循環）；② 碎盾裝破盾回怒調順至 +10%（冷卻 3 秒）、暴擊回怒下修為 +1.5%/+2% 且每擊限 1 次；③ 修復主公群奶迴圈重複疊怒 Bug，並收斂劉備(+7)／孫子(+6)／太平(+5)外掛灌怒！",
       "👑 主公無雙徹底「純支援、零攻擊」：拔除孫權無雙 B（坐斷東南）全圖燒傷與曹操無雙 B（挾天子令）全敵負面，改為全軍 7 秒【江東疾火】與【魏武必暴】純隊友加持！",
@@ -704,7 +709,7 @@ window.TD_DATA = (function () {
     // -------------------- ⚔️ 職業通用過渡武器（5件，打到本命前絕不空手！） --------------------
     eq_w_shred: {
       id: "eq_w_shred", reqClass: "melee", img: "wpn_silverspear", slot: "weapon", rarity: "rare", icon: "💎",
-      name: "精鋼碎甲槍", stats: { dmgPct: 0.08, ratePct: 0.05 },
+      name: "精鋼碎甲槍", stats: { dmgPct: 0.08, ratePct: 0.05, rangePct: 0.06 },
       fx: "shield_shred", fxName: "碎盾回怒",
       desc: "近戰通用：碎盾傷害+85%・擊碎護盾回復10%怒氣（冷卻3秒）"
     },
@@ -742,25 +747,25 @@ window.TD_DATA = (function () {
     },
     eq_w_dragonwave: {
       id: "eq_w_dragonwave", reqClass: "melee", reqStat: { key: "str", val: 84 }, sigHero: ["guanyu"], img: "wpn_guandao", slot: "weapon", rarity: "legend", icon: "🐉",
-      name: "青龍真焰刀", stats: { dmgPct: 0.15, crit: 0.04 },
+      name: "青龍真焰刀", stats: { dmgPct: 0.15, crit: 0.04, rangePct: 0.09 },
       fx: "dragon_wave", fxName: "青龍刀浪",
       desc: "關羽本命：每3擊斬出220px翡翠真傷刀浪＋雙破甲"
     },
     eq_w_serpent: {
       id: "eq_w_serpent", reqClass: "melee", reqStat: { key: "str", val: 84 }, sigHero: ["zhangfei"], img: "wpn_serpentspear", slot: "weapon", rarity: "legend", icon: "🌋",
-      name: "丈八赤焰矛", stats: { dmgPct: 0.14, hpPct: 0.10 },
+      name: "丈八赤焰矛", stats: { dmgPct: 0.14, hpPct: 0.10, rangePct: 0.09 },
       fx: "lava_zone", fxName: "裂地岩漿",
       desc: "張飛本命：命中留3.5s灼熱岩漿真傷區＋100%封療反噬"
     },
     eq_w_zhaoyun: {
       id: "eq_w_zhaoyun", reqClass: "melee", reqStat: { key: "str", val: 80 }, sigHero: ["zhaoyun"], img: "wpn_zhaoyunspear", slot: "weapon", rarity: "legend", icon: "⚡",
-      name: "龍膽亮銀槍", stats: { dmgPct: 0.12, ratePct: 0.10, crit: 0.05 },
+      name: "龍膽亮銀槍", stats: { dmgPct: 0.12, ratePct: 0.10, crit: 0.05, rangePct: 0.09 },
       fx: "shield_shred", fxName: "七進碎盾",
       desc: "趙雲本命：碎盾傷害+110%・破盾回10%怒氣（冷卻3秒）"
     },
     eq_w_machao: {
       id: "eq_w_machao", reqClass: "melee", reqStat: { key: "str", val: 82 }, sigHero: ["machao"], img: "wpn_machaospear", slot: "weapon", rarity: "legend", icon: "🐎",
-      name: "虎頭湛金槍", stats: { dmgPct: 0.16, critMult: 0.22 },
+      name: "虎頭湛金槍", stats: { dmgPct: 0.16, critMult: 0.22, rangePct: 0.09 },
       fx: "armor_pen_air", fxName: "神威破甲",
       desc: "馬超本命：無視28%物防・對頭目與重甲必暴重刺"
     },
@@ -804,7 +809,7 @@ window.TD_DATA = (function () {
     },
     eq_w_zhangliao: {
       id: "eq_w_zhangliao", reqClass: "melee", reqStat: { key: "str", val: 80 }, sigHero: ["zhangliao"], img: "wpn_zhangliaodao", slot: "weapon", rarity: "legend", icon: "⚡",
-      name: "黃龍鉤鐮刀", stats: { dmgPct: 0.12, ratePct: 0.10, crit: 0.05 },
+      name: "黃龍鉤鐮刀", stats: { dmgPct: 0.12, ratePct: 0.10, crit: 0.05, rangePct: 0.09 },
       fx: "shield_shred", fxName: "逍遙碎陣",
       desc: "張遼本命：碎盾傷+110%・破盾回10%怒氣（冷卻3秒）"
     },
@@ -842,7 +847,7 @@ window.TD_DATA = (function () {
     },
     eq_w_lumeng: {
       id: "eq_w_lumeng", reqClass: "melee", reqStat: { key: "str", val: 78 }, sigHero: ["lumeng"], img: "wpn_lumengmodao", slot: "weapon", rarity: "legend", icon: "💎",
-      name: "白衣渡江陌刀", stats: { dmgPct: 0.15, crit: 0.06 },
+      name: "白衣渡江陌刀", stats: { dmgPct: 0.15, crit: 0.06, rangePct: 0.09 },
       fx: "shield_shred", fxName: "白衣碎盾",
       desc: "呂蒙本命：碎盾傷+110%・破盾回10%怒氣（冷卻3秒）"
     },
@@ -868,13 +873,13 @@ window.TD_DATA = (function () {
     // -------------------- 👹 群雄傳奇本命專武（1件） --------------------
     eq_w_halberd: {
       id: "eq_w_halberd", reqClass: "melee", reqStat: { key: "str", val: 88 }, sigHero: ["lubu"], img: "wpn_halberd", slot: "weapon", rarity: "legend", icon: "👹",
-      name: "方天鬼神戟", stats: { dmgPct: 0.17, crit: 0.07 },
+      name: "方天鬼神戟", stats: { dmgPct: 0.17, crit: 0.07, rangePct: 0.11 },
       fx: "execute_22", fxName: "鬼神斬殺",
       desc: "呂布本命：小怪血<14%直接斬殺（王/宿敵<6%直斬！）"
     },
     eq_w_demonguandao: {
       id: "eq_w_demonguandao", reqClass: "melee", reqStat: { key: "str", val: 86 }, sigHero: ["demon_guanyu"], img: "wpn_demonguandao", slot: "weapon", rarity: "legend", icon: "🩸",
-      name: "魔龍血月偃月刀", stats: { dmgPct: 0.16, crit: 0.06, critMult: 0.18 },
+      name: "魔龍血月偃月刀", stats: { dmgPct: 0.16, crit: 0.06, critMult: 0.18, rangePct: 0.10 },
       fx: "bloodmoon_reap", fxName: "血月噬魂",
       desc: "魔關羽本命：擊殺額外+2層血煞魔氣・對殘血與後半段敵斬出猩紅真傷！"
     },
@@ -2568,7 +2573,7 @@ window.TD_DATA = (function () {
     {
       id: "bamboo_zig", index: 1, name: "第一關・竹林寬道", shortName: "竹林寬道",
       mapSprite: "map_bamboo_arena", unlocked: true, startGold: 225,
-      layoutType: "s_curve", mechanicLabel: "🌀 庭園寬道三折", mechanicType: "bamboo", hpScale: 0.89, recPower: 100, enemyTraits: [],
+      layoutType: "s_curve", mechanicLabel: "🌀 庭園寬道三折", mechanicType: "bamboo", hpScale: 0.90, recPower: 100, enemyTraits: [],
       initPads: [1, 4, 7],
       paths: [[
         { x: 400, y: 222 }, { x: 400, y: 305 }, { x: 156, y: 305 }, { x: 156, y: 565 },
@@ -2591,7 +2596,7 @@ window.TD_DATA = (function () {
     {
       id: "bamboo_coil", index: 2, name: "第二關・盤龍雙匯", shortName: "盤龍雙匯",
       mapSprite: "map_bamboo_arena", unlocked: true, startGold: 230,
-      layoutType: "y_merge", mechanicLabel: "🔱 雙路庭園寬道", initPads: [1, 4, 7], mechanicType: "bamboo", hpScale: 0.91, recPower: 145, enemyTraits: ["sprint_low"],
+      layoutType: "y_merge", mechanicLabel: "🔱 雙路庭園寬道", initPads: [1, 4, 7], mechanicType: "bamboo", hpScale: 1.08, recPower: 155, enemyTraits: ["sprint_low"],
       paths: [
         [
           { x: 156, y: 222 }, { x: 156, y: 515 }, { x: 400, y: 675 },
@@ -2607,8 +2612,8 @@ window.TD_DATA = (function () {
         { x: 156, y: 835 }, { x: 156, y: 1035 }, { x: 644, y: 1035 }, { x: 644, y: 1170 }, { x: 400, y: 1170 }
       ],
       pads: [
-        { id: 0, x: 268, y: 365, row: "front" }, { id: 1, x: 400, y: 505, row: "front" }, { id: 2, x: 532, y: 365, row: "front" },
-        { id: 3, x: 255, y: 675, row: "mid" },   { id: 4, x: 400, y: 825, row: "mid" },   { id: 5, x: 545, y: 675, row: "mid" },
+        { id: 0, x: 240, y: 415, row: "front" }, { id: 1, x: 400, y: 545, row: "front" }, { id: 2, x: 560, y: 415, row: "front" },
+        { id: 3, x: 255, y: 675, row: "mid" },   { id: 4, x: 400, y: 800, row: "mid" },   { id: 5, x: 545, y: 675, row: "mid" },
         { id: 6, x: 280, y: 935, row: "back" },  { id: 7, x: 505, y: 935, row: "back" },  { id: 8, x: 400, y: 1105, row: "back" }
       ],
       slipZones: [],
@@ -2617,7 +2622,7 @@ window.TD_DATA = (function () {
     {
       id: "maple_fort", index: 3, name: "第三關・秋楓十字", shortName: "秋楓十字",
       mapSprite: "map_maple_fort", unlocked: true, startGold: 240,
-      layoutType: "x_cross", mechanicLabel: "⚔️ X字寬道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 0.84, recPower: 205, enemyTraits: ["sprint_low", "ward_shield"],
+      layoutType: "x_cross", mechanicLabel: "⚔️ X字寬道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 0.98, recPower: 215, enemyTraits: ["sprint_low", "ward_shield"],
       paths: [
         [
           { x: 148, y: 222 }, { x: 148, y: 415 }, { x: 305, y: 415 }, { x: 400, y: 665 },
@@ -2633,9 +2638,9 @@ window.TD_DATA = (function () {
         { x: 652, y: 835 }, { x: 652, y: 1055 }, { x: 400, y: 1055 }, { x: 400, y: 1170 }
       ],
       pads: [
-        { id: 0, x: 260, y: 315, row: "front" }, { id: 1, x: 400, y: 335, row: "front" }, { id: 2, x: 540, y: 315, row: "front" },
-        { id: 3, x: 235, y: 625, row: "mid" },   { id: 4, x: 400, y: 495, row: "mid" },   { id: 5, x: 565, y: 625, row: "mid" },
-        { id: 6, x: 265, y: 945, row: "back" },  { id: 7, x: 400, y: 845, row: "back" },  { id: 8, x: 535, y: 945, row: "back" }
+        { id: 0, x: 245, y: 325, row: "front" }, { id: 1, x: 400, y: 380, row: "front" }, { id: 2, x: 555, y: 325, row: "front" },
+        { id: 3, x: 265, y: 610, row: "mid" },   { id: 4, x: 400, y: 520, row: "mid" },   { id: 5, x: 535, y: 610, row: "mid" },
+        { id: 6, x: 255, y: 935, row: "back" },  { id: 7, x: 400, y: 795, row: "back" },  { id: 8, x: 545, y: 935, row: "back" }
       ],
       slipZones: [],
       waves: makeWaves("animal")
@@ -2643,7 +2648,7 @@ window.TD_DATA = (function () {
     {
       id: "snow_pass", index: 4, name: "第四關・寒松冰匯", shortName: "寒松冰匯",
       mapSprite: "map_snow_pass", unlocked: true, startGold: 250,
-      layoutType: "y_merge", mechanicLabel: "❄️ 冰道雙匯", initPads: [1, 4, 7], mechanicType: "snow", hpScale: 0.94, recPower: 260, enemyTraits: ["sprint_low", "ward_shield", "frost_bite"],
+      layoutType: "y_merge", mechanicLabel: "❄️ 冰道雙匯", initPads: [1, 4, 7], mechanicType: "snow", hpScale: 1.24, recPower: 280, enemyTraits: ["sprint_low", "ward_shield", "frost_bite"],
       paths: [
         [
           { x: 156, y: 222 }, { x: 156, y: 515 }, { x: 400, y: 675 },
@@ -2659,8 +2664,8 @@ window.TD_DATA = (function () {
         { x: 156, y: 835 }, { x: 156, y: 1035 }, { x: 644, y: 1035 }, { x: 644, y: 1170 }, { x: 400, y: 1170 }
       ],
       pads: [
-        { id: 0, x: 268, y: 365, row: "front" }, { id: 1, x: 400, y: 505, row: "front" }, { id: 2, x: 532, y: 365, row: "front" },
-        { id: 3, x: 255, y: 675, row: "mid" },   { id: 4, x: 400, y: 825, row: "mid" },   { id: 5, x: 545, y: 675, row: "mid" },
+        { id: 0, x: 240, y: 415, row: "front" }, { id: 1, x: 400, y: 545, row: "front" }, { id: 2, x: 560, y: 415, row: "front" },
+        { id: 3, x: 255, y: 675, row: "mid" },   { id: 4, x: 400, y: 800, row: "mid" },   { id: 5, x: 545, y: 675, row: "mid" },
         { id: 6, x: 280, y: 935, row: "back" },  { id: 7, x: 505, y: 935, row: "back" },  { id: 8, x: 400, y: 1105, row: "back" }
       ],
       slipZones: [
@@ -2673,7 +2678,7 @@ window.TD_DATA = (function () {
     {
       id: "red_cliff", index: 5, name: "第五關・赤壁十字", shortName: "赤壁十字",
       mapSprite: "map_maple_fort", unlocked: true, startGold: 260,
-      layoutType: "x_cross", mechanicLabel: "🔥 赤壁火船X道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 1.16, recPower: 340, enemyTraits: ["sprint_low", "ward_shield", "frost_bite", "war_cleanse"],
+      layoutType: "x_cross", mechanicLabel: "🔥 赤壁火船X道", initPads: [1, 4, 7], mechanicType: "maple", hpScale: 1.34, recPower: 360, enemyTraits: ["sprint_low", "ward_shield", "frost_bite", "war_cleanse"],
       paths: [
         [
           { x: 148, y: 222 }, { x: 148, y: 415 }, { x: 305, y: 415 }, { x: 400, y: 665 },
@@ -2689,9 +2694,9 @@ window.TD_DATA = (function () {
         { x: 652, y: 835 }, { x: 652, y: 1055 }, { x: 400, y: 1055 }, { x: 400, y: 1170 }
       ],
       pads: [
-        { id: 0, x: 260, y: 315, row: "front" }, { id: 1, x: 400, y: 335, row: "front" }, { id: 2, x: 540, y: 315, row: "front" },
-        { id: 3, x: 235, y: 625, row: "mid" },   { id: 4, x: 400, y: 495, row: "mid" },   { id: 5, x: 565, y: 625, row: "mid" },
-        { id: 6, x: 265, y: 945, row: "back" },  { id: 7, x: 400, y: 845, row: "back" },  { id: 8, x: 535, y: 945, row: "back" }
+        { id: 0, x: 245, y: 325, row: "front" }, { id: 1, x: 400, y: 380, row: "front" }, { id: 2, x: 555, y: 325, row: "front" },
+        { id: 3, x: 265, y: 610, row: "mid" },   { id: 4, x: 400, y: 520, row: "mid" },   { id: 5, x: 535, y: 610, row: "mid" },
+        { id: 6, x: 255, y: 935, row: "back" },  { id: 7, x: 400, y: 795, row: "back" },  { id: 8, x: 545, y: 935, row: "back" }
       ],
       slipZones: [],
       waves: makeWaves("allstar")
