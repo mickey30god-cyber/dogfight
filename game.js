@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.6.4";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.6.5";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -3871,7 +3871,7 @@
     addSparks(bx, by - 20, h.color || "#ffe066", 18);
     playSfx("crit");
 
-    // 👑 v10.6.4 三國主公無雙全面純化為「純隊友支援・零攻擊傷害」！
+    // 👑 v10.6.5 三國主公無雙全面純化為「純隊友支援・零攻擊傷害」！
     if (t.heroId === "liubei") {
       state.skillFx.push({ kind: "benevolenceWave", x: bx, y: by, radius: 380, life: 0.68, maxLife: 0.68 });
       if (ch === "B") {
@@ -4779,7 +4779,7 @@
         break;
       }
 
-      /* v10.6.4 僅光環主公提供隊友光環，移除非光環將相鄰增益 */
+      /* v10.6.5 僅光環主公提供隊友光環，移除非光環將相鄰增益 */
 
       if (fiveTigersIds.includes(t.heroId)) {
         if (fiveTigersCount >= 5) { dmgAdd += 0.14; crit += 0.06; armorPen = Math.min(0.85, armorPen + 0.10); buffs.push({ cls: "jade", text: "🐯五虎封神" }); }
@@ -5864,7 +5864,7 @@
         else if (_airAdd > 0) dmg *= (1 + _airAdd);
       }
     }
-    // 🔮 v10.6.4 法師專職「破魔抗＋緩速」，移除免費全隊易傷！
+    // 🔮 v10.6.5 法師專職「破魔抗＋緩速」，移除免費全隊易傷！
     if (tower && !tower.isSoldier && ((HERO_ATTRS[tower.heroId] || {}).cls === "mage") && !opts.noCombo) {
       e.slowTimer = Math.max(e.slowTimer || 0, 2.8);
       e.slowFactor = Math.max(e.slowFactor || 0, 0.28);
@@ -8915,7 +8915,7 @@
           const _clampedSpd = Math.max(0.45, Math.min(4.8, effSpd));
           t.cd = 1 / _clampedSpd;
           if (!t.isSoldier) {
-            // ⚡ v10.6.4 全角色集怒速率動態標準化（依實際攻速計算，自然滿怒 ~42-46s；疊速最多 +22% 紅利、大招狂熱期間 0.45x 防無限連開！）
+            // ⚡ v10.6.5 全角色集怒速率動態標準化（依實際攻速計算，自然滿怒 ~42-46s；疊速最多 +22% 紅利、大招狂熱期間 0.45x 防無限連開！）
             const _baseRtH = Math.max(0.45, (HEROES[t.heroId] && HEROES[t.heroId].rate) || 0.70);
             const _targetPerSec = state.gameMode === "B" ? 2.45 : 2.15;
             const _spdFactor = Math.min(1.22, Math.max(0.85, Math.sqrt(_clampedSpd / _baseRtH)));

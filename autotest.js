@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.6.4 — 獨立自動戰鬥回歸測試引擎 autotest.js
+   犬國無雙 v10.6.5 — 獨立自動戰鬥回歸測試引擎 autotest.js
    ・方案 A：開發者後台一鍵啟動，於沙盒中 500x 速實跑真實 game.js 引擎（零存檔污染）
    ・方案 B 對接：直接暴露 window.TD_AUTOTEST.runHeadlessForCI(mode) 供 GitHub Actions Playwright 呼叫！
    ========================================================= */
@@ -498,7 +498,7 @@ window.TD_AUTOTEST = (function () {
 
     // 貼近真人佈陣：依單路／雙路幾何特性分配站位，避免法師塞入口搶光後排戲份，雙路則守匯流黃金樞紐！
     const isDualPath = !!(st.stage.paths && st.stage.paths.length > 1);
-    // 🦅 v10.6.4 貼近真人答題節奏：前 4 位必備「清海＋碎盾＋對空＋破甲」，杜絕 W4 飛蝠 0 防空直接灌家！
+    // 🦅 v10.6.5 貼近真人答題節奏：前 4 位必備「清海＋碎盾＋對空＋破甲」，杜絕 W4 飛蝠 0 防空直接灌家！
     const facOrder = {
       shu: ["guanyu", "zhaoyun", "huangzhong", "machao", "zhangfei", "liubei", "zhuge"],
       wei: ["dianwei", "zhangliao", "simayi", "xiahoudun", "xuchu", "caocao", "guojia"],
@@ -835,6 +835,8 @@ window.TD_AUTOTEST = (function () {
       jobs.push({ kind: "lv1_check", stageId: "maple_fort",  faction: "wu",  tierKey: "post_b_norm",       chLabel: "第3章·秋楓十字" });
       jobs.push({ kind: "lv1_check", stageId: "red_cliff",   faction: "wu",  tierKey: "post_b_elite",      chLabel: "第5章·赤壁十字" });
     }
+    // 🚧 v10.6.5 防跳級門檻檢核：不練等不刷模式 B（starter），禁止直接打穿第 2 關盤龍雙匯！
+    jobs.push({ kind: "no_skip_ch2" });
     return jobs;
   }
 
@@ -887,6 +889,15 @@ window.TD_AUTOTEST = (function () {
             status: strictFail ? "PASS" : "FAIL",
             detail: `全Lv.1不升級結果：${lv1Run.win ? `❌竟過關(剩血${lv1Run.hp}/${lv1Run.maxHp})！不升級太軟` : `✅止步W${lv1Run.waveReached}（符合：必須升級武將才過得去！）`}`
           });
+        } else if (j.kind === "no_skip_ch2") {
+          const skipRun = await simulateModeABattle("bamboo_coil", "shu", "starter", "any");
+          const blocked = !skipRun.win;
+          results.push({
+            id: "gate_no_skip_ch2",
+            name: "🚧 門檻檢核：起手裝(starter)不可跳過模式B直通第2關",
+            status: blocked ? "PASS" : "FAIL",
+            detail: `起手裝打第2關盤龍雙匯：${skipRun.win ? `❌竟過關(剩血${skipRun.hp}/${skipRun.maxHp})！第2關太軟` : `✅止步W${skipRun.waveReached}（符合：須回練武堂與模式B刷裝才能推圖！）`}`
+          });
         }
       }
     } finally {
@@ -899,7 +910,7 @@ window.TD_AUTOTEST = (function () {
     const warnings = results.filter(r => r.status === "WARN").length;
     const failed = results.filter(r => r.status === "FAIL").length;
     lastReport = {
-      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.6.4",
+      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.6.5",
       mode: mode === "full" ? "full" : "quick",
       elapsedMs,
       total: results.length,
@@ -981,7 +992,7 @@ window.TD_AUTOTEST = (function () {
           await runSuite(mode, (cur, tot, job, ms) => {
             const lbl = job.kind === "mech" ? "4項機制斷言"
               : (job.kind === "tree_ab" ? "天賦A/B實戰對照"
-              : (job.kind === "lv1_check" ? `防Lv.1掛機·${job.chLabel || job.stageId}` : (job.kind === "modeA" ? `A·${job.faction}·${job.stageId}` : `B·${job.diffId}`)));
+              : (job.kind === "no_skip_ch2" ? "門檻檢核·第2關防跳級" : (job.kind === "lv1_check" ? `防Lv.1掛機·${job.chLabel || job.stageId}` : (job.kind === "modeA" ? `A·${job.faction}·${job.stageId}` : `B·${job.diffId}`))));
             if (progTxt) progTxt.textContent = `⏳ (${cur}/${tot}) ${lbl} · ${(ms / 1000).toFixed(1)}s`;
           });
           openModal();
