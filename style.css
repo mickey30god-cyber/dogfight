@@ -1,5 +1,5 @@
 /* =========================================================
-   犬關羽：墨影塔防 v10.6.2 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
+   犬關羽：墨影塔防 v10.6.3 — 9:16 滿版長道 × 單排頂欄 × Z Fold 雙態
    ========================================================= */
 :root {
   --ink: #1e241d;
@@ -3128,9 +3128,15 @@ body.modeB.bCompactBar .lootToastBox {
   border-radius: 999px;
   font-size: 11px;
   font-weight: 900;
-  background: rgba(20, 26, 22, 0.86);
-  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #eef4ec;
+  -webkit-text-fill-color: currentColor;
+  background: rgba(20, 26, 22, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.24);
 }
+.afxChip.t-common { color: #e2e8df; -webkit-text-fill-color: #e2e8df; border-color: #9ba898; }
+.afxChip.t-rare   { color: #7ce0ff; -webkit-text-fill-color: #7ce0ff; border-color: #4db8e8; }
+.afxChip.t-epic   { color: #e2b0ff; -webkit-text-fill-color: #e2b0ff; border-color: #b570e8; }
+.afxChip.t-legend { color: #ffe46e; -webkit-text-fill-color: #ffe46e; border-color: #f5bc38; background: rgba(68, 38, 8, 0.94); }
 
 /* ⚖️ 換裝「變強▲ vs 變弱▼」即時對比列 */
 .eqDiffRow {
@@ -5022,7 +5028,7 @@ input[type="checkbox"] {
   border-color: rgba(160, 150, 130, 0.4);
 }
 
-/* ---------- v10.6.2 📱 摺疊手機（展開／摺合雙屏）＋ 🍎 iPhone Safari 全面精修 ---------- */
+/* ---------- v10.6.3 📱 摺疊手機（展開／摺合雙屏）＋ 🍎 iPhone Safari 全面精修 ---------- */
 html, body {
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
@@ -5096,7 +5102,7 @@ html, body {
   }
 }
 
-/* ---------- v10.6.2 測試進度條附帶中止鈕 ---------- */
+/* ---------- v10.6.3 測試進度條附帶中止鈕 ---------- */
 .atProgBox {
   display: flex;
   align-items: center;
@@ -5116,7 +5122,7 @@ html, body {
   cursor: pointer;
 }
 
-/* ---------- v10.6.2 🎁 限量傳說盲盒（惡搞「輸不起的」稱號 × 輪盤轉輪動畫） ---------- */
+/* ---------- v10.6.3 🎁 限量傳說盲盒（惡搞「輸不起的」稱號 × 輪盤轉輪動畫） ---------- */
 .prankGiftBanner {
   width: 100%;
   margin: 5px 0 2px;
@@ -5348,7 +5354,7 @@ html, body {
   margin-top: 2px !important;
 }
 
-/* ---------- v10.6.2 🌳 獨立天賦樹視窗（陣營快篩凍結列＋首頁待點紅點） ---------- */
+/* ---------- v10.6.3 🌳 獨立天賦樹視窗（陣營快篩凍結列＋首頁待點紅點） ---------- */
 .titleCta.skillTreeHomeBtn { position: relative; }
 .stHomeBadge {
   position: absolute;
@@ -5442,4 +5448,67 @@ html, body {
   white-space: nowrap;
   cursor: pointer;
   flex-shrink: 0;
+}
+
+/* ---------- v10.6.3 修復動態稀有度／狀態樣式 ＋ 未解鎖陣營鎖定卡 ---------- */
+.heroCard.lockedHero { opacity: 0.52; background: #ede4cf; border-style: dashed; }
+.heroCard.deployedHero { opacity: 0.58; background: #e5f2eb; border-color: #59b389; }
+.bHeroBtn.respawning { border-color: #ff8c8c; background: rgba(96, 28, 28, 0.82); opacity: 0.78; }
+.equipSlotBtn.r-common { border-color: #3da881; background: #effbf5; }
+.equipSlotBtn.r-rare   { border-color: #3888db; background: #edf6ff; }
+.equipSlotBtn.r-epic   { border-color: #8f4be0; background: #f6eeff; }
+.equipSlotBtn.r-legend { border-color: #e6a825; background: #fff8df; box-shadow: 0 0 8px rgba(246, 201, 91, 0.45); }
+.equipListCard.r-common { border-color: #3da881; background: #f2fcf7; }
+.equipListCard.r-rare   { border-color: #3888db; background: #f0f7ff; }
+.equipListCard.r-epic   { border-color: #8f4be0; background: #f8f2ff; }
+.equipListCard.r-legend { border-color: #e6a825; background: #fffbe6; }
+.equipListCard.disabledCard { opacity: 0.56; filter: grayscale(0.45); }
+.eqActionBtn.unequip { background-color: #b8332a; background: linear-gradient(135deg, #b8332a, #851e18); border-color: #f3a69e; }
+.actBtn.lockedTactic { opacity: 0.48; filter: grayscale(0.55); }
+.endLootRow.r-legend { border-color: #ffe066; background: rgba(154, 92, 14, 0.24); }
+.endLootRow.r-epic   { border-color: #c98cff; background: rgba(96, 38, 146, 0.22); }
+.endLootRow.r-rare   { border-color: #6cc4f5; background: rgba(30, 82, 134, 0.20); }
+.atRow.st-fail { border-color: #d63031; background: #fff0f0; }
+.atRow.st-warn { border-color: #e69d18; background: #fffbe6; }
+.atBadge.fail { background-color: #c92a2a; }
+
+.stFacTab.locked {
+  opacity: 0.62;
+  background-color: #e6dfd0;
+  color: #6b6659;
+  -webkit-text-fill-color: #6b6659;
+  border-style: dashed;
+}
+.stFacTab.locked.active {
+  opacity: 0.92;
+  background-color: #5b5447;
+  border-color: #d6c293;
+  color: #fff6dc;
+  -webkit-text-fill-color: #fff6dc;
+}
+.facLockedCard {
+  margin: 12px 0;
+  padding: 22px 16px;
+  border-radius: 16px;
+  border: 1.8px dashed #bfa46c;
+  background-color: #f4ebd4;
+  text-align: center;
+  color: #3a3428;
+}
+.facLockedCard .flIco {
+  font-size: 36px;
+  margin-bottom: 6px;
+}
+.facLockedCard b {
+  display: block;
+  font-size: 15.5px;
+  color: #2b261d;
+  margin-bottom: 6px;
+}
+.facLockedCard p {
+  margin: 0;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #5d5543;
+  font-weight: 700;
 }
