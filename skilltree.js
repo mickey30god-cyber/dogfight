@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.6.3 — 獨立專屬天賦視窗模組 skilltree.js
+   犬國無雙 v10.6.4 — 獨立專屬天賦視窗模組 skilltree.js
    🌳 23 位武將專屬「三國幽默天賦樹」× 🎈 節點彈出泡泡介面
    ・每位武將皆有專屬 6 節點 Y 型天賦樹（1起點 → 左右雙分支各2招 → 1終極頂點，滿點 17 級）
    ・138 招全數融入三國典故＋犬國惡搞梗，零重複！
@@ -14,7 +14,7 @@ window.TD_SKILLTREE = (function () {
 
   function B() { return window.TD_BRIDGE || null; }
 
-  // 🎯 v10.6.3 練武堂升級贈送天賦點（完全不扣鮮肉！每將單路線滿點 = 3+3+3+2 = 11 點，Lv.28 剛好拿滿！）
+  // 🎯 v10.6.4 練武堂升級贈送天賦點（完全不扣鮮肉！每將單路線滿點 = 3+3+3+2 = 11 點，Lv.28 剛好拿滿！）
   const SP_MILESTONES = [2, 4, 6, 8, 10, 12, 15, 18, 21, 24, 28];
 
   const SLOT_META = {
@@ -61,7 +61,7 @@ window.TD_SKILLTREE = (function () {
       nodes: {
         root: mk("📣", "吼破門鈴", "長坂坡吼破門鈴", "「外送員還沒按鈴，張飛先在門內一聲怒吼嚇得全棟鄰居彈起來！」", { ccDur: 0.09, rageAdd: 0.07 }, lv => `暈緩時長 +${lv*9}% · 集怒 +${lv*7}%`),
         l1:   mk("💥", "喝斷橋墩", "喝斷當陽橋嚇退敵", "「嗓門大到把橋都吼裂，震地波範圍更寬、敵人定更久！」", { splashAdd: 0.07, dmgAdd: 0.04 }, lv => `震地範圍 +${lv*7}% · 攻 +${lv*4}%`),
-        l2:   mk("👻", "三點怒吼", "當陽夜半空吠神功", "「半夜三點對著走廊陰影狂吼，連對面大王都被嚇到雙防下降！」", { barkWave: 1, critAdd: 0.03 }, lv => `每 15s 觸發【👻牆角有東西!?】降防定身 · 暴率 +${lv*3}%`),
+        l2:   mk("👻", "三點怒吼", "當陽夜半空吠神功", "「半夜三點對著走廊陰影狂吼，嚇得目標動彈不得、自己越吼越亢奮！」", { ccDur: 0.14, critAdd: 0.04 }, lv => `自身暈緩時長 +${lv*14}% · 自身暴率 +${lv*4}%`),
         r1:   mk("🍷", "醉翻垃圾", "醉打督郵翻垃圾桶", "「喝完肉湯把客廳垃圾桶整桶翻倒，順便搜出主子藏的私房錢！」", { killGold: 0.05, hpAdd: 0.07 }, lv => `血量 +${lv*7}% · 殺敵 ${lv*5}% 翻出 +💰2`),
         r2:   mk("🛡️", "燕人焊地", "燕人張翼德拒去獸醫", "「四隻小短腿死死吸在磁磚上，模式 B 瀕死還能裝死鎖血一次！」", { redAdd: 0.03, playdead: 1 }, lv => `減傷 +${lv*3}% · B模式每場 1 次【🎭裝死拒看醫】免死回血`),
         apex: mk("👑", "萬人拆家", "萬人敵・拆遍三國沙發", "「大哥二哥別攔我！開無雙直接炸出全場震懾真傷波！」", { ccDur: 0.12, ultDmg: 0.16, apexWave: 1 }, lv => `控場再 +${lv*12}% · 無雙 +${lv*16}% · 無雙附金震波`)
@@ -103,9 +103,9 @@ window.TD_SKILLTREE = (function () {
     zhuge: {
       lBranch: "⚡ 借風喚雷", rBranch: "🎭 空城戲精",
       nodes: {
-        root: mk("🪶", "草船借泥", "草船借箭順便借肉泥", "「開三艘紙箱船霧裡繞一圈，敵軍自動把鮮肉跟戰功送上門！」", { meatMerit: 0.06, rangeAdd: 0.05 }, lv => `鮮肉戰功 +${lv*6}% · 射程 +${lv*5}%`),
+        root: mk("🪶", "草船借電", "草船借箭順便蓄靜電", "「開三艘紙箱船霧裡繞一圈，毛皮靜電拉滿、落雷距離更遠！」", { dmgAdd: 0.04, rangeAdd: 0.05 }, lv => `自身法傷 +${lv*4}% · 射程 +${lv*5}%`),
         l1:   mk("⚡", "東風吹毛", "借東風吹乾蓬鬆毛", "「洗完澡拒進烘箱，直接站在陽台借東風！連環感電加速狂劈。」", { rateAdd: 0.05, dmgAdd: 0.04 }, lv => `攻速 +${lv*5}% · 雷傷 +${lv*4}%`),
-        l2:   mk("🌩️", "七星嚇貓", "七星壇召雷專嚇隔壁貓", "「披星戴月唸咒語，異常控場延長並讓敵軍踩到八卦水漬滑倒！」", { ccDur: 0.11, peeSlip: 0.05 }, lv => `控場時長 +${lv*11}% · 敵軍機率踩八卦滑倒`),
+        l2:   mk("🌩️", "七星嚇貓", "七星壇召雷專嚇隔壁貓", "「披星戴月唸咒語，自身感電緩速延長、引雷節奏更快！」", { ccDur: 0.12, rateAdd: 0.04 }, lv => `自身控場時長 +${lv*12}% · 自身攻速 +${lv*4}%`),
         r1:   mk("🎭", "空城躲醫", "空城計裝死躲看獸醫", "「坐在大門口淡定彈古琴裝沒事，司馬懿跟獸醫都被騙退！」", { playdead: 1, hpAdd: 0.06 }, lv => `血 +${lv*6}% · B模式每場 1 次【🎭空城裝死】免死`),
         r2:   mk("📜", "八卦畫圈", "八卦陣佔地盤畫圈", "「繞著客廳地毯轉三圈蓋章完畢，敵軍進陣全露潛行還加速集怒！」", { stealthDmg: 0.20, rageAdd: 0.09 }, lv => `對潛行 +${lv*20}% · 集怒 +${lv*9}%`),
         apex: mk("👑", "臥龍碾壓", "臥龍出山・智商碾壓人類", "「邊牧智商排犬界第一！放無雙順便召出天雷八卦真傷震波！」", { ccDur: 0.12, ultDmg: 0.16, apexWave: 1 }, lv => `控場 +${lv*12}% · 無雙 +${lv*16}% · 無雙附真傷波`)
@@ -129,7 +129,7 @@ window.TD_SKILLTREE = (function () {
       nodes: {
         root: mk("🪓", "惡來咬門", "古之惡來啃爛門框", "「大門木框跟兩把重戟一樣輕鬆啃成木屑，清怪海基礎攻速齊升！」", { dmgAdd: 0.04, rateAdd: 0.03 }, lv => `攻 +${lv*4}% · 攻速 +${lv*3}%`),
         l1:   mk("🌪️", "雙戟碎紙", "雙戟狂掃人形碎紙機", "「把桌上考卷帳單三秒撕成雪花片，橫掃範圍大幅擴張！」", { splashAdd: 0.07, critAdd: 0.03 }, lv => `揮砍範圍 +${lv*7}% · 暴率 +${lv*3}%`),
-        l2:   mk("💥", "門鈴狂劈", "宛城門鈴一響開大劈", "「敢半夜來偷襲曹操帳篷？門鈴剛響就滿腔怒火炸出沙發自爆！」", { doorbell: 1, sofaCrit: 0.08 }, lv => `開波白嫖怒氣 · 暴擊 ${lv*8}% 觸發【🛋️沙發自爆】`),
+        l2:   mk("💥", "門鈴狂劈", "宛城門鈴一響開大劈", "「敢半夜來偷襲？門鈴剛響就滿腔怒火，自身重劈炸出沙發自爆！」", { dmgAdd: 0.05, sofaCrit: 0.08 }, lv => `自身攻 +${lv*5}% · 暴擊 ${lv*8}% 觸發【🛋️沙發自爆】`),
         r1:   mk("🛡️", "宛城護食", "宛城死戰誓死護食盆", "「兵器被偷了照樣抓著飯盆硬扛千軍，血量與減傷硬到離譜！」", { hpAdd: 0.08, redAdd: 0.025 }, lv => `血量 +${lv*8}% · 減傷 +${(lv*2.5).toFixed(1)}%`),
         r2:   mk("💢", "怒瞪郵差", "怒目圓睜嚇跑郵差", "「隔著落地窗無聲死盯外面，連敵軍都被煞氣逼退集怒狂飆！」", { critMAdd: 0.09, rageAdd: 0.08 }, lv => `暴傷 +${lv*9}% · 集怒 +${lv*8}%`),
         apex: mk("👑", "惡來降世", "惡來降世・肉碗絕不退讓", "「一步不退的忠犬戰神！開無雙額外震出雙戟真傷風暴！」", { dmgAdd: 0.08, ultDmg: 0.16, apexWave: 1 }, lv => `攻 +${lv*8}% · 無雙 +${lv*16}% · 無雙附真傷波`)
@@ -183,10 +183,10 @@ window.TD_SKILLTREE = (function () {
       lBranch: "❄️ 遺計冰封", rBranch: "📜 鬼才算計",
       nodes: {
         root: mk("❄️", "十種討吃", "十勝十敗・十種討吃法", "「歪頭、握手、翻肚、裝可憐輪流上場，冰霜緩速與攻速全面起飛！」", { ccDur: 0.09, rateAdd: 0.04 }, lv => `冰緩定身 +${lv*9}% · 攻速 +${lv*4}%`),
-        l1:   mk("🧊", "遺計冰凍", "遺計定遼東・冰凍全場", "「留個錦囊就能把整條路凍成滑冰場，敵軍踩到直接打滑！」", { peeSlip: 0.05, rangeAdd: 0.05 }, lv => `射程 +${lv*5}% · 敵軍機率踩冰滑倒緩速`),
+        l1:   mk("🧊", "遺計冰凍", "遺計定遼東・極寒霜凍", "「留個錦囊就把目標凍成冰棒，自身射程與寒霜控場全面加長！」", { ccDur: 0.11, rangeAdd: 0.05 }, lv => `自身控場時長 +${lv*11}% · 射程 +${lv*5}%`),
         l2:   mk("🦅", "奇佐防空", "奇佐防空・專治吵死人飛蝠", "「鬼才最討厭睡午覺時頭頂有飛蟲嗡嗡叫，對空與異常傷暴增！」", { dmgAdd: 0.06, critAdd: 0.035 }, lv => `寒冰傷 +${lv*6}% · 暴率 +${(lv*3.5).toFixed(1)}%`),
         r1:   mk("👁️", "識破假球", "算無遺策・一眼看穿假丟球", "「主子手腕沒動早就猜到球還在口袋裡！鷹眼反隱精準打臉。」", { stealthDmg: 0.22, rangeAdd: 0.04 }, lv => `對潛行 +${lv*22}% · 射程再 +${lv*4}%`),
-        r2:   mk("📜", "精準等掉", "十算全中・蹲在餐桌下等掉肉", "「精算筷子夾不穩的黃金角度，每波與殺敵穩定多收鮮肉戰功！」", { meatMerit: 0.07, rageAdd: 0.08 }, lv => `鮮肉戰功 +${lv*7}% · 集怒 +${lv*8}%`),
+        r2:   mk("📜", "十勝奇謀", "十算全中・精算破綻", "「精算敵軍每一步落點，自身法傷與集怒效率同步提升！」", { dmgAdd: 0.04, rageAdd: 0.06 }, lv => `自身法傷 +${lv*4}% · 自身集怒 +${lv*6}%`),
         apex: mk("👑", "鬼才奉孝", "鬼才奉孝・鏟屎官全在算計中", "「你以為你在遛狗？其實是狗在遛你！無雙追加寒冰真傷震波！」", { ccDur: 0.14, ultDmg: 0.16, apexWave: 1 }, lv => `冰控 +${lv*14}% · 無雙 +${lv*16}% · 無雙附真傷波`)
       }
     },
@@ -221,7 +221,7 @@ window.TD_SKILLTREE = (function () {
         l1:   mk("💥", "夷陵就炸", "夷陵引爆・點火瞬間自爆", "「只要敵人身上有一絲火星就引爆，暴擊時再加沙發自爆真傷！」", { critAdd: 0.035, sofaCrit: 0.08 }, lv => `暴率 +${(lv*3.5).toFixed(1)}% · 暴擊 ${lv*8}% 觸發額外真傷`),
         l2:   mk("☠️", "連環融防", "連環燒烤・防禦全融化", "「燒到連鎧甲都融成鐵水，對高防與大魔王打出誇張暴傷！」", { critMAdd: 0.11, bossDmg: 0.07 }, lv => `暴傷 +${lv*11}% · 對王傷 +${lv*7}%`),
         r1:   mk("📜", "書生拆魂", "書生拜將・斯文外表拆家魂", "「平常乖乖坐書房，主人一上班立刻變身火燒連營拆家總帥！」", { rangeAdd: 0.05, rageAdd: 0.08 }, lv => `射程 +${lv*5}% · 集怒 +${lv*8}%`),
-        r2:   mk("🧠", "謙遜歪頭", "謙遜歪頭殺・敵軍全中計", "「裝得一臉無辜讓敵軍卸下防備，控場延長還多賺鮮肉！」", { ccDur: 0.10, meatMerit: 0.06 }, lv => `異常時長 +${lv*10}% · 鮮肉戰功 +${lv*6}%`),
+        r2:   mk("🧠", "謙遜歪頭", "謙遜歪頭殺・敵軍全中計", "「裝得一臉無辜讓敵軍卸下防備，自身異常延長且暴率提高！」", { ccDur: 0.10, critAdd: 0.035 }, lv => `自身異常時長 +${lv*10}% · 自身暴率 +${(lv*3.5).toFixed(1)}%`),
         apex: mk("👑", "笑著燒完", "江東儒將・笑著把你家燒完", "「禮貌微笑、精準爆破！無雙附帶連營爆炎真傷震波！」", { dmgAdd: 0.08, ultDmg: 0.16, apexWave: 1 }, lv => `攻 +${lv*8}% · 無雙 +${lv*16}% · 無雙附真傷波`)
       }
     },
@@ -239,10 +239,10 @@ window.TD_SKILLTREE = (function () {
     ganning: {
       lBranch: "⚓ 錦帆狂掃", rBranch: "🔔 劫營發財",
       nodes: {
-        root: mk("🔔", "錦帆鈴響", "錦帆鈴響・門鈴一響全棟醒", "「脖子上掛著鈴鐺還沒進門就『叮叮噹噹』全軍士氣大振！」", { rateAdd: 0.04, rageAdd: 0.07 }, lv => `攻速 +${lv*4}% · 集怒 +${lv*7}%`),
+        root: mk("🔔", "錦帆鈴響", "錦帆鈴響・快刀先聲奪人", "「脖子上掛著鈴鐺一衝出去就叮噹作響，自身揮刀與集怒提速！」", { rateAdd: 0.04, rageAdd: 0.06 }, lv => `自身攻速 +${lv*4}% · 自身集怒 +${lv*6}%`),
         l1:   mk("⚓", "百騎震暈", "百騎劫魏營・鐵錨震暈", "「只帶一百隻狗就把曹營鬧翻天，揮刀範圍與暈控雙雙強化！」", { splashAdd: 0.07, ccDur: 0.09 }, lv => `揮砍範圍 +${lv*7}% · 震暈時長 +${lv*9}%`),
         l2:   mk("🌊", "江東狂犬", "鈴響人到・瘋狂掃怪海", "「人稱江東最瘋狂錦帆犬！暴擊連斬把脆皮怪海切得片甲不留。」", { dmgAdd: 0.05, critAdd: 0.035 }, lv => `攻 +${lv*5}% · 暴率 +${(lv*3.5).toFixed(1)}%`),
-        r1:   mk("🍗", "劫營摸雞", "劫營順手摸走桌邊炸雞", "「來都來了不順手帶點戰利品怎麼行？殺敵與每波偷錢！」", { killGold: 0.05, waveGold: 6 }, lv => `殺敵 ${lv*5}% 摸 +💰2 · 每波/階段 +💰${lv*6}`),
+        r1:   mk("🍗", "劫營摸雞", "劫營順手摸走桌邊炸雞", "「來都來了不順手帶點戰利品怎麼行？自身殺敵摸錢又越砍越快！」", { killGold: 0.06, rateAdd: 0.04 }, lv => `自身殺敵 ${lv*6}% 摸 +💰2 · 自身攻速 +${lv*4}%`),
         r2:   mk("🛡️", "狂徒硬骨", "錦帆豪傑皮糙肉厚", "「打架從不穿雨衣也不怕淋濕，血量與減傷硬氣十足！」", { hpAdd: 0.07, redAdd: 0.025 }, lv => `血 +${lv*7}% · 減傷 +${(lv*2.5).toFixed(1)}%`),
         apex: mk("👑", "錦帆大盜", "錦帆大盜・今晚這碗肉歸我", "「聽見鈴聲就該把肉交出來！無雙附帶鐵錨狂瀾真傷震波！」", { rateAdd: 0.07, ultDmg: 0.16, apexWave: 1 }, lv => `攻速 +${lv*7}% · 無雙 +${lv*16}% · 無雙附真傷波`)
       }
@@ -277,7 +277,7 @@ window.TD_SKILLTREE = (function () {
         root: mk("👹", "狗中拆王", "馬中赤兔・狗中拆家王", "「全三國戰力天花板柯基！腿雖短但拆沙發跟橫掃千軍無人能敵。」", { dmgAdd: 0.05, rateAdd: 0.04 }, lv => `攻 +${lv*5}% · 攻速 +${lv*4}%`),
         l1:   mk("🪓", "方天爆沙", "方天畫戟・沙發原地自爆", "「一戟劈下去客廳直接下雪！暴率提升兼觸發沙發自爆真傷。」", { critAdd: 0.04, sofaCrit: 0.10 }, lv => `暴率 +${lv*4}% · 暴擊 ${lv*10}% 炸【🛋️沙發自爆】`),
         l2:   mk("💀", "三姓喊爸", "三姓家奴・誰給肉就喊爸", "「認賊作父？不，只要手上有和牛乾我就認你當義父！斬王暴傷。」", { bossDmg: 0.10, critMAdd: 0.12 }, lv => `對王 +${lv*10}% · 暴傷 +${lv*12}%`),
-        r1:   mk("👁️", "虎牢空吠", "虎牢關威壓・凌晨三點空吠", "「半夜三點對牆角使出鬼神震懾，定時把敵軍嚇到雙防下降！」", { barkWave: 1, penAdd: 0.08 }, lv => `定時靈異空吠降防 · 穿甲 +${lv*8}%`),
+        r1:   mk("👁️", "虎牢鬼威", "虎牢關威壓・天下無敵", "「方天畫戟一揮誰敢近身？自身基礎攻擊與穿甲大幅飆升！」", { dmgAdd: 0.06, penAdd: 0.08 }, lv => `自身攻 +${lv*6}% · 自身穿甲 +${lv*8}%`),
         r2:   mk("🐎", "扯斷牽繩", "赤兔奔雷・散步扯斷牽繩", "「連防爆衝胸背帶都扯成兩截！血防與無雙集怒全面飆升。」", { hpAdd: 0.08, rageAdd: 0.09 }, lv => `血 +${lv*8}% · 集怒 +${lv*9}%`),
         apex: mk("👑", "最兇柯基", "人中呂布・全宇宙最兇柯基", "「天下英雄誰配與本柯基搶床位？開無雙炸出修羅滅世真傷波！」", { dmgAdd: 0.10, ultDmg: 0.18, apexWave: 1 }, lv => `攻 +${lv*10}% · 無雙 +${lv*18}% · 無雙附真傷波`)
       }
@@ -504,8 +504,10 @@ window.TD_SKILLTREE = (function () {
     return res;
   }
 
-  // 📊 彙總全軍共用經濟／趣味環境效果（防膨脹上限鎖定）
-  function computeBonuses(lord) {
+  // 📊 v10.6.4 嚴格限制：僅光環主公（劉備／曹操／孫權，且限當前出戰陣營）可提供全軍經濟／光環效果！
+  // 非光環戰將的個人天賦 100% 僅強化自身，絕不偷塞全軍受惠！
+  const AURA_MONARCH_BY_FAC = { shu: "liubei", wei: "caocao", wu: "sunquan" };
+  function computeBonuses(lord, activeFactionOpt) {
     const agg = {
       atkAdd: 0, hpAdd: 0, redAdd: 0, startGoldAdd: 0, rageAdd: 0, critAdd: 0, critMAdd: 0, meatMeritAdd: 0,
       rateAdd: 0, rangeAdd: 0, armorShieldDmgAdd: 0, doorbellLv: 0, sofaCritChance: 0,
@@ -516,25 +518,25 @@ window.TD_SKILLTREE = (function () {
     };
     if (!lord) return agg;
     if (!lord.heroTreeSpMigrated) migrateOldTechs(lord, true);
+    const allowedMonarchs = activeFactionOpt && AURA_MONARCH_BY_FAC[activeFactionOpt]
+      ? [AURA_MONARCH_BY_FAC[activeFactionOpt]]
+      : ["liubei", "caocao", "sunquan"];
     for (const hid of Object.keys(HERO_TREE_DEFS)) {
       const hb = computeHeroBonuses(lord, hid);
       if (hb.pts <= 0) continue;
       agg.totalPts += hb.pts;
+      if (!allowedMonarchs.includes(hid)) continue;
       agg.startGoldAdd += hb.startGold;
       agg.waveStealGold += hb.waveGold;
       agg.meatMeritAdd += hb.meatMerit;
       agg.modeAHpAdd += hb.modeAHp;
-      agg.doorbellLv = Math.max(agg.doorbellLv, hb.doorbell);
       agg.treatBuffLv = Math.max(agg.treatBuffLv, hb.treatBuff);
-      agg.barkUltLv = Math.max(agg.barkUltLv, hb.barkWave);
-      agg.peeSlipChance = Math.max(agg.peeSlipChance, hb.peeSlip);
       agg.escortBoostPct = Math.max(agg.escortBoostPct, hb.escortBoost);
-      if (hb.stealthDmg > 0) agg.stealthDetectAdd = Math.max(agg.stealthDetectAdd, Math.round(hb.stealthDmg * 220));
     }
-    agg.startGoldAdd = Math.min(90, agg.startGoldAdd);
-    agg.waveStealGold = Math.min(30, agg.waveStealGold);
-    agg.meatMeritAdd = Math.min(0.36, agg.meatMeritAdd);
-    agg.modeAHpAdd = Math.min(6, agg.modeAHpAdd);
+    agg.startGoldAdd = Math.min(60, agg.startGoldAdd);
+    agg.waveStealGold = Math.min(24, agg.waveStealGold);
+    agg.meatMeritAdd = Math.min(0.24, agg.meatMeritAdd);
+    agg.modeAHpAdd = Math.min(4, agg.modeAHpAdd);
     agg.escortReviveCut = agg.escortBoostPct > 0 ? Math.min(5, Math.round(agg.escortBoostPct * 10)) : 0;
     return agg;
   }

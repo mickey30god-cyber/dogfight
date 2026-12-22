@@ -1,5 +1,5 @@
 /* =========================================================
-   犬國無雙 v10.6.3 — 獨立自動戰鬥回歸測試引擎 autotest.js
+   犬國無雙 v10.6.4 — 獨立自動戰鬥回歸測試引擎 autotest.js
    ・方案 A：開發者後台一鍵啟動，於沙盒中 500x 速實跑真實 game.js 引擎（零存檔污染）
    ・方案 B 對接：直接暴露 window.TD_AUTOTEST.runHeadlessForCI(mode) 供 GitHub Actions Playwright 呼叫！
    ========================================================= */
@@ -404,6 +404,81 @@ window.TD_AUTOTEST = (function () {
       out.push({ id: "mech_role_matrix", name: "⚔️ 機制：硬核職責分化", status: "FAIL", detail: String(err) });
     }
 
+    // 斷言 10（主公純支援零攻擊）：劉備／曹操／孫權無雙 A＆B 皆不可對敵造成傷害或灼燒！
+    try {
+      const lMon = buildProgressionLord("post_a1", "shu");
+      sim.setSandboxLord(lMon);
+      sim.startStage("bamboo_zig", true, "A", "shu");
+      const st = sim.getState();
+      st.phase = "battle";
+      let anyDmg = false, anyBurn = false;
+      for (const mid of ["liubei", "caocao", "sunquan"]) {
+        for (const ch of ["A", "B"]) {
+          st.towers = [];
+          st.enemies = [];
+          const mU = sim.createUnitInstance(st.activePads[4], mid);
+          mU.level = 5; mU.ultChoice = ch; mU.rage = 100;
+          const ally = sim.createUnitInstance(st.activePads[0], "guanyu");
+          st.towers.push(mU, ally);
+          sim.recalcBondsAndStats();
+          const e = sim.spawnEnemy("rat", {});
+          e.spawnInvuln = 0; e.hp = 1000; e.maxHp = 1000;
+          if (sim.executeUltBurstAt) sim.executeUltBurstAt(mU, mU.x, mU.y, ch);
+          if (e.hp < 1000) anyDmg = true;
+          if ((e.burnTimer || 0) > 0) anyBurn = true;
+        }
+      }
+      const pass = !anyDmg && !anyBurn;
+      out.push({
+        id: "mech_monarch_ult_no_dmg",
+        name: "👑 機制：主公無雙純支援・對敵零傷害零點燃",
+        status: pass ? "PASS" : "FAIL",
+        detail: `劉/曹/孫(A&B)對敵傷=${anyDmg}(應false) · 附加燃燒=${anyBurn}(應false)`
+      });
+    } catch (err) {
+      out.push({ id: "mech_monarch_ult_no_dmg", name: "👑 機制：主公無雙純支援", status: "FAIL", detail: String(err) });
+    }
+
+    // 斷言 11（集怒公平＋非光環個人天賦不污染全軍）：趙雲集怒相對關羽 ≤1.6x 且典韋/張飛天賦不進全軍彙總！
+    try {
+      const lIso = sim.makeFreshLord("__autotest__");
+      lIso.heroMetaLv = { dianwei: 20, zhangfei: 20, ganning: 20, guanyu: 1, zhaoyun: 1 };
+      lIso.heroTreeSpMigrated = true;
+      lIso.heroTrees = {
+        dianwei: { root: 2, l1: 2, l2: 2 },
+        zhangfei: { root: 2, l1: 2, l2: 2 },
+        ganning: { root: 2, r1: 2 }
+      };
+      const gBon = window.TD_SKILLTREE ? window.TD_SKILLTREE.computeBonuses(lIso, "shu") : {};
+      const noLeak = (gBon.doorbellLv || 0) === 0 && (gBon.barkUltLv || 0) === 0 && (gBon.waveStealGold || 0) === 0 && (gBon.startGoldAdd || 0) === 0;
+
+      sim.setSandboxLord(lIso);
+      sim.startStage("bamboo_zig", true, "A", "shu");
+      const st = sim.getState();
+      st.phase = "battle";
+      const gy = sim.createUnitInstance(st.activePads[0], "guanyu"); gy.level = 5; gy.rage = 0;
+      const zy = sim.createUnitInstance(st.activePads[3], "zhaoyun"); zy.level = 5; zy.rage = 0; zy.rampStacks = 10;
+      st.towers.push(gy, zy);
+      sim.recalcBondsAndStats();
+      const e1 = sim.spawnEnemy("boar", {}); e1.spawnInvuln = 0; e1.hp = 999999; e1.maxHp = 999999; e1.x = gy.x + 40; e1.y = gy.y;
+      const e2 = sim.spawnEnemy("boar", {}); e2.spawnInvuln = 0; e2.hp = 999999; e2.maxHp = 999999; e2.x = zy.x + 40; e2.y = zy.y;
+      for (let k = 0; k < 125; k++) { // 模擬 10 秒實戰普攻集怒
+        e1.x = gy.x + 40; e1.y = gy.y; e1.hp = 999999;
+        e2.x = zy.x + 40; e2.y = zy.y; e2.hp = 999999;
+        sim.updateSimulation(0.08);
+      }
+      const ratioR = zy.rage / Math.max(1, gy.rage);
+      const pass = noLeak && ratioR <= 1.60 && gy.rage >= 15;
+      out.push({
+        id: "mech_rage_and_isolation",
+        name: "⚡ 機制：全將集怒公平＆非光環天賦零全軍溢漏",
+        status: pass ? "PASS" : "FAIL",
+        detail: `10秒集怒 趙雲(滿疊)${Math.round(zy.rage)}% vs 關羽${Math.round(gy.rage)}%（倍率 ${ratioR.toFixed(2)}x, 應≤1.60x） · 非光環零全軍溢漏=${noLeak}`
+      });
+    } catch (err) {
+      out.push({ id: "mech_rage_and_isolation", name: "⚡ 機制：集怒公平＆個人天賦隔離", status: "FAIL", detail: String(err) });
+    }
+
     return out;
   }
 
@@ -423,11 +498,12 @@ window.TD_AUTOTEST = (function () {
 
     // 貼近真人佈陣：依單路／雙路幾何特性分配站位，避免法師塞入口搶光後排戲份，雙路則守匯流黃金樞紐！
     const isDualPath = !!(st.stage.paths && st.stage.paths.length > 1);
+    // 🦅 v10.6.4 貼近真人答題節奏：前 4 位必備「清海＋碎盾＋對空＋破甲」，杜絕 W4 飛蝠 0 防空直接灌家！
     const facOrder = {
-      shu: ["guanyu", "zhaoyun", "machao", "zhangfei", "huangzhong", "liubei", "zhuge"],
-      wei: ["dianwei", "zhangliao", "xiahoudun", "xuchu", "simayi", "caocao", "guojia"],
+      shu: ["guanyu", "zhaoyun", "huangzhong", "machao", "zhangfei", "liubei", "zhuge"],
+      wei: ["dianwei", "zhangliao", "simayi", "xiahoudun", "xuchu", "caocao", "guojia"],
       wu:  isDualPath
-        ? ["ganning", "lumeng", "zhouyu", "luxun", "taishici", "sunquan", "sunshangxiang"]
+        ? ["ganning", "taishici", "lumeng", "zhouyu", "luxun", "sunquan", "sunshangxiang"]
         : ["ganning", "taishici", "lumeng", "zhouyu", "sunshangxiang", "sunquan", "luxun"]
     }[faction] || sim.getPlayableFactionHeroes(faction).map(h => h.id);
 
@@ -494,10 +570,10 @@ window.TD_AUTOTEST = (function () {
           const ia = facOrder.indexOf(a.heroId);
           const ib = facOrder.indexOf(b.heroId);
           const pri = (h, idx) => {
-            if (st.waveIdx <= 5 && (idx === 0 || idx === 1) && h.level < 2) return -1; // W1~W6 先把主C＋副核(碎盾/破甲)拉到 Lv.2！
-            if (idx === 0) return 0; // 1號主C優先滿級開無雙
-            if ((idx === 3 || idx === 4) && h.level < 3) return 1; // 對空／法師／後排至少拉到 Lv.3 不掛機！
-            if (idx === 1 || idx === 2) return 2;
+            if (st.waveIdx <= 5 && (idx === 0 || idx === 1) && h.level < 2) return -1;
+            if (idx === 0) return 0;
+            if ((idx === 2 || idx === 3) && h.level < 3) return 1; // 對空(#2)與破甲(#3)優先拉到 Lv.3 扛 W4~W10！
+            if (idx === 1 || idx === 4) return 2;
             return 3;
           };
           const pa = pri(a, ia), pb = pri(b, ib);
@@ -823,7 +899,7 @@ window.TD_AUTOTEST = (function () {
     const warnings = results.filter(r => r.status === "WARN").length;
     const failed = results.filter(r => r.status === "FAIL").length;
     lastReport = {
-      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.6.3",
+      appVer: (window.TD_BRIDGE && window.TD_BRIDGE.APP_VERSION) || "v10.6.4",
       mode: mode === "full" ? "full" : "quick",
       elapsedMs,
       total: results.length,

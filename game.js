@@ -17,7 +17,7 @@
     MODE_B_FIELD, MONARCH_COMMANDS, FUNNY_EVENTS, HERO_ROLES, MODE_A_RANGE, HERO_SPECIALTY_GROWTH, HERO_LV3_SPECIALS, HERO_UPGRADE_CHOICES, HERO_ARCHETYPES, ARCHETYPE_TREES, RESCUE_KITS, WEATHERS, STAGE_ENEMY_TRAITS, MILITARY_TECHS, BOND_COMBO_ULTS, BOSS_TELEGRAPH_SKILLS, FORMATIONS, FORMATION_COSTS, TACTIC_CARDS, ENEMY_TACTICS_B, MODE_B_DIFFS, BOUNTY_TARGETS, makeEndlessWave, getUnitDef, getEnemyDef, getFactionHeroes, HERO_ATTRS, CLASS_LABELS, STAT_LABELS, getHeroAttrsAt, evalEquipForHero, getEquipDef, getEquipStarMul, getMetaStatBonus, getEquipImgUrl
   } = DATA;
 
-  const APP_VERSION = window.TD_APP_VERSION || "v10.6.3";
+  const APP_VERSION = window.TD_APP_VERSION || "v10.6.4";
   const LORDS_KEY = "dogGuanyu_lords_v40";
   const ACTIVE_LORD_KEY = "dogGuanyu_activeLord_v40";
   const OLD_CAMP_KEY = "dogGuanyu_campaign_v32";
@@ -246,7 +246,7 @@
   }
   function getTechBonuses() {
     if (window.TD_SKILLTREE) {
-      return window.TD_SKILLTREE.computeBonuses(getActiveLord());
+      return window.TD_SKILLTREE.computeBonuses(getActiveLord(), (typeof state !== "undefined" && state) ? state.faction : null);
     }
     return {
       atkAdd: getLordTechLv("tech_atk") * 0.04,
@@ -3367,9 +3367,9 @@
         const sorted = [...pool].sort((a, b) => (a.rage || 0) - (b.rage || 0));
         for (const a of sorted.slice(0, maxTargets)) {
           t.facing = a.x >= t.x ? 1 : -1;
-          a.rage = Math.min(100, (a.rage || 0) + 12);
+          a.rage = Math.min(100, (a.rage || 0) + 7);
           state.beams.push({ x1: t.x, y1: t.y - 44, x2: a.x, y2: a.y - 34, color: "#ffe066", width: 4.5, jagged: false, life: 0.30, maxLife: 0.30 });
-          addFloatText(a.x, a.y - 64, "✨仁德+12%怒!", "#ffe46b", 12.5, false);
+          addFloatText(a.x, a.y - 64, "✨仁德+7%怒!", "#ffe46b", 12.5, false);
         }
         const markE = state.enemies.find(e => !e.dead && e.spawnInvuln <= 0 && !e.bountyMarked);
         if (markE) {
@@ -3402,8 +3402,8 @@
         }
         state.gold += 3;
       }
-      t.rage = Math.min(100, (t.rage || 0) + 4.0 * (hasRelic("r_rage") ? 1.45 : 1.0));
-      grantMerit(t, 4.5);
+      t.rage = Math.min(canHeroUseUltA(t) ? 100 : 95, (t.rage || 0) + 1.2 * (hasRelic("r_rage") ? 1.45 : 1.0));
+      grantMerit(t, 3.0);
       state.skillFx.push({ kind: "healWave", x: t.x, y: t.y, radius: Math.min(240, r * 0.65), color: beamCol, life: 0.42, maxLife: 0.42 });
       return;
     }
@@ -3449,8 +3449,8 @@
           if (addSh >= 20) addFloatText(a.x, a.y - 62, `+🛡️${Math.round(addSh)}`, "#8ce6ff", 11.5, false);
         }
       }
-      t.rage = Math.min(100, (t.rage || 0) + 4.0 * (hasRelic("r_rage") ? 1.45 : 1.0));
     }
+    t.rage = Math.min(100, (t.rage || 0) + 1.2 * (hasRelic("r_rage") ? 1.45 : 1.0));
     state.skillFx.push({ kind: "healWave", x: t.x, y: t.y, radius: Math.min(240, r * 0.65), color: beamCol, life: 0.45, maxLife: 0.45 });
   }
 
@@ -3701,7 +3701,7 @@
     if (owner && owner.heroId === "luxun") {
       if (hasSkill(owner, 6, "B")) owner.luxunStacks = Math.min(5, (owner.luxunStacks || 0) + 1);
       if (hasSkill(owner, 9, "B")) {
-        for (const ally of state.towers) if (!ally.isSoldier) ally.rage = Math.min(100, (ally.rage || 0) + 2);
+        owner.rage = Math.min(100, (owner.rage || 0) + 2);
       }
     }
   }
@@ -3871,32 +3871,34 @@
     addSparks(bx, by - 20, h.color || "#ffe066", 18);
     playSfx("crit");
 
+    // 👑 v10.6.4 三國主公無雙全面純化為「純隊友支援・零攻擊傷害」！
     if (t.heroId === "liubei") {
       state.skillFx.push({ kind: "benevolenceWave", x: bx, y: by, radius: 380, life: 0.68, maxLife: 0.68 });
       if (ch === "B") {
         state.teamAtkBuffTimer = Math.max(state.teamAtkBuffTimer, 7.5);
-        reviveAndHealAll(0.60, 0.45, 40);
+        reviveAndHealAll(0.60, 0.45, 18);
         addFloatText(bx, by - 72, "✨漢帝討逆・全軍護盾!", "#ffe46b", 16, true);
       } else {
         state.gold += 55;
         state.teamAtkBuffTimer = Math.max(state.teamAtkBuffTimer, 6.5);
-        reviveAndHealAll(state.gameMode === "B" ? 0.42 : 1.0, 0.20, 20);
-        addFloatText(bx, by - 72, "💚仁德滿血 +💰55!", "#7effb2", 16, true);
+        reviveAndHealAll(state.gameMode === "B" ? 0.42 : 1.0, 0.20, 12);
+        addFloatText(bx, by - 72, "💚仁德支援 +💰55!", "#7effb2", 16, true);
       }
       return;
     }
     if (t.heroId === "caocao") {
       state.skillFx.push({ kind: "healWave", x: bx, y: by, radius: 380, color: "#6eb8ff", life: 0.68, maxLife: 0.68 });
       if (ch === "B") {
-        reviveAndHealAll(0.65, 0.25, 20);
-        for (const e of alive) {
-          e.vulnTimer = Math.max(e.vulnTimer, 7.0); e.vulnMult = Math.max(e.vulnMult, 1.45);
-          e.slowTimer = Math.max(e.slowTimer, 7.0); e.slowFactor = Math.max(e.slowFactor, 0.50);
+        reviveAndHealAll(0.55, 0.35, 14);
+        for (const ally of state.towers) {
+          if (!ally.isSoldier && ally.id !== t.id && !(ally.respawnTimer > 0)) {
+            ally.monCritTimer = Math.max(ally.monCritTimer || 0, 7.0);
+          }
         }
-        addFloatText(bx, by - 72, "👑挾天子令・全敵易傷!", "#8cc8ff", 16, true);
+        addFloatText(bx, by - 72, "👑挾天子令・全軍必暴!", "#8cc8ff", 16, true);
       } else {
         state.teamAtkBuffTimer = Math.max(state.teamAtkBuffTimer, 7.5);
-        reviveAndHealAll(0.50, 0.55, 30);
+        reviveAndHealAll(0.50, 0.55, 12);
         for (const ally of state.towers) ally.moveBoostTimer = Math.max(ally.moveBoostTimer || 0, 7.0);
         addFloatText(bx, by - 72, "👑魏武揮鞭・全軍巨盾!", "#8cc8ff", 16, true);
       }
@@ -3905,14 +3907,18 @@
     if (t.heroId === "sunquan") {
       state.skillFx.push({ kind: "healWave", x: bx, y: by, radius: 380, color: "#ff9852", life: 0.68, maxLife: 0.68 });
       if (ch === "B") {
-        state.teamAtkBuffTimer = Math.max(state.teamAtkBuffTimer, 7.5);
-        reviveAndHealAll(0.55, 0.30, 25);
-        for (const e of alive) applyBurn(e, 65 + t.level * 12, 6.0, t, 0);
-        addFloatText(bx, by - 72, "🔥坐斷東南・全圖點燃!", "#ff9852", 16, true);
+        state.teamAtkBuffTimer = Math.max(state.teamAtkBuffTimer, 7.0);
+        reviveAndHealAll(0.55, 0.35, 14);
+        for (const ally of state.towers) {
+          if (!ally.isSoldier && ally.id !== t.id && !(ally.respawnTimer > 0)) {
+            ally.monFireTimer = Math.max(ally.monFireTimer || 0, 7.0);
+          }
+        }
+        addFloatText(bx, by - 72, "🔥坐斷東南・全軍疾火!", "#ff9852", 16, true);
       } else {
         state.gold += 70;
-        reviveAndHealAll(state.gameMode === "B" ? 0.42 : 1.0, 0.25, 20);
-        addFloatText(bx, by - 72, "🔥制衡滿血 +💰70!", "#ffe46b", 16, true);
+        reviveAndHealAll(state.gameMode === "B" ? 0.42 : 1.0, 0.25, 12);
+        addFloatText(bx, by - 72, "🔥制衡支援 +💰70!", "#ffe46b", 16, true);
       }
       return;
     }
@@ -4773,10 +4779,7 @@
         break;
       }
 
-      for (const nb of adjMap.get(t.id)) {
-        if (!nb.isSoldier && nb.heroId === "zhuge" && hasSkill(nb, 9, "B")) { rateAdd += 0.22; rageGainMult += 0.30; buffs.push({ cls: "blue", text: "🌀八陣軍師" }); }
-        if (!nb.isSoldier && nb.heroId === "guojia" && hasSkill(nb, 9, "B")) { rateAdd += 0.24; rageGainMult += 0.35; buffs.push({ cls: "blue", text: "❄️遺計安邦" }); }
-      }
+      /* v10.6.4 僅光環主公提供隊友光環，移除非光環將相鄰增益 */
 
       if (fiveTigersIds.includes(t.heroId)) {
         if (fiveTigersCount >= 5) { dmgAdd += 0.14; crit += 0.06; armorPen = Math.min(0.85, armorPen + 0.10); buffs.push({ cls: "jade", text: "🐯五虎封神" }); }
@@ -5025,7 +5028,10 @@
     const heldEquipId = opts.heldEquipId || null;
     const heldMul = heldEquipId ? ((state.gameMode === "B" && getActiveModeBDiff().id === "normal") ? 1.12 : 1.20) : 1.0;
     const bDiffHp = state.gameMode === "B" ? (getActiveModeBDiff().hpMul || 1.0) : 1.0;
-    const maxHp = Math.round(def.hp * waveScale * hpMul * heldMul * bDiffHp * (devCfg.hpMul || 1.0));
+    const _earlyHpMulA = (state.gameMode === "A")
+      ? (state.waveIdx <= 4 ? 0.90 : (state.waveIdx <= 6 ? 0.95 : 1.00))
+      : 1.00;
+    const maxHp = Math.round(def.hp * waveScale * hpMul * heldMul * bDiffHp * _earlyHpMulA * (devCfg.hpMul || 1.0));
     // ⚖️ v10.6.2 模式 A 前期護盾平滑階梯（W1~W6 0.68x → W7 0.82x → W8 0.90x → W9+ 1.00x 全額；模式 B 完全不動！）
     const _earlyShMulA = (state.gameMode === "A")
       ? (state.waveIdx <= 5 ? 0.68 : (state.waveIdx === 6 ? 0.82 : (state.waveIdx === 7 ? 0.90 : 1.00)))
@@ -5858,10 +5864,8 @@
         else if (_airAdd > 0) dmg *= (1 + _airAdd);
       }
     }
-    // 🔮 v8.8 法師軍師專職 Debuff 增幅：命中自動強化雙抗削弱與易傷，成為團隊不可取代的拐點！
+    // 🔮 v10.6.4 法師專職「破魔抗＋緩速」，移除免費全隊易傷！
     if (tower && !tower.isSoldier && ((HERO_ATTRS[tower.heroId] || {}).cls === "mage") && !opts.noCombo) {
-      e.vulnTimer = Math.max(e.vulnTimer || 0, 4.5);
-      e.vulnMult = Math.max(e.vulnMult || 1, 1.16);
       e.slowTimer = Math.max(e.slowTimer || 0, 2.8);
       e.slowFactor = Math.max(e.slowFactor || 0, 0.28);
       e.magBrokenTimer = Math.max(e.magBrokenTimer || 0, 4.0);
@@ -5933,8 +5937,10 @@
         e.antiHealTimer = Math.max(e.antiHealTimer || 0, 5.0 * ccMul);
         e.antiHealPct = Math.max(e.antiHealPct || 0, tf.antiHealSet);
       }
-      if (isCrit && tf.critRage && !opts.noCombo) {
-        tower.rage = Math.min(100, (tower.rage || 0) + tf.critRage);
+      if (isCrit && tf.critRage && !opts.noCombo && tower._critRageUsedAtk !== tower.atkCount) {
+        tower._critRageUsedAtk = tower.atkCount;
+        const _rCapCr = (state.gameMode === "A" && !canHeroUseUltA(tower)) ? 95 : 100;
+        tower.rage = Math.min(_rCapCr, (tower.rage || 0) + tf.critRage);
       }
       if (tf.shieldBurstMul && e.shield > 0 && dmg >= e.shield && !opts.noCombo) {
         e._pendingShieldBurst = { mul: tf.shieldBurstMul, stun: tf.shieldStun || 0, src: tower };
@@ -6014,9 +6020,11 @@
         addRing(e.x, e.y - 32, 58, "#7be0ff", 4.5);
         addFloatText(e.x, e.y - 68, "💥 碎盾!", "#7be0ff", 16, true);
         if (overflow > 0) e.hp -= overflow * 0.5;
-        if (tower && !tower.isSoldier && hasEquipFx(tower, "shield_shred")) {
-          tower.rage = Math.min(100, (tower.rage || 0) + 25);
-          addFloatText(tower.x, tower.y - 84, "⚡碎盾+25%怒!", "#7be8ff", 13.5, true);
+        if (tower && !tower.isSoldier && hasEquipFx(tower, "shield_shred") && (state.time - (tower._lastShredRageT || -99)) >= 3.0) {
+          tower._lastShredRageT = state.time;
+          const _rCapSh = (state.gameMode === "A" && !canHeroUseUltA(tower)) ? 95 : 100;
+          tower.rage = Math.min(_rCapSh, (tower.rage || 0) + 10);
+          addFloatText(tower.x, tower.y - 84, "⚡碎盾+10%怒!", "#7be8ff", 13.5, true);
         }
         if (tower && tower.heroId === "lumeng" && hasSkill(tower, 3, "A")) {
           damageEnemy(e, tower.effDmg * 1.50, "true", tower, true, { silent: true, noCombo: true });
@@ -6572,7 +6580,7 @@
         }
       }
       if (hasSkill(e.curseSource, 9, "B")) {
-        for (const ally of state.towers) if (!ally.isSoldier) ally.rage = Math.min(100, (ally.rage || 0) + 2);
+        e.curseSource.rage = Math.min(100, (e.curseSource.rage || 0) + 2);
       }
     }
 
@@ -7861,12 +7869,12 @@
       for (const m of state.towers) {
         if (m.isSoldier || (m.respawnTimer > 0) || (m.downTimer > 0)) continue;
         if (hasEquipFx(m, "auto_rage") && state.phase === "battle" && state.enemies.length > 0) {
-          m.rage = Math.min(100, (m.rage || 0) + 12);
+          m.rage = Math.min(100, (m.rage || 0) + 6);
         }
         if (hasEquipFx(m, "global_aura")) {
           for (const ally of state.towers) {
             if (ally.isSoldier || ally.id === m.id || ally.respawnTimer > 0) continue;
-            ally.rage = Math.min(100, (ally.rage || 0) + 10);
+            ally.rage = Math.min(100, (ally.rage || 0) + 5);
           }
         }
       }
@@ -8847,7 +8855,7 @@
       if (isPureSupport) {
         if (state.phase === "battle" && state.enemies.length > 0) {
           const _rCapS = canHeroUseUltA(t) ? 100 : 95;
-          t.rage = Math.min(_rCapS, (t.rage || 0) + 1.35 * step * (t.rageGainMult || 1.0) * (hasRelic("r_rage") ? 1.45 : 1.0));
+          t.rage = Math.min(_rCapS, (t.rage || 0) + 1.70 * step * (t.rageGainMult || 1.0) * (hasRelic("r_rage") ? 1.45 : 1.0));
         }
         t.cd -= step;
         if (t.cd <= 0 && (state.phase === "battle" || state.towers.some(a => a.hp < a.maxHp || a.downTimer > 0))) {
@@ -8874,12 +8882,6 @@
             if (t.treeFx.mageFreezeEvery3 && (t.atkCount % 3 === 0) && !tgt.dead) {
               applyStun(tgt, t.treeFx.mageFreezeEvery3 * (1 + (t.treeFx.ccDurAdd || 0)));
             }
-          }
-          if (!t.isSoldier) {
-            const baseGain = Math.min(3.4, Math.max(1.2, (state.gameMode === "B" ? 1.8 : 1.45) / Math.max(0.42, HEROES[t.heroId].rate)));
-            const duelRageM = (isUnitInActiveDuel(t) ? 1.35 : 1.0) * (1 + (getTechBonuses().rageAdd || 0));
-            const _rCapAtk = canHeroUseUltA(t) ? 100 : 95;
-            t.rage = Math.min(_rCapAtk, (t.rage || 0) + baseGain * duelRageM * (t.rageGainMult || 1.0) * (hasRelic("r_rage") ? 1.45 : 1.0) * (state.feastTimer > 0 ? 2.0 : 1.0));
           }
           let effSpd = t.effRate;
           if (t.heroId === "zhaoyun") effSpd *= (1 + t.rampStacks * 0.045);
@@ -8910,7 +8912,19 @@
           if (t.frenzyTimer > 0) effSpd *= 1.55;
           if (t.ultFrenzyTimer > 0) effSpd *= 1.90;
           if (t.moveBoostTimer > 0) effSpd *= 1.45;
-          t.cd = 1 / Math.min(4.8, effSpd);
+          const _clampedSpd = Math.max(0.45, Math.min(4.8, effSpd));
+          t.cd = 1 / _clampedSpd;
+          if (!t.isSoldier) {
+            // ⚡ v10.6.4 全角色集怒速率動態標準化（依實際攻速計算，自然滿怒 ~42-46s；疊速最多 +22% 紅利、大招狂熱期間 0.45x 防無限連開！）
+            const _baseRtH = Math.max(0.45, (HEROES[t.heroId] && HEROES[t.heroId].rate) || 0.70);
+            const _targetPerSec = state.gameMode === "B" ? 2.45 : 2.15;
+            const _spdFactor = Math.min(1.22, Math.max(0.85, Math.sqrt(_clampedSpd / _baseRtH)));
+            const _frenzyDamp = (t.ultFrenzyTimer || 0) > 0 ? 0.45 : 1.0;
+            const baseGain = (_targetPerSec / _clampedSpd) * _spdFactor * _frenzyDamp;
+            const duelRageM = isUnitInActiveDuel(t) ? 1.30 : 1.0;
+            const _rCapAtk = canHeroUseUltA(t) ? 100 : 95;
+            t.rage = Math.min(_rCapAtk, (t.rage || 0) + baseGain * duelRageM * (t.rageGainMult || 1.0) * (hasRelic("r_rage") ? 1.45 : 1.0) * (state.feastTimer > 0 ? 1.8 : 1.0));
+          }
         }
       }
     }
@@ -12389,6 +12403,8 @@
       recalcBondsAndStats,
       syncHeroEscorts,
       triggerMonarchEmergencyReinforceA,
+      castUltimate,
+      executeUltBurstAt,
       createUnitInstance,
       tryUnlockPad,
       getHeroDeployCost,
